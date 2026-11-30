@@ -344,6 +344,79 @@ pnpm --filter @mamep2026/platform-android test
 `adb shell dumpsys meminfo com.mamep2026.app` 的发送前/中/后采样和停止后的回调证据。
 采集结束停止对端发送并关闭测试连接；吞吐和内存采样不等于测量 OOM 阈值。
 
+### USB 接收聚合真机脚本
+
+专项入口为 [usb-receive.spec.ts](../tests/e2e-android/tests/usb-receive.spec.ts)，
+发送端为 [usb-serial-peer.ts](../tests/e2e-android/helpers/usb-serial-peer.ts)。
+用例通过实际 USB 串口和手机 WebView 执行，不注入模拟 Transport。普通 Android E2E
+不包含此项，必须单独调用；缺少配置、设备或串口时失败，不跳过。物理拔出和重新插入
+仍是独立人工验收项，本脚本不执行该项。
+
+准备已授权调试的测试手机、手机侧 OTG 串口及 PC 侧物理串口。连接两侧 RS485 总线，
+或按设备要求连接兼容电平的 UART。手机占用 USB Host 时使用已配对的无线 adb。
+保持屏幕解锁；首次 USB 权限弹窗需要人工确认。停止占用 PC 测试端口的从站或终端，
+脚本自己提供只读 FC03 应答，不需要另行运行 `pnpm slave`。
+
+本入口复用现有 Android E2E 准备流程：构建并安装 debug APK，启动前清空该应用的
+工作区和插件数据。请使用专用测试手机或先导出需要保留的数据；结束时不会恢复应用数据。
+PC 端口必须显式指定，不能将默认 com0com 虚拟端口结果当作物理 USB 验收。
+
+```powershell
+# COM7 仅为示例；替换为连接到手机串口对端的 PC 物理端口。
+$env:MAMEP_ANDROID_USB_PEER_PORT = "COM7"
+# 可选：已完成配对时，填入手机当前无线调试地址。
+# $env:MAMEP_ANDROID_ADB_TARGET = "192.168.1.20:37001"
+pnpm test:e2e:android:usb-receive
+```
+
+参数与边界：
+
+| 参数 | 含义 |
+| --- | --- |
+| `MAMEP_ANDROID_USB_PEER_PORT` | 必填，PC 物理串口；占用时报告失败，不终止占用进程 |
+| `MAMEP_ANDROID_USB_DEVICE_NAME` | 手机端枚举得到的 `deviceName`；只有一个端口时可省略，多个端口时必须指定 |
+| `MAMEP_ANDROID_USB_DURATION_SECONDS` | 持续发送时长，默认 15 秒，允许 5～120 秒 |
+| `MAMEP_ANDROID_USB_MAX_PSS_GROWTH_KIB` | 可选，结束与基线的总 PSS 增量预算，单位 KiB；未设置时只记录内存，不给出内存通过结论 |
+
+串口参数复用 `scripts/modbus-slave/modbus-slave.config.json` 的 `baudRate`，支持
+9600、19200、38400、57600、115200。该专项要求配置为 8N1、从站地址 1，两端禁用流控。
+脚本不修改配置文件。输入长度按波特率和时长计算，一次提交给 PC 串口驱动，避免用
+Windows 定时器逐批发送造成额外间隙；发送数据和接收观察均有容量及等待上限。
+
+执行顺序：
+
+1. 原生桥枚举并打开 USB 端口，在实际 WebView 安装有界字节观察器。此阶段应用 UI
+   尚未连接，不发送 Modbus 请求。
+2. PC 连续发送固定种子的已知序列。断言发送结束前已有数据投递，并在发送期间采样
+   接收进度和内存。完整接收后逐字节比较，检查桥事件块不超过 4096 字节。
+3. 再次发送时主动关闭原生连接。允许已提交给 Capacitor 的事件完成，随后检查限定
+   观察窗口内不再增加字节和回调；被关闭丢弃的尾部不参与完整性断言。
+4. 重新连接并发送不同种子的序列，检查完整性及旧数据混入。若出现差异，需要结合
+   原始字节区分驱动残留、设备 FIFO 与旧连接回调，不能仅凭失败直接判定聚合器缺陷。
+5. 移除观察器，通过 UI 和统一调度器发起 FC03：读取地址 0，PC 返回独立固定报文
+   `01 03 02 12 34 B5 33`，检查界面值为 `1234` 并主动断开。此阶段不写寄存器。
+6. 收集结束内存。无论成功或失败，均尝试关闭 PC 串口、原生连接、观察器及应用会话，
+   保存清理结果；清理失败使测试失败。
+
+日志由根入口写入 `test-reports/run-<时间戳>/`。Playwright 用例目录
+`tests/e2e-android/test-results/` 保存 `usb-receive-evidence.json`、发送和接收二进制文件，
+失败时保留 trace。报告包含设备与 APK 信息、串口参数、字节数与 SHA-256、逐事件时间
+和块大小、吞吐、PC 观察到的首批投递及排空后完成耗时、内存原始输出和清理结果。
+执行下一次专项前应归档该目录，避免 Playwright 清理上次产物。
+
+判定限制：桥事件时间位于聚合之后，不能证明原生 `onNewData` 每次输入间隔都小于
+10ms，也不能当作跨设备单向延迟。脚本不增加生产探针，持续无空闲的精确驱动时序
+仍需额外测量；原生 Handler 待执行队列和读线程是否彻底释放，也不能仅由
+WebView 的静默窗口证明，应结合原生单测和必要的原生诊断。PSS 包含应用、WebView
+和测试观察器的固定缓冲；有限时长及可选增量预算不能证明没有泄漏或达到 OOM 阈值。
+
+只检查用例发现与 TypeScript，不连接手机、不构建 APK：
+
+```powershell
+pnpm --filter @mamep2026/e2e-android typecheck
+pnpm --filter @mamep2026/e2e-android exec playwright test --config playwright.usb-receive.config.ts --list
+```
+
 ## 环境要点与坑
 
 - 包管理 **pnpm 11**；原生依赖构建白名单在 `pnpm-workspace.yaml` 的 `allowBuilds`。pnpm 会自动往该文件追加占位键，修改时必须检查 YAML 键是否重复。

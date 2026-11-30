@@ -7,6 +7,8 @@ declare global {
   interface Window {
     Capacitor?: {
       getPlatform?: () => string;
+      /** Public Capacitor API used by native transport tests. */
+      registerPlugin?: <T>(name: string) => T;
     };
   }
 }

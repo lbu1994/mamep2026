@@ -6,6 +6,8 @@
   "scripts": {
     "pretest": "node ../../scripts/build-android.mjs",
     "test": "playwright test",
+    "pretest:usb-receive": "node ../../scripts/build-android.mjs",
+    "test:usb-receive": "playwright test --config playwright.usb-receive.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
