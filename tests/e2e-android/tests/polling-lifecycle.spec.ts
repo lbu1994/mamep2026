@@ -15,7 +15,11 @@ test("Activity background pauses TCP polling and foreground resumes without queu
   const resumedActivity = () =>
     adb(["shell", "dumpsys", "activity", "activities"])
       .split(/\r?\n/)
-      .filter((line) => /(?:mResumedActivity|topResumedActivity):/.test(line))
+      .filter((line) =>
+        /^\s*(?:mResumedActivity:|topResumedActivity=|ResumedActivity:)/.test(
+          line,
+        ),
+      )
       .join("\n");
   const mark = (name: string) =>
     phases.push({

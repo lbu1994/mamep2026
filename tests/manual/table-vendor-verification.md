@@ -10,12 +10,14 @@
 - 屏幕阅读器的实际播报只能通过对应宿主实测；DOM、ARIA 或截图检查不能替代。普通行结果不能代替范围行、位明细。
 - 本文的“固定列”指 [RegisterTable](../../packages/ui/src/components/RegisterTable.tsx) 中的固定宽度列；当前桌面与移动端均不冻结列，不新增左右冻结能力。
 - 粘贴按现有行 CSV 契约验证 `Name,Address,Data,Type,Comment` 的多行多字段输入。任意矩形区域覆盖、Excel 任意格式粘贴不属于已确认能力。
+- 2026-11-30 执行基线：提交 `5ca05cf88a6a6ff9bae14354c328f5a29e2bdff8`；Windows 11 `10.0.26300` x64，系统语言 `zh-CN`，显示缩放 200%；Edge `158.0.4370.45`，VSCode `1.148.0`；桌面分辨率为 1440×900，自动化视口按测试配置为 1600×900 或 1600×1000。当前未安装 NVDA，未发现 `adb`/Android 真机，因此 TB-04～TB-07 不能执行。
 
 | 用例            | 平台/环境                               | 实际结果                                             | 证据路径                                                                                        | 清理结果                                                 | 状态及原因                                                            |
 | --------------- | --------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
-| TB-01（三种行） | Windows Edge，开发服务器与模拟传输      | 本次运行 3 例通过                                    | `register-table-1000-perf.spec.ts -g 'fixed-width columns'` 控制台结果；后续按下方命令留存 JSON | Playwright 关闭测试上下文                                | PASS（2026-11-30）；不代表生产宿主或屏幕阅读器通过                    |
-| TB-02           | Windows VSCode，生产 Webview 与回环 TCP | 最新运行在剪贴板准备检查停止；此前尝试未取得整例通过 | `tests/e2e-vscode/test-results/lifecycle.json` 与 `lifecycle/`                                  | 用例恢复文本剪贴板、关闭专用宿主与对端、删除临时用户目录 | BLOCKED（2026-11-30）：剪贴板含非纯文本格式，未覆盖原内容；准备后重跑 |
-| TB-04～TB-07    | 各端屏幕阅读器、生产宿主与真实剪贴板    | 未执行人工验收                                       | 执行后填写录屏及结果路径                                                                        | 执行后填写                                               | NOT RUN                                                               |
+| TB-01（三种行） | Windows Edge，开发服务器与模拟传输      | 3/3 通过，0 失败、0 跳过、0 偶发，用时 30.1 秒       | `tests/e2e-web/test-results/table-combinations.json`（SHA-256 `9AD7106FA6B7B2D767EC68D38D9D6DE2233783EF1EBCBA2977537730C5ED4768`） | Playwright 关闭测试上下文                                | PASS（2026-11-30）；不代表生产宿主或屏幕阅读器通过                    |
+| TB-02           | Windows VSCode，生产 Webview 与回环 TCP | 1/1 通过，0 失败、0 跳过、0 偶发，用时 17.8 秒；118 次不同 UI Data 更新、124 次响应、2 行×5 列粘贴；最大在途请求 1、错误 0 | `tests/e2e-vscode/test-results/lifecycle.json`（SHA-256 `7B82819774895E37FB7B387ADC39C122A3FD69E0C492DB7D5511D8A5B9A1F9A3`）；trace 与截图位于 `tests/e2e-vscode/test-results/lifecycle/`，截图为 `table-after-paste.png` | 剪贴板恢复为空文本；对端连接数 0；临时用户目录已删除 | PASS（2026-11-30）；只证明纯文本系统剪贴板、生产 Webview 与回环 TCP，不证明物理设备或屏幕阅读器 |
+| TB-03（Web 自动化） | Windows Edge，开发服务器与模拟剪贴板 | 8/8 通过，0 失败、0 跳过、0 偶发，用时 99.5 秒      | `tests/e2e-web/test-results/row-clipboard.json`（SHA-256 `F5D85039ED31709EC749F734D32E85D3E8AABFEBF4A9A5112E711FA36BC414D2`） | Playwright 关闭测试上下文                                | PASS（2026-11-30）；模拟剪贴板不代表 TB-02/TB-06 真实系统剪贴板通过 |
+| TB-04～TB-07    | 各端屏幕阅读器、生产宿主与真实剪贴板    | 未执行人工验收                                       | 执行后填写录屏及结果路径                                                                        | 执行后填写                                               | BLOCKED（2026-11-30）：未安装 NVDA，未发现 `adb`/Android 真机/TalkBack |
 | AV-01～AV-08    | Android 真机与 USB RTU                  | 仅完成类型检查及自动化用例发现                       | 自动化入口发现 2 例；无设备结果                                                                 | 未运行真机，未改变设备状态                               | BLOCKED：当前未找到可用 adb；不计为通过                               |
 
 ## 表格自动化
@@ -25,8 +27,11 @@ $env:NO_PROXY = "localhost,127.0.0.1,::1"
 $env:PLAYWRIGHT_JSON_OUTPUT_NAME = "test-results/table-combinations.json"
 pnpm --filter @mamep2026/e2e-web exec playwright test tests/register-table-1000-perf.spec.ts -g 'fixed-width columns' '--reporter=list,json' --output=test-results/table-combinations
 
+$env:PLAYWRIGHT_JSON_OUTPUT_NAME = "test-results/row-clipboard.json"
+pnpm --filter @mamep2026/e2e-web exec playwright test tests/row-clipboard.spec.ts '--reporter=list,json' --output=test-results/row-clipboard
+
 pnpm build:vscode
-$env:MAMEP_VSCODE_EXECUTABLE = "C:/Program Files/Microsoft VS Code/Code.exe"
+$env:MAMEP_VSCODE_EXECUTABLE = Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\Code.exe"
 pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.lifecycle.config.ts -g 'real Webview renders'
 ```
 
