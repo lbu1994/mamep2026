@@ -68,6 +68,9 @@ Handler 调度延迟可能推迟实际回调执行，后续输入也检查期限
 容量限制只覆盖原生聚合缓冲，不声明 USB 驱动、Capacitor 或 WebView 队列的总内存上限。
 字节块边界不代表协议帧边界；原生层不加入 Modbus、CRC、请求超时或重试语义。
 
+当前无可用测试环境，缺少已授权 Android 真机及可执行持续输入、物理拔插的 USB
+串口对端，接收聚合与拔插专项暂不进行测试验证；架构结论不代表上述真机用例已通过。
+
 桥契约采用与 HostMessage v2 相同的安全姿态：版本化信封 + Zod 校验 + 方法白名单（`packages/platform-android/src/bridge-contract.ts`）。
 
 超时从 `transport.write()` resolve 后开始计时，Capacitor 桥的往返延迟也计入预算。

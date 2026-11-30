@@ -435,6 +435,10 @@ Android 沿用现有专用测试设备的清数据流程，运行前必须保存
 
 ## Android USB 接收聚合专项
 
+当前无可用测试环境，缺少受支持 JDK、完整 Android SDK、已授权 Android 真机及 USB
+串口对端，因此暂不执行真机测试验证。此项保持未验证状态，不能写成通过；在测试
+环境具备前重新排序或安排任务时，不应提前到可立即执行的验证工作之前。
+
 原生回归位于
 [UsbReceiveAggregatorTest.kt](../apps/android/android/app/src/test/java/com/mamep2026/app/UsbReceiveAggregatorTest.kt)。
 在已按 Android 构建说明准备 JDK、SDK 并完成 Capacitor sync 的环境中，从仓库根运行：
