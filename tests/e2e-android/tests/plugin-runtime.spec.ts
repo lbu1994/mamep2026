@@ -20,6 +20,7 @@
  * - **移动布局（< 1024px）**：Settings 收在顶栏「More」下拉内，表列表在左侧抽屉内。
  */
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import {
   dismissConnectionSettings,
   openAppSession,
@@ -39,6 +40,24 @@ import {
 const CUSTOM_FC_PLUGIN = "custom-function-code";
 /** 纯清单插件（无执行面，仅贡献主题色）。 */
 const THEME_PLUGIN = "example-theme";
+
+/** Wrap the real vendor module without changing its codec or wire format. */
+function vendorRevision(revision: number, failActivation = false): string {
+  const id = "yaskawa-memobus-67h-010dh-010eh";
+  const source = readFileSync(pluginArtifact(id, `${id}.mjs`), "utf8");
+  return `
+const url = URL.createObjectURL(new Blob([${JSON.stringify(source)}], { type: "text/javascript" }));
+let original;
+try { original = await import(url); } finally { URL.revokeObjectURL(url); }
+export const manifest = { ...original.manifest, version: "1.0.${revision}" };
+export function activate(ctx) {
+  original.activate(ctx);
+  ${failActivation ? 'throw new Error("MEMOBUS activation regression");' : `document.documentElement.dataset.vendorRevision = "${revision}";`}
+}
+export function deactivate() { delete document.documentElement.dataset.vendorRevision; }
+export const handleToolbarAction = original.handleToolbarAction;
+`;
+}
 /** 最小可执行插件：无同步贡献，Manifest 未声明执行需求，因此默认隔离执行。 */
 const ISOLATED_PLUGIN_ENTRY = `
 export const manifest = {
@@ -445,64 +464,321 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
   expect(await storedPlugin(id)).toBeUndefined();
 });
 
+test("vendor MEMOBUS source replacement and activation failure preserve other plugins", async () => {
+  const info = test.info();
+  const page = session.page;
+  const id = "yaskawa-memobus-67h-010dh-010eh";
+  const name = "Yaskawa MEMOBUS";
+  const vendorGroup = page
+    .locator(".sheet-sidebar__group-title")
+    .filter({ hasText: "Read/write via 67H 010DH/010EH" });
+  const installRevision = async (revision: number, fail = false) => {
+    await openPluginsSection();
+    await installPluginByFile({
+      sameProcess: true,
+      source: {
+        name: `vendor-${revision}.mjs`,
+        mimeType: "text/javascript",
+        buffer: Buffer.from(vendorRevision(revision, fail)),
+      },
+    });
+    await expect
+      .poll(async () => (await storedPlugin(id))?.entrySource)
+      .toBe(vendorRevision(revision, fail));
+  };
+  const disableVendor = async () => {
+    const manager = await openPluginsSection();
+    const toggle = manager
+      .locator(".ant-listy-item")
+      .filter({ hasText: name })
+      .getByRole("switch");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await expect
+      .poll(async () => (await storedPlugin(id))?.enabled)
+      .toBe(false);
+  };
+  try {
+    await openPluginsSection();
+    await installPluginByFile({
+      sameProcess: true,
+      filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.mjs`),
+    });
+    await installRevision(1);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-vendor-revision",
+      "1",
+    );
+    await disableVendor();
+    await closeSettings();
+    await openTableList();
+    await expect(vendorGroup).toHaveCount(0);
+    await expect(pluginContribution(page)).toBeVisible();
+    await closeTableList();
+
+    // Replacement uses the supported disabled-plugin install path and fresh consent.
+    await openPluginsSection();
+    const previous = await storedPlugin(id);
+    await page.getByTestId("plugin-manifest-file-input").setInputFiles({
+      name: "vendor-2.mjs",
+      mimeType: "text/javascript",
+      buffer: Buffer.from(vendorRevision(2)),
+    });
+    const dialog = page
+      .locator(".ant-modal-container")
+      .filter({ hasText: "Install this plugin?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(await storedPlugin(id)).toEqual(previous);
+    await installRevision(2);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-vendor-revision",
+      "2",
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppReady();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-vendor-revision",
+      "2",
+    );
+    await openTableList();
+    await expect(vendorGroup).toHaveCount(1);
+    await expect(pluginContribution(page)).toBeVisible();
+    await closeTableList();
+
+    await disableVendor();
+    await installRevision(3, true);
+    await expect
+      .poll(async () => (await storedPlugin(id))?.enabled)
+      .toBe(false);
+    await expect(page.getByTestId("plugin-manager")).toContainText(
+      "MEMOBUS activation regression",
+    );
+    await info.attach("vendor-failure-storage", {
+      body: JSON.stringify(await readPluginStore(page)),
+      contentType: "application/json",
+    });
+    await closeSettings();
+    await openTableList();
+    await expect(vendorGroup).toHaveCount(0);
+    await expect(pluginContribution(page)).toBeVisible();
+    await closeTableList();
+    await installRevision(4);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-vendor-revision",
+      "4",
+    );
+    await closeSettings();
+    await openTableList();
+    await expect(vendorGroup).toHaveCount(1);
+    await expect(pluginContribution(page)).toBeVisible();
+    await closeTableList();
+    await openPluginsSection();
+    const retained = await storedPlugin(id);
+    await page.getByTestId("plugin-manifest-file-input").setInputFiles({
+      name: "vendor-import-failure.mjs",
+      mimeType: "text/javascript",
+      buffer: Buffer.from(
+        'throw new Error("MEMOBUS import regression");\n' + vendorRevision(5),
+      ),
+    });
+    await expect(page.locator(".ant-message-error").last()).toBeVisible();
+    await expect(
+      page
+        .locator(".ant-modal-container")
+        .filter({ hasText: "Install this plugin?" }),
+    ).toHaveCount(0);
+    expect(await storedPlugin(id)).toEqual(retained);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-vendor-revision",
+      "4",
+    );
+    await info.attach("vendor-recovered-storage", {
+      body: JSON.stringify(await readPluginStore(page)),
+      contentType: "application/json",
+    });
+  } finally {
+    await closeTableList();
+    try {
+      if (await storedPlugin(id)) await uninstallPlugin(name);
+    } finally {
+      if (await storedPlugin(CUSTOM_FC_PLUGIN))
+        await uninstallPlugin("Custom Function Code");
+    }
+    expect(await storedPlugin(id)).toBeUndefined();
+    expect(await storedPlugin(CUSTOM_FC_PLUGIN)).toBeUndefined();
+    await expect(vendorGroup).toHaveCount(0);
+  }
+});
+
 test("isolated plugin cannot access workspace, backup or consent, including after reload", async () => {
   const page = session.page;
-  const section = await openPluginsSection();
-  await expect
-    .poll(async () => (await readApplicationStorage(page)).workspace)
-    .not.toBeNull();
-  await copyWorkspaceToBackup(page);
-  const before = await readApplicationStorage(page);
-  await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-    name: "storage-isolation.mjs",
-    mimeType: "text/javascript",
-    buffer: Buffer.from(STORAGE_ATTACK_ENTRY),
-  });
-  const dialog = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(dialog).toContainText("Storage isolation regression");
-  expect(await readApplicationStorage(page)).toEqual(before);
-  await dialog
-    .getByRole("button", {
-      name: "Install",
-      exact: true,
-    })
-    .click();
-  await expect(dialog).toBeHidden();
-  const row = section
-    .locator(".ant-listy-item")
-    .filter({ hasText: "Storage isolation regression" });
-  await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-  await expect
-    .poll(
-      async () =>
-        (await storedPlugin("storage-isolation-regression"))?.executionMode,
-    )
-    .toBe("isolated");
-  const installed = await readApplicationStorage(page);
-  expect(installed.workspace).toEqual(before.workspace);
-  expect(installed["workspace-backup"]).toEqual(before["workspace-backup"]);
-  await page.reload();
-  await waitForAppReady();
-  await openPluginsSection();
-  await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
-  expect(applicationStorageContent(await readApplicationStorage(page))).toEqual(
-    applicationStorageContent(installed),
-  );
+  const info = test.info();
+  try {
+    const section = await openPluginsSection();
+    await expect
+      .poll(async () => (await readApplicationStorage(page)).workspace)
+      .not.toBeNull();
+    await copyWorkspaceToBackup(page);
+    const before = await readApplicationStorage(page);
+    await page.getByTestId("plugin-manifest-file-input").setInputFiles({
+      name: "storage-isolation.mjs",
+      mimeType: "text/javascript",
+      buffer: Buffer.from(STORAGE_ATTACK_ENTRY),
+    });
+    const dialog = page
+      .locator(".ant-modal-container")
+      .filter({ hasText: "Install this plugin?" });
+    await expect(dialog).toContainText("Storage isolation regression");
+    expect(await readApplicationStorage(page)).toEqual(before);
+    await dialog
+      .getByRole("button", {
+        name: "Install",
+        exact: true,
+      })
+      .click();
+    await expect(dialog).toBeHidden();
+    const row = section
+      .locator(".ant-listy-item")
+      .filter({ hasText: "Storage isolation regression" });
+    await expect(row.getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect
+      .poll(
+        async () =>
+          (await storedPlugin("storage-isolation-regression"))?.executionMode,
+      )
+      .toBe("isolated");
+    const installed = await readApplicationStorage(page);
+    expect(installed.workspace).toEqual(before.workspace);
+    expect(installed["workspace-backup"]).toEqual(before["workspace-backup"]);
+    await info.attach("storage-install-evidence", {
+      body: Buffer.from(JSON.stringify({ before, installed }, null, 2)),
+      contentType: "application/json",
+    });
+    await page.reload();
+    await waitForAppReady();
+    await openPluginsSection();
+    await expect(row.getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
+    const restored = await readApplicationStorage(page);
+    await info.attach("storage-reload-evidence", {
+      body: Buffer.from(JSON.stringify(restored, null, 2)),
+      contentType: "application/json",
+    });
+    expect(applicationStorageContent(restored)).toEqual(
+      applicationStorageContent(installed),
+    );
 
-  await tamperStoredPlugin(page, "mode", "storage-isolation-regression");
-  await page.reload();
-  await waitForAppReady();
-  await openPluginsSection();
-  await expect(row.getByRole("switch")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  await expect(
-    row.getByRole("button", { name: "Review permissions" }),
-  ).toBeVisible();
-  await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
-  await uninstallPlugin("Storage isolation regression");
+    await tamperStoredPlugin(page, "mode", "storage-isolation-regression");
+    await page.reload();
+    await waitForAppReady();
+    await openPluginsSection();
+    await expect(row.getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await expect(
+      row.getByRole("button", { name: "Review permissions" }),
+    ).toBeVisible();
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
+  } finally {
+    try {
+      await info.attach("storage-final-evidence", {
+        body: Buffer.from(
+          JSON.stringify(await readApplicationStorage(page), null, 2),
+        ),
+        contentType: "application/json",
+      });
+    } finally {
+      if (await storedPlugin("storage-isolation-regression")) {
+        await uninstallPlugin("Storage isolation regression");
+      }
+      expect(
+        await storedPlugin("storage-isolation-regression"),
+      ).toBeUndefined();
+      await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(
+        0,
+      );
+    }
+  }
 });
+
+for (const change of ["source", "approval"] as const) {
+  test(`SEC-02 restore rejects ${change} changes before importing executable code`, async () => {
+    const info = test.info();
+    const page = session.page;
+    const id = "isolated-reload-regression";
+    const name = "Isolated reload regression";
+    try {
+      await openPluginsSection();
+      await installPluginByFile({
+        source: {
+          name: `${id}.mjs`,
+          mimeType: "text/javascript",
+          buffer: Buffer.from(ISOLATED_PLUGIN_ENTRY),
+        },
+      });
+      await expect
+        .poll(async () => (await storedPlugin(id))?.enabled)
+        .toBe(true);
+      await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(
+        1,
+      );
+      await copyWorkspaceToBackup(page);
+      const before = await readApplicationStorage(page);
+      await tamperStoredPlugin(page, change, id);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForAppReady();
+      const manager = await openPluginsSection();
+      const row = manager.locator(".ant-listy-item").filter({ hasText: name });
+      await expect(row.getByRole("switch")).toHaveAttribute(
+        "aria-checked",
+        "false",
+      );
+      await expect(
+        row.getByRole("button", { name: "Review permissions" }),
+      ).toBeVisible();
+      await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(
+        0,
+      );
+      expect(
+        await page.locator("html").getAttribute("data-unapproved-plugin"),
+      ).toBeNull();
+      const after = await readApplicationStorage(page);
+      for (const key of ["workspace", "workspace-backup"]) {
+        expect(applicationStorageContent(after)[key]).toEqual(
+          applicationStorageContent(before)[key],
+        );
+      }
+      // Rejected restoration keeps the source available for explicit review.
+      expect((await storedPlugin(id))?.entrySource).toBe(
+        change === "source"
+          ? 'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
+              ISOLATED_PLUGIN_ENTRY
+          : ISOLATED_PLUGIN_ENTRY,
+      );
+      await info.attach("restore-evidence", {
+        body: Buffer.from(JSON.stringify({ change, before, after }, null, 2)),
+        contentType: "application/json",
+      });
+    } finally {
+      try {
+        await info.attach("final-storage", {
+          body: Buffer.from(
+            JSON.stringify(await readApplicationStorage(page), null, 2),
+          ),
+          contentType: "application/json",
+        });
+      } finally {
+        if (await storedPlugin(id)) await uninstallPlugin(name);
+        expect(await storedPlugin(id)).toBeUndefined();
+      }
+    }
+  });
+}

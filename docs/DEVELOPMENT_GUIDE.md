@@ -318,6 +318,32 @@ JSON 报告与 trace 位于 `tests/e2e-vscode/test-results/lifecycle.json` 和
 上述测试使用模拟设备，不能替代物理串口、TCP 设备、Electron 窗口后台或 Android
 Activity/USB 的实际行为验证；这些剩余验收仍在 `ToDoList.md` 中保留。
 
+## 平台与设备剩余验收专项
+
+表格和 Android 厂商插件的剩余用例见[表格与 Android 厂商插件验收用例](../tests/manual/table-vendor-verification.md)。
+表格组合自动化分别覆盖普通行、范围行和位明细；VSCode 场景在实际 Webview 中核验变化的
+TCP 数据与多行五字段粘贴。Android MEMOBUS 场景补充取消/批准源码替换、激活失败撤销
+贡献、健康版本恢复及导入失败保留旧版本。屏幕阅读器、原生 USB 与实际厂商设备使用文档
+中的逐例人工验收；不能用模拟通信或类型检查代替。
+
+Android 插件存储、四端串口参数、后台轮询及 serialport@13 的执行步骤、独立期望值、
+证据字段和清理要求统一见[平台与设备专项验收用例](../tests/manual/platform-device-verification.md)。
+其中 `AS-*`、`SP-*`、`BP-*`、`NS-*` 分别标识四类用例；`ToDoList.md` 只跟踪当前保留的事项。
+
+新增 Electron/Android `polling-lifecycle.spec.ts` 使用生产宿主和回环 TCP 对端，
+分别验证最小化后 Main 继续轮询、Activity 后台暂停与恢复，并保留请求/响应时间线。
+Android 插件用例增加源码篡改和批准缺失的恢复检查。类型检查与测试发现可在无设备环境执行：
+
+```powershell
+pnpm --filter @mamep2026/e2e-fixtures --filter @mamep2026/e2e-electron --filter @mamep2026/e2e-android typecheck
+pnpm --filter @mamep2026/e2e-electron exec playwright test tests/polling-lifecycle.spec.ts --list
+pnpm --filter @mamep2026/e2e-android exec playwright test tests/plugin-runtime.spec.ts tests/polling-lifecycle.spec.ts --list
+```
+
+真实运行命令见用例文档；`--list` 不构建、不安装、不运行设备用例。
+Android 沿用现有专用测试设备的清数据流程，运行前必须保存需保留的工作区和插件。
+物理流控、拔插、目标 OS、VSIX 原生 ABI 和长时间轮询使用逐例人工验收，不能用回环结果关闭。
+
 ## Android USB 接收聚合专项
 
 原生回归位于

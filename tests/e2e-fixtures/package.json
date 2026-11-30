@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
+    "./polling-lifecycle": "./src/polling-lifecycle.ts",
     "./storage-attack": "./src/storage-attack.ts",
     "./storage-helpers": "./src/storage-helpers.ts"
   },

@@ -27,6 +27,45 @@ const FIRST_INTERACTIVE_BUDGET_MS = 5000;
 const TREE_EXPAND_BUDGET_MS = 1000;
 const TREE_INTERACTION_LONG_TASK_BUDGET_MS = 500;
 
+// Fixed columns in this UI have fixed widths; they are not pinned to the viewport.
+async function resizeWithFixedColumns(page: Page): Promise<number> {
+  const header = activeWorkspace(page).locator(".ant-table-thead");
+  const fixed = header.locator("th").filter({ hasText: /^No$/ }).first();
+  const name = header
+    .locator("th")
+    .filter({ hasText: /^Name$/ })
+    .first();
+  const fixedWidth = await fixed.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  await expect(fixed.locator(".react-resizable-handle")).toHaveCount(0);
+  const before = await name.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  const handle = name.locator(".react-resizable-handle");
+  const box = await handle.boundingBox();
+  if (box === null) throw new Error("Missing Name resize handle");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect
+    .poll(() =>
+      name.evaluate((element) => element.getBoundingClientRect().width),
+    )
+    .toBeGreaterThan(before + 60);
+  expect(
+    Math.abs(
+      (await fixed.evaluate(
+        (element) => element.getBoundingClientRect().width,
+      )) - fixedWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
+  return name.evaluate((element) => element.getBoundingClientRect().width);
+}
+
 interface StoredRow {
   rowId: string;
   order: number;
@@ -1070,3 +1109,109 @@ test("1000 行含位明细：tree 数据兼容虚拟滚动后展开位行仍可�
     },
   });
 });
+
+for (const kind of ["normal", "range", "bit"] as const) {
+  test(`fixed-width columns, resize and virtual scrolling preserve ${kind} rows`, async ({
+    page,
+  }, info) => {
+    const prefix = `combined-${kind}`;
+    await seedWorkspace(page, (workspace) => {
+      const rows = buildRows(prefix, ROW_COUNT);
+      const first = rows[0];
+      if (first === undefined) throw new Error("Missing first row");
+      if (kind === "range") {
+        Object.assign(first, {
+          addressDraft: "0-1",
+          registerCount: 2,
+          cellText: "0000 0001",
+          registerValues: [0, 1],
+          registers: [
+            { name: "Range Hi", comment: "", dataType: "hex" },
+            { name: "Range Lo", comment: "", dataType: "hex" },
+          ],
+        });
+      } else if (kind === "bit") {
+        Object.assign(first, {
+          dataType: "binary",
+          cellText: "0000 0000 0001",
+          registerValues: [1],
+        });
+      }
+      const sheet = cloneSheet(
+        mainSheet(workspace),
+        prefix,
+        `Combined ${kind}`,
+        0,
+        rows,
+      );
+      workspace.sheets = [sheet];
+      workspace.activeSheetId = sheet.sheetId;
+    });
+    await page.reload();
+    const first = activeRow(page, rowId(prefix, 0));
+    await expect(first).toBeVisible();
+    const children = activeWorkspace(page).locator(
+      kind === "range" ? "[data-row-key*=':c']" : "[data-row-key*=':b']",
+    );
+    if (kind !== "normal") {
+      await first.getByRole("button", { name: "Expand row" }).click();
+      await expect(children).toHaveCount(kind === "range" ? 2 : 16);
+    }
+    const resizedWidth = await resizeWithFixedColumns(page);
+    await scrollToRow(page, rowId(prefix, 999), true);
+    await expectRowTriple(
+      page,
+      rowId(prefix, 999),
+      rowName(prefix, 999),
+      "999",
+      rowData(999),
+    );
+    expect(
+      await activeWorkspace(page).locator("[data-row-key]").count(),
+    ).toBeLessThan(100);
+    await scrollToRow(page, rowId(prefix, 0), false);
+    await expectRowTriple(
+      page,
+      rowId(prefix, 0),
+      rowName(prefix, 0),
+      kind === "range" ? "0-1" : "0",
+      kind === "range"
+        ? "0000 0001"
+        : kind === "bit"
+          ? "0000 0000 0001"
+          : "0000",
+    );
+    if (kind !== "normal")
+      await expect(children).toHaveCount(kind === "range" ? 2 : 16);
+    const nameHeader = activeWorkspace(page)
+      .locator("th")
+      .filter({ hasText: /^Name$/ })
+      .first();
+    expect(
+      Math.abs(
+        (await nameHeader.evaluate(
+          (element) => element.getBoundingClientRect().width,
+        )) - resizedWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+    const data = first.locator('[data-register-cell="name"]');
+    await data.click();
+    await data.fill(`Edited ${kind}`);
+    await data.press("Enter");
+    await expect(data).toHaveAttribute(
+      "data-committed-value",
+      `Edited ${kind}`,
+    );
+    await info.attach(`combined-${kind}`, {
+      body: JSON.stringify({
+        kind,
+        parentRows: ROW_COUNT,
+        resizedWidth,
+        renderedRows: await activeWorkspace(page)
+          .locator("[data-row-key]")
+          .count(),
+      }),
+      contentType: "application/json",
+    });
+  });
+}
