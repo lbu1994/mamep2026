@@ -37,14 +37,24 @@ function resolveEdgeExecutable(): string | undefined {
   );
 }
 
+// 依赖页面计时、首帧、事件时序或共享落盘文件的用例：只在 timing 项目中单 worker 运行，
+// 避免与其他用例争抢 CPU 而产生偶发超时或误判。
+const TIMING_SENSITIVE_SPEC =
+  /(?:register-table-1000-perf|interaction-performance|data-polling-lifecycle|boot-ui-state-first-paint|boot-preferences|plugin-theme-color-first-paint)\.spec\.ts$/;
+
 // 浏览器端 E2E：使用系统 Edge（channel: msedge），不下载 Chromium。
 const edgeExecutable = resolveEdgeExecutable();
 export default defineConfig({
   testDir: "./tests",
   timeout: 60_000,
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  // 8 核开发机上留出余量给 Edge 与 Vite 预览服务；timing 项目由 test:timing 以 --workers=1 覆盖。
+  workers: 4,
   reporter: [["list"]],
+  projects: [
+    { name: "functional", testIgnore: TIMING_SENSITIVE_SPEC },
+    { name: "timing", testMatch: TIMING_SENSITIVE_SPEC },
+  ],
   use: {
     ...(edgeExecutable === undefined
       ? { channel: "msedge" as const }
@@ -53,9 +63,12 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm --filter @mamep2026/web dev",
+    // 使用 e2e 生产构建 + vite preview：避免 dev 冷启动与按需转换；测试门控（mock 传输等）
+    // 由 --mode e2e 保留。每次运行重新构建，不复用可能过期的预览进程。
+    command:
+      "pnpm --filter @mamep2026/web build:e2e && pnpm --dir ../../apps/web exec vite preview --outDir dist-e2e --port 5173 --strictPort",
     url: "http://localhost:5173",
-    reuseExistingServer: true,
-    timeout: 120_000,
+    reuseExistingServer: false,
+    timeout: 300_000,
   },
 });

@@ -10,7 +10,7 @@
  *
  * 全程无 console 错误。
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 首屏偏好缓存键（与 `apps/web/src/boot-preferences.ts` 同源）。 */
@@ -152,8 +152,6 @@ test("刷新后首帧渲染即已保存的主题 / 语言（无 FOUC）", async 
   await selectDarkTheme(page);
   await selectChinese(page);
   await closeSettings(page);
-  // 等自动保存（IndexedDB 防抖 500ms）落盘，再刷新。
-  await page.waitForTimeout(1000);
 
   await installBootRecorder(page);
   await page.reload();

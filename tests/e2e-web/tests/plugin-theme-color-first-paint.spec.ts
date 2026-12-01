@@ -13,7 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 插件提供的靛蓝主题色（plugins/example-theme，与 theme-color-presets.spec.ts 同源）。 */
@@ -170,8 +170,6 @@ test("插件主题色：刷新后首帧即已应用（不等插件恢复）", as
   await selectThemeColor(page, "Indigo");
   await expect.poll(() => antdPrimary(page)).toContain(INDIGO);
   await closeSettings(page);
-  // 等自动保存（IndexedDB 防抖 500ms）落盘，再刷新。
-  await page.waitForTimeout(1000);
 
   await installThemeBootRecorder(page);
   await page.reload();

@@ -8,7 +8,8 @@
  * - 激活失败隔离：entry activate 抛错 → 插件可见但不崩溃（无 console 错误）。
  * 全程无 console 错误。
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -149,7 +150,7 @@ test("重启持久化：entrySource 落盘，reload 后恢复并重新激活", a
   await expect(modal).toContainText("E2E Exec");
 
   // 等 IndexedDB 自动保存落盘（防抖）再 reload（踩坑）。
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
@@ -197,7 +198,7 @@ test("卸载可执行插件：确认后移除，reload 不再出现", async ({ p
   await expect(modal).not.toContainText("E2E Exec");
 
   // 等自动保存落盘再 reload → 不再出现。
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

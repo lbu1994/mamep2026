@@ -4,7 +4,8 @@
  * - 损坏恢复：预置损坏主记录 + 合法备份 → reload 后预览、取消并确认恢复。
  * 全程无 console 错误。
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -89,9 +90,9 @@ test("关闭丢数据：编辑后关闭/重载不丢数据（autosave 兜底 + f
   const errors = await openApp(page);
   // 目标行（默认 mock 场景第一行）改名。
   await setName(page, 0, "FlushName");
-  // 等待 autosave（debounce 500ms）+ flush 完成落盘（flush 为 best-effort，
-  // 详见 3：浏览器 unload 会中断异步 IndexedDB 写入，故以 autosave 兜底）。
-  await page.waitForTimeout(800);
+  // 等待 autosave 完成落盘（flush 为 best-effort，详见 3：浏览器 unload 会中断异步
+  // IndexedDB 写入，故以 autosave 兜底）。
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
@@ -106,7 +107,9 @@ test("损坏恢复：损坏主记录 + 合法备份 → reload 恢复 + Recovery
 }) => {
   const errors = await openApp(page);
   // 等待应用把默认工作区自动保存到 IndexedDB（作为合法备份基础）。
-  await page.waitForTimeout(800);
+  await expect
+    .poll(() => readWorkspaceMain(page), { timeout: 10_000 })
+    .not.toBeUndefined();
   const main = await readWorkspaceMain(page);
   // 构造备份（合法主记录）并破坏主记录。
   await seedWorkspaceDb(page, {

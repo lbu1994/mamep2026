@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 import { installExecutablePlugin } from "./helpers/manual-plugins";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
@@ -82,13 +83,15 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }) => {
   await expect(container.locator(".ant-segmented-item-selected")).toHaveText(
     "ON",
   );
-  await page.waitForTimeout(1000); // 等待 IndexedDB 自动保存落盘（防抖）。
+  await waitForAutosave(page);
 
   // 新建 Sheet 2：默认 OFF（每表独立）。
   await page
     .getByRole("button", { name: "New Table", exact: true })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
+  // 新建表是最后一次数据变更：紧跟其后等待自动保存。之后的面板展开等点击不是数据变更，不能作为等待基准。
+  await waitForAutosave(page);
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
   ).toContainText("Sheet 2");
@@ -104,7 +107,6 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }) => {
   ).toHaveText("ON");
 
   // 刷新后恢复：Sheet 1 ON、Sheet 2 OFF。
-  await page.waitForTimeout(1000);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

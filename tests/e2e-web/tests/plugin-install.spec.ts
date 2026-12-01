@@ -10,7 +10,8 @@
  * 插件管理并入 Settings（删除顶栏 Plugin Manager 入口），助手按 Settings → Plugins 导航。
  * 注意：隐藏文件输入框随插件管理区块挂载（在 Settings 的 Plugins 页签内），安装前必须先打开该页签。
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -176,7 +177,7 @@ test("重启持久化：安装 + 启停状态 reload 后仍在", async ({ page }
   await switchControl.click();
 
   // 等 IndexedDB 自动保存落盘（防抖）再 reload（踩坑）。
-  await page.waitForTimeout(1000);
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
@@ -234,47 +235,15 @@ test("卸载：确认后从列表移除并提示成功", async ({ page }) => {
   // 列表不再包含该插件；成功提示出现。
   await expect(modal).not.toContainText("E2E Installed");
   await expect(page.getByText("Plugin uninstalled.")).toBeVisible();
-  expect(errors).toEqual([]);
-});
 
-test("卸载持久化：卸载后 reload 不再出现", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(`CONSOLE: ${message.text()}`);
-  });
-
-  await openApp(page);
-  let modal = await openPluginManager(page);
-  await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickManifestFile(page, "plugin.json", JSON.stringify(manifest));
-  const confirm = await confirmModal(page);
-  await confirm.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(confirm).toBeHidden();
-  await expect(modal).toContainText("E2E Installed");
-
-  // 卸载。
-  const installedRow = modal
-    .locator(".ant-listy-item")
-    .filter({ hasText: "E2E Installed" });
-  await installedRow.locator('button[aria-label="Uninstall"]').click();
-  const uninstallConfirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Uninstall this plugin?" });
-  await expect(uninstallConfirm).toBeVisible();
-  await uninstallConfirm
-    .getByRole("button", { name: "Uninstall", exact: true })
-    .click();
-  await expect(uninstallConfirm).toBeHidden();
-  await expect(modal).not.toContainText("E2E Installed");
-
-  // 等 IndexedDB 自动保存落盘（防抖）再 reload → 卸载后插件不再出现。
-  await page.waitForTimeout(1000);
+  // 等操作之后的自动保存落盘再 reload → 卸载后插件仍不出现（原「卸载持久化」用例并入此处）。
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
   });
-  modal = await openPluginManager(page);
-  await expect(modal).not.toContainText("E2E Installed");
+  const reopened = await openPluginManager(page);
+  await expect(reopened).not.toContainText("E2E Installed");
   expect(errors).toEqual([]);
 });
+

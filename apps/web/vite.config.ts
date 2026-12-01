@@ -18,6 +18,8 @@ const RENDERER_DIST = path.resolve(ROOT, "apps/web/dist-electron");
 const RENDERER_DIST_VSCODE = path.resolve(ROOT, "apps/web/dist-vscode");
 /** Android（Capacitor）渲染器独立产物目录：Capacitor 的 webDir 指向它。 */
 const RENDERER_DIST_ANDROID = path.resolve(ROOT, "apps/web/dist-android");
+/** E2E 生产预览产物目录：仅供 tests/e2e-web 的 vite preview 使用，不进入任何发布产物。 */
+const RENDERER_DIST_E2E = path.resolve(ROOT, "apps/web/dist-e2e");
 
 type BuildTarget = "auto" | "browser" | "electron" | "vscode" | "android";
 type PlatformFactoryName = Exclude<BuildTarget, "auto">;
@@ -163,6 +165,8 @@ export default defineConfig(({ command, mode }) => {
   const isVscode = mode === "vscode";
   // Android（Capacitor）模式：产物独立目录（apps/web/dist-android），base "./" 供 WebViewAssetLoader 加载。
   const isAndroid = mode === "android";
+  // E2E 构建：生产优化产物，但保留 dev-only 测试门控（mock 传输等），见 App.tsx。
+  const isE2e = mode === "e2e";
   const isPlatformBuild = isElectron || isVscode || isAndroid;
   const buildTarget: BuildTarget =
     command === "build"
@@ -186,7 +190,9 @@ export default defineConfig(({ command, mode }) => {
       ? RENDERER_DIST_VSCODE
       : isAndroid
         ? RENDERER_DIST_ANDROID
-        : undefined;
+        : isE2e
+          ? RENDERER_DIST_E2E
+          : undefined;
 
   return {
     define: {

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -218,8 +219,8 @@ test("column order persists across a page reload", async ({ page }) => {
       "Scale",
       "Comment",
     ]);
-  // 等待 IndexedDB 自动保存落盘（AppHost 防抖 500ms + 异步写入），避免刷新竞态。
-  await page.waitForTimeout(1000);
+  // 等待操作之后的自动保存落盘，避免刷新竞态。
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -119,7 +120,7 @@ test("bit detail integrates device read, editing and workspace persistence", asy
     bitRows(page).nth(0).locator('[data-register-cell="comment"]'),
   ).toHaveText("alarm");
 
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

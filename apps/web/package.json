@@ -10,6 +10,7 @@
     "build:electron": "vite build --mode electron && node ../../scripts/verify-web-bundle-budget.mjs dist-electron",
     "build:vscode": "vite build --mode vscode && node ../../scripts/verify-web-bundle-budget.mjs dist-vscode",
     "build:android": "vite build --mode android && node ../../scripts/verify-web-bundle-budget.mjs dist-android",
+    "build:e2e": "vite build --mode e2e",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",

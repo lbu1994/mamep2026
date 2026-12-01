@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -224,10 +225,10 @@ test("restore persists across a page reload", async ({ page }) => {
   // 自定义布局（拖排序 + 拖宽），等待 IndexedDB 自动保存落盘（防抖 500ms + 异步写入）。
   await dragColumnTo(page, "Name", "No");
   await dragHeaderHandle(page, "Name", 60);
-  await page.waitForTimeout(1000);
+  await waitForAutosave(page);
   // 一键恢复，再等待自动保存落盘后刷新。
   await (await restoreButton(page)).click();
-  await page.waitForTimeout(1000);
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

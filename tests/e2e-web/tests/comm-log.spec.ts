@@ -2,6 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
+/** 测试门控下 App 暴露的公共 UI store（见 App.tsx 的 __mamepAppStore）。 */
+type CommLogStoreHandle = {
+  getState(): {
+    commLog: { seq: number }[];
+    appendCommLog(entry: Record<string, unknown>): void;
+  };
+};
+
 // Feed the public UI store directly so large-log checks do not depend on device speed.
 async function appendLogBatch(
   page: Page,
@@ -10,8 +18,9 @@ async function appendLogBatch(
 ): Promise<number> {
   return page.evaluate(
     async ({ batchSize, continuous }) => {
-      const runtimeUrl = "/@id/@mamep2026/ui/runtime";
-      const { useAppStore } = await import(runtimeUrl);
+      const useAppStore = (
+        window as unknown as { __mamepAppStore: CommLogStoreHandle }
+      ).__mamepAppStore;
       const state = useAppStore.getState();
       const firstSeq = (state.commLog.at(-1)?.seq ?? -1) + 1;
       for (let entryIndex = 0; entryIndex < batchSize; entryIndex++) {
@@ -76,8 +85,9 @@ test("comm log follows sustained batches through the retention limit", async ({
     await expectLatestLog(page, lastSeq);
   }
   const retained = await page.evaluate(async () => {
-    const runtimeUrl = "/@id/@mamep2026/ui/runtime";
-    const { useAppStore } = await import(runtimeUrl);
+    const useAppStore = (
+      window as unknown as { __mamepAppStore: CommLogStoreHandle }
+    ).__mamepAppStore;
     const entries = useAppStore.getState().commLog;
     return {
       count: entries.length,
@@ -105,8 +115,9 @@ test("comm log keeps following when a previous scroll event arrives after an app
   await openCommLogTab(page);
   await expectLatestLog(page, await appendLogBatch(page, 1000));
   await page.evaluate(async () => {
-    const runtimeUrl = "/@id/@mamep2026/ui/runtime";
-    const { useAppStore } = await import(runtimeUrl);
+    const useAppStore = (
+      window as unknown as { __mamepAppStore: CommLogStoreHandle }
+    ).__mamepAppStore;
     const holder = document.querySelector(".comm-log .ant-listy-holder");
     if (holder === null) throw new Error("Missing log scroll holder");
     // Deliver the previous scroll notification after the next DOM update,
@@ -116,6 +127,7 @@ test("comm log keeps following when a previous scroll event arrives after an app
       holder.dispatchEvent(new Event("scroll"));
       const state = useAppStore.getState();
       const previous = state.commLog.at(-1);
+      if (previous === undefined) throw new Error("Missing previous log entry");
       const seq = previous.seq + 1;
       state.appendCommLog({
         ...previous,
@@ -165,6 +177,11 @@ async function openApp(page: Page): Promise<void> {
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
   });
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __mamepAppStore?: unknown }).__mamepAppStore !==
+      undefined,
+  );
   expect(
     errors,
     `console/page errors during startup: ${errors.join(" | ")}`,
@@ -185,7 +202,6 @@ async function openCommLogTab(page: Page): Promise<void> {
   await page
     .getByRole("tab", { name: "Comm Log" })
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForTimeout(200);
 }
 
 async function readOnce(page: Page): Promise<void> {
@@ -193,7 +209,6 @@ async function readOnce(page: Page): Promise<void> {
     .getByRole("button", { name: /^Read row / })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForTimeout(30);
 }
 
 /** 拦截 navigator.clipboard.writeText，避免 E2E 依赖系统剪贴板权限（稳定断言）。 */
@@ -332,7 +347,13 @@ test("comm log pauses follow when the user scrolls up", async ({ page }) => {
   await list.evaluate((el) => {
     el.scrollTop = 0;
   });
-  await page.waitForTimeout(100);
+  // 等待两帧，确保 scroll 事件已由组件处理（暂停跟随状态已生效）。
+  await list.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
   expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
 
   // 继续产生日志，不应自动滚回底部。

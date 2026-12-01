@@ -26,9 +26,20 @@ const MamepApp = lazy(() =>
 const MOCK_FLAG = "mockTransport";
 const COMPAT_MISS_FLAG = "compatMiss";
 
+/** 测试门控仅在 dev 与 `--mode e2e` 产物中可用；正式发布模式（production/electron/vscode/android）恒为 false。 */
+const TEST_GATES_ENABLED = import.meta.env.DEV || import.meta.env.MODE === "e2e";
+
+if (TEST_GATES_ENABLED) {
+  // E2E 钩子：暴露公共 UI store，供需要批量注入状态的用例直接使用（正式产物中被裁剪）。
+  void import("@mamep2026/ui/runtime").then(({ useAppStore }) => {
+    (window as unknown as { __mamepAppStore?: unknown }).__mamepAppStore =
+      useAppStore;
+  });
+}
+
 function isMockMode(): boolean {
   return (
-    import.meta.env.DEV &&
+    TEST_GATES_ENABLED &&
     new URLSearchParams(window.location.search).get(MOCK_FLAG) === "1"
   );
 }
@@ -37,7 +48,7 @@ function isMockMode(): boolean {
  * 供 e2e 确定性触发浏览器兼容性提示（PRD §8.3 / §15.7）。 */
 function isCompatMissMode(): boolean {
   return (
-    import.meta.env.DEV &&
+    TEST_GATES_ENABLED &&
     new URLSearchParams(window.location.search).get(COMPAT_MISS_FLAG) === "1"
   );
 }

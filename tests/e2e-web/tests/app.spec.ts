@@ -203,7 +203,6 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
   await page
     .getByRole("tab", { name: "Comm Log" })
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForTimeout(300);
   await expect(page.locator(".comm-log__list")).toContainText(
     "01 03 00 01 00 01",
     { timeout: 5000 },

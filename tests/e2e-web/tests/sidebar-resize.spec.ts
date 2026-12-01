@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -63,8 +64,8 @@ test("sidebar width persists after reload", async ({ page }) => {
   // 面板宽度应已持久化到 panelLayout（> 默认 160 才证明写入生效）。
   expect(dragged.width).toBeGreaterThan(180);
 
-  // 等待 IndexedDB 自动保存落盘（防抖 500ms，留 1s 余量）。
-  await page.waitForTimeout(1000);
+  // 等待操作之后的自动保存落盘。
+  await waitForAutosave(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

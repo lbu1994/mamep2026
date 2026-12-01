@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 const INDIGO = "#4f46e5";
@@ -255,7 +255,6 @@ test("选中插件色：antd token 与 CSS 变量同步 + reload 持久化", asy
 
   // 持久化：关闭弹窗 → 刷新 → 仍是靛蓝。
   await closeSettings(page);
-  await page.waitForTimeout(1000);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

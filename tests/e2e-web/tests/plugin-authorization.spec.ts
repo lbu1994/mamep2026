@@ -121,6 +121,25 @@ for (const mode of ["isolated", "same-process"] as const) {
   });
 }
 
+/**
+ * 在虚拟时钟中推进直到条件成立。每轮前进 500ms 虚拟时间并短暂让出事件循环，
+ * 使宿主的截止、心跳与停止定时器按契约值触发；超时仍由 expect.poll 报告失败。
+ */
+async function advanceClockUntil(
+  page: Page,
+  condition: () => boolean | Promise<boolean>,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(500);
+        return condition();
+      },
+      { timeout: 30_000, intervals: [50, 100, 200] },
+    )
+    .toBe(true);
+}
+
 async function openPlugins(page: Page, baseURL?: string) {
   await page.goto(`${baseURL ?? "http://localhost:5173"}/?mockTransport=1`);
   // Workspace hydration includes a worker import; wait for readiness before testing plugins.
@@ -196,6 +215,9 @@ for (const failure of [
     page,
     baseURL,
   }) => {
+    // 宿主截止（加载 10s、激活 10s、心跳 5s+10s、停止 1s）由页面虚拟时钟驱动，
+    // 下方通过 advanceClockUntil 推进时间，不改变契约值，也不等待真实时间。
+    await page.clock.install();
     await openPlugins(page, baseURL);
     const liveWorkers = new Set<Worker>();
     page.on("worker", (worker) => {
@@ -225,8 +247,8 @@ for (const failure of [
         exact: true,
       })
       .click();
-    // Loading has a 10-second contract; allow that deadline plus the modal update.
-    await expect(dialog).toBeHidden({ timeout: 15000 });
+    // Loading has a 10-second contract; advance virtual time past that deadline.
+    await advanceClockUntil(page, () => dialog.isHidden());
     const row = page
       .getByTestId("plugin-manager")
       .locator(".ant-listy-item")
@@ -236,10 +258,11 @@ for (const failure of [
       await expect(toggle).toHaveAttribute("aria-checked", "true");
       await toggle.click();
     }
-    await expect(toggle).toHaveAttribute("aria-checked", "false", {
-      timeout: 25000,
-    });
-    await expect.poll(() => liveWorkers.size, { timeout: 25000 }).toBe(0);
+    await advanceClockUntil(
+      page,
+      async () => (await toggle.getAttribute("aria-checked")) === "false",
+    );
+    await advanceClockUntil(page, async () => liveWorkers.size === 0);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
     await expect
       .poll(async () => (await readApplicationStorage(page)).plugins)

@@ -10,7 +10,8 @@
  *
  * 全程无 console 错误。
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -244,7 +245,7 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
   );
 
   // 等自动保存（IndexedDB 防抖 500ms）落盘后取「稳定态」快照。
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   const settled = await readShellSnapshot(page);
   expect(settled.tabCount).toBe(6);
   expect(settled.rows).toBeGreaterThan(0);
@@ -298,7 +299,7 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
     /ant-layout-sider-collapsed/,
   );
 
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   const settled = await readShellSnapshot(page);
   expect(settled.sidebarCollapsed).toBe(true);
   expect(settled.bottomCollapsed).toBe(true);
@@ -331,7 +332,7 @@ test("侧栏宽度 / 底部面板高度：刷新后首帧即持久化值", async
   await dragSidebarRight(page, 60);
   await dragBottomPanelUp(page, 80);
 
-  await page.waitForTimeout(1200);
+  await waitForAutosave(page);
   const settled = await readShellSnapshot(page);
   // 拖拽确实改变了尺寸（否则断言无意义）。
   expect(settled.sidebarWidth).toBeGreaterThan(180);

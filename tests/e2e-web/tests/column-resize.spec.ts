@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -127,7 +128,7 @@ test("resized column widths persist across a page reload", async ({ page }) => {
   // 拖后应明显大于默认 150。
   expect(before).toBeGreaterThan(170);
   // 等待 IndexedDB 自动保存落盘（AppHost 防抖 500ms + 异步写入），避免刷新竞态。
-  await page.waitForTimeout(1000);
+  await waitForAutosave(page);
   await page.reload();
   // Mock 模式刷新后自动重连，就绪信号与 openApp 一致。
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
