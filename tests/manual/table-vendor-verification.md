@@ -15,8 +15,7 @@
 | 用例            | 平台/环境                               | 实际结果                                             | 证据路径                                                                                        | 清理结果                                                 | 状态及原因                                                            |
 | --------------- | --------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
 | TB-01（三种行） | Windows Edge，开发服务器与模拟传输      | 3/3 通过，0 失败、0 跳过、0 偶发，用时 30.1 秒       | `tests/e2e-web/test-results/table-combinations.json`（SHA-256 `9AD7106FA6B7B2D767EC68D38D9D6DE2233783EF1EBCBA2977537730C5ED4768`） | Playwright 关闭测试上下文                                | PASS（2026-11-30）；不代表生产宿主通过                    |
-| TB-02           | Windows VSCode，生产 Webview 与回环 TCP | 1/1 通过，0 失败、0 跳过、0 偶发，用时 17.8 秒；118 次不同 UI Data 更新、124 次响应、2 行×5 列粘贴；最大在途请求 1、错误 0 | `tests/e2e-vscode/test-results/lifecycle.json`（SHA-256 `7B82819774895E37FB7B387ADC39C122A3FD69E0C492DB7D5511D8A5B9A1F9A3`）；trace 与截图位于 `tests/e2e-vscode/test-results/lifecycle/`，截图为 `table-after-paste.png` | 剪贴板恢复为空文本；对端连接数 0；临时用户目录已删除 | PASS（2026-11-30）；只证明纯文本系统剪贴板、生产 Webview 与回环 TCP，不证明物理设备 |
-| TB-03（Web 自动化） | Windows Edge，开发服务器与模拟剪贴板 | 8/8 通过，0 失败、0 跳过、0 偶发，用时 99.5 秒      | `tests/e2e-web/test-results/row-clipboard.json`（SHA-256 `F5D85039ED31709EC749F734D32E85D3E8AABFEBF4A9A5112E711FA36BC414D2`） | Playwright 关闭测试上下文                                | PASS（2026-11-30）；模拟剪贴板不代表 TB-02 真实系统剪贴板通过 |
+| TB-03（Web 自动化） | Windows Edge，开发服务器与模拟剪贴板 | 8/8 通过，0 失败、0 跳过、0 偶发，用时 99.5 秒      | `tests/e2e-web/test-results/row-clipboard.json`（SHA-256 `F5D85039ED31709EC749F734D32E85D3E8AABFEBF4A9A5112E711FA36BC414D2`） | Playwright 关闭测试上下文                                | PASS（2026-11-30）；模拟剪贴板不代表真实系统剪贴板通过 |
 
 ## 表格自动化
 
@@ -28,18 +27,12 @@ pnpm --filter @mamep2026/e2e-web exec playwright test tests/register-table-1000-
 $env:PLAYWRIGHT_JSON_OUTPUT_NAME = "test-results/row-clipboard.json"
 pnpm --filter @mamep2026/e2e-web exec playwright test tests/row-clipboard.spec.ts '--reporter=list,json' --output=test-results/row-clipboard
 
-pnpm build:vscode
-$env:MAMEP_VSCODE_EXECUTABLE = Join-Path $env:LOCALAPPDATA "Programs\Microsoft VS Code\Code.exe"
-pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.lifecycle.config.ts -g 'real Webview renders'
 ```
-
-VSCode 用例使用实际 Workbench、生产 Webview 产物、Extension Host 与 TCP 回环对端；不启用假串口，不证明物理设备性能或已安装 VSIX 的 ABI。它会保存并恢复纯文本剪贴板；剪贴板含图像/HTML 等其他格式时直接报准备失败，不覆盖内容。测试期间不要另行复制内容。报告与 trace 位于 `tests/e2e-vscode/test-results/lifecycle*`，运行前归档旧报告。
 
 | ID    | 入口与步骤                                                                                                                                                                        | 期望与证据                                                                                                                                                                                                              |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TB-01 | [组合测试](../e2e-web/tests/register-table-1000-perf.spec.ts)：各用 1000 个父行，首行分别为普通/范围/位明细行，范围展开 2 子行，位明细展开 16 位；拖宽 Name，滚至末行再返回并编辑 | 固定宽度 No 列无拖拽手柄且宽度变化不超过 1px；Name 实际增宽；DOM 行数小于 100；首尾行身份、地址、Data 正确；返回后派生行仍展开，编辑提交正常，列宽保持。三类独立报告，不互相替代。                                      |
-| TB-02 | [VSCode 测试](../e2e-vscode/real/lifecycle.spec.ts)：单行真实 TCP 轮询，先返回 0x1234，再从 0x2000 逐次递增；对端延迟设 5ms；观察至少 10 次不同 Data 更新时粘贴两行五列 CSV       | 保留实际 DOM 更新时间与对端收发时间，配置的 5ms 不代表实测 UI 周期；播报用语不在自动化范围。粘贴两行全部字段正确，包括逗号转义与范围值；新行不自动轮询/写入；原行继续更新；所有观察值均来自对端响应；关闭连接后无请求。 |
-| TB-03 | [现有跨表粘贴测试](../e2e-web/tests/row-clipboard.spec.ts)：键盘/菜单、连续/离散选择、剪贴板写成功/失败                                                                           | 整批粘贴不丢行、不重复旧剪贴板，撤销/重做保留行身份；此项复用已有用例，不另写等价脚本。真实系统剪贴板路径由 TB-02 补充。                                                                                       |
+| TB-03 | [现有跨表粘贴测试](../e2e-web/tests/row-clipboard.spec.ts)：键盘/菜单、连续/离散选择、剪贴板写成功/失败                                                                           | 整批粘贴不丢行、不重复旧剪贴板，撤销/重做保留行身份；此项复用已有用例，不另写等价脚本。                                                                                       |
 
 ## Android MEMOBUS 自动化
 

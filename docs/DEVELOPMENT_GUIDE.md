@@ -19,7 +19,6 @@
 - `pnpm lint` — ESLint（全仓）
 - `pnpm typecheck` — turbo 全包类型检查（各包 `tsc --noEmit`）
 - `pnpm test` — turbo 全包 vitest（各包单测）；排除验收包和四个 E2E 包，验收测试只由 `pnpm test:acceptance` 执行一次
-- `pnpm test:business` — 非插件 E2E 下沉后的定向单元、组件与宿主集成测试；使用 Fake Transport、Virtual Clock 和受控宿主，不启动浏览器或设备。文件计划见 `scripts/lib/business-test-plan.mjs`，迁移映射和耗时记录见[非插件测试分层](testing/非插件测试分层.md)。完整编排已通过 `pnpm test` 包含这些文件，不再追加此步骤。
 - `pnpm test:plugins` — 只执行 `plugins/*` 的单元与集成测试；使用内存插件存储、注入式宿主、Fake Transport 和 Virtual Clock，不启动浏览器或设备。完整编排已通过 `pnpm test` 包含这些测试，不再追加此步骤。归属与保留的 E2E 见[插件测试分层](testing/插件测试分层.md)。
 - `pnpm test:all` — 一条命令跑完全量测试，顺序固定：三端真实端口 e2e（浏览器 `web:real` 最先，其次 `electron:real`、`vscode:real`）→ `pnpm test`（单测）→ `test:acceptance` → mock e2e（`e2e:web`）→ 生产 Web 性能门禁（`test:perf:production`）→ `e2e:electron` / `e2e:vscode` → `test:serial:virtual` → `pnpm lint` → `pnpm typecheck`（**不含 `test:e2e:android`**：需真机硬件，另行手动执行）。每个测试入口互斥：验收用例只运行一次，虚拟串口文件从普通 `platform-node` 单测中排除并只由专项配置运行。real 环节缺环境 SKIP 不失败（`e2e-real.mjs` 退出码 0）；fail-fast（任一环节失败即中断并返回非 0）；浏览器 real 首次需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。**运行本命令前不得先运行任何其他指令（如启动服务器、启动从站等）**——前置环境由 `e2e-real.mjs` 统一编排（预检/启停从站/设置 `MAMEP_REAL`）；环境已有手动启动的进程时须先清理（按根 `AGENTS.md` 的测试与验证要求）。
 - `pnpm test:acceptance` / `pnpm test:e2e:web` / `pnpm test:e2e:electron` / `pnpm test:e2e:vscode` 单独跑对应测试包（e2e:electron 自动先 `build:electron`；e2e:vscode 自动先 `build:vscode`）
@@ -156,12 +155,6 @@ try {
 }
 ```
 
-按 [AF-01～AF-11](../tests/manual/android-text-files.md)在独立测试候选构建中完成 SAF、
-导入预览、工作区/CSV 保存、取消、权限拒绝、I/O 失败、生命周期及清理闭环，并保存独立
-文件内容证据。只有完成实际选取、保存及取消闭环后，才将正式
-`workspaceImport`、`workspaceExport`、`logExport` 改为 `file`，同步调整能力门控断言及文档。
-不得用测试桥、类型检查或 Web 构建结果替代 Android 证据。
-
 ## 插件通信授权的针对性检查
 
 SEC-05 生命周期和配额回归使用以下入口。插件 API 用例使用虚拟计时器和注入端点，
@@ -173,14 +166,7 @@ pnpm --filter @mamep2026/plugin-api test
 pnpm --filter @mamep2026/platform-web exec vitest run src/plugin-remote-runtime.test.ts src/plugin-execution-probe.test.ts src/plugin-sandbox-loader.test.ts
 pnpm --filter @mamep2026/platform-node exec vitest run src/plugin-remote-runtime.test.ts src/host-plugin-runtime.test.ts src/plugin-local-runtime.test.ts
 pnpm --filter @mamep2026/web exec vitest run src/plugin-preview.test.ts src/plugin-authorization.test.ts src/app-host.test.ts
-pnpm build
-$env:NO_PROXY = 'localhost,127.0.0.1,[::1]'
-pnpm --filter @mamep2026/e2e-web exec playwright test -c playwright.plugin-production.config.ts --grep 'SEC-05'
 ```
-
-生产浏览器专项检查实际 Worker 在停用挂起、停用抛错、激活挂起、激活后死循环及消息
-洪泛后退出，并检查故障禁用状态在页面重载后保留。该结果不能代替 Electron、VSCode、
-Android 宿主或真实设备结果，也不证明浏览器具有单 Worker 堆内存硬上限。
 
 以下用例使用模拟传输、进程内存储或真实浏览器，不连接真实设备。它们分别检查
 权限矩阵、运行实例失效、撤销队列请求、安装批准与恢复，以及沙箱的实际浏览器边界。
@@ -194,26 +180,10 @@ pnpm --filter @mamep2026/web exec vitest run src/plugin-authorization.test.ts sr
 pnpm --filter @mamep2026/web exec vitest run src/plugin-preview.test.ts
 pnpm --filter @mamep2026/ui exec vitest run src/components/PluginManagerSection.test.tsx src/components/SettingsDrawer.test.tsx
 pnpm --filter @mamep2026/e2e-web exec playwright test plugin-exec.spec.ts plugin-authorization.spec.ts
-pnpm build
-$env:NO_PROXY = 'localhost,127.0.0.1,[::1]'
-pnpm --filter @mamep2026/e2e-web exec playwright test -c playwright.plugin-production.config.ts
 ```
 
 预览生命周期回归覆盖确认前读写拒绝、取消后连接不恢复请求、重复预览、加载超时、
 Host 销毁和确认后重新加载。单测使用模拟端点与模拟设备，不代表真实设备验证。
-生产浏览器用例使用系统 Edge 检查实际 Worker 退出及关闭 Settings 时的回收。
-
-生产专项使用 18474 端口和系统 Edge，检查生产 CSP 下使用精确哈希授权的沙箱引导脚本。
-设置 `NO_PROXY` 是为了避免环境 HTTP 代理把未监听的本地端口误判为可访问服务。
-运行前先构建当前源码。浏览器检查不能代替 Electron、VSCode、Android 宿主运行或
-真实 RTU/TCP 设备验证。设计说明见[插件通信授权](architecture/ports/plugin-api/插件通信授权.md)。
-
-SEC-02 存储回归复用上述浏览器生产专项，覆盖 IndexedDB 打开、枚举、删除、嵌套
-Worker、伪造存储消息、工作区及备份内容、源码/执行模式/批准变化后的重载。
-工作区重载会触发自动保存，因此重载前后比较全部内容时仅排除工作区顶层 `updatedAt`；
-插件记录及批准摘要仍逐字段比较。Cache Storage 在部分不透明来源中不暴露；若存在，
-则必须拒绝访问。IndexedDB 必须返回 `SecurityError`，其他异常不计为隔离成功。
-
 宿主存储和重启检查使用以下入口：
 
 ```powershell
@@ -323,9 +293,6 @@ pnpm --filter @mamep2026/yaskawa-memobus-67h-010dh-010eh test
 pnpm --filter @mamep2026/platform-node exec vitest run src/host-plugin-runtime.test.ts src/plugin-local-runtime.test.ts
 pnpm --filter @mamep2026/vscode-extension exec vitest run src/session-host.test.ts src/ipc.test.ts
 pnpm build:plugins
-pnpm build
-$env:NO_PROXY = "localhost,127.0.0.1,::1"
-pnpm --filter @mamep2026/e2e-web exec playwright test -c playwright.plugin-production.config.ts vendor-plugin.spec.ts --trace on
 pnpm build:electron
 pnpm --filter @mamep2026/e2e-electron exec playwright test tests/plugin-host-execution.spec.ts tests/tcp-plugin-routing.spec.ts --trace on
 pnpm build:vscode
@@ -333,7 +300,7 @@ $env:MAMEP_VSCODE_EXECUTABLE = "C:/Program Files/Microsoft VS Code/Code.exe"
 pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.storage.config.ts -g "vendor host failure|TCP plugin codec"
 ```
 
-浏览器验收生产 CSP 下的安装、禁用、重载、重新启用和卸载。Electron 同时检查 Renderer
+Electron 同时检查 Renderer
 贡献与 Main 状态；TCP 场景使用回环端口。VSCode 使用独立用户目录安装生产扩展，通过
 真实 Webview 确认宿主错误、贡献隐藏、单插件重试、禁用后重新启用、重启与卸载；恢复
 测试只改变临时依赖文件，不改源码或批准。TCP 场景经实际 RPC、Extension Host 和本机
@@ -384,7 +351,6 @@ $env:MAMEP_VSCODE_EXECUTABLE = "C:/Program Files/Microsoft VS Code/Code.exe"
 $env:MAMEP_E2E_SCOPE = "lifecycle"
 node tests/e2e-vscode/scripts/run-e2e.mjs
 Remove-Item Env:\MAMEP_E2E_SCOPE
-pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.lifecycle.config.ts
 ```
 
 宿主专项覆盖隐藏后继续通信、关闭释放轮询与 Trace、重开离线以及等待扩展停用完成。
@@ -392,8 +358,7 @@ UI 专项通过真实命令面板执行窗口重载，要求 serializer 自动�
 随后关闭重开，再检查离线状态。使用隔离用户目录，不修改日常 VSCode 配置。
 模拟串口在 UI 专项中设置 40 ms 响应延迟；`MAMEP_FAKE_SERIAL_DELAY_MS` 只影响开发
 模拟串口，默认仍为 0，关闭端口会取消尚未交付的响应。
-JSON 报告与 trace 位于 `tests/e2e-vscode/test-results/lifecycle.json` 和
-`tests/e2e-vscode/test-results/lifecycle/`。宿主专项用户目录位于同级 `lifecycle-profile/`。
+宿主专项用户目录位于同级 `lifecycle-profile/`。
 
 单测另外检查日志/RPC 订阅解除、迟到响应丢弃、插件运行时停用，以及相同值成功读取
 覆盖草稿并阻止已排队的旧提交。插件运行时属于扩展：关闭面板不卸载插件，停用扩展才
@@ -410,9 +375,9 @@ Android 厂商插件的自动化用例见[表格与 Android 厂商插件验收�
 TCP 数据与多行五字段粘贴。Android MEMOBUS 场景补充取消/批准源码替换、激活失败撤销
 贡献、健康版本恢复及导入失败保留旧版本；不能用模拟通信或类型检查代替这些平台装配验证。
 
-Android 插件存储、四端串口参数及 serialport@13 的执行步骤、独立期望值、
+Android 插件存储的执行步骤、独立期望值、
 证据字段和清理要求统一见[平台与设备专项验收用例](../tests/manual/platform-device-verification.md)。
-其中 `AS-*`、`SP-*`、`NS-*` 分别标识三类用例；`ToDoList.md` 只跟踪当前保留的事项。
+其中 `AS-01`～`AS-04` 为自动化用例；`ToDoList.md` 只跟踪当前保留的事项。
 
 Android 插件用例增加源码篡改和批准缺失的恢复检查。类型检查与测试发现可在无设备环境执行：
 
@@ -423,13 +388,8 @@ pnpm --filter @mamep2026/e2e-android exec playwright test tests/plugin-runtime.s
 
 真实运行命令见用例文档；`--list` 不构建、不安装、不运行设备用例。
 Android 沿用现有专用测试设备的清数据流程，运行前必须保存需保留的工作区和插件。
-物理流控、拔插、目标 OS、VSIX 原生 ABI 使用逐例人工验收，不能用回环结果关闭。
 
 ## Android USB 接收聚合专项
-
-当前无可用测试环境，缺少受支持 JDK、完整 Android SDK、已授权 Android 真机及 USB
-串口对端，因此暂不执行真机测试验证。此项保持未验证状态，不能写成通过；在测试
-环境具备前重新排序或安排任务时，不应提前到可立即执行的验证工作之前。
 
 原生回归位于
 [UsbReceiveAggregatorTest.kt](../apps/android/android/app/src/test/java/com/mamep2026/app/UsbReceiveAggregatorTest.kt)。
@@ -448,85 +408,6 @@ pnpm --filter @mamep2026/platform-android test
 原生单测使用可控时钟和回调队列，直接执行生产聚合器，覆盖空闲投递、持续输入、
 容量边界、超大分片、调度延迟、关闭清理和旧回调。JS 包单测检查桥事件、错误映射
 及传输生命周期。上述检查均属离线验证，不能证明真实 USB 吞吐、拔插或内存表现。
-
-真机验证需已授权 Android 设备与可持续发送已知字节序列的 USB 串口对端。记录设备、
-系统、APK 版本、串口参数、发送时长及输入/接收字节数；覆盖短于 10ms 间隔的持续输入、
-正常请求响应、主动关闭、物理拔出及重新连接。保留接收顺序、数据缺失/重复、事件延迟、
-`adb shell dumpsys meminfo com.mamep2026.app` 的发送前/中/后采样和停止后的回调证据。
-采集结束停止对端发送并关闭测试连接；吞吐和内存采样不等于测量 OOM 阈值。
-
-### USB 接收聚合真机脚本
-
-专项入口为 [usb-receive.spec.ts](../tests/e2e-android/tests/usb-receive.spec.ts)，
-发送端为 [usb-serial-peer.ts](../tests/e2e-android/helpers/usb-serial-peer.ts)。
-用例通过实际 USB 串口和手机 WebView 执行，不注入模拟 Transport。普通 Android E2E
-不包含此项，必须单独调用；缺少配置、设备或串口时失败，不跳过。物理拔出和重新插入
-仍是独立人工验收项，本脚本不执行该项。
-
-准备已授权调试的测试手机、手机侧 OTG 串口及 PC 侧物理串口。连接两侧 RS485 总线，
-或按设备要求连接兼容电平的 UART。手机占用 USB Host 时使用已配对的无线 adb。
-保持屏幕解锁；首次 USB 权限弹窗需要人工确认。停止占用 PC 测试端口的从站或终端，
-脚本自己提供只读 FC03 应答，不需要另行运行 `pnpm slave`。
-
-本入口复用现有 Android E2E 准备流程：构建并安装 debug APK，启动前清空该应用的
-工作区和插件数据。请使用专用测试手机或先导出需要保留的数据；结束时不会恢复应用数据。
-PC 端口必须显式指定，不能将默认 com0com 虚拟端口结果当作物理 USB 验收。
-
-```powershell
-# COM7 仅为示例；替换为连接到手机串口对端的 PC 物理端口。
-$env:MAMEP_ANDROID_USB_PEER_PORT = "COM7"
-# 可选：已完成配对时，填入手机当前无线调试地址。
-# $env:MAMEP_ANDROID_ADB_TARGET = "192.168.1.20:37001"
-pnpm test:e2e:android:usb-receive
-```
-
-参数与边界：
-
-| 参数 | 含义 |
-| --- | --- |
-| `MAMEP_ANDROID_USB_PEER_PORT` | 必填，PC 物理串口；占用时报告失败，不终止占用进程 |
-| `MAMEP_ANDROID_USB_DEVICE_NAME` | 手机端枚举得到的 `deviceName`；只有一个端口时可省略，多个端口时必须指定 |
-| `MAMEP_ANDROID_USB_DURATION_SECONDS` | 持续发送时长，默认 15 秒，允许 5～120 秒 |
-| `MAMEP_ANDROID_USB_MAX_PSS_GROWTH_KIB` | 可选，结束与基线的总 PSS 增量预算，单位 KiB；未设置时只记录内存，不给出内存通过结论 |
-
-串口参数复用 `scripts/modbus-slave/modbus-slave.config.json` 的 `baudRate`，支持
-9600、19200、38400、57600、115200。该专项要求配置为 8N1、从站地址 1，两端禁用流控。
-脚本不修改配置文件。输入长度按波特率和时长计算，一次提交给 PC 串口驱动，避免用
-Windows 定时器逐批发送造成额外间隙；发送数据和接收观察均有容量及等待上限。
-
-执行顺序：
-
-1. 原生桥枚举并打开 USB 端口，在实际 WebView 安装有界字节观察器。此阶段应用 UI
-   尚未连接，不发送 Modbus 请求。
-2. PC 连续发送固定种子的已知序列。断言发送结束前已有数据投递，并在发送期间采样
-   接收进度和内存。完整接收后逐字节比较，检查桥事件块不超过 4096 字节。
-3. 再次发送时主动关闭原生连接。允许已提交给 Capacitor 的事件完成，随后检查限定
-   观察窗口内不再增加字节和回调；被关闭丢弃的尾部不参与完整性断言。
-4. 重新连接并发送不同种子的序列，检查完整性及旧数据混入。若出现差异，需要结合
-   原始字节区分驱动残留、设备 FIFO 与旧连接回调，不能仅凭失败直接判定聚合器缺陷。
-5. 移除观察器，通过 UI 和统一调度器发起 FC03：读取地址 0，PC 返回独立固定报文
-   `01 03 02 12 34 B5 33`，检查界面值为 `1234` 并主动断开。此阶段不写寄存器。
-6. 收集结束内存。无论成功或失败，均尝试关闭 PC 串口、原生连接、观察器及应用会话，
-   保存清理结果；清理失败使测试失败。
-
-日志由根入口写入 `test-reports/run-<时间戳>/`。Playwright 用例目录
-`tests/e2e-android/test-results/` 保存 `usb-receive-evidence.json`、发送和接收二进制文件，
-失败时保留 trace。报告包含设备与 APK 信息、串口参数、字节数与 SHA-256、逐事件时间
-和块大小、吞吐、PC 观察到的首批投递及排空后完成耗时、内存原始输出和清理结果。
-执行下一次专项前应归档该目录，避免 Playwright 清理上次产物。
-
-判定限制：桥事件时间位于聚合之后，不能证明原生 `onNewData` 每次输入间隔都小于
-10ms，也不能当作跨设备单向延迟。脚本不增加生产探针，持续无空闲的精确驱动时序
-仍需额外测量；原生 Handler 待执行队列和读线程是否彻底释放，也不能仅由
-WebView 的静默窗口证明，应结合原生单测和必要的原生诊断。PSS 包含应用、WebView
-和测试观察器的固定缓冲；有限时长及可选增量预算不能证明没有泄漏或达到 OOM 阈值。
-
-只检查用例发现与 TypeScript，不连接手机、不构建 APK：
-
-```powershell
-pnpm --filter @mamep2026/e2e-android typecheck
-pnpm --filter @mamep2026/e2e-android exec playwright test --config playwright.usb-receive.config.ts --list
-```
 
 ## 环境要点与坑
 

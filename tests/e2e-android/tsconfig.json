@@ -8,7 +8,6 @@
     "tests",
     "types",
     "playwright*.config.ts",
-    "global-setup.ts",
-    "usb-receive-setup.ts"
+    "global-setup.ts"
   ]
 }

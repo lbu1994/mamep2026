@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { BUSINESS_TEST_PLAN } from "./business-test-plan.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -26,28 +25,6 @@ test("unit test plan excludes every separately orchestrated suite", async () => 
       new RegExp(`--filter=!@mamep2026/${packageName}(?:\\s|\")`),
       `${packageName} must not run inside pnpm test`,
     );
-  }
-});
-
-test("business tests are owned by unit packages and are not an additional test-all step", async () => {
-  const root = JSON.parse(await read("package.json"));
-  assert.match(
-    root.scripts["test:business"],
-    /run-logged\.mjs business -- node scripts\/test-business\.mjs/,
-  );
-  assert.doesNotMatch(await read("scripts/test-all.mjs"), /"test:business"/);
-  const collected = new Set();
-  for (const step of BUSINESS_TEST_PLAN) {
-    const manifest = JSON.parse(await read(`${step.directory}/package.json`));
-    assert.equal(manifest.name, `@mamep2026/${step.package}`);
-    assert.match(manifest.scripts.test, /vitest run/);
-    for (const file of step.files) {
-      assert.match(file, /^src\/.*\.test\.tsx?$/);
-      const location = `${step.directory}/${file}`;
-      assert.ok(!collected.has(location), `Duplicate test: ${location}`);
-      collected.add(location);
-      assert.ok((await read(location)).length > 0);
-    }
   }
 });
 
