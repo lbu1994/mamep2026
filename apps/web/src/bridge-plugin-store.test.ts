@@ -23,7 +23,7 @@ const manifest = {
 };
 
 const emptyStore: PluginStoreDataResponse = {
-  schemaVersion: 6,
+  schemaVersion: 7,
   plugins: [],
 };
 
@@ -60,7 +60,7 @@ describe("BridgePluginStore", () => {
     const bridge = makeBridge();
     const store = new BridgePluginStore(bridge);
     const data = {
-      schemaVersion: 6 as const,
+      schemaVersion: 7 as const,
       plugins: [{ manifest, enabled: true }],
     };
     const result = await store.save(data);

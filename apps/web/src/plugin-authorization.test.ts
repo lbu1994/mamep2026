@@ -4,6 +4,7 @@ import { ok } from "@mamep2026/domain";
 import { InMemoryWorkspaceRepository } from "@mamep2026/test-kit";
 import {
   createPluginApproval,
+  createPluginIntegrity,
   pluginManifestSchema,
   type PluginRemoteRuntime,
   type StoredPlugin,
@@ -75,7 +76,7 @@ beforeEach(() => {
 
 function fixture(plugins: StoredPlugin[] = []) {
   const store = {
-    load: vi.fn(async () => ok<PluginStoreData>({ schemaVersion: 6, plugins })),
+    load: vi.fn(async () => ok<PluginStoreData>({ schemaVersion: 7, plugins })),
     save: vi.fn(async (_data: PluginStoreData) => ok(undefined)),
   };
   const host = new BrowserAppHost({
@@ -89,6 +90,162 @@ function fixture(plugins: StoredPlugin[] = []) {
 }
 
 describe("host consent and runtime lifecycle", () => {
+  it("revokes JSON preview consent on cancellation or replacement", async () => {
+    const text = JSON.stringify({
+      format: "mamep-plugin",
+      schemaVersion: 1,
+      manifest,
+      entrySource: "original",
+      integrity: await createPluginIntegrity("original", hash),
+    });
+    const { host } = fixture();
+    try {
+      const controller = new AbortController();
+      const cancelled = host.previewPluginEntry(
+        text,
+        "isolated",
+        controller.signal,
+      );
+      controller.abort();
+      expect((await cancelled).ok).toBe(false);
+      expect((await host.installPluginEntry(text, "isolated")).ok).toBe(false);
+      const stale = host.previewPluginEntry(text, "isolated");
+      const current = host.previewPluginEntry("replacement", "isolated");
+      expect((await stale).ok).toBe(false);
+      expect((await current).ok).toBe(true);
+      expect(
+        (await host.installPluginEntry("replacement", "isolated")).ok,
+      ).toBe(true);
+      expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe(
+        "replacement",
+      );
+    } finally {
+      await host.dispose();
+    }
+  });
+
+  it("rejects an exported manifest that differs from the JSON confirmation before activation", async () => {
+    const text = JSON.stringify({
+      format: "mamep-plugin",
+      schemaVersion: 1,
+      manifest,
+      entrySource: "source",
+      integrity: await createPluginIntegrity("source", hash),
+    });
+    const activate = vi.fn(async () => {});
+    const dispose = vi.fn(async () => {});
+    vi.mocked(createWebPluginRemoteRuntime).mockReturnValueOnce({
+      load: async () => ok({ ...manifest, version: "2.0.0" }),
+      activate,
+      dispose,
+    });
+    const { host } = fixture();
+    try {
+      expect((await host.previewPluginEntry(text, "isolated")).ok).toBe(true);
+      expect((await host.installPluginEntry(text, "isolated")).ok).toBe(false);
+      expect(activate).not.toHaveBeenCalled();
+      expect(dispose).toHaveBeenCalledOnce();
+      expect(host.pluginRegistry.list()).toEqual([]);
+    } finally {
+      await host.dispose();
+    }
+  });
+
+  it("previews JSON without importing source and persists integrity after confirmation", async () => {
+    const entrySource = "// package source\r\n";
+    const integrity = await createPluginIntegrity(entrySource, hash);
+    const text = JSON.stringify({
+      format: "mamep-plugin",
+      schemaVersion: 1,
+      manifest,
+      entrySource,
+      integrity,
+    });
+    const { host } = fixture();
+    try {
+      expect((await host.previewPluginEntry(text, "isolated")).ok).toBe(true);
+      expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
+      expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+      expect((await host.installPluginEntry(text, "isolated")).ok).toBe(true);
+      expect(vi.mocked(createWebPluginRemoteRuntime).mock.calls[0]?.[0]).toBe(
+        entrySource,
+      );
+      expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
+        entrySource,
+        integrity,
+      });
+    } finally {
+      await host.dispose();
+    }
+  });
+
+  it("rejects corrupted JSON before preview or execution and preserves installed plugins", async () => {
+    const entrySource = "original";
+    const integrity = await createPluginIntegrity(entrySource, hash);
+    const { host } = fixture();
+    try {
+      await host.previewPluginEntry(entrySource, "isolated");
+      expect((await host.installPluginEntry(entrySource, "isolated")).ok).toBe(
+        true,
+      );
+      const saved = host.pluginRegistry.snapshot();
+      vi.clearAllMocks();
+      const text = JSON.stringify({
+        format: "mamep-plugin",
+        schemaVersion: 1,
+        manifest,
+        entrySource: "changed",
+        integrity,
+      });
+      const result = await host.previewPluginEntry(text, "isolated");
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe("PLUGIN_PACKAGE_INVALID");
+      expect((await host.installPluginEntry(text, "isolated")).ok).toBe(false);
+      expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
+      expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+      expect(loadWebPluginEntry).not.toHaveBeenCalled();
+      expect(host.pluginRegistry.snapshot()).toEqual(saved);
+    } finally {
+      await host.dispose();
+    }
+  });
+
+  it.each(["same-process", "isolated"] as const)(
+    "retains corrupted %s records disabled and rejects enabling before import",
+    async (executionMode) => {
+      manifest.executionRequirements = {
+        version: 1,
+        requiredExecution: executionMode,
+      };
+      const record: StoredPlugin = {
+        manifest,
+        enabled: true,
+        executionMode,
+        entrySource: "changed",
+        integrity: await createPluginIntegrity("original", hash),
+      };
+      // Even a matching approval cannot bypass an invalid source digest.
+      record.approval = await createPluginApproval(record, hash);
+      const { host } = fixture([record]);
+      try {
+        await host.startPlugins();
+        expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
+          entrySource: "changed",
+          enabled: false,
+          integrity: record.integrity,
+        });
+        const enabled = await host.setPluginEnabled(manifest.id, true);
+        expect(enabled.ok).toBe(false);
+        if (!enabled.ok)
+          expect(enabled.error.code).toBe("PLUGIN_PACKAGE_INVALID");
+        expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+        expect(loadWebPluginEntry).not.toHaveBeenCalled();
+      } finally {
+        await host.dispose();
+      }
+    },
+  );
+
   it.each(["same-process", "isolated"] as const)(
     "rejects a requested %s mode that differs from the manifest before loading",
     async (requested) => {
@@ -145,6 +302,10 @@ describe("host consent and runtime lifecycle", () => {
         entrySource: "disabled source",
         executionMode,
       };
+      record.integrity = await createPluginIntegrity(
+        record.entrySource ?? "",
+        hash,
+      );
       record.approval = await createPluginApproval(record, hash);
       const activate = vi.fn();
       const deactivate = vi.fn();
@@ -345,6 +506,10 @@ describe("host consent and runtime lifecycle", () => {
       entrySource: "source",
       executionMode: "same-process",
     };
+    record.integrity = await createPluginIntegrity(
+      record.entrySource ?? "",
+      hash,
+    );
     const { host } = fixture([
       { ...record, approval: await createPluginApproval(record, hash) },
     ]);
@@ -402,6 +567,10 @@ describe("host consent and runtime lifecycle", () => {
       entrySource: "source",
       executionMode: "isolated",
     };
+    record.integrity = await createPluginIntegrity(
+      record.entrySource ?? "",
+      hash,
+    );
     const { host } = fixture([
       { ...record, approval: await createPluginApproval(record, hash) },
     ]);
@@ -476,6 +645,10 @@ describe("host consent and runtime lifecycle", () => {
     expect(host.pluginRegistry.isEnabled(manifest.id)).toBe(false);
     expect((await host.setPluginEnabled(manifest.id, true)).ok).toBe(false);
     await host.dispose();
+    record.integrity = await createPluginIntegrity(
+      record.entrySource ?? "",
+      hash,
+    );
     const approved = {
       ...record,
       enabled: false,
@@ -539,7 +712,7 @@ describe("host consent and runtime lifecycle", () => {
     );
     const start = host.startPlugins();
     await host.dispose();
-    release?.(ok({ schemaVersion: 6, plugins: [{ manifest, enabled: true }] }));
+    release?.(ok({ schemaVersion: 7, plugins: [{ manifest, enabled: true }] }));
     await start;
     expect(host.pluginRegistry.list()).toEqual([]);
     expect(store.save).not.toHaveBeenCalled();

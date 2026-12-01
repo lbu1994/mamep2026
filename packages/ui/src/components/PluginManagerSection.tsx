@@ -3,7 +3,7 @@
  * 插件管理统一从 Settings 进入。
  *
  * 功能与行为（安装卸载与隔离手动安装 + 同进程授权）：安装
- * （manifest JSON 或单文件 JS）、启用/禁用、卸载（仅 installed）、加载错误展示；
+ * （JSON 插件包或兼容的单文件 JS）、启用/禁用、卸载（仅 installed）、加载错误展示；
  * 安装/卸载确认继续用 `App.useApp().modal.confirm`（渲染到 body portal，不受 Drawer 影响）。
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -22,7 +22,8 @@ import Typography from "antd/es/typography";
 import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
 import {
   PERMISSION_LABEL_KEYS,
-  pluginManifestSchema,
+  parsePluginJson,
+  type PluginManifest,
   getRequiredPluginExecution,
   type PermissionId,
 } from "@mamep2026/plugin-api";
@@ -76,8 +77,8 @@ export function PluginManagerSection({
   const hostError = registry?.getHostError();
 
   /**
-   * 单文件 JS 插件安装：entry 含 manifest + activate。
-   * 1) 预览（按隔离模式加载 entry 提取 manifest，**不注册**）；
+   * Executable installation accepts versioned JSON or legacy self-contained ESM.
+   * 1) Verify package integrity, or preview legacy source in isolation.
    * 2) Show the declared requirements and request consent before execution.
    * 3) Install using the declared mode only after the user confirms.
    */
@@ -181,37 +182,27 @@ export function PluginManagerSection({
     installation.destroy = () => dialog.destroy();
   };
 
-  /** 已读取的插件文件文本：JSON = 清单注册（既有路径）；JS = 单文件可执行插件（隔离加载）。 */
+  /** Route JSON packages and legacy sources without discarding integrity metadata. */
   const handlePluginFileText = (text: string): void => {
-    const trimmed = text.trimStart();
-    if (trimmed.startsWith("{")) {
-      handleManifestText(text);
+    if (!text.trimStart().startsWith("{")) {
+      void handlePluginSourceText(text);
       return;
     }
-    void handlePluginSourceText(text);
+    const parsed = parsePluginJson(text);
+    if (!parsed.ok) {
+      message.error(t(parsed.error.userMessageKey));
+      return;
+    }
+    if (parsed.value.entrySource !== undefined) {
+      void handlePluginSourceText(text);
+      return;
+    }
+    handleManifestText(parsed.value.manifest);
   };
 
-  /** 已读取的 manifest 文本：JSON.parse + pluginManifestSchema 校验 → 平台预检 →
-   * §6.10.4/§15.3-3 安全确认（来源/版本/权限/平台/风险）→ 确认后 registry.register
-   * （source: "installed"，持久化由 PluginPersistenceCoordinator 承担）。
-   */
-  const handleManifestText = (text: string): void => {
+  /** Confirm a validated manifest-only package before registering contributions. */
+  const handleManifestText = (manifest: PluginManifest): void => {
     if (registry === null) return;
-    let data: unknown;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      message.error(t("errors.pluginManifestInvalid"));
-      return;
-    }
-    const parsed = pluginManifestSchema.safeParse(data);
-    if (!parsed.success) {
-      message.error(t("errors.pluginManifestInvalid"));
-      return;
-    }
-    const manifest = parsed.data;
-    // 平台能力预检（§6.10.2：不支持当前平台的插件不得被错误启用；与注册表守卫一致，
-    // 仅做更友好的前置提示）。
     if (!manifest.platform.web) {
       message.error(t("errors.pluginPlatformUnsupported"));
       return;
@@ -507,8 +498,24 @@ export function PluginManagerSection({
                     <Button
                       size="small"
                       onClick={() => {
-                        const source = registry?.getEntrySource(plugin.id);
-                        if (source != null) void handlePluginSourceText(source);
+                        const stored = registry
+                          ?.snapshot()
+                          .plugins.find(
+                            (entry) => entry.manifest.id === plugin.id,
+                          );
+                        if (stored?.entrySource !== undefined) {
+                          void handlePluginSourceText(
+                            stored.integrity === undefined
+                              ? stored.entrySource
+                              : JSON.stringify({
+                                  format: "mamep-plugin",
+                                  schemaVersion: 1,
+                                  manifest: stored.manifest,
+                                  entrySource: stored.entrySource,
+                                  integrity: stored.integrity,
+                                }),
+                          );
+                        }
                       }}
                     >
                       {t("plugins.confirmPermissions")}

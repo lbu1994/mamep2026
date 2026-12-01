@@ -37,7 +37,7 @@ class MemoryPluginStore implements PluginStorePort {
   }
 
   setPlugins(plugins: StoredPlugin[]): void {
-    this.data = { schemaVersion: 6, plugins };
+    this.data = { schemaVersion: 7, plugins };
   }
 
   async load(): Promise<Result<PluginStoreData>> {
@@ -136,6 +136,13 @@ function storedPlugin(opts: {
       ? { executionMode: opts.executionMode }
       : { executionMode: "same-process" as const }),
   };
+  record.integrity = {
+    algorithm: "SHA-256",
+    encoding: "utf-8",
+    digest: createHash("sha256")
+      .update(record.entrySource ?? "", "utf8")
+      .digest("hex"),
+  };
   record.approval = {
     version: 1,
     contentDigest: createHash("sha256")
@@ -144,6 +151,7 @@ function storedPlugin(opts: {
           record.manifest,
           record.entrySource,
           record.executionMode,
+          record.integrity,
         ),
       )
       .digest("hex"),
@@ -398,6 +406,13 @@ it("rejects same-process source whose approved manifest requires isolation befor
     requiredExecution: "isolated",
   };
   record.entrySource = "globalThis.__unexpectedExecution = true;";
+  record.integrity = {
+    algorithm: "SHA-256",
+    encoding: "utf-8",
+    digest: createHash("sha256")
+      .update(record.entrySource ?? "", "utf8")
+      .digest("hex"),
+  };
   record.approval = {
     version: 1,
     contentDigest: createHash("sha256")
@@ -406,6 +421,7 @@ it("rejects same-process source whose approved manifest requires isolation befor
           record.manifest,
           record.entrySource,
           record.executionMode,
+          record.integrity,
         ),
       )
       .digest("hex"),
@@ -465,7 +481,10 @@ describe("HostPluginRuntime（ADR-055）", () => {
         expect(issues).toEqual([
           expect.objectContaining({
             pluginId: "approved",
-            code: "PLUGIN_PERMISSION_DENIED",
+            code:
+              change === "source"
+                ? "PLUGIN_PACKAGE_INVALID"
+                : "PLUGIN_PERMISSION_DENIED",
           }),
         ]);
       } finally {
@@ -765,7 +784,7 @@ describe("HostPluginRuntime（ADR-055）", () => {
     const syncing = runtime.sync();
     runtime.dispose();
     complete(
-      ok({ schemaVersion: 6, plugins: [storedPlugin({ pluginId: "late" })] }),
+      ok({ schemaVersion: 7, plugins: [storedPlugin({ pluginId: "late" })] }),
     );
     await syncing;
     await runtime.sync();

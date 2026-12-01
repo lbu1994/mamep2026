@@ -14,6 +14,7 @@ import {
   type PluginAuthorization,
 } from "./authorization";
 import { PLUGIN_RUNTIME_LIMITS, withPluginDeadline } from "./runtime-limits";
+import type { PluginIntegrity } from "./plugin-package";
 import type { PluginApproval } from "./plugin-approval";
 import {
   hostPluginSnapshotSchema,
@@ -131,6 +132,7 @@ interface RegisteredPlugin {
   remoteRuntime: PluginRemoteRuntime | undefined;
   /** 单文件 JS 插件源码（installed 可执行插件持久化用；纯清单插件为 null）。 */
   entrySource: string | null;
+  integrity: PluginIntegrity | undefined;
   /** 执行模式：随快照持久化，重启后据此重建执行面；无执行面时为 undefined。 */
   executionMode: PluginExecutionMode | undefined;
   lifecycleState: PluginLifecycleState;
@@ -189,6 +191,7 @@ export class PluginRegistry {
       remoteRuntime?: PluginRemoteRuntime;
       /** 单文件 JS 插件源码（随快照持久化，重启后重新创建运行时）。 */
       entrySource?: string;
+      integrity?: PluginIntegrity;
       /** 执行模式：缺省按提供的运行时推断（runtime → same-process / remoteRuntime → isolated）。 */
       executionMode?: PluginExecutionMode;
     },
@@ -333,6 +336,7 @@ export class PluginRegistry {
       manifest,
       enabled,
       approval: options?.approval,
+      integrity: options?.integrity,
       grantedPermissions: [...(options?.approvedPermissions ?? [])].filter(
         (permission) => manifest.permissions.includes(permission),
       ),
@@ -698,6 +702,7 @@ export class PluginRegistry {
         .map((p) => ({
           manifest: p.manifest,
           enabled: p.enabled,
+          ...(p.integrity !== undefined ? { integrity: p.integrity } : {}),
           ...(p.approval !== undefined ? { approval: p.approval } : {}),
           ...(p.entrySource !== null ? { entrySource: p.entrySource } : {}),
           ...(p.executionMode !== undefined
@@ -717,6 +722,9 @@ export class PluginRegistry {
       const result = this.register(stored.manifest, {
         source: "installed",
         enabled: stored.enabled,
+        ...(stored.integrity !== undefined
+          ? { integrity: stored.integrity }
+          : {}),
         ...(stored.approval !== undefined ? { approval: stored.approval } : {}),
         ...(stored.entrySource !== undefined && stored.entrySource !== null
           ? { entrySource: stored.entrySource }

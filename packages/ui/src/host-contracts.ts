@@ -251,7 +251,7 @@ export interface PluginHost {
    * 无插件存储端口的宿主为 no-op（无手动安装能力）。
    */
   startPlugins(): Promise<void>;
-  /** Preview in isolation and dispose before returning; abort revokes pending consent. */
+  /** Verify JSON packages without execution; preview legacy source in isolation. Abort revokes consent. */
   previewPluginEntry(
     entrySource: string,
     executionMode: PluginExecutionMode,
@@ -259,7 +259,7 @@ export interface PluginHost {
   ): Promise<Result<PluginManifest>>;
   /** Enable only records whose content and declared execution mode still match consent. */
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<Result<void>>;
-  /** Confirm the previewed source; executionMode must match the manifest requirements. */
+  /** Confirm the exact previewed JSON or legacy source; check integrity and declared mode before execution. */
   installPluginEntry(
     entrySource: string,
     executionMode: PluginExecutionMode,

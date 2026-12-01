@@ -1,25 +1,14 @@
-/**
- * 插件分发产物构建：插件一律由用户手动安装，故需产出可安装文件。
- *
- * 产物（`release/plugins/<pluginId>/`，`release/` 已 gitignore）：
- * - 可执行插件：单文件 `.mjs`（`export const manifest` + `export function activate(ctx)`，
- *   自包含、无外部 import，供「同进程执行」加载器 `import()`）+ 从产物中提取的 `manifest.json`；
- * - 纯清单插件（主题色 / panels 示例）：直接拷贝包内 `manifest.json`。
- *
- * 用户在 Settings → Plugins → Install Plugin 中选择 `.json`（纯清单）或 `.mjs`（可执行）安装；
- * 可执行插件安装时需在确认框中显式授权「同进程执行」。
- *
- * 用法：`pnpm build:plugins`
- */
+/** Build manually installed JSON packages with SHA-256 source integrity. */
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_ROOT = path.resolve(ROOT, "release/plugins");
 
-/** 可执行插件：打包单文件 entry + 提取 manifest。 */
+/** Bundle executable sources and wrap their manifests and integrity metadata. */
 const EXECUTABLE_PLUGINS = [
   { dir: "address-adjust", pluginId: "builtin-address-adjust" },
   { dir: "custom-function-code", pluginId: "custom-function-code" },
@@ -29,7 +18,7 @@ const EXECUTABLE_PLUGINS = [
   },
 ];
 
-/** 纯清单插件：仅拷贝包内 manifest.json（无需打包，无可执行代码）。 */
+/** Wrap declarative manifests without source or integrity fields. */
 const MANIFEST_ONLY_PLUGINS = [
   { dir: "example-panel", pluginId: "example-panel" },
   { dir: "example-theme", pluginId: "example-theme" },
@@ -42,12 +31,12 @@ async function buildExecutablePlugin({ dir, pluginId }) {
   const outDir = path.join(OUT_ROOT, pluginId);
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  const bundleFile = path.join(outDir, `${pluginId}.mjs`);
+  const bundleFile = path.join(outDir, `${pluginId}.json`);
   const entry = path.resolve(ROOT, "plugins", dir, "src", "plugin.ts");
 
-  await build({
+  const built = await build({
     entryPoints: [entry],
-    outfile: bundleFile,
+    write: false,
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -56,20 +45,35 @@ async function buildExecutablePlugin({ dir, pluginId }) {
     logLevel: "silent",
   });
 
-  // 加载产物校验：能从 entry 提取 manifest 且导出 activate（同安装流程的加载路径）。
-  const url = `${pathToFileURL(bundleFile).href}?v=${Date.now()}`;
-  const mod = await import(url);
-  if (mod.manifest?.id !== pluginId) {
+  const entrySource = built.outputFiles[0].text;
+  // Import only repository-owned build output to inspect its exports.
+  const mod = await import(
+    `data:text/javascript;base64,${Buffer.from(entrySource).toString("base64")}`
+  );
+  if (mod.manifest?.id !== pluginId || typeof mod.activate !== "function") {
     throw new Error(
-      `[build:plugins] ${dir}: entry manifest.id=${String(mod.manifest?.id)} 与期望的 ${pluginId} 不一致`,
+      `[build:plugins] ${dir}: invalid manifest ID or missing activate export`,
     );
   }
-  if (typeof mod.activate !== "function") {
-    throw new Error(`[build:plugins] ${dir}: entry 未导出 activate(ctx)`);
-  }
   writeFileSync(
-    path.join(outDir, "manifest.json"),
-    `${JSON.stringify(mod.manifest, null, 2)}\n`,
+    bundleFile,
+    `${JSON.stringify(
+      {
+        format: "mamep-plugin",
+        schemaVersion: 1,
+        manifest: mod.manifest,
+        entrySource,
+        integrity: {
+          algorithm: "SHA-256",
+          encoding: "utf-8",
+          digest: createHash("sha256")
+            .update(entrySource, "utf8")
+            .digest("hex"),
+        },
+      },
+      null,
+      2,
+    )}\n`,
     "utf8",
   );
   console.log(
@@ -77,12 +81,19 @@ async function buildExecutablePlugin({ dir, pluginId }) {
   );
 }
 
-function copyManifestOnlyPlugin({ dir, pluginId }) {
+function buildManifestOnlyPlugin({ dir, pluginId }) {
   const outDir = path.join(OUT_ROOT, pluginId);
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const target = path.join(outDir, "manifest.json");
-  copyFileSync(path.resolve(ROOT, "plugins", dir, "manifest.json"), target);
+  const manifest = JSON.parse(
+    readFileSync(path.resolve(ROOT, "plugins", dir, "manifest.json"), "utf8"),
+  );
+  writeFileSync(
+    target,
+    `${JSON.stringify({ format: "mamep-plugin", schemaVersion: 1, manifest }, null, 2)}\n`,
+    "utf8",
+  );
   console.log(`[build:plugins] ${pluginId}: ${path.relative(ROOT, target)}`);
 }
 
@@ -91,6 +102,6 @@ for (const plugin of EXECUTABLE_PLUGINS) {
   await buildExecutablePlugin(plugin);
 }
 for (const plugin of MANIFEST_ONLY_PLUGINS) {
-  copyManifestOnlyPlugin(plugin);
+  buildManifestOnlyPlugin(plugin);
 }
 console.log(`[build:plugins] done -> ${path.relative(ROOT, OUT_ROOT)}`);

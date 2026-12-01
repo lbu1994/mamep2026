@@ -39,7 +39,7 @@ const PLUGIN_ENTRY_PATH = path.resolve(
   REPO_ROOT,
   "release/plugins",
   PLUGIN_ID,
-  `${PLUGIN_ID}.mjs`,
+  `${PLUGIN_ID}.json`,
 );
 
 let userDataDir = "";
@@ -207,7 +207,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
         filePaths: [sourcePath],
       });
     },
-    path.join(REPO_ROOT, "release/plugins", id, `${id}.mjs`),
+    path.join(REPO_ROOT, "release/plugins", id, `${id}.json`),
   );
   try {
     const manager = await openPluginsSection();
@@ -312,7 +312,7 @@ test("安装同进程可执行插件 → 主进程 plugins.json 落盘（含 exe
       entrySource?: string;
     }>;
   };
-  expect(stored.schemaVersion).toBe(6);
+  expect(stored.schemaVersion).toBe(7);
   expect(stored.plugins).toHaveLength(1);
   expect(stored.plugins[0]?.executionMode).toBe("same-process");
   expect(stored.plugins[0]?.enabled).toBe(true);

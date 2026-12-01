@@ -81,18 +81,18 @@ describe("content-bound plugin consent", () => {
     });
     expect(migrated).toEqual({
       ok: true,
-      value: { schemaVersion: 6, plugins: [{ ...record, enabled: false }] },
+      value: { schemaVersion: 7, plugins: [{ ...record, enabled: false }] },
     });
   });
 
-  it("round-trips approval in v6 and rejects future schema versions", async () => {
+  it("round-trips approval in v7 and rejects future schema versions", async () => {
     const approved = {
       ...record,
       approval: await createPluginApproval(record, hash),
     };
     expect(
-      migratePluginStoreData({ schemaVersion: 6, plugins: [approved] }),
-    ).toEqual({ ok: true, value: { schemaVersion: 6, plugins: [approved] } });
+      migratePluginStoreData({ schemaVersion: 7, plugins: [approved] }),
+    ).toEqual({ ok: true, value: { schemaVersion: 7, plugins: [approved] } });
     expect(
       migratePluginStoreData({ schemaVersion: 99, plugins: [approved] }).ok,
     ).toBe(false);

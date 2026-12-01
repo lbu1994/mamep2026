@@ -813,15 +813,14 @@ async function runReconnectLoop(): Promise<void> {
  */
 async function runPluginHostLoop(): Promise<void> {
   const entryPath = process.env.MAMEP_PLUGIN_ENTRY_PATH ?? "";
-  const manifestPath = process.env.MAMEP_PLUGIN_MANIFEST_PATH ?? "";
   assert.ok(
-    entryPath.length > 0 && manifestPath.length > 0,
+    entryPath.length > 0,
     "plugin artifact env paths should be set by run-e2e.mjs (pnpm build:plugins)",
   );
-  const entrySource = await fs.readFile(entryPath, "utf8");
-  const manifest = JSON.parse(
-    await fs.readFile(manifestPath, "utf8"),
-  ) as unknown;
+  const distribution = JSON.parse(await fs.readFile(entryPath, "utf8"));
+  const entrySource = distribution.entrySource;
+  const integrity = distribution.integrity;
+  const manifest: unknown = distribution.manifest;
   assert.ok(typeof manifest === "object" && manifest !== null);
   const normalizedManifest = {
     requiredCapabilities: [],
@@ -848,6 +847,7 @@ async function runPluginHostLoop(): Promise<void> {
         JSON.stringify(
           canonical({
             approvalVersion: 1,
+            integrity,
             manifest: normalizedManifest,
             entrySource,
             executionMode: "same-process",
@@ -889,13 +889,14 @@ async function runPluginHostLoop(): Promise<void> {
   // 1. 安装同进程可执行插件（渲染端 plugin-store-save 的等价载荷）。
   const saved = await rpcEnvelope("plugin-store-save", {
     data: {
-      schemaVersion: 6,
+      schemaVersion: 7,
       plugins: [
         {
           manifest: normalizedManifest,
           approval,
           enabled: true,
           entrySource,
+          integrity,
           executionMode: "same-process",
         },
       ],
@@ -947,7 +948,7 @@ async function runPluginHostLoop(): Promise<void> {
 
     // 6. 卸载（空插件存储）→ 宿主注册表清空：即使表级配置仍开启也不再调整（无残留）。
     const cleared = await rpcEnvelope("plugin-store-save", {
-      data: { schemaVersion: 6, plugins: [] },
+      data: { schemaVersion: 7, plugins: [] },
     });
     assert.strictEqual(
       cleared.type,
@@ -977,7 +978,7 @@ async function runPluginHostLoop(): Promise<void> {
   } finally {
     // 兜底清理：确保插件存储为空（避免影响后续/重复运行）。
     await rpcEnvelope("plugin-store-save", {
-      data: { schemaVersion: 6, plugins: [] },
+      data: { schemaVersion: 7, plugins: [] },
     });
   }
 }

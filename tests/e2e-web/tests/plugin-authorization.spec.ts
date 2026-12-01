@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Worker } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { STORAGE_ATTACK_ENTRY } from "@mamep2026/e2e-fixtures/storage-attack";
 import {
   applicationStorageContent,
@@ -6,6 +7,119 @@ import {
   readApplicationStorage,
   tamperStoredPlugin,
 } from "@mamep2026/e2e-fixtures/storage-helpers";
+
+for (const mode of ["isolated", "same-process"] as const) {
+  test(`JSON package integrity, consent and restart: ${mode}`, async ({
+    page,
+    baseURL,
+  }) => {
+    await openPlugins(page, baseURL);
+    const manifest = {
+      id: "json-package",
+      name: "JSON package",
+      description: "Integrity regression",
+      version: "1.0.0",
+      apiVersion: "2.0",
+      platform: { web: true, node: false },
+      permissions: [],
+      executionRequirements: { version: 1, requiredExecution: mode },
+    };
+    const entrySource = `export const manifest = ${JSON.stringify(manifest)};\r\nexport function activate() { ${mode === "same-process" ? 'document.documentElement.dataset.jsonPlugin = "active";' : ""} }\r\n`;
+    const integrity = {
+      algorithm: "SHA-256",
+      encoding: "utf-8",
+      digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
+    };
+    const pack = {
+      format: "mamep-plugin",
+      schemaVersion: 1,
+      manifest,
+      entrySource,
+      integrity,
+    };
+    const upload = async (data: unknown) =>
+      page.getByTestId("plugin-manifest-file-input").setInputFiles({
+        name: "plugin.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    const dialog = page
+      .locator(".ant-modal-container")
+      .filter({ hasText: "Install this plugin?" });
+    await upload({ ...pack, entrySource: entrySource + " " });
+    await expect(
+      page
+        .getByRole("alert")
+        .getByText(
+          "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+        ),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
+    await upload(pack);
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-json-plugin");
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await upload(pack);
+    await dialog
+      .getByRole("button", {
+        name:
+          mode === "isolated"
+            ? "Install"
+            : "Authorize same-process execution and install",
+        exact: true,
+      })
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(async () => (await readApplicationStorage(page)).plugins)
+      .toMatchObject({
+        schemaVersion: 7,
+        plugins: [
+          { entrySource, integrity, enabled: true, approval: { version: 1 } },
+        ],
+      });
+    await openPlugins(page, baseURL);
+    const row = page
+      .getByTestId("plugin-manager")
+      .locator(".ant-listy-item")
+      .filter({ hasText: "JSON package" });
+    await expect(row.getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    if (mode === "same-process")
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-json-plugin",
+        "active",
+      );
+    else
+      await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(
+        1,
+      );
+    await tamperStoredPlugin(page, "source", manifest.id);
+    await openPlugins(page, baseURL);
+    await expect(row.getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await expect(page.locator("html")).not.toHaveAttribute("data-json-plugin");
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
+    // Reviewing a damaged record must preserve its digest and must not execute it.
+    await row.getByRole("button", { name: "Review permissions" }).click();
+    await expect(
+      page
+        .getByRole("alert")
+        .getByText(
+          "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+        ),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
+  });
+}
 
 async function openPlugins(page: Page, baseURL?: string) {
   await page.goto(`${baseURL ?? "http://localhost:5173"}/?mockTransport=1`);
@@ -430,7 +544,7 @@ test("forged plugin-store-save message cannot reach persistence", async ({
     name: "forged-storage-message.mjs",
     mimeType: "text/javascript",
     buffer: Buffer.from(
-      `self.postMessage({version: 1, type: "plugin-store-save", data: {schemaVersion: 6, plugins: []}});` +
+      `self.postMessage({version: 1, type: "plugin-store-save", data: {schemaVersion: 7, plugins: []}});` +
         ENTRY.slice(
           ENTRY.indexOf("export const manifest"),
           ENTRY.indexOf("export async function activate"),

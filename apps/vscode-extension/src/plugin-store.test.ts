@@ -8,6 +8,7 @@ import { GlobalStatePluginStore, type KeyValueMemento } from "./plugin-store";
 import type { PluginManifest, PluginStoreData } from "@mamep2026/plugin-api";
 import {
   createPluginApproval,
+  createPluginIntegrity,
   matchesPluginApproval,
 } from "@mamep2026/plugin-api";
 import { createHash } from "node:crypto";
@@ -25,7 +26,7 @@ const manifest: PluginManifest = {
 };
 
 function storeData(): PluginStoreData {
-  return { schemaVersion: 6, plugins: [{ manifest, enabled: true }] };
+  return { schemaVersion: 7, plugins: [{ manifest, enabled: true }] };
 }
 
 function makeMemento(initial?: unknown): {
@@ -68,7 +69,7 @@ describe("GlobalStatePluginStore", () => {
             });
           }),
       });
-      const first = store.save({ schemaVersion: 6, plugins: [] });
+      const first = store.save({ schemaVersion: 7, plugins: [] });
       const latest = storeData();
       const second = store.save(latest);
       const read = store.load();
@@ -124,6 +125,7 @@ describe("GlobalStatePluginStore", () => {
       ...plugin.manifest,
       executionRequirements: { version: 1, requiredExecution: "same-process" },
     };
+    plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
     plugin.approval = await createPluginApproval(plugin, hash);
     const values = new Map<string, unknown>();
     const memento: KeyValueMemento = {
@@ -164,7 +166,7 @@ describe("GlobalStatePluginStore", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value).toEqual({
-        schemaVersion: 6,
+        schemaVersion: 7,
         plugins: [],
       });
     }

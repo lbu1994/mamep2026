@@ -44,7 +44,9 @@ const THEME_PLUGIN = "example-theme";
 /** Wrap the real vendor module without changing its codec or wire format. */
 function vendorRevision(revision: number, failActivation = false): string {
   const id = "yaskawa-memobus-67h-010dh-010eh";
-  const source = readFileSync(pluginArtifact(id, `${id}.mjs`), "utf8");
+  const source: string = JSON.parse(
+    readFileSync(pluginArtifact(id, `${id}.json`), "utf8"),
+  ).entrySource;
   return `
 const url = URL.createObjectURL(new Blob([${JSON.stringify(source)}], { type: "text/javascript" }));
 let original;
@@ -390,7 +392,7 @@ test("same-process 可执行插件贡献在真机生效（表列表出现插件�
 
   await openPluginsSection();
   await installPluginByFile({
-    filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.mjs`),
+    filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.json`),
     sameProcess: true,
   });
   expect((await storedPlugin(CUSTOM_FC_PLUGIN))?.executionMode).toBe(
@@ -422,7 +424,7 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
   try {
     await openPluginsSection();
     await installPluginByFile({
-      filePath: pluginArtifact(id, `${id}.mjs`),
+      filePath: pluginArtifact(id, `${id}.json`),
       sameProcess: true,
     });
     expect((await storedPlugin(id))?.executionMode).toBe("same-process");
@@ -502,7 +504,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await openPluginsSection();
     await installPluginByFile({
       sameProcess: true,
-      filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.mjs`),
+      filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.json`),
     });
     await installRevision(1);
     await expect(page.locator("html")).toHaveAttribute(
@@ -719,7 +721,7 @@ for (const change of ["source", "approval"] as const) {
       await openPluginsSection();
       await installPluginByFile({
         source: {
-          name: `${id}.mjs`,
+          name: `${id}.json`,
           mimeType: "text/javascript",
           buffer: Buffer.from(ISOLATED_PLUGIN_ENTRY),
         },

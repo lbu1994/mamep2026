@@ -10,7 +10,7 @@
  *
  * 注意：运行本套件前需先 `pnpm build:plugins`（根 `test:e2e:android` 已自动前置）。
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 
@@ -24,9 +24,15 @@ export function pluginArtifact(pluginId: string, fileName: string): string {
 
 /** 读取插件清单（构建产物，与安装时用户选择的是同一份文件）。 */
 export function pluginManifest(pluginId: string): Record<string, unknown> {
+  const executable = pluginArtifact(pluginId, `${pluginId}.json`);
   return JSON.parse(
-    readFileSync(pluginArtifact(pluginId, "manifest.json"), "utf8"),
-  ) as Record<string, unknown>;
+    readFileSync(
+      existsSync(executable)
+        ? executable
+        : pluginArtifact(pluginId, "manifest.json"),
+      "utf8",
+    ),
+  ).manifest as Record<string, unknown>;
 }
 
 /** 读取插件存储（断言持久化用；无记录返回 null）。 */

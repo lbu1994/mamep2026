@@ -58,7 +58,7 @@ describe("declared plugin execution requirements", () => {
     ).toBe(true);
   });
 
-  it.each([4, 5])(
+  it.each([4, 5, 6])(
     "retains v%s source but removes consent and disables executable records",
     async (schemaVersion) => {
       const executable: StoredPlugin = {
@@ -75,7 +75,7 @@ describe("declared plugin execution requirements", () => {
       expect(migrated).toEqual({
         ok: true,
         value: {
-          schemaVersion: 6,
+          schemaVersion: 7,
           plugins: [
             {
               manifest,

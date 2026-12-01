@@ -76,7 +76,7 @@ const CUSTOM_FC_ENTRY_PATH = path.resolve(
   REPO_ROOT,
   "release/plugins",
   CUSTOM_FC_PLUGIN_ID,
-  `${CUSTOM_FC_PLUGIN_ID}.mjs`,
+  `${CUSTOM_FC_PLUGIN_ID}.json`,
 );
 /** 侧边栏分组标题（插件 tableType 贡献的 i18n 文案，aria-label = 组标题）。 */
 const CUSTOM_FC_GROUP_LABEL = "Custom FC 65H/66H (example plugin)";

@@ -835,7 +835,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
       kind: "plugin-store-save",
       payload: {
         data: {
-          schemaVersion: 6,
+          schemaVersion: 7,
           plugins: [
             {
               manifest: manifestPayload,
@@ -852,7 +852,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
 
   it("preserves execution requirements and versioned approval across the store bridge", () => {
     const data = {
-      schemaVersion: 6,
+      schemaVersion: 7,
       plugins: [
         {
           manifest: {
@@ -866,6 +866,11 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
           },
           enabled: true,
           entrySource: "source",
+          integrity: {
+            algorithm: "SHA-256",
+            encoding: "utf-8",
+            digest: "b".repeat(64),
+          },
           executionMode: "same-process",
           approval: {
             version: 1,
@@ -922,7 +927,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
       kind: "plugin-store-save",
       payload: {
         data: {
-          schemaVersion: 6,
+          schemaVersion: 7,
           plugins: [{ manifest: { id: "x" }, enabled: true }],
         },
       },
@@ -932,7 +937,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
 
   it("validates a plugin store data response via pluginStoreDataResponseSchema", () => {
     const parsed = pluginStoreDataResponseSchema.safeParse({
-      schemaVersion: 6,
+      schemaVersion: 7,
       plugins: [{ manifest: manifestPayload, enabled: false }],
     });
     expect(parsed.success).toBe(true);

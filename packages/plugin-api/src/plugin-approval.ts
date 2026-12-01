@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PluginIntegrity } from "./plugin-package";
 import { getRequiredPluginExecution, type PluginManifest } from "./manifest";
 import { PERMISSION_IDS } from "./permissions";
 import type { PluginExecutionMode, StoredPlugin } from "./plugin-store";
@@ -31,9 +32,11 @@ export function pluginApprovalContent(
   manifest: PluginManifest,
   entrySource?: string,
   executionMode?: PluginExecutionMode,
+  integrity?: PluginIntegrity,
 ): string {
   return JSON.stringify(
     canonical({
+      ...(integrity !== undefined ? { integrity } : {}),
       approvalVersion: 1,
       manifest,
       entrySource: entrySource ?? null,
@@ -44,7 +47,10 @@ export function pluginApprovalContent(
 
 /** Called only by the host after installation confirmation. */
 export async function createPluginApproval(
-  plugin: Pick<StoredPlugin, "manifest" | "entrySource" | "executionMode">,
+  plugin: Pick<
+    StoredPlugin,
+    "manifest" | "entrySource" | "executionMode" | "integrity"
+  >,
   hash: PluginContentHasher,
 ): Promise<PluginApproval> {
   return {
@@ -54,6 +60,7 @@ export async function createPluginApproval(
         plugin.manifest,
         plugin.entrySource,
         plugin.executionMode,
+        plugin.integrity,
       ),
     ),
     permissions: [...plugin.manifest.permissions],

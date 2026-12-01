@@ -49,11 +49,12 @@ interface Plugin {
   };
   enabled: boolean;
   entrySource: string;
+  integrity?: { algorithm: "SHA-256"; encoding: "utf-8"; digest: string };
   executionMode: Mode;
   approval?: { version: 1; contentDigest: string; permissions: string[] };
 }
 interface Store {
-  schemaVersion: 6;
+  schemaVersion: 7;
   plugins: Plugin[];
 }
 type Result<T> =
@@ -103,6 +104,7 @@ async function saveStore(frame: Frame, data: Store): Promise<void> {
 function expectApproval(plugin: Plugin): void {
   const content = {
     approvalVersion: 1,
+    integrity: plugin.integrity,
     manifest: plugin.manifest,
     entrySource: plugin.entrySource,
     executionMode: plugin.executionMode,
@@ -525,21 +527,19 @@ storageTest(
     const artifact = path.join(ROOT, "release/plugins", id);
     const marker = path.join(run.directory, "vendor-ready");
     const record = unapproved(id, "Yaskawa MEMOBUS", "");
-    record.manifest = JSON.parse(
-      await readFile(path.join(artifact, "manifest.json"), "utf8"),
+    const distribution = JSON.parse(
+      await readFile(path.join(artifact, `${id}.json`), "utf8"),
     );
+    record.manifest = distribution.manifest;
     record.executionMode = "same-process";
-    record.entrySource = await readFile(
-      path.join(artifact, `${id}.mjs`),
-      "utf8",
-    );
+    record.entrySource = distribution.entrySource;
     // Only the Extension Host fails. Preview and Webview activation still execute the vendor entry.
     record.entrySource += `\nif (globalThis.process?.versions?.node) {
     const fs = await import("node:fs");
     if (!fs.existsSync(${JSON.stringify(marker)})) throw new Error("Vendor dependency unavailable");
   }`;
     let frame = await run.launch();
-    await saveStore(frame, { schemaVersion: 6, plugins: [record] });
+    await saveStore(frame, { schemaVersion: 7, plugins: [record] });
     await run.close();
     frame = await run.launch();
     await approve(frame, record.manifest.name, "same-process");
@@ -687,7 +687,7 @@ storageTest(
     let frame: Frame | undefined;
     try {
       frame = await run.launch();
-      await saveStore(frame, { schemaVersion: 6, plugins: [record] });
+      await saveStore(frame, { schemaVersion: 7, plugins: [record] });
       await run.close();
       frame = await run.launch();
       await approve(frame, record.manifest.name, "same-process");
@@ -827,7 +827,7 @@ storageTest(
       "Forged storage",
       `self.postMessage({version:1,type:"plugin-store-save",data:{schemaVersion:6,plugins:[]}});\nexport const manifest = ${JSON.stringify({ ...attack.manifest, id: "forged-storage", name: "Forged storage" })}; export function activate() {}`,
     );
-    await saveStore(frame, { schemaVersion: 6, plugins: [attack, forged] });
+    await saveStore(frame, { schemaVersion: 7, plugins: [attack, forged] });
     await run.close();
     frame = await run.launch();
     await expect
@@ -942,7 +942,7 @@ export function activate() {}
       return record;
     });
     let frame = await run.launch();
-    await saveStore(frame, { schemaVersion: 6, plugins: records });
+    await saveStore(frame, { schemaVersion: 7, plugins: records });
     await run.close();
     frame = await run.launch();
     for (const change of cases)

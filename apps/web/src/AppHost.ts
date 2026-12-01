@@ -68,6 +68,10 @@ import {
   PluginPersistenceCoordinator,
   PluginRegistry,
   pluginManifestSchema,
+  parsePluginJson,
+  createPluginIntegrity,
+  verifyPluginIntegrity,
+  pluginPackageError,
   getRequiredPluginExecution,
   runtimeFromLocalEntry,
   createPluginApproval,
@@ -77,6 +81,7 @@ import {
   createUnavailableCommunicationApi,
 } from "@mamep2026/plugin-api";
 import type {
+  PluginIntegrity,
   PluginExecutionMode,
   PluginLocalEntry,
   PluginManifest,
@@ -262,6 +267,8 @@ export class BrowserAppHost
 
   private pluginPreview: {
     source: string;
+    entrySource?: string;
+    integrity?: PluginIntegrity;
     manifest: PluginManifest;
     signal?: AbortSignal;
   } | null = null;
@@ -418,7 +425,7 @@ export class BrowserAppHost
     this.pluginPersistence?.start();
   }
 
-  /** Preview only in isolation and release the runtime before returning its manifest. */
+  /** Verify JSON without execution; preview legacy source only in isolation. */
   async previewPluginEntry(
     entrySource: string,
     executionMode: PluginExecutionMode,
@@ -432,6 +439,33 @@ export class BrowserAppHost
       return fail(pluginPermissionDenied("preview cancelled"));
     const request = new AbortController();
     this.pendingPluginPreview = request;
+    if (entrySource.trimStart().startsWith("{")) {
+      const parsed = parsePluginJson(entrySource);
+      if (!parsed.ok) return parsed;
+      if (parsed.value.entrySource === undefined)
+        return fail(
+          pluginPackageError("executable package requires entrySource"),
+        );
+      const verified = await verifyPluginIntegrity(
+        parsed.value,
+        hashPluginContent,
+      );
+      if (!verified.ok) return verified;
+      if (this.hostDisposed || request.signal.aborted || signal?.aborted)
+        return fail(pluginPermissionDenied("preview cancelled"));
+      this.pluginPreview = {
+        source: entrySource,
+        entrySource: parsed.value.entrySource,
+        ...(parsed.value.integrity !== undefined
+          ? { integrity: parsed.value.integrity }
+          : {}),
+        manifest: parsed.value.manifest,
+        ...(signal !== undefined ? { signal } : {}),
+      };
+      if (this.pendingPluginPreview === request)
+        this.pendingPluginPreview = null;
+      return ok(structuredClone(parsed.value.manifest));
+    }
     const runtime = createWebPluginPreviewRuntime(entrySource);
     let disposal: Promise<void> | undefined;
     const dispose = () => (disposal ??= runtime.dispose());
@@ -466,7 +500,7 @@ export class BrowserAppHost
 
   /** Bind consent to the preview; reject a mode that differs from the manifest before import. */
   async installPluginEntry(
-    entrySource: string,
+    source: string,
     executionMode: PluginExecutionMode,
   ): Promise<Result<PluginManifest>> {
     const preview = this.pluginPreview;
@@ -475,7 +509,7 @@ export class BrowserAppHost
       this.hostDisposed ||
       preview === null ||
       preview.signal?.aborted ||
-      preview.source !== entrySource
+      preview.source !== source
     ) {
       return fail(
         pluginPermissionDenied("installation requires a matching preview"),
@@ -488,8 +522,22 @@ export class BrowserAppHost
         ),
       );
     }
+    const entrySource = preview.entrySource ?? source;
+    let integrity: PluginIntegrity;
+    try {
+      integrity =
+        preview.integrity ??
+        (await createPluginIntegrity(entrySource, hashPluginContent));
+    } catch (error) {
+      return fail(pluginPackageError(String(error)));
+    }
+    const verified = await verifyPluginIntegrity(
+      { entrySource, integrity },
+      hashPluginContent,
+    );
+    if (!verified.ok) return verified;
     const approval = await createPluginApproval(
-      { manifest: preview.manifest, entrySource, executionMode },
+      { manifest: preview.manifest, entrySource, executionMode, integrity },
       hashPluginContent,
     );
     if (this.hostDisposed || preview.signal?.aborted)
@@ -521,6 +569,7 @@ export class BrowserAppHost
     const result = this.pluginRegistry.register(manifest, {
       source: "installed",
       entrySource,
+      integrity,
       executionMode,
       approval,
       approvedPermissions: approval.permissions,
@@ -555,6 +604,8 @@ export class BrowserAppHost
       this.pluginRegistry.setEnabled(pluginId, true);
       return ok(undefined);
     }
+    const verified = await verifyPluginIntegrity(stored, hashPluginContent);
+    if (!verified.ok) return verified;
     if (!(await matchesPluginApproval(stored, hashPluginContent))) {
       return fail(
         pluginPermissionDenied("plugin requires renewed installation consent"),
@@ -652,19 +703,29 @@ export class BrowserAppHost
       this.registerStoredManifest(stored.manifest, stored.enabled);
       return this.pluginRegistry.isEnabled(stored.manifest.id);
     }
-    const approved = await matchesPluginApproval(stored, hashPluginContent);
+    const verified = await verifyPluginIntegrity(stored, hashPluginContent);
+    const approved =
+      verified.ok && (await matchesPluginApproval(stored, hashPluginContent));
     if (this.hostDisposed || !isCurrent()) return false;
     if (!stored.enabled || !approved || executionMode === undefined) {
       this.pluginRegistry.register(stored.manifest, {
         source: "installed",
         entrySource,
+        ...(stored.integrity !== undefined
+          ? { integrity: stored.integrity }
+          : {}),
         enabled: false,
         ...(executionMode !== undefined ? { executionMode } : {}),
         ...(approved && stored.approval !== undefined
           ? { approval: stored.approval }
           : {}),
       });
-      if (!approved)
+      if (!verified.ok)
+        this.appendPluginMessage(
+          verified.error.userMessageKey,
+          verified.error.technicalMessage ?? verified.error.code,
+        );
+      else if (!approved)
         this.appendPluginMessage(
           "errors.pluginPermissionDenied",
           `plugin ${stored.manifest.id} requires renewed installation consent`,
@@ -699,6 +760,9 @@ export class BrowserAppHost
       source: "installed",
       entrySource,
       executionMode,
+      ...(stored.integrity !== undefined
+        ? { integrity: stored.integrity }
+        : {}),
       ...(stored.approval !== undefined
         ? {
             approval: stored.approval,

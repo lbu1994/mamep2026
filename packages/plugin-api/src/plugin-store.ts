@@ -8,12 +8,13 @@
  * 存储 schema 版本独立于工作区 schemaVersion / 消息协议版本。
  */
 import { z } from "zod";
+import { pluginIntegritySchema, type PluginIntegrity } from "./plugin-package";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import { pluginApprovalSchema, type PluginApproval } from "./plugin-approval";
 import { pluginManifestSchema, type PluginManifest } from "./manifest";
 
-/** Store v6 binds versioned consent to the plugin's declared execution requirements. */
-export const PLUGIN_STORE_SCHEMA_VERSION = 6 as const;
+/** Store v7 retains source integrity metadata and binds it to installation consent. */
+export const PLUGIN_STORE_SCHEMA_VERSION = 7 as const;
 
 /**
  * 插件执行模式：isolated=隔离线程执行（默认，Web Worker /
@@ -29,6 +30,7 @@ export interface StoredPlugin {
   enabled: boolean;
   /** 单文件 JS 插件源码：可执行插件持久化用；纯清单插件无此字段。 */
   entrySource?: string | undefined;
+  integrity?: PluginIntegrity | undefined;
   /** 执行模式：无 entrySource（纯清单）时缺省；有执行面时必填。 */
   executionMode?: PluginExecutionMode | undefined;
 }
@@ -50,6 +52,7 @@ export const storedPluginSchema = z.object({
   manifest: pluginManifestSchema,
   enabled: z.boolean(),
   entrySource: z.string().optional(),
+  integrity: pluginIntegritySchema.optional(),
   executionMode: z.enum(["isolated", "same-process"]).optional(),
 });
 export const pluginStoreDataSchema = z.object({
@@ -67,7 +70,7 @@ export function createEmptyPluginStoreData(): PluginStoreData {
   };
 }
 
-/** Validate v6, retain disabled v4/v5 executables, and preserve the v1-v3 migration. */
+/** Validate v7, retain disabled v4/v5/v6 executables, and preserve the v1-v3 migration. */
 export function migratePluginStoreData(
   input: unknown,
 ): Result<PluginStoreData> {
@@ -89,6 +92,7 @@ export function migratePluginStoreData(
     return ok({
       schemaVersion: parsed.data.schemaVersion,
       plugins: parsed.data.plugins.map((p) => ({
+        ...(p.integrity !== undefined ? { integrity: p.integrity } : {}),
         manifest: p.manifest,
         enabled: p.enabled,
         ...(p.approval !== undefined ? { approval: p.approval } : {}),
@@ -100,11 +104,17 @@ export function migratePluginStoreData(
     });
   }
   // Retain source and settings, but require consent under the declared execution policy.
-  if (raw.schemaVersion === 4 || raw.schemaVersion === 5) {
+  if (
+    raw.schemaVersion === 4 ||
+    raw.schemaVersion === 5 ||
+    raw.schemaVersion === 6
+  ) {
     const legacy = z
       .object({
-        schemaVersion: z.union([z.literal(4), z.literal(5)]),
-        plugins: z.array(storedPluginSchema.omit({ approval: true })),
+        schemaVersion: z.union([z.literal(4), z.literal(5), z.literal(6)]),
+        plugins: z.array(
+          storedPluginSchema.omit({ approval: true, integrity: true }),
+        ),
       })
       .safeParse(input);
     if (!legacy.success) return fail(schemaInvalidError(legacy.error.message));

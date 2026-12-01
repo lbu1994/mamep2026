@@ -1,3 +1,4 @@
+export * from "./plugin-package";
 export * from "./manifest";
 export * from "./registry";
 export * from "./plugin-store";

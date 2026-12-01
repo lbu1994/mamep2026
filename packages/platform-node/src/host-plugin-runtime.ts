@@ -37,6 +37,7 @@ import {
   PluginRegistry,
   createUnavailableSyncRegistries,
   matchesPluginApproval,
+  verifyPluginIntegrity,
   pluginApprovalContent,
   type PluginApproval,
   createAddressTransformRegistry,
@@ -275,6 +276,17 @@ export class HostPluginRuntime {
           manifestIdOf(entry.manifest),
           "PLUGIN_MANIFEST_INVALID",
           parsed.error.message,
+        );
+        continue;
+      }
+      const verified = await verifyPluginIntegrity(entry, async (content) =>
+        createHash("sha256").update(content, "utf8").digest("hex"),
+      );
+      if (!verified.ok) {
+        this.report(
+          entry.manifest.id,
+          verified.error.code,
+          verified.error.technicalMessage ?? verified.error.code,
         );
         continue;
       }

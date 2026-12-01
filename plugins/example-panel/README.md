@@ -1,5 +1,7 @@
 # example-panel 插件：如何通过插件贡献一个面板
 
+> 当前推荐交付 `pnpm build:plugins` 生成的 `release/plugins/example-panel/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
+
 本插件是「通过插件注册**声明式面板**」的**最小示例**。它向 `panels` 贡献点注册一个面板，
 安装后应用**底部面板**会出现 **「Plugins」页签**，页签内显示该面板的标题与占位内容。
 

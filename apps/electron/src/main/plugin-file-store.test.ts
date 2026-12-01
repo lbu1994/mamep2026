@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   createEmptyPluginStoreData,
   createPluginApproval,
+  createPluginIntegrity,
   matchesPluginApproval,
 } from "@mamep2026/plugin-api";
 import { createHash } from "node:crypto";
@@ -33,7 +34,7 @@ const manifest: PluginManifest = {
 
 function storeData(name: string): PluginStoreData {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     plugins: [{ manifest: { ...manifest, id: name, name }, enabled: true }],
   };
 }
@@ -75,6 +76,7 @@ describe("PluginFileStore", () => {
       ...plugin.manifest,
       executionRequirements: { version: 1, requiredExecution: "same-process" },
     };
+    plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
     plugin.approval = await createPluginApproval(plugin, hash);
     expect((await repo.save(data)).ok).toBe(true);
     expect((await repo.save(data)).ok).toBe(true);

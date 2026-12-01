@@ -213,6 +213,84 @@ describe("PluginManagerSection", () => {
     expect(screen.getByText("No plugins installed.")).toBeTruthy();
   });
 
+  it.each(["upload", "file"] as const)(
+    "routes a JSON executable from %s to host verification and confirmation",
+    async (pluginInstall) => {
+      const text = JSON.stringify({
+        format: "mamep-plugin",
+        schemaVersion: 1,
+        manifest: manifestJson,
+        entrySource: "export function activate() {}",
+        integrity: {
+          algorithm: "SHA-256",
+          encoding: "utf-8",
+          digest: "a".repeat(64),
+        },
+      });
+      const previewPluginEntry = vi.fn(async () => ({
+        ok: true as const,
+        value: manifestJson,
+      }));
+      const installPluginEntry = vi.fn(async () => ({
+        ok: true as const,
+        value: manifestJson,
+      }));
+      const registry = new PluginRegistry();
+      setHostWithPlugin(registry, {
+        capabilities: {
+          ...browserCaps,
+          pluginInstall,
+          executablePlugins: true,
+        },
+        previewPluginEntry,
+        installPluginEntry,
+        openTextFile: vi.fn(async () => ({
+          ok: true as const,
+          value: { content: text },
+        })),
+      });
+      renderSection();
+      if (pluginInstall === "upload") await pickManifestFile(text);
+      else {
+        fireEvent.click(screen.getByRole("button", { name: /Install Plugin/ }));
+        await waitFor(() =>
+          expect(
+            screen.getAllByText("Install this plugin?").length,
+          ).toBeGreaterThan(0),
+        );
+      }
+      expect(previewPluginEntry).toHaveBeenCalledWith(
+        text,
+        "isolated",
+        expect.any(AbortSignal),
+      );
+      expect(installPluginEntry).not.toHaveBeenCalled();
+      expect(registry.list()).toEqual([]);
+      clickConfirmOk();
+      await waitFor(() =>
+        expect(installPluginEntry).toHaveBeenCalledWith(text, "isolated"),
+      );
+    },
+  );
+
+  it("installs a manifest-only JSON package without creating a runtime", async () => {
+    const registry = new PluginRegistry();
+    const previewPluginEntry = vi.fn();
+    setHostWithPlugin(registry, { previewPluginEntry });
+    renderSection();
+    await pickManifestFile(
+      JSON.stringify({
+        format: "mamep-plugin",
+        schemaVersion: 1,
+        manifest: manifestJson,
+      }),
+    );
+    clickConfirmOk();
+    await waitFor(() => expect(registry.list()).toHaveLength(1));
+    expect(previewPluginEntry).not.toHaveBeenCalled();
+    expect(registry.getEntrySource(manifestJson.id)).toBeNull();
+  });
+
   it("renders author, platform capability and permission labels", () => {
     const registry = new PluginRegistry();
     registry.register({
@@ -364,7 +442,9 @@ describe("PluginManagerSection", () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText("The plugin manifest is invalid."),
+          screen.getByText(
+            "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+          ),
         ).toBeTruthy();
       });
       expect(registry.list()).toHaveLength(0);
@@ -390,7 +470,9 @@ describe("PluginManagerSection", () => {
       });
       await waitFor(() => {
         expect(
-          screen.getByText("The plugin manifest is invalid."),
+          screen.getByText(
+            "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+          ),
         ).toBeTruthy();
       });
       // 确认框不会出现（校验失败直接报错）。

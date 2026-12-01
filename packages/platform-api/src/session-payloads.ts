@@ -508,20 +508,28 @@ export const storedPluginPayloadSchema = z.object({
   enabled: z.boolean(),
   // 单文件 JS 插件源码：跨边界往返必须无损，否则重启无法重建执行面。
   entrySource: z.string().optional(),
+  integrity: z
+    .object({
+      algorithm: z.literal("SHA-256"),
+      encoding: z.literal("utf-8"),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .strict()
+    .optional(),
   // 执行模式：isolated=隔离线程；same-process=同进程（用户显式授权）。
   executionMode: z.enum(["isolated", "same-process"]).optional(),
 });
 export type StoredPluginPayload = z.infer<typeof storedPluginPayloadSchema>;
 
 export const pluginStoreDataPayloadSchema = z.object({
-  schemaVersion: z.literal(6),
+  schemaVersion: z.literal(7),
   plugins: z.array(storedPluginPayloadSchema),
 });
 export type PluginStoreDataPayload = z.infer<
   typeof pluginStoreDataPayloadSchema
 >;
 
-/** The host returns the same validated v6 representation that it stores. */
+/** The host returns the same validated v7 representation that it stores. */
 export const pluginStoreDataResponseSchema = pluginStoreDataPayloadSchema;
 export type PluginStoreDataResponse = z.infer<
   typeof pluginStoreDataResponseSchema

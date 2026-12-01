@@ -48,15 +48,28 @@ beforeAll(async () => {
 
 function approved(entrySource = source): StoredPlugin {
   const manifest = pluginManifestSchema.parse(yaskawaMemobusManifest);
+  const integrity = {
+    algorithm: "SHA-256" as const,
+    encoding: "utf-8" as const,
+    digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
+  };
   return {
     manifest,
     entrySource,
+    integrity,
     enabled: true,
     executionMode: "same-process",
     approval: {
       version: 1,
       contentDigest: createHash("sha256")
-        .update(pluginApprovalContent(manifest, entrySource, "same-process"))
+        .update(
+          pluginApprovalContent(
+            manifest,
+            entrySource,
+            "same-process",
+            integrity,
+          ),
+        )
         .digest("hex"),
       permissions: [...manifest.permissions],
     },
@@ -64,7 +77,7 @@ function approved(entrySource = source): StoredPlugin {
 }
 
 function setup(record = approved()) {
-  let data: PluginStoreData = { schemaVersion: 6, plugins: [record] };
+  let data: PluginStoreData = { schemaVersion: 7, plugins: [record] };
   const store: PluginStorePort = {
     load: async () => ok(data),
     save: async (next) => {
@@ -139,7 +152,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       expect(tableIds()).toEqual([protocol]);
 
       await fixture.store.save({
-        schemaVersion: 6,
+        schemaVersion: 7,
         plugins: [{ ...record, enabled: false }],
       });
       await fixture.runtime.sync();
@@ -156,7 +169,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       expect(renderer.unregister(protocol).ok).toBe(true);
       register(replacement);
       expect(tableIds()).toEqual([]);
-      await fixture.store.save({ schemaVersion: 6, plugins: [replacement] });
+      await fixture.store.save({ schemaVersion: 7, plugins: [replacement] });
       await fixture.runtime.sync();
       renderer.applyHostSnapshot(fixture.runtime.getSnapshot());
       expect(tableIds()).toEqual([protocol]);
@@ -198,7 +211,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
             ? approved(source + "\n// Replacement generation\n")
             : { ...record, enabled: false };
         await store.save({
-          schemaVersion: 6,
+          schemaVersion: 7,
           plugins: change === "uninstall" ? [] : [changed],
         });
         await runtime.sync();
@@ -236,7 +249,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
         expect(transport.sentFrames).toHaveLength(1);
         await session.disconnect();
 
-        await store.save({ schemaVersion: 6, plugins: [record] });
+        await store.save({ schemaVersion: 7, plugins: [record] });
         await runtime.sync();
         expect(oldLease?.isCurrent()).toBe(false);
         const fresh = fixture.session();
@@ -269,21 +282,21 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       const brokenSource =
         source + '\nthrow new Error("Vendor module unavailable");';
       await store.save({
-        schemaVersion: 6,
+        schemaVersion: 7,
         plugins: [{ ...approved(), entrySource: brokenSource }],
       });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]?.stage).toBe("failed");
       expect(old?.isCurrent()).toBe(false);
       expect(codecs.list()).toEqual(fixture.coreIds);
-      await store.save({ schemaVersion: 6, plugins: [approved(brokenSource)] });
+      await store.save({ schemaVersion: 7, plugins: [approved(brokenSource)] });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]).toMatchObject({
         stage: "failed",
         contributions: { protocolIds: [] },
       });
       expect(codecs.list()).toEqual(fixture.coreIds);
-      await store.save({ schemaVersion: 6, plugins: [approved()] });
+      await store.save({ schemaVersion: 7, plugins: [approved()] });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]?.stage).toBe("active");
       expect(codecs.list()).toEqual([...fixture.coreIds, protocol]);

@@ -667,6 +667,8 @@ export const en = {
     workspaceExportUnsupported:
       "Exporting a workspace file is not supported in this environment.",
     pluginManifestInvalid: "The plugin manifest is invalid.",
+    pluginPackageInvalid:
+      "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
     pluginPlatformUnsupported:
       "This plugin requires a platform not supported in this environment.",
     pluginAlreadyRegistered: "This plugin is already registered.",
@@ -1303,6 +1305,8 @@ export const zh: TranslationResources = {
     workspaceImportUnsupported: "当前环境不支持导入工作区文件。",
     workspaceExportUnsupported: "当前环境不支持导出工作区文件。",
     pluginManifestInvalid: "插件清单无效。",
+    pluginPackageInvalid:
+      "插件包格式或源码完整性校验无效，请重新构建或获取原始插件包。",
     pluginPlatformUnsupported: "该插件要求的平台能力当前环境不支持。",
     pluginAlreadyRegistered: "该插件已注册。",
     pluginNotFound: "该插件未注册。",

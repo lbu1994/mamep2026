@@ -93,7 +93,7 @@ export async function installPluginFile(
   await closeSettings(page);
 }
 
-/** 安装可执行插件产物（`release/plugins/<pluginId>/<pluginId>.mjs`）。 */
+/** 安装可执行插件产物（`release/plugins/<pluginId>/<pluginId>.json`）。 */
 export async function installExecutablePlugin(
   page: Page,
   options: {
@@ -103,7 +103,7 @@ export async function installExecutablePlugin(
   },
 ): Promise<void> {
   await installPluginFile(page, {
-    filePath: pluginArtifact(options.pluginId, `${options.pluginId}.mjs`),
+    filePath: pluginArtifact(options.pluginId, `${options.pluginId}.json`),
     pluginName: options.pluginName,
     ...(options.executionMode !== undefined
       ? { executionMode: options.executionMode }

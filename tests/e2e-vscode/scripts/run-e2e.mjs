@@ -50,9 +50,8 @@ const PLUGIN_DIR = path.join(
 );
 process.env.MAMEP_PLUGIN_ENTRY_PATH = path.join(
   PLUGIN_DIR,
-  "builtin-address-adjust.mjs",
+  "builtin-address-adjust.json",
 );
-process.env.MAMEP_PLUGIN_MANIFEST_PATH = path.join(PLUGIN_DIR, "manifest.json");
 
 try {
   const code = await runTests({

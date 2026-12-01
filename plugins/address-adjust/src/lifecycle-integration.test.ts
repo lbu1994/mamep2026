@@ -4,6 +4,7 @@ import { build } from "esbuild";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   createPluginApproval,
+  createPluginIntegrity,
   getRequiredPluginExecution,
   pluginManifestSchema,
   type StoredPlugin,
@@ -38,6 +39,7 @@ async function approved(): Promise<StoredPlugin> {
     manifest,
     enabled: true,
     entrySource: source,
+    integrity: await createPluginIntegrity(source, hash),
     executionMode: "same-process",
   };
   return { ...record, approval: await createPluginApproval(record, hash) };
@@ -71,6 +73,7 @@ describe("address-adjust installation and lifecycle integration", () => {
         fixture.registry.register(manifest, {
           source: "installed",
           entrySource: source,
+          integrity: await createPluginIntegrity(source, hash),
           executionMode: "same-process",
           ...(record.approval === undefined
             ? {}
@@ -113,7 +116,7 @@ describe("address-adjust installation and lifecycle integration", () => {
       if (change === "source") changed.entrySource += "\n// Changed source\n";
       if (change === "disabled") changed.enabled = false;
       const store = new MemoryPluginStore({
-        schemaVersion: 6,
+        schemaVersion: 7,
         plugins: [changed],
       });
       const runtime = createHostPluginRuntime({ store });
@@ -134,7 +137,7 @@ describe("address-adjust installation and lifecycle integration", () => {
             ),
         ).toBe(true);
         expect(
-          (await store.save({ schemaVersion: 6, plugins: [record] })).ok,
+          (await store.save({ schemaVersion: 7, plugins: [record] })).ok,
         ).toBe(true);
         await runtime.sync();
         expect(runtime.getSnapshot().plugins[0]).toMatchObject({
@@ -149,7 +152,7 @@ describe("address-adjust installation and lifecycle integration", () => {
             pluginId: manifest.id,
             stage: "active",
           });
-          await store.save({ schemaVersion: 6, plugins: [] });
+          await store.save({ schemaVersion: 7, plugins: [] });
           await restored.sync();
           expect(restored.getSnapshot().plugins).toEqual([]);
         } finally {
