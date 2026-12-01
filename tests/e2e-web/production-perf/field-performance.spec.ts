@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../tests/fixtures";
 
 const BASE_URL = "http://localhost:4173/";
+const PERFORMANCE_URL = `${BASE_URL}?fieldPerformance=1`;
 const STORAGE_KEY = "mamep:field-performance";
 
 async function closeStartupConnectionModal(page: Page): Promise<void> {
@@ -30,10 +31,33 @@ async function openSettings(page: Page) {
   return drawer;
 }
 
-test("本地性能采样默认关闭、刷新后记录真实 Event Timing 且只导出匿名数据", async ({
+test("ordinary settings hide sampling controls without loading the sampler", async ({
   page,
 }) => {
+  const samplerRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/field-performance-[^/]+\.js(?:\?|$)/.test(request.url())) {
+      samplerRequests.push(request.url());
+    }
+  });
   await page.goto(BASE_URL);
+  await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
+  await closeStartupConnectionModal(page);
+  const drawer = await openSettings(page);
+  await expect(drawer.getByRole("tab", { name: "General" })).toBeVisible();
+  await expect(drawer.getByTestId("local-performance-settings")).toHaveCount(0);
+  await drawer.locator(".ant-drawer-close").first().click();
+  await openSettings(page);
+  expect(samplerRequests).toEqual([]);
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY),
+  ).toBeNull();
+});
+
+test("explicit production controls support sampling, hidden-state recovery, export and cleanup", async ({
+  page,
+}) => {
+  await page.goto(PERFORMANCE_URL);
   await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
   await closeStartupConnectionModal(page);
 
@@ -45,6 +69,9 @@ test("本地性能采样默认关闭、刷新后记录真实 Event Timing 且只
   });
   await expect(enabledSwitch).not.toBeChecked();
   await expect(section.getByText(/never uploads/i)).toBeVisible();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY),
+  ).toBeNull();
 
   await enabledSwitch.click();
   await expect(enabledSwitch).toBeChecked();
@@ -106,6 +133,27 @@ test("本地性能采样默认关闭、刷新后记录真实 Event Timing 且只
     parsedStored.sessions?.[0]?.metrics?.interactionCount ?? 0,
   ).toBeGreaterThan(0);
 
+  // Saved sampling continues independently of whether Settings exposes its controls.
+  const previousSessionCount = parsedStored.sessions?.length ?? 0;
+  await page.goto(BASE_URL);
+  await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
+  await closeStartupConnectionModal(page);
+  const hiddenDrawer = await openSettings(page);
+  await expect(
+    hiddenDrawer.getByTestId("local-performance-settings"),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const state = JSON.parse(localStorage.getItem(key) ?? "{}");
+        return state.sessions?.length ?? 0;
+      }, STORAGE_KEY),
+    )
+    .toBeGreaterThan(previousSessionCount);
+
+  await page.goto(PERFORMANCE_URL);
+  await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
+  await closeStartupConnectionModal(page);
   const drawer = await openSettings(page);
   const exportButton = drawer.getByRole("button", {
     name: "Export local report",
@@ -141,4 +189,30 @@ test("本地性能采样默认关闭、刷新后记录真实 Event Timing 且只
     containsDeviceMessages: false,
   });
   expect(report.sessions?.length ?? 0).toBeGreaterThan(0);
+
+  // Stop before clearing so a new sample cannot repopulate the local report.
+  const samplingSwitch = drawer.getByRole("switch", {
+    name: "Collect performance data",
+  });
+  await samplingSwitch.click();
+  await expect(samplingSwitch).not.toBeChecked();
+  await drawer.getByRole("button", { name: "Clear local data" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(exportButton).toBeDisabled();
+  const cleared = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key) ?? "{}"),
+    STORAGE_KEY,
+  );
+  expect(cleared.enabled).toBe(false);
+  expect(cleared.sessions).toEqual([]);
+  await page.reload();
+  await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
+  await closeStartupConnectionModal(page);
+  const clearedDrawer = await openSettings(page);
+  await expect(
+    clearedDrawer.getByRole("switch", { name: "Collect performance data" }),
+  ).not.toBeChecked();
+  await expect(
+    clearedDrawer.getByRole("button", { name: "Export local report" }),
+  ).toBeDisabled();
 });

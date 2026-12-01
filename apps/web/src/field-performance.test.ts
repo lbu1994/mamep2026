@@ -10,6 +10,7 @@ import {
 import {
   FIELD_PERFORMANCE_STORAGE_KEY,
   isFieldPerformanceOptInEnabled,
+  isFieldPerformanceSettingsVisible,
 } from "./field-performance-config";
 
 function sampleSession(index = 0): FieldPerformanceSession {
@@ -65,6 +66,21 @@ function collectKeys(value: unknown, keys = new Set<string>()): Set<string> {
 }
 
 describe("field performance", () => {
+  it.each([
+    ["", false],
+    ["?fieldPerformance", false],
+    ["?fieldPerformance=0", false],
+    ["?fieldPerformance=true", false],
+    ["?other=1", false],
+    ["?fieldPerformance=1", true],
+    ["?other=1&fieldPerformance=1", true],
+  ])(
+    "shows controls for %s only with an explicit opt-in",
+    (search, visible) => {
+      expect(isFieldPerformanceSettingsVisible(search)).toBe(visible);
+    },
+  );
+
   it("启动期只读取显式开启标记，损坏数据视为关闭", () => {
     const storage = (raw: string | null) => ({
       getItem: (key: string) =>

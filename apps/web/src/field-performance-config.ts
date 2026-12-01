@@ -2,6 +2,11 @@
 export const FIELD_PERFORMANCE_STORAGE_KEY = "mamep:field-performance";
 export const FIELD_PERFORMANCE_STORAGE_VERSION = 1;
 
+/** Show development controls only when explicitly requested, including production builds. */
+export function isFieldPerformanceSettingsVisible(search: string): boolean {
+  return new URLSearchParams(search).get("fieldPerformance") === "1";
+}
+
 export interface FieldPerformanceStorage {
   getItem(key: string): string | null;
 }

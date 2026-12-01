@@ -93,9 +93,12 @@ function themeColorOptionLabel(title: string, color: string): ReactNode {
 export function SettingsDrawer({
   host,
   performanceSettings,
+  showPerformanceSettings = false,
 }: {
   host: AppHost | null;
   performanceSettings?: FieldPerformanceSettings | undefined;
+  /** Visibility does not enable, disable, or clear sampling. */
+  showPerformanceSettings?: boolean;
 }): React.ReactNode {
   const { t, i18n } = useTranslation();
   const open = useAppStore((s) => s.settingsModalOpen);
@@ -227,7 +230,7 @@ export function SettingsDrawer({
       <div>
         <WorkspaceFileActions />
       </div>
-      {performanceSettings !== undefined && (
+      {showPerformanceSettings && performanceSettings !== undefined && (
         <div
           className="local-performance-settings"
           data-testid="local-performance-settings"

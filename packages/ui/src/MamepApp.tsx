@@ -198,7 +198,9 @@ export interface MamepAppProps {
   deferStartupContent?: boolean;
   /** 浏览器组合根注入的本地性能采样控制；其他平台不传。 */
   performanceSettings?: FieldPerformanceSettings | undefined;
-  /** Settings 首次打开前按需加载性能采样控制，避免默认关闭时增加首屏请求。 */
+  /** Show development controls independently of sampling state; hidden by default. */
+  showPerformanceSettings?: boolean;
+  /** Load sampling controls on Settings access only when explicitly visible. */
   requestPerformanceSettings?: (() => void) | undefined;
 }
 
@@ -221,6 +223,7 @@ export function MamepApp(props: MamepAppProps = {}): React.ReactNode {
 function MamepAppContent({
   deferStartupContent = false,
   performanceSettings,
+  showPerformanceSettings = false,
   requestPerformanceSettings,
 }: MamepAppProps = {}): React.ReactNode {
   const { t } = useTranslation();
@@ -338,7 +341,7 @@ function MamepAppContent({
     scheduleAfterInput(() => setConnectionModalOpen(true));
   };
   const openSettings = (): void => {
-    requestPerformanceSettings?.();
+    if (showPerformanceSettings) requestPerformanceSettings?.();
     void loadSettingsDrawerModule();
     scheduleAfterInput(() => setSettingsOpen(true));
   };
@@ -1549,6 +1552,7 @@ function MamepAppContent({
             <SettingsDrawer
               host={host}
               performanceSettings={performanceSettings}
+              showPerformanceSettings={showPerformanceSettings}
             />
           </Suspense>
         )}

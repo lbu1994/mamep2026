@@ -74,12 +74,19 @@ function makeHost(registry: PluginRegistry | null): AppHost {
 function renderDrawer(
   registry: PluginRegistry | null,
   performanceSettings?: FieldPerformanceSettings,
+  showPerformanceSettings?: boolean,
 ): void {
   const host = makeHost(registry);
   useAppStore.setState({ host, settingsModalOpen: true });
   render(
     <AntApp>
-      <SettingsDrawer host={host} performanceSettings={performanceSettings} />
+      <SettingsDrawer
+        host={host}
+        performanceSettings={performanceSettings}
+        {...(showPerformanceSettings === undefined
+          ? {}
+          : { showPerformanceSettings })}
+      />
     </AntApp>,
   );
 }
@@ -315,9 +322,9 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     expect(screen.queryByTestId("plugin-settings")).toBeNull();
   });
 
-  it("仅在浏览器组合根注入时显示本地性能采样，并可切换与导出", () => {
+  it("shows explicitly enabled controls and supports sampling, export and confirmed cleanup", async () => {
     const settings = performanceSettings();
-    renderDrawer(null, settings);
+    renderDrawer(null, settings, true);
 
     const section = screen.getByTestId("local-performance-settings");
     expect(section.textContent).toContain("Local performance sampling");
@@ -337,10 +344,35 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
       screen.getByRole("button", { name: "Export local report" }),
     );
     expect(settings.exportReport).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear local data" }));
+    expect(settings.clearSessions).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    await waitFor(() =>
+      expect(settings.clearSessions).toHaveBeenCalledTimes(1),
+    );
   });
 
-  it("未注入本地性能采样契约时不渲染采集开关", () => {
-    renderDrawer(null);
-    expect(screen.queryByTestId("local-performance-settings")).toBeNull();
-  });
+  it.each([undefined, false, true])(
+    "hides controls without a controller when visibility is %s",
+    (visible) => {
+      renderDrawer(null, undefined, visible);
+      expect(screen.queryByTestId("local-performance-settings")).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
+    "hides injected controls by default when sampling is %s",
+    (enabled) => {
+      const settings = { ...performanceSettings(), enabled };
+      renderDrawer(null, settings);
+      expect(screen.queryByTestId("local-performance-settings")).toBeNull();
+      expect(
+        screen.queryByRole("switch", { name: "Collect performance data" }),
+      ).toBeNull();
+      expect(settings.setEnabled).not.toHaveBeenCalled();
+      expect(settings.exportReport).not.toHaveBeenCalled();
+      expect(settings.clearSessions).not.toHaveBeenCalled();
+    },
+  );
 });

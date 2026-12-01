@@ -10,7 +10,10 @@ import {
   type FieldPerformanceSettings,
 } from "@mamep2026/ui/runtime";
 import { AppStartupBootstrap } from "@mamep2026/ui/startup";
-import { isFieldPerformanceOptInEnabled } from "./field-performance-config";
+import {
+  isFieldPerformanceOptInEnabled,
+  isFieldPerformanceSettingsVisible,
+} from "./field-performance-config";
 import { scheduleAfterPaint } from "./main-thread-scheduler";
 import { detectAppPlatform } from "./platform-detect";
 
@@ -83,13 +86,14 @@ export default function App(): React.ReactNode {
   const hostStatus = useAppStore((s) => s.hostStatus);
   const [performanceSettings, setPerformanceSettings] =
     useState<FieldPerformanceSettings | null>(null);
+  const [showPerformanceSettings, setShowPerformanceSettings] = useState(false);
   /** 活动 host（工作区变更订阅据其调用 `scheduleSave` / `updatePollingTargets`）。 */
   const hostRef = useRef<AppHost | null>(null);
   /** 本地性能采样按需加载；未加载或非浏览器平台时保持 no-op。 */
   const updateFieldPerformanceRef = useRef<
     (context: { activeSheetRows: number; totalWorkspaceRows: number }) => void
   >(() => undefined);
-  /** Settings 首次打开时才加载完整采样器；已开启采样的上一次访问会提前加载。 */
+  /** Load on explicit controls access, or at startup for a saved sampling opt-in. */
   const requestFieldPerformanceRef = useRef<() => void>(() => undefined);
   /**
    * 地址变换解析：跨 effect 共享——装配 effect 建立注册表后写入，工作区
@@ -113,6 +117,10 @@ export default function App(): React.ReactNode {
           bridge,
           globalObject: globalThis,
         });
+        setShowPerformanceSettings(
+          platform === "browser" &&
+            isFieldPerformanceSettingsVisible(window.location.search),
+        );
         let performanceImport: Promise<
           typeof import("./field-performance")
         > | null = null;
@@ -284,7 +292,12 @@ export default function App(): React.ReactNode {
       <MamepApp
         deferStartupContent
         performanceSettings={performanceSettings ?? undefined}
-        requestPerformanceSettings={() => requestFieldPerformanceRef.current()}
+        showPerformanceSettings={showPerformanceSettings}
+        requestPerformanceSettings={
+          showPerformanceSettings
+            ? () => requestFieldPerformanceRef.current()
+            : undefined
+        }
       />
     </Suspense>
   );
