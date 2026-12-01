@@ -46,9 +46,10 @@ function deferredWrite() {
   };
 }
 
-function prepare() {
+function prepare(rowCount = 3) {
   const source = createRegisterSheet("Source", 0);
-  source.rows = Array.from({ length: 3 }, (_, index) => {
+  source.rows = Array.from({ length: rowCount }, (_, index) => {
+    const isRange = index === (rowCount === 5 ? 2 : 1);
     const address = RegisterAddress.create(16 + index * 2);
     if (!address.ok) throw new Error("Invalid test address");
     return {
@@ -58,11 +59,11 @@ function prepare() {
       comment: `Line ${index}\nSecond line`,
       addressValue: address.value,
       addressDraft: String(address.value.value),
-      registerCount: index === 1 ? 2 : 1,
-      cellText: index === 1 ? "1234 ABCD" : "0001",
+      registerCount: isRange ? 2 : 1,
+      cellText: isRange ? "1234 ABCD" : "0001",
       pollingEnabled: true,
       traceEnabled: true,
-      registerValues: (index === 1 ? [0x1234, 0xabcd] : [1]).map((value) => {
+      registerValues: (isRange ? [0x1234, 0xabcd] : [1]).map((value) => {
         const raw = RawRegisterValue.create(value);
         if (!raw.ok) throw new Error("Invalid test register value");
         return raw.value;
@@ -95,6 +96,90 @@ function prepare() {
 
 describe("cross-table clipboard sources", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  for (const selection of [
+    [0, 1, 2],
+    [4, 0, 2],
+  ]) {
+    for (const writeFails of [false, true]) {
+      it(`pastes selection ${selection.join(",")} twice across sheets with writeFails=${writeFails} and restores identities on redo`, async () => {
+        const { host, source, target } = prepare(5);
+        let csv = staleCsv;
+        vi.mocked(host.copyTextToClipboard).mockImplementation(async (text) => {
+          if (writeFails) return denied;
+          csv = text;
+          return ok(undefined);
+        });
+        vi.mocked(host.readTextFromClipboard).mockImplementation(async () =>
+          ok(csv),
+        );
+        const selected = selection.map((index) => {
+          const row = source.rows[index];
+          if (row === undefined) throw new Error("Missing selected row.");
+          return row.rowId;
+        });
+        const expected = source.rows.filter((row) =>
+          selected.includes(row.rowId),
+        );
+        useAppStore.getState().setSelectedRowIds(selected);
+        useAppStore.getState().copySelectedRows(source.sheetId);
+        await Promise.resolve();
+        useAppStore.getState().setActiveSheetId(target.sheetId);
+        const targetIds = target.rows.map((row) => row.rowId);
+        for (const repetition of [1, 2]) {
+          const anchor = sheet(target.sheetId).rows.at(-1)?.rowId ?? null;
+          await useAppStore.getState().pasteRows(target.sheetId, anchor);
+          const pasted = sheet(target.sheetId).rows.slice(
+            1 + (repetition - 1) * 3,
+          );
+          expect(
+            pasted.map((row) => [
+              row.name,
+              row.addressValue?.value,
+              row.registerCount,
+              row.cellText,
+              row.dataType,
+              row.comment,
+            ]),
+          ).toEqual(
+            expected.map((row) => [
+              row.name,
+              row.addressValue?.value,
+              row.registerCount,
+              row.cellText,
+              row.dataType,
+              row.comment,
+            ]),
+          );
+          expect(sheet(target.sheetId).rows).toHaveLength(1 + repetition * 3);
+        }
+        const pastedIds = sheet(target.sheetId).rows.map((row) => row.rowId);
+        expect(
+          new Set([...source.rows.map((row) => row.rowId), ...pastedIds]).size,
+        ).toBe(12);
+        useAppStore.getState().undo();
+        expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
+          pastedIds.slice(0, 4),
+        );
+        useAppStore.getState().undo();
+        expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
+          targetIds,
+        );
+        useAppStore.getState().redo();
+        expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
+          pastedIds.slice(0, 4),
+        );
+        useAppStore.getState().redo();
+        expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
+          pastedIds,
+        );
+        expect(sheet(source.sheetId).rows).toEqual(source.rows);
+        expect(host.readTextFromClipboard).toHaveBeenCalledTimes(
+          writeFails ? 0 : 2,
+        );
+      });
+    }
+  }
 
   for (const action of ["copySelectedRows", "cutSelectedRows"] as const) {
     it(`${action} retains the whole block when system write fails`, async () => {

@@ -217,22 +217,6 @@ async function interceptClipboardWrites(page: Page): Promise<void> {
   });
 }
 
-test("comm log shows only time, direction and raw hex bytes", async ({
-  page,
-}) => {
-  await openApp(page);
-  await addEligibleRow(page);
-  await readOnce(page);
-  await openCommLogTab(page);
-
-  const list = page.locator(".comm-log__list");
-  await expect(list).toContainText("01 03 00 01 00 01", { timeout: 5000 });
-  await expect(list).toContainText("Request");
-  await expect(list).toContainText("Response");
-  // 不解析/不展示功能码等协议字段。
-  await expect(list).not.toContainText("Function");
-});
-
 test("comm log auto-scrolls to the bottom on new entries", async ({ page }) => {
   await openApp(page);
   await addEligibleRow(page);

@@ -164,6 +164,58 @@ describe("RtuSessionHost 连接/断开", () => {
 });
 
 describe("RtuSessionHost 读/写", () => {
+  it("rejects a single register in the must-multi region and reads/writes the range", async () => {
+    const h = createHarness();
+    h.device.mustMultiStart = 0x0800;
+    h.device.setRegister(0x0800, 0x1234);
+    h.device.setRegister(0x0801, 0x5678);
+    await connect(h);
+    try {
+      const row = makeRow(0x0800, "CAFE");
+      expect(await h.host.readRow(row)).toMatchObject({
+        ok: false,
+        error: { code: "MODBUS_EXCEPTION_02" },
+      });
+      expect(await h.host.writeRow(row)).toMatchObject({
+        ok: false,
+        error: { code: "MODBUS_EXCEPTION_02" },
+      });
+      expect(h.device.getRegister(0x0800)).toBe(0x1234);
+      row.registerCount = 2;
+      expect(await h.host.readRow(row)).toEqual({
+        ok: true,
+        value: [0x1234, 0x5678],
+      });
+      row.cellText = "CAFE BEEF";
+      expect(
+        await h.host.writeRow(row, {
+          writeVerify: { mode: "immediate", delayMs: null },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          kind: "write-succeeded-verify-matched",
+          readValues: [0xcafe, 0xbeef],
+        },
+      });
+      expect([
+        h.device.getRegister(0x0800),
+        h.device.getRegister(0x0801),
+      ]).toEqual([0xcafe, 0xbeef]);
+      expect(
+        h.transport.sentFrames.map((frame) => [frame[1], frame[4], frame[5]]),
+      ).toEqual([
+        [3, 0, 1],
+        [16, 0, 1],
+        [3, 0, 2],
+        [16, 0, 2],
+        [3, 0, 2],
+      ]);
+    } finally {
+      await h.host.dispose();
+    }
+  });
+
   it("readRow 经调度器读取 FC03 并返回设备寄存器值", async () => {
     const h = createHarness();
     await connect(h);

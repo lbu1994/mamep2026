@@ -1,9 +1,5 @@
-/**
- * 「更完整的键盘操作」e2e（PRD §8.3 P1）。
- * 覆盖 app 级（Ctrl+/、?、Ctrl+、Ctrl+Enter、Ctrl+[ / Ctrl+]）与表格级
- * （F9、↑/↓、Alt+P）快捷键在真实浏览器（mockTransport）中的闭环，全程无 console 错误。
- * 运行前提：pnpm dev（http://localhost:5173）。
- */
+/** Browser smoke for Help/Escape and focused row keyboard interactions.
+ * App command branches and cycling boundaries run in component tests. */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -55,50 +51,6 @@ test("Ctrl+/ 打开帮助抽屉并展示快捷键总览（app/table 两组）", 
     .getByRole("tab", { name: "Keyboard Shortcuts" })
     .click();
   await expect(title).toHaveText("Keyboard Shortcuts");
-});
-
-test("Ctrl+Enter 断开连接；再按打开连接设置弹窗", async ({ page }) => {
-  await openApp(page);
-  // 已连接（mock 自动连接）→ Ctrl+Enter 断开。
-  await page.keyboard.press("Control+Enter");
-  await expect(page.locator(".ant-layout-header")).not.toContainText(
-    "Disconnect",
-    { timeout: 15000 },
-  );
-  // 再按 → 打开连接设置弹窗。
-  await page.keyboard.press("Control+Enter");
-  await expect(page.getByText("Connection Settings")).toBeVisible();
-});
-
-test("F9 全表读取（Read All 完成全局提示出现）", async ({ page }) => {
-  await openApp(page);
-  await page.keyboard.press("F9");
-  await expect(page.locator(".read-all-result")).toBeVisible({
-    timeout: 15000,
-  });
-});
-
-test("Ctrl+[ / Ctrl+] 在打开的表间循环切换", async ({ page }) => {
-  await openApp(page);
-  // 新建第二张表（侧边栏核心组 + 按钮）。
-  await page
-    .locator(
-      '.sheet-sidebar__group-head[data-sheet-group="holding-register"] .sheet-sidebar__group-action',
-    )
-    .click();
-  await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("Sheet 2");
-  // 上一个表。
-  await page.keyboard.press("Control+[");
-  await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("Sheet 1");
-  // 下一个表。
-  await page.keyboard.press("Control+]");
-  await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("Sheet 2");
 });
 
 test("↑/↓ 移动选中行，Alt+P 切换选中行轮询", async ({ page }) => {

@@ -821,6 +821,17 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
 
 describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）", () => {
   it("offers Electron TCP transforms and persists edited parameters per table", async () => {
+    // This toolbar test needs one row; bulk row rendering is covered separately.
+    const workspace = useAppStore.getState().workspace;
+    useAppStore.setState({
+      workspace: {
+        ...workspace,
+        sheets: workspace.sheets.map((sheet) => ({
+          ...sheet,
+          rows: sheet.rows.slice(0, 1),
+        })),
+      },
+    });
     const base = makeHostWithAdjust();
     base.pluginRegistry.register(
       {

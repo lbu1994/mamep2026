@@ -273,6 +273,27 @@ describe("BottomPanel comm log", () => {
     expect(screen.queryByText("Function")).toBeNull();
   });
 
+  it("retains exactly the newest 10000 entries and clears them without changing messages", () => {
+    const entries = Array.from({ length: 10000 }, (_, seq) =>
+      commEntry({ seq }),
+    );
+    const messages = useAppStore.getState().messages;
+    useAppStore.setState({ commLog: entries.slice(0, -1) });
+    const last = entries.at(-1);
+    if (last === undefined) throw new Error("Missing last log entry.");
+    useAppStore.getState().appendCommLog(last);
+    expect(useAppStore.getState().commLog).toEqual(entries);
+    for (const seq of [10000, 10001])
+      useAppStore.getState().appendCommLog(commEntry({ seq }));
+    expect(useAppStore.getState().commLog.map((entry) => entry.seq)).toEqual(
+      Array.from({ length: 10000 }, (_, index) => index + 2),
+    );
+    expect(useAppStore.getState().commLog[0]).toBe(entries[2]);
+    useAppStore.getState().clearCommLog();
+    expect(useAppStore.getState().commLog).toEqual([]);
+    expect(useAppStore.getState().messages).toBe(messages);
+  });
+
   it("copy button is disabled when the comm log is empty", () => {
     renderPanel();
     const copyButton = screen.getByRole("button", { name: /Copy/i });

@@ -3,6 +3,8 @@ import {
   createEmptyWorkspace,
   createDefaultTcpProfile,
   createRegisterSheet,
+  RawRegisterValue,
+  RegisterAddress,
   type RtuConnectionProfile,
   type Workspace,
 } from "@mamep2026/domain";
@@ -14,6 +16,45 @@ import {
   workspaceSchema,
 } from "./schema";
 import { hydrateWorkspaceData } from "./hydrate-workspace";
+
+it("round-trips the exported row, table configuration and layout without losing fields", () => {
+  const workspace = createEmptyWorkspace();
+  workspace.name = "Roundtrip";
+  const sheet = workspace.sheets[0];
+  const row = sheet?.rows[0];
+  if (sheet === undefined || row === undefined)
+    throw new Error("Missing fixture row.");
+  const address = RegisterAddress.create(100);
+  const raw = RawRegisterValue.create(42);
+  if (!address.ok || !raw.ok) throw new Error("Invalid fixture values.");
+  Object.assign(sheet, {
+    registerRadix: "hex",
+    columnWidths: { name: 160 },
+    columnOrder: ["name", "address", "data"],
+    slaveAddress: 7,
+    writeVerify: { mode: "immediate", delayMs: null },
+  });
+  Object.assign(row, {
+    name: "Speed",
+    comment: "RPM",
+    addressDraft: "0064",
+    addressValue: address.value,
+    dataType: "unsigned",
+    cellText: "42",
+    registerValues: [raw.value],
+  });
+  sheet.rows = [row];
+  workspace.notes = "Roundtrip notes";
+  const result = parseWorkspace(JSON.parse(serializeWorkspace(workspace)));
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error(result.error.technicalMessage);
+  expect(result.value.name).toBe("Roundtrip");
+  expect(result.value.notes).toBe("Roundtrip notes");
+  expect(result.value.sheets[0]).toEqual(sheet);
+  expect(result.value.panelLayout).toEqual(workspace.panelLayout);
+  expect(result.value.preferences).toEqual(workspace.preferences);
+  expect(serializeWorkspace(result.value)).toBe(serializeWorkspace(workspace));
+});
 
 it("round-trips optional TCP codec and transform parameters without changing legacy defaults", () => {
   const workspace = createEmptyWorkspace();

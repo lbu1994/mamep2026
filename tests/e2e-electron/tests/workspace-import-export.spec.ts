@@ -1,13 +1,8 @@
 /**
- * Electron 工作区导入/导出 RPC 闭环 E2E（PRD §8.3 P1）。
- * 生产构建路径启动（dist-electron/main.js + apps/web/dist-electron/，loadFile）。
- * 本环境 Electron 窗口存在系统性渲染不稳定（元素稳定检查超时，与功能无关），
- * 故本套件经 window.mamepHost 白名单 RPC 直接驱动（真实 preload 桥 → 安全 IPC →
- * 主进程 dialog + fs），验证：save-text-file 落盘、open-text-file 读取、导出→导入
- * 内容 roundtrip、用户取消语义（content:null 非错误）。UI 级流程由 tests/e2e-web
- * workspace-import-export.spec.ts 覆盖。
- * 系统对话框不可自动化：经 electronApp.evaluate 在主进程把 dialog.showSaveDialog /
- * showOpenDialog 替换为桩（返回临时文件路径）。
+ * Electron production smoke for workspace file ports.
+ * Uses the real preload bridge, IPC and Main filesystem through window.mamepHost.
+ * Native dialogs return controlled paths; cancellation must return content:null.
+ * Field roundtrips run in workspace Schema tests; browser E2E covers the UI flow.
  */
 import {
   _electron,
@@ -142,83 +137,4 @@ test("open-text-file 读取工作区文件（主进程 dialog+fs 路径），用
   };
   expect(cancelled.ok).toBe(true);
   expect(cancelled.value?.content).toBeNull();
-});
-
-test("导出→导入内容 roundtrip（序列化内容经两端口往返不丢字段）", async () => {
-  // 恢复打开对话框桩为「取消」路径。
-  await app.evaluate(
-    async ({ dialog }, paths) => {
-      (dialog as unknown as { showOpenDialog: unknown }).showOpenDialog =
-        async () => ({ canceled: false, filePaths: [paths.importPath] });
-    },
-    { importPath: IMPORT_PATH },
-  );
-  // 与真实 UI 导出同源：构造一个含行数据的合法工作区 JSON。
-  const content = JSON.stringify({
-    schemaVersion: 4,
-    name: "Roundtrip",
-    sheets: [
-      {
-        sheetId: "s1",
-        name: "Sheet 1",
-        type: "holding-register",
-        order: 0,
-        open: true,
-        registerRadix: "hex",
-        columnWidths: { name: 160 },
-        columnOrder: null,
-        slaveAddress: 7,
-        writeVerify: { mode: "immediate", delayMs: null },
-        rows: [
-          {
-            rowId: "r1",
-            order: 1,
-            name: "Speed",
-            comment: "RPM",
-            addressDraft: "100",
-            addressValue: 100,
-            registerCount: 1,
-            dataType: "unsigned",
-            pollingEnabled: false,
-            traceEnabled: false,
-            cellText: "42",
-            registerValues: [42],
-            registers: null,
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        ],
-        createdAt: 1,
-        updatedAt: 1,
-      },
-    ],
-    connectionProfiles: [],
-    activeConnectionProfileId: null,
-    pollingSettings: { enabledBehavior: "manual", maxPendingPollingTasks: 10 },
-    panelLayout: {
-      sidebarCollapsed: false,
-      bottomPanelCollapsed: false,
-      bottomPanelHeight: 200,
-      activeBottomTab: "messages",
-    },
-    preferences: { theme: "light", language: "en-US" },
-    notes: "",
-    pluginStates: [],
-    migrationHistory: [],
-  });
-
-  // 导出（落盘）+ 导入（读回）→ 内容一致。
-  const saved = (await callBridge("saveTextFile", {
-    suggestedName: "roundtrip.json",
-    content,
-    mimeType: "application/json",
-  })) as { ok: boolean };
-  expect(saved.ok).toBe(true);
-  await writeFile(IMPORT_PATH, content, "utf8");
-  const read = (await callBridge("openTextFile")) as {
-    ok: boolean;
-    value?: { content: string | null };
-  };
-  expect(read.ok).toBe(true);
-  expect(read.value?.content).toBe(content);
 });

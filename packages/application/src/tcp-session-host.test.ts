@@ -203,6 +203,89 @@ describe("TCP basic table operations", () => {
   });
 });
 
+describe("TCP batch cancellation and timeout", () => {
+  it("cancels queued rows by remote batch ID while completing the in-flight response", async () => {
+    const h = createHarness(9);
+    await connect(h);
+    try {
+      const batch = h.host.readAllRows(
+        Array.from({ length: 8 }, (_, index) => ({
+          key: `row-${index}`,
+          sheetId: "sheet",
+          address: 0x100 + index,
+        })),
+        "remote-batch",
+      );
+      await flushMicrotasks();
+      expect(h.transport.sentFrames).toHaveLength(1);
+      h.host.cancelBatch("unknown");
+      h.host.cancelBatch("remote-batch");
+      h.transport.simulateData(readResponse(0, 9, 0xabcd));
+      expect(await batch.promise).toMatchObject({
+        ok: true,
+        value: {
+          batchId: "remote-batch",
+          totalRows: 8,
+          successCount: 1,
+          failureCount: 0,
+          cancelledCount: 7,
+        },
+      });
+      h.host.cancelBatch("remote-batch");
+      h.clock.advance(10000);
+      await flushMicrotasks();
+      expect(h.transport.sentFrames).toHaveLength(1);
+      expect(
+        h.events.onPollResult.mock.calls.map((call) => call[0]?.result),
+      ).toEqual([
+        { ok: true, value: 0xabcd },
+        ...Array.from({ length: 7 }, () =>
+          expect.objectContaining({
+            ok: false,
+            error: expect.objectContaining({ code: "CANCELLED" }),
+          }),
+        ),
+      ]);
+    } finally {
+      await h.host.dispose();
+    }
+  });
+
+  it("counts a timeout and continues with the next row without accepting the old response", async () => {
+    const h = createHarness(9);
+    h.profile.requestTimeoutMs = 100;
+    h.profile.retryCount = 0;
+    await connect(h);
+    try {
+      const batch = h.host.readAllRows([
+        { key: "a", sheetId: "sheet", address: 1 },
+        { key: "b", sheetId: "sheet", address: 2 },
+      ]);
+      await flushMicrotasks();
+      h.clock.advance(100);
+      await flushMicrotasks(40);
+      expect(h.transport.sentFrames).toHaveLength(2);
+      h.transport.simulateData(readResponse(0, 9, 0xdead));
+      h.transport.simulateData(readResponse(1, 9, 0xbeef));
+      expect(await batch.promise).toMatchObject({
+        ok: true,
+        value: { successCount: 1, failureCount: 1, cancelledCount: 0 },
+      });
+      expect(
+        h.events.onPollResult.mock.calls.map((call) => call[0]?.result),
+      ).toEqual([
+        expect.objectContaining({
+          ok: false,
+          error: expect.objectContaining({ code: "REQUEST_TIMEOUT" }),
+        }),
+        { ok: true, value: 0xbeef },
+      ]);
+    } finally {
+      await h.host.dispose();
+    }
+  });
+});
+
 describe("TcpSessionHost 连接/断开", () => {
   it("connect 打开传输并进入 connected", async () => {
     const h = createHarness();

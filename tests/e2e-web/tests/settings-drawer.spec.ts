@@ -47,7 +47,7 @@ async function expectDrawerClosed(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
-test("Ctrl+, 打开的是 Settings 抽屉而非 Modal，Esc 可关闭", async ({
+test("Settings drawer: keyboard and button entry, width, Escape and mask close", async ({
   page,
 }) => {
   const errors = await openApp(page);
@@ -80,12 +80,6 @@ test("Ctrl+, 打开的是 Settings 抽屉而非 Modal，Esc 可关闭", async ({
   // Esc 关闭（Drawer 默认行为，与改造前 Modal 的键盘交互一致）。
   await page.keyboard.press("Escape");
   await expectDrawerClosed(page);
-
-  expect(errors).toEqual([]);
-});
-
-test("顶栏 Settings 按钮打开抽屉，点击遮罩关闭", async ({ page }) => {
-  const errors = await openApp(page);
 
   await page
     .getByRole("button", { name: "Settings", exact: true })

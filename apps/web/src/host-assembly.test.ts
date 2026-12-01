@@ -375,6 +375,68 @@ describe("startAppHost", () => {
     expect(deps.sinks.updateRow).not.toHaveBeenCalled();
   });
 
+  it("applies batch and polling values while retaining Data after a timeout", async () => {
+    const { host, pollResultListeners } = makeFakeHost();
+    const sheet = makeSheetWithRow(1);
+    const initialRow = sheet.rows[0];
+    if (initialRow === undefined) throw new Error("Missing fixture row.");
+    const sinks = makeSinks();
+    vi.mocked(sinks.getWorkspaceSheets).mockReturnValue([sheet]);
+    vi.mocked(sinks.updateRow).mockImplementation((rowId, update) => {
+      sheet.rows = sheet.rows.map((row) =>
+        row.rowId === rowId ? update(row) : row,
+      );
+    });
+    const controller = new AbortController();
+    try {
+      await startAppHost(
+        makeDeps({ sinks, loadHostFactory: async () => () => asHost(host) }),
+        controller.signal,
+      );
+      await vi.waitFor(() => expect(pollResultListeners).toHaveLength(1));
+      const listener = pollResultListeners[0];
+      if (listener === undefined) throw new Error("Missing poll subscription.");
+      const identity = {
+        key: initialRow.rowId,
+        sheetId: sheet.sheetId,
+        address: 1,
+        route: { unitAddress: 1, protocol: "rtu" },
+        requestGeneration: 1,
+        connectionGeneration: 1,
+      };
+      for (const [value, text] of [
+        [0x0102, "0102"],
+        [7, "0007"],
+        [255, "00FF"],
+      ] as const) {
+        listener({ ...identity, result: { ok: true, value } });
+        expect(sheet.rows[0]?.cellText).toBe(text);
+        expect(sheet.rows[0]?.registerValues?.[0]?.value).toBe(value);
+      }
+      const before = sheet.rows[0];
+      listener({
+        ...identity,
+        result: {
+          ok: false,
+          error: createMamepError({
+            code: "REQUEST_TIMEOUT",
+            category: "timeout",
+            userMessageKey: "errors.requestTimeout",
+            technicalMessage: "Test timeout.",
+          }),
+        },
+      });
+      expect(sheet.rows[0]).toBe(before);
+      expect(sinks.recordPollResult).toHaveBeenLastCalledWith(
+        initialRow.rowId,
+        expect.objectContaining({ ok: false }),
+      );
+      expect(sinks.updateRow).toHaveBeenCalledTimes(3);
+    } finally {
+      controller.abort();
+    }
+  });
+
   it("旧 Unit ID 的迟到失败结果不写当前行状态", async () => {
     const { host, pollResultListeners } = makeFakeHost();
     const sinks = makeSinks();
