@@ -61,6 +61,12 @@ vi.mock("vscode", () => ({
       fsPath: [base.fsPath, ...parts].join("/"),
     }),
   },
+  // 空窗口（无文件夹、无工作区文件）：激活时选择 globalState 存储分支。
+  workspace: {
+    workspaceFolders: undefined,
+    workspaceFile: undefined,
+    isTrusted: true,
+  },
   commands: {
     registerCommand: (
       name: string,

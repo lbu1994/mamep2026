@@ -17,8 +17,11 @@ import { toNativeBridgeError } from "./error-mapping";
 export class AndroidTextFileHost {
   private busy = false;
   private disposed = false;
+  private readonly bridge: AndroidFileBridge;
 
-  constructor(private readonly bridge: AndroidFileBridge) {}
+  constructor(bridge: AndroidFileBridge) {
+    this.bridge = bridge;
+  }
 
   async openTextFile(
     options: { suggestedName?: string } = {},

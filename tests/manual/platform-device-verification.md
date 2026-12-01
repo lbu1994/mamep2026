@@ -1,6 +1,6 @@
 # 平台与设备专项验收用例
 
-本用例集覆盖 Android 插件存储、串口参数、后台轮询和 serialport@13 验收范围。
+本用例集覆盖 Android 插件存储、串口参数和 serialport@13 验收范围。
 各用例独立保留步骤、期望值和证据要求；待执行事项由 `ToDoList.md` 跟踪。
 自动化入口与人工用例共同构成验收范围；文件存在、类型检查通过或 `--list` 成功均不表示设备验收通过。
 
@@ -69,29 +69,6 @@ pnpm --filter @mamep2026/e2e-android test tests/plugin-runtime.spec.ts '--report
 | SP-09 | 对端故意设置不同校验/波特率，或使用明确拒绝 RTS/CTS/XON/XOFF 的 USB 驱动                      | 返回打开失败或通信超时等实际错误；不替换参数重试、不伪造成功；恢复原配置后通信恢复。                                                                              |
 
 SP-05/06 需要物理信号及时间线。仅有两线 RS485 转换器时记 `BLOCKED`，不能以虚拟端口结果填补。每组结束恢复对端参数并记录重连结果。
-
-## 后台轮询与时延
-
-新增自动化入口使用生产宿主和可控回环 TCP 对端，不需要写设备寄存器：
-
-```powershell
-$env:PLAYWRIGHT_JSON_OUTPUT_NAME = "test-results/polling-report.json"
-pnpm --filter @mamep2026/e2e-electron test tests/polling-lifecycle.spec.ts '--reporter=list,json' --output=test-results/polling
-pnpm --filter @mamep2026/e2e-android test tests/polling-lifecycle.spec.ts '--reporter=list,json' --output=test-results/polling
-```
-
-每个测试附加 `polling-peer-evidence`：逐帧 hex、MBAP transaction ID、对端收请求/提交响应的单调时间、时延、阶段边界、并发数、错误及连接数。它们不是 UI 发起时间或设备采样时间。对端仅接受 Unit ID 1、地址 0、数量 1 的 FC03；意外写请求使测试失败。证据有上限，超限失败，不静默截断。
-
-| ID    | 类型与步骤                                                                                                                                                                    | 期望与证据                                                                                                                                                                                                              |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BP-01 | 自动化 Electron：前台轮询 → 真正最小化窗口 → 20/200ms 对端延迟 → 恢复 → 关闭仍在轮询的应用                                                                                    | 核验原生窗口 `isMinimized` 和 `isFocused`；CDP `visibilityState` 仅作为诊断记录；Main TCP 后台继续通信；请求/响应交替、最多一个未完成请求；恢复不并发补发；关闭后 TCP 连接释放并连续两段 1.2s 无请求。                  |
-| BP-02 | 自动化 Android：前台轮询 → HOME 切后台 → 恢复 Activity → 主动断开                                                                                                             | 以非空 `dumpsys activity` 的 resumed Activity 证明切换，不能以 CDP `visibilityState` 代替；后台在途响应结束后连续两段 1.2s 不新增请求；恢复保留轮询选择，不并发补发；主动断开后连接释放。                               |
-| BP-03 | 人工四端物理串口；Electron/VSCode/Android 另测物理 TCP 设备。只启用一行轮询，设置超时 2000ms、重试 0；对端或硬件延时器依次施加 20/200/20ms 响应延迟，每阶段至少 10 个完整周期 | 同步保存应用请求开始/完成日志和独立抓包时间；实际成功更新时间跟随响应，不使用配置周期充当实测；同连接无并发，较慢响应期间不累计额外轮询；恢复后每次请求等待上一响应完成，并遵循当前轮询周期，不密集补发后台错过的周期。 |
-| BP-04 | 在 BP-03 设备上分别执行 Edge 切真实标签、Electron 最小化、VSCode 隐藏面板、Android HOME；后台至少 30s，再恢复                                                                 | Browser/Android 停止新增轮询，Electron Main TCP/VSCode Host 继续；Electron Renderer RTU 的实际调度/节流时间单独记录，不套用 Main TCP 时限。恢复后正常串行请求；不得发送写帧；当前 Data 未被失败清空。                   |
-| BP-05 | 等待一个慢响应期间切后台并在后台断开/关闭，再恢复/重开                                                                                                                        | 允许记录已发出的响应，但旧响应不更新新会话；关闭后无新发送；重开离线。Android 进程被系统回收时单列冷启动结果，不当作普通 Activity 恢复。                                                                                |
-| BP-06 | BP-03 下故意延迟超过超时，恢复正常延迟；读取期间编辑 Data                                                                                                                     | 失败不覆盖草稿或清空最后值，恢复后的成功读取更新时间；没有重试（配置为 0）或遗留任务积压。保存超时前后 request ID、原始帧及 UI 截图。                                                                                   |
-
-BP-03～06 保留实际设备证据；BP-01/02 只关闭其自动化所覆盖的宿主装配缺口。短静默窗口不能证明长时间休眠、Doze 或物理 USB 释放。
 
 ## serialport@13 目标环境
 

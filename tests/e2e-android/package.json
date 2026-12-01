@@ -15,6 +15,7 @@
     "@mamep2026/e2e-fixtures": "workspace:*",
     "@mamep2026/typescript-config": "workspace:*",
     "@playwright/test": "catalog:",
+    "serialport": "^13.0.0",
     "typescript": "catalog:"
   }
 }

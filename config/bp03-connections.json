@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "purpose": "BP-03 人工测试专用设备参数（不被自动化测试消费；与 connections.json 分离）",
+  "activeConnectionId": "bp03-tcp-esp32",
+  "connections": [
+    {
+      "id": "bp03-tcp-esp32",
+      "name": "BP-03 ESP32 从站（Modbus TCP）",
+      "protocol": "tcp",
+      "host": "192.168.71.58",
+      "port": 502,
+      "unitId": 1,
+      "connectTimeoutMs": 5000,
+      "requestTimeoutMs": 2000,
+      "retryCount": 0,
+      "autoReconnect": false
+    },
+    {
+      "id": "bp03-rtu-esp32",
+      "name": "BP-03 ESP32 从站（Modbus RTU）",
+      "protocol": "rtu",
+      "port": "COM3",
+      "baudRate": 9600,
+      "dataBits": 8,
+      "stopBits": 1,
+      "parity": "none",
+      "flowControl": "off",
+      "slaveAddress": 1,
+      "requestTimeoutMs": 2000,
+      "retryCount": 0
+    }
+  ]
+}

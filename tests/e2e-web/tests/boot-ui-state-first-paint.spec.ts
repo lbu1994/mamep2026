@@ -43,8 +43,12 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
   };
 })()`;
 
-/** 首帧记录器：外壳首次出现时的快照 + 是否经过启动骨架。 */
-const RECORDER_SCRIPT = `(() => {
+/**
+ * 首帧记录器：外壳首次出现时的快照 + 是否经过启动骨架。
+ * `waitForBottomPanel` 为真时，还要等底部面板挂载后才记录：底部面板在首帧之后挂载
+ * （MamepApp 的 bottomPanelReady 与 React.lazy），仅底部面板用例需要等待它就绪。
+ */
+const recorderScript = (waitForBottomPanel: boolean) => `(() => {
   const record = { shellAtFirstAppearance: null, sawSkeleton: false };
   window.__mamepShellBoot = record;
   const readShell = () => ${SHELL_SNAPSHOT_EXPRESSION};
@@ -54,6 +58,7 @@ const RECORDER_SCRIPT = `(() => {
     if (record.shellAtFirstAppearance !== null) return;
   // 主壳先提交，寄存器表在下一帧挂载；记录“完整可交互外壳”首次出现的快照。
   if (document.querySelector('[data-startup-hydrated="true"]') === null) return;
+  ${waitForBottomPanel ? 'if (document.querySelector(".bottom-panel") === null) return;' : ""}
     record.shellAtFirstAppearance = readShell();
     window.clearInterval(pollTimer);
   };
@@ -74,6 +79,10 @@ const RECORDER_SCRIPT = `(() => {
   };
   start();
 })();`;
+
+const RECORDER_SCRIPT = recorderScript(false);
+/** 底部面板用例专用：等待底部面板挂载后再记录首帧快照。 */
+const BOTTOM_PANEL_RECORDER_SCRIPT = recorderScript(true);
 
 interface ShellSnapshot {
   sidebarCollapsed: boolean | null;
@@ -295,7 +304,7 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
   expect(settled.bottomCollapsed).toBe(true);
   expect(settled.activeBottomTabLabel).toContain("Comm Log");
 
-  await page.addInitScript(RECORDER_SCRIPT);
+  await page.addInitScript(BOTTOM_PANEL_RECORDER_SCRIPT);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

@@ -121,7 +121,12 @@ test("坏文件：非法 JSON 报错且不注册", async ({ page }) => {
   await modal.getByRole("button", { name: "Install Plugin" }).click();
 
   await pickManifestFile(page, "bad.json", "{ not-json");
-  await expect(page.getByText("The plugin manifest is invalid.")).toBeVisible();
+  // 包解析失败统一使用 errors.pluginPackageInvalid（见 plugin-package.ts 的 PLUGIN_PACKAGE_INVALID）。
+  await expect(
+    page.getByText(
+      "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+    ),
+  ).toBeVisible();
   // 断言按目标插件名（插件一律手动安装，不与任何随包插件混同）。
   await expect(modal).not.toContainText("E2E Installed");
   expect(errors).toEqual([]);
