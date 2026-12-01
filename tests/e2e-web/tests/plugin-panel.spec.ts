@@ -51,7 +51,9 @@ async function installExamplePanel(page: Page): Promise<void> {
   });
 }
 
-test("安装示例插件：底部面板出现 Plugins 页签并渲染面板", async ({ page }) => {
+test("panel contribution renders after installation and disappears after uninstall", async ({
+  page,
+}) => {
   const errors = await openApp(page);
 
   // 无面板贡献时底部面板没有「Plugins」页签。
@@ -70,14 +72,6 @@ test("安装示例插件：底部面板出现 Plugins 页签并渲染面板", as
   await expect(panels).toContainText(
     "Plugin panel content will be provided by the plugin runtime.",
   );
-
-  expect(errors).toEqual([]);
-});
-
-test("卸载示例插件：Plugins 页签随之消失", async ({ page }) => {
-  const errors = await openApp(page);
-  await installExamplePanel(page);
-  await expect(bottomPluginsTab(page)).toHaveCount(1);
 
   // 卸载（Settings → Plugins → Uninstall → 确认）。
   const section = await openPluginsSection(page);

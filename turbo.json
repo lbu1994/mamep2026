@@ -7,7 +7,9 @@
       "outputs": ["dist/**", "dist-electron/**"]
     },
     "typecheck": {},
-    "test": {},
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/plugins/vitest.config.ts"]
+    },
     "lint": {}
   }
 }

@@ -70,36 +70,7 @@ test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已�
   expect(errors).toEqual([]);
 });
 
-test("Address Adjust ON：用户地址 1 发送到 0（comm log 帧地址 00 00）", async ({
-  page,
-}) => {
-  const errors = await openApp(page);
-  // 给首行填地址 1（dec 默认）。
-  const addressInput = page.locator('[data-register-cell="address"]').first();
-  await addressInput.click();
-  await addressInput.fill("1");
-  await addressInput.press("Enter");
-
-  // 工具栏切到 ON。
-  const container = await adjustSegmented(page);
-  await container
-    .locator(".ant-segmented-item", { hasText: "ON" })
-    .evaluate((el) => (el as HTMLElement).click());
-
-  // 读取首行：ON 时发送地址 = 用户地址 − 1 = 0。
-  await page
-    .getByRole("button", { name: /^Read row / })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
-
-  // Comm Log 显示请求帧：slave 01, FC03, 地址 00 00（而非 00 01）。
-  await page
-    .getByRole("tab", { name: "Comm Log" })
-    .evaluate((el) => (el as HTMLElement).click());
-  const list = page.locator(".comm-log__list");
-  await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-  expect(errors).toEqual([]);
-});
+// Frame mapping and underflow are covered by plugins/address-adjust/src/session-integration.test.ts.
 
 test("Address Adjust 每表独立且刷新后恢复", async ({ page }) => {
   await openApp(page);

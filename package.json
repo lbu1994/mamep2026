@@ -1,7 +1,7 @@
 {
   "name": "mamep2026",
   "private": true,
-  "version": "0.15.6",
+  "version": "0.15.7",
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "main": "dist-electron/main.js",
@@ -48,7 +48,8 @@
     "probe:vscode:serial": "node tests/e2e-vscode/scripts/run-probe-serial.mjs",
     "preview": "pnpm --filter @mamep2026/web preview",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:plugins": "node scripts/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" test"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",

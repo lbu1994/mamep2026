@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --config ../vitest.config.ts",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -19,6 +19,10 @@
     "@mamep2026/test-kit": "workspace:*",
     "@mamep2026/typescript-config": "workspace:*",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "esbuild": "^0.25.0",
+    "@mamep2026/platform-node": "workspace:*",
+    "@mamep2026/protocol-modbus": "workspace:*",
+    "@mamep2026/application": "workspace:*"
   }
 }

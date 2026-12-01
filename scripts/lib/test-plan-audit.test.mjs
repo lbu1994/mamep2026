@@ -46,6 +46,50 @@ test("test-all executes each orchestrated suite step exactly once", async () => 
   );
 });
 
+test("plugin integration tests belong to plugin packages and run in the unit step", async () => {
+  const root = JSON.parse(await read("package.json"));
+  assert.match(
+    root.scripts["test:plugins"],
+    /pnpm --filter "\.\/plugins\/\*" test/,
+  );
+  assert.match(await read("pnpm-workspace.yaml"), /"plugins\/\*"/);
+  const turbo = JSON.parse(await read("turbo.json"));
+  assert.ok(turbo.tasks.test.inputs.includes("$TURBO_DEFAULT$"));
+  assert.ok(
+    turbo.tasks.test.inputs.includes("$TURBO_ROOT$/plugins/vitest.config.ts"),
+  );
+  assert.match(
+    await read("plugins/vitest.config.ts"),
+    /include: \["src\/\*\*\/\*\.test\.ts"\]/,
+  );
+  // The focused command is an alternative to the unit step, not an extra full-run step.
+  assert.doesNotMatch(await read("scripts/test-all.mjs"), /"test:plugins"/);
+  assert.doesNotMatch(root.scripts.test, /--filter=!.*plugins/);
+
+  const plugins = await readdir(path.join(ROOT, "plugins"), {
+    withFileTypes: true,
+  });
+  for (const plugin of plugins) {
+    if (!plugin.isDirectory()) continue;
+    const base = `plugins/${plugin.name}`;
+    const manifest = JSON.parse(await read(`${base}/package.json`));
+    assert.equal(
+      manifest.scripts.test,
+      "vitest run --config ../vitest.config.ts",
+      `${base} must collect its source tests`,
+    );
+    const files = await readdir(path.join(ROOT, base, "src"));
+    assert.ok(
+      files.includes("lifecycle-integration.test.ts"),
+      `${base} needs lifecycle coverage`,
+    );
+    assert.ok(
+      files.every((file) => !file.endsWith(".spec.ts")),
+      `${base} must not mix Playwright with Vitest`,
+    );
+  }
+});
+
 test("normal and virtual serial tests collect disjoint files", async () => {
   const platformPackage = JSON.parse(
     await read("packages/platform-node/package.json"),

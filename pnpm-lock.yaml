@@ -659,6 +659,12 @@ importers:
       '@mamep2026/workspace':
         specifier: workspace:*
         version: link:../workspace
+      '@mamep2026/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@mamep2026/data-conversion':
+        specifier: workspace:*
+        version: link:../data-conversion
     devDependencies:
       '@mamep2026/typescript-config':
         specifier: workspace:*
@@ -820,6 +826,18 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
+      'esbuild':
+        specifier: ^0.25.0
+        version: 0.25.0
+      '@mamep2026/platform-node':
+        specifier: workspace:*
+        version: link:../../packages/platform-node
+      '@mamep2026/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@mamep2026/protocol-modbus':
+        specifier: workspace:*
+        version: link:../../packages/protocol-modbus
 
   plugins/custom-function-code:
     dependencies:
@@ -851,6 +869,12 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
+      'esbuild':
+        specifier: ^0.25.0
+        version: 0.25.0
+      '@mamep2026/platform-node':
+        specifier: workspace:*
+        version: link:../../packages/platform-node
 
   plugins/example-panel:
     dependencies:
