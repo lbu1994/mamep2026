@@ -405,11 +405,10 @@ USB 的实际行为验证；这些剩余验收仍在 `ToDoList.md` 中保留。
 
 ## 平台与设备剩余验收专项
 
-Android 厂商插件的剩余用例见[表格与 Android 厂商插件验收用例](../tests/manual/table-vendor-verification.md)。
+Android 厂商插件的自动化用例见[表格与 Android 厂商插件验收用例](../tests/manual/table-vendor-verification.md)。
 表格组合自动化分别覆盖普通行、范围行和位明细；VSCode 场景在实际 Webview 中核验变化的
 TCP 数据与多行五字段粘贴。Android MEMOBUS 场景补充取消/批准源码替换、激活失败撤销
-贡献、健康版本恢复及导入失败保留旧版本。原生 USB 与实际厂商设备使用文档
-中的逐例人工验收；不能用模拟通信或类型检查代替。
+贡献、健康版本恢复及导入失败保留旧版本；不能用模拟通信或类型检查代替这些平台装配验证。
 
 Android 插件存储、四端串口参数及 serialport@13 的执行步骤、独立期望值、
 证据字段和清理要求统一见[平台与设备专项验收用例](../tests/manual/platform-device-verification.md)。
