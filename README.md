@@ -9,7 +9,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - TypeScript（strict）+ pnpm 11 monorepo + Turborepo。
 - React 19、Vite 8、Ant Design 6，浏览器、Electron、VSCode 和 Android 共用同一套界面与领域模型。
 - Zustand 管理界面与工作区状态，React Hook Form 和 Zod 负责表单及运行时校验，i18next 提供中英文界面。
-- 浏览器、VSCode Webview 和 Android 使用 IndexedDB 保存本地工作区；Electron 使用应用数据目录中的版本化 JSON 文件。
+- 浏览器和 Android 使用 IndexedDB 保存本地工作区；Electron 使用应用数据目录中的版本化 JSON 文件；VSCode 使用宿主状态存储，并可绑定共享工作区文件。
 - Electron 43 提供桌面壳和主进程能力；VSCode 扩展通过 Extension Host 与 Webview 运行共享界面；Android 使用 Capacitor 8、原生 TCP 及 USB-RS485 串口插件；Node 串口由 serialport 13 提供。
 - 跨进程与跨平台调用统一使用类型化消息、运行时校验和能力白名单，渲染界面不直接访问 Node.js 或原生设备 API。
 - 测试使用 Vitest、React Testing Library 和 Playwright，覆盖单元、验收、四端端到端测试及真实 RTU/TCP 设备联调。
@@ -88,6 +88,22 @@ pnpm build:android:release # Android 发布 APK 与 AAB
 ```
 
 Electron 免安装版生成在 `release/win-unpacked/`，目标电脑无需安装 Node.js 或 pnpm。VSCode 扩展生成在 `release/mamep2026-<version>.vsix`。Android 发布产物位于 `apps/android/android/app/build/outputs/`；配置签名材料后生成已签名 APK，否则生成未签名 APK，AAB 用于应用市场发布。
+
+### VSCode 工作区存储
+
+默认自动保存到当前 VSCode 工作区；空窗口保存到 VSCode 全局状态。首次打开会迁移旧
+IndexedDB 工作区并保留旧副本，恢复后保持离线。
+
+需要共享表格时，先等待自动保存完成并关闭 Mamep2026 主面板，再从命令面板执行：
+
+- `Mamep2026: Create Shared Workspace File`：创建新的共享文件并绑定。
+- `Mamep2026: Open Shared Workspace File`：绑定已有共享文件，采用其中的表格和备注。
+- `Mamep2026: Use VSCode Workspace Storage`：复制当前工作区回本地状态并解除绑定，保留共享文件。
+
+完成后重新打开主面板。界面布局、连接配置和插件状态仍留在本地。
+共享文件与 Settings 的工作区导入导出文件格式不同；命令仅接受 Extension Host 文件系统中的文件。
+遇到外部修改冲突时，先通过 Settings 导出需要保留的编辑，再关闭并重新打开面板加载文件。
+损坏文件会进入预览和确认恢复流程，不自动覆盖原文。
 
 ## 文档索引
 

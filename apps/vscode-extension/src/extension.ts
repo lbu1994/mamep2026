@@ -42,6 +42,11 @@ import {
 } from "./dev-fake-dialog";
 import type { PluginStorePort } from "@mamep2026/plugin-api";
 import { GlobalStatePluginStore } from "./plugin-store";
+import { VscodeWorkspaceRepository } from "./workspace-repository";
+import {
+  changeWorkspaceStorage,
+  type WorkspaceStorageAction,
+} from "./workspace-commands";
 import {
   errorEnvelope,
   extractMessageId,
@@ -154,8 +159,10 @@ function createDeps(
   postEvent: (event: HostEventMessage) => void,
   hostPlugins: HostPluginRuntime,
   pluginStore: PluginStorePort,
+  workspace: VscodeWorkspaceRepository,
 ): IpcDeps {
   return {
+    workspace,
     appVersion: () =>
       (context.extension.packageJSON?.version as string | undefined) ??
       "unknown",
@@ -302,12 +309,25 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   hostPluginsRef = hostPlugins;
 
+  const workspace = new VscodeWorkspaceRepository(
+    vscode.workspace.workspaceFolders !== undefined ||
+      vscode.workspace.workspaceFile !== undefined
+      ? context.workspaceState
+      : context.globalState,
+    undefined,
+    () => vscode.workspace.isTrusted,
+    (message) => {
+      void vscode.window.showWarningMessage(message);
+    },
+  );
+
   const activeDeps = createDeps(
     context,
     isDev,
     postEvent,
     hostPlugins,
     pluginStore,
+    workspace,
   );
   deps = activeDeps;
   // 宿主侧插件执行面：启动同步一次（已安装的 same-process 插件
@@ -325,6 +345,52 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   context.subscriptions.push(
+    ...(["createShared", "openShared", "useState"] as const).map(
+      (action: WorkspaceStorageAction) =>
+        vscode.commands.registerCommand(
+          `mamep2026.workspace.${action}`,
+          async () => {
+            try {
+              await changeWorkspaceStorage(action, workspace, {
+                panelOpen: () => panel !== undefined,
+                chooseFile: async (create) => {
+                  const uri = create
+                    ? await vscode.window.showSaveDialog({
+                        filters: { "Shared Workspace": ["json"] },
+                      })
+                    : (
+                        await vscode.window.showOpenDialog({
+                          canSelectFiles: true,
+                          canSelectFolders: false,
+                          canSelectMany: false,
+                          filters: { "Shared Workspace": ["json"] },
+                        })
+                      )?.[0];
+                  if (uri === undefined) return null;
+                  if (uri.scheme !== "file")
+                    throw new Error(
+                      "Shared workspaces require a file on the Extension Host filesystem.",
+                    );
+                  return uri.fsPath;
+                },
+                confirm: async (message) =>
+                  (await vscode.window.showWarningMessage(
+                    message,
+                    { modal: true },
+                    "Continue",
+                  )) === "Continue",
+                show: async (message) => {
+                  await vscode.window.showInformationMessage(message);
+                },
+              });
+            } catch (cause) {
+              await vscode.window.showErrorMessage(
+                cause instanceof Error ? cause.message : String(cause),
+              );
+            }
+          },
+        ),
+    ),
     vscode.commands.registerCommand("mamep2026.openMainPanel", () => {
       openMainPanel(context, activeDeps, devUrl);
     }),

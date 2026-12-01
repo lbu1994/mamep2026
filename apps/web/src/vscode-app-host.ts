@@ -4,7 +4,7 @@ import { pluginPermissionDenied } from "@mamep2026/plugin-api";
  * 实现共享 UI 的 AppHost 契约。VSCode RTU 接线：通信在 Extension Host 执行
  * （TECH_DESIGN §28.3），本类作为「远程会话代理」——connect/读/写/批量/轮询/Trace 全部
  * 经 HostMessage v2 类型化 RPC（window.mamepHost，VscodeHostApi）委托 Extension Host；
- * 工作区持久化（IndexedDB）复用 BrowserAppHost 路径；剪贴板与颜色主题走 VSCode 桥。
+ * Workspace persistence, clipboard and theme access use the controlled VSCode bridge.
  * 能力矩阵 vscodeCapabilities 如实声明（modbusRtu:true、serialPorts:"enumerated"）。
  */
 import type {
@@ -70,11 +70,8 @@ import {
   readVscodeCssVars,
   type CssVarSource,
 } from "@mamep2026/ui-theme";
-import {
-  BrowserPlatformHost,
-  createIdbKeyValueStore,
-  IndexedDBWorkspaceRepository,
-} from "@mamep2026/platform-web";
+import { BrowserPlatformHost } from "@mamep2026/platform-web";
+import { VscodeWorkspaceRepository } from "./vscode-workspace-repository";
 import type { SaveStatus, WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import { useAppStore } from "@mamep2026/ui";
 import type {
@@ -96,7 +93,7 @@ import { BridgePluginStore } from "./bridge-plugin-store";
 
 /** VscodeAppHost 可注入依赖（测试用；生产走默认装配）。 */
 export interface VscodeAppHostOptions {
-  /** 工作区仓储（默认 IndexedDB；测试注入内存仓储）。 */
+  /** Host workspace repository; tests may inject an in-memory implementation. */
   repository?: WorkspaceRepositoryPort | undefined;
   /** 插件存储（默认 BridgePluginStore 经 vscode-bridge；测试注入内存仓储）。 */
   pluginStore?: PluginStorePort | undefined;
@@ -157,7 +154,7 @@ export class VscodeAppHost
   private readonly bridge: VscodeHostApi;
   /** 桥事件退订（dispose 时调用；StrictMode 重复挂载时保证旧 host 不再接收事件）。 */
   private readonly disposeBridgeEvents: () => void;
-  /** 工作区持久化复用浏览器路径（IndexedDB 自动保存与会话恢复）。 */
+  /** Reuse autosave orchestration with the VSCode host repository. */
   private readonly inner: BrowserAppHost;
 
   /** 主题 CSS 变量读取源（惰性委托 getComputedStyle；测试注入 fake）。 */
@@ -194,9 +191,7 @@ export class VscodeAppHost
     // 工作区/剪贴板/插件注册表复用浏览器路径；通信不走 inner（经 RPC 到 Extension Host）。
     this.inner = new BrowserAppHost({
       platform: new BrowserPlatformHost({}),
-      repository:
-        options.repository ??
-        new IndexedDBWorkspaceRepository(createIdbKeyValueStore()),
+      repository: options.repository ?? new VscodeWorkspaceRepository(bridge),
       mockTransport: false,
       // 插件持久化：Extension Host globalState 经 vscode-bridge 薄桥。
       pluginStore: options.pluginStore ?? new BridgePluginStore(bridge),
@@ -313,7 +308,7 @@ export class VscodeAppHost
     useAppStore.getState().setThemeConfig(buildVscodeTheme(colors, dark));
   }
 
-  // ---- 工作区（委托 inner：IndexedDB 自动保存与会话恢复，复用浏览器路径）----
+  // Workspace autosave delegates storage and recovery to the Extension Host.
 
   loadWorkspace(): Promise<Result<Workspace>> {
     return this.inner.loadWorkspace();

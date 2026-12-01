@@ -1,4 +1,5 @@
 import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
+import type { VscodeWorkspaceRepository } from "./workspace-repository";
 /**
  * VSCode 扩展宿主 RPC 处理核心（可测纯函数，docs/TECH_DESIGN.md §22.2、§22.4、docs/AGENTS.md §23）。
  * 与 vscode 运行时解耦：外部能力经 IpcDeps 注入，便于单测校验/分发/拒绝路径
@@ -126,6 +127,10 @@ export interface VscodeSessionLike {
 
 /** 扩展宿主侧外部能力（extension.ts 装配真实实现，测试注入 fake）。 */
 export interface IpcDeps {
+  workspace: Pick<
+    VscodeWorkspaceRepository,
+    "load" | "save" | "clear" | "createBackup" | "recover"
+  >;
   appVersion(): string;
   /** 当前能力矩阵（返回 vscodeCapabilities）。 */
   capabilities(): PlatformCapabilities;
@@ -450,19 +455,21 @@ export async function handleVscodeRequest(
         ),
       );
     case "workspace-recovery":
-    case "workspace-load":
-    case "workspace-save":
-    case "workspace-clear":
-    case "workspace-create-backup":
-      // Electron 文件持久化（新增 create-backup）：
-      // VSCode filesystem 维持 unsupported 如实声明（工作区持久化走 Webview 内 IndexedDB，
-      // VscodeAppHost inner BrowserAppHost），本 kind 不适用——返回能力错误并满足穷尽守卫。
-      return errorEnvelope(
-        message.messageId,
-        "WORKSPACE_FILESYSTEM_UNSUPPORTED",
-        "workspace file persistence is only supported on the Electron host",
-        "capability",
+      return sessionResult(message, () =>
+        deps.workspace.recover(message.payload.action),
       );
+    case "workspace-load":
+      return sessionResult(message, () =>
+        deps.workspace.load(message.payload.legacy),
+      );
+    case "workspace-save":
+      return sessionResult(message, () =>
+        deps.workspace.save(message.payload.content),
+      );
+    case "workspace-clear":
+      return sessionResult(message, () => deps.workspace.clear());
+    case "workspace-create-backup":
+      return sessionResult(message, () => deps.workspace.createBackup());
     case "plugin-store-load":
       // Read metadata and source files through the Extension Host store.
       return sessionResult(message, () => deps.pluginStore.load());

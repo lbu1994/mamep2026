@@ -17,6 +17,11 @@
 
 ### Webview RPC 与生命周期
 
+工作区持久化由 Extension Host 的 `VscodeWorkspaceRepository` 提供，使用 VSCode 状态
+及用户选定共享文件两个后端。Webview 仅在首次迁移时只读旧 IndexedDB；之后的保存、备份、
+恢复均经 `workspace-*` 消息。存储分工、冲突和恢复见
+[VSCode 平台适配](../../adapters/platform-vscode/VSCode适配.md)。
+
 Extension Host 与 Webview 复用平台包中的 HostMessage v2：版本、request/response/event/error、唯一 messageId、Zod payload 和 kind 白名单。错误使用可序列化 `MamepError` 投影，不允许 Webview 传任意方法名。
 
 ### RTU 与 TCP 会话

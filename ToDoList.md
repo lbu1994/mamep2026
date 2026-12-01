@@ -6,7 +6,6 @@
 
 > **安全扫描补充（2026-11-26）**：Codex Security Standard 扫描 `d22ac479-e664-46e5-8b58-4ec11b675fa3`，源码基线 `1b19723`。`SEC-01`～`SEC-07` 分别对应扫描候选 `C01`～`C07`，共 3 项高危、4 项中危；4 项合并已有待办，3 项新增。结论来自当前源码调用链与反证核查，未执行攻击载荷、全量回归、四端 E2E、真机测试或联网依赖漏洞检查，不表示漏洞已修复或已动态复现。源文件链接中的行号用于定位本次证据。
 
-- [ ] [feat] **补齐 VSCode 双后端工作区仓储**：未实现，且原清单的起点需要纠正：[VscodeAppHost](apps/web/src/vscode-app-host.ts) 实际使用 Webview IndexedDB，[IPC](apps/vscode-extension/src/ipc.ts) 拒绝 workspace 文件仓储请求。建议先确认是否采用架构规划的状态存储＋共享文件，以及两者的选择/冲突规则；再经受控桥导出旧 IndexedDB 数据，校验后迁移到 workspaceState/globalState 或用户选定文件，成功前保留旧副本。文件并发修改须检测版本，损坏文件进入预览/恢复流程，重载保持离线。
 - [ ] [feat] **完成 Android 文件通道及工作区/日志导出**：未实现；[AndroidAppHost](apps/web/src/android-app-host.ts) 的文件方法仍拒绝调用，[能力表](packages/platform-android/src/android-capabilities.ts) 仍为 unsupported。建议新增受控、版本化文本文件桥，优先通过 SAF 选择/创建用户文件，分享作为独立动作；是否使用 Capacitor Filesystem 按沙盒暂存需求确定。接入既有导入预览与 CSV 保存接口，统一取消、权限拒绝和 I/O 错误；真机完成选取、保存及取消闭环后再翻转能力位。
 - [ ] [feat] **补齐 Electron macOS 与 Linux 发行产物**：未实现；[electron-builder.yml](electron-builder.yml) 只定义 Windows dir。建议确认支持的 OS/CPU、产物类型与签名策略，按目标平台执行 staging 和打包；当前 Electron RTU 使用 Web Serial，不应额外引入 Node Serial 原生绑定。补平台 CI、生产 CSP、版本资源与可执行产物冒烟，验证串口/TCP 和持久化；无签名材料时明确标记未签名产物。
 - [ ] [bug] **修复 antd Splitter 首帧高度沉降**：仍有缺口；[首帧 E2E](tests/e2e-web/tests/boot-ui-state-first-paint.spec.ts) 仍对 bottomHeight 使用容差。建议先测量容器首次可用高度，以应用自己的确定高度布局或挂载前尺寸初始化解决，不改第三方私有属性；侧栏、页签、活动表和数据的现有严格断言保留，修复后收紧底部高度断言。覆盖持久化尺寸、折叠状态及生产恢复路径，不能以扩大容差代替修复。

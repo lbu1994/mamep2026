@@ -710,6 +710,30 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
     }
   });
 
+  it("accepts versioned legacy snapshots but rejects renderer-selected workspace paths", () => {
+    const request = {
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      type: "request",
+      messageId: "migration-1",
+      kind: "workspace-load",
+      payload: { legacy: { main: "{broken", backup: null } },
+    };
+    expect(parseHostMessage(request).ok).toBe(true);
+    expect(
+      parseHostMessage({ ...request, payload: { path: "C:\\private.json" } })
+        .ok,
+    ).toBe(false);
+    expect(
+      parseHostMessage({
+        ...request,
+        payload: { legacy: { main: {}, backup: null } },
+      }).ok,
+    ).toBe(false);
+    expect(parseHostMessage({ ...request, protocolVersion: 999 }).ok).toBe(
+      false,
+    );
+  });
+
   it("accepts a workspace-save request with serialized JSON content", () => {
     const result = parseHostMessage({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,

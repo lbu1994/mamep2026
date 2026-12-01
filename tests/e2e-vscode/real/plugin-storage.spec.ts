@@ -62,6 +62,18 @@ interface Store {
 type Result<T> =
   { ok: true; value: T } | { ok: false; error: { code: string } };
 interface StorageBridge {
+  workspaceLoad(legacy?: {
+    main: string | null;
+    backup: string | null;
+  }): Promise<
+    Result<{
+      content: string;
+      recoveryInfo: unknown;
+      migrationRequired?: boolean;
+    }>
+  >;
+  workspaceSave(content: string): Promise<Result<null>>;
+  workspaceCreateBackup(): Promise<Result<null>>;
   hostPluginState(): Promise<
     Result<{
       revision: number;
@@ -78,6 +90,47 @@ interface StorageBridge {
   getDebugState(): Promise<Result<unknown>>;
   getColorTheme(): Promise<Result<"light" | "dark">>;
   sessionGetState(): Promise<Result<{ connectionState: string }>>;
+}
+
+/** Inspect the active host backend rather than the retired IndexedDB snapshot. */
+async function loadWorkspace(frame: Frame): Promise<Record<string, unknown>> {
+  const result = await frame.evaluate(() =>
+    (
+      window as unknown as { mamepHost: StorageBridge }
+    ).mamepHost.workspaceLoad(),
+  );
+  if (!result.ok)
+    throw new Error(`Workspace load failed: ${result.error.code}`);
+  expect(result.value.migrationRequired).not.toBe(true);
+  return JSON.parse(result.value.content) as Record<string, unknown>;
+}
+
+/** Keep a nonempty legacy target so the existing isolation attack remains meaningful. */
+async function seedLegacyWorkspace(
+  frame: Frame,
+  workspace: Record<string, unknown>,
+): Promise<void> {
+  await frame.evaluate(
+    (data) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("mamep2026", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("kv", "readwrite");
+          transaction.objectStore("kv").put(data, "workspace");
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error);
+          };
+        };
+      }),
+    workspace,
+  );
 }
 
 /** Exercise the real bridge from the trusted driver; plugins never receive this reference. */
@@ -228,14 +281,14 @@ class VSCodeStorageRun {
     ).toBeVisible();
     const action = page
       .locator(".quick-input-list .monaco-list-row")
-      .filter({ hasText: "Mamep2026" })
+      .filter({ hasText: "打开主面板" })
       .first();
     // The palette snapshots available commands when it opens. Reopen it until
     // startup extension discovery has registered the production panel command.
     await expect(async () => {
       await page.keyboard.press("Escape");
       await page.keyboard.press("F1");
-      await command.fill(">Mamep2026", { timeout: 2_000 });
+      await command.fill(">Mamep2026 打开主面板", { timeout: 2_000 });
       await expect(action).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 30_000 });
     await action.click();
@@ -263,7 +316,7 @@ class VSCodeStorageRun {
       throw new Error(`Host theme unavailable: ${theme.error.code}`);
     expect(theme.value).toBe("light");
     await expect
-      .poll(async () => (await readApplicationStorage(frame)).workspace)
+      .poll(() => loadWorkspace(frame))
       .toMatchObject({ preferences: { theme: theme.value } });
     // A production extension rejects the debug RPC. A development launch must fail this test.
     const debug = await frame.evaluate(() =>
@@ -884,9 +937,16 @@ storageTest(
     await saveStore(frame, { schemaVersion: 7, plugins: [attack, forged] });
     await run.close();
     frame = await run.launch();
-    await expect
-      .poll(async () => (await readApplicationStorage(frame)).workspace)
-      .not.toBeNull();
+    const hostBefore = applicationStorageContent({
+      workspace: await loadWorkspace(frame),
+    });
+    await seedLegacyWorkspace(frame, await loadWorkspace(frame));
+    const backupResult = await frame.evaluate(() =>
+      (
+        window as unknown as { mamepHost: StorageBridge }
+      ).mamepHost.workspaceCreateBackup(),
+    );
+    expect(backupResult.ok).toBe(true);
     await copyWorkspaceToBackup(frame);
     const before = applicationStorageContent(
       await readApplicationStorage(frame),
@@ -913,6 +973,9 @@ storageTest(
     ).toBeVisible();
     expect(await loadStore(frame)).toEqual(installed);
     expect(
+      applicationStorageContent({ workspace: await loadWorkspace(frame) }),
+    ).toEqual(hostBefore);
+    expect(
       applicationStorageContent(await readApplicationStorage(frame)),
     ).toEqual(before);
     await run.close();
@@ -925,6 +988,9 @@ storageTest(
       frame.locator('iframe[title="Plugin runtime"]'),
     ).toHaveAttribute("sandbox", "allow-scripts");
     expect(await loadStore(frame)).toEqual(installed);
+    expect(
+      applicationStorageContent({ workspace: await loadWorkspace(frame) }),
+    ).toEqual(hostBefore);
     expect(
       applicationStorageContent(await readApplicationStorage(frame)),
     ).toEqual(before);
@@ -960,6 +1026,49 @@ storageTest(
     ).toHaveAttribute("aria-checked", "true");
     await info.attach("storage-snapshots", {
       body: JSON.stringify({ before, installed, disabled }, null, 2),
+      contentType: "application/json",
+    });
+  },
+);
+
+storageTest(
+  "workspace host state survives restart and ignores a retained legacy snapshot",
+  async ({ run }, info) => {
+    let frame = await run.launch();
+    const workspace = await loadWorkspace(frame);
+    workspace.notes = "Host storage restart regression";
+    const saved = await frame.evaluate(
+      (content) =>
+        (
+          window as unknown as { mamepHost: StorageBridge }
+        ).mamepHost.workspaceSave(content),
+      JSON.stringify(workspace),
+    );
+    expect(saved.ok).toBe(true);
+    await seedLegacyWorkspace(frame, {
+      ...workspace,
+      notes: "Stale IndexedDB copy",
+    });
+    await run.close();
+    frame = await run.launch();
+    const restored = await loadWorkspace(frame);
+    expect(restored.notes).toBe("Host storage restart regression");
+    expect((await readApplicationStorage(frame)).workspace).toMatchObject({
+      notes: "Stale IndexedDB copy",
+    });
+    expect(
+      await frame.evaluate(() =>
+        (
+          window as unknown as { mamepHost: StorageBridge }
+        ).mamepHost.sessionGetState(),
+      ),
+    ).toEqual({ ok: true, value: { connectionState: "disconnected" } });
+    await info.attach("workspace-storage", {
+      body: JSON.stringify(
+        { restored, legacy: await readApplicationStorage(frame) },
+        null,
+        2,
+      ),
       contentType: "application/json",
     });
   },

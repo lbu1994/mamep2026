@@ -81,6 +81,13 @@ function makeSession(
 
 function makeDeps(overrides: Partial<IpcDeps> = {}): IpcDeps {
   return {
+    workspace: {
+      load: vi.fn(async () => ok({ content: "{}", recoveryInfo: null })),
+      save: vi.fn(async () => ok(null)),
+      clear: vi.fn(async () => ok(null)),
+      createBackup: vi.fn(async () => ok(null)),
+      recover: vi.fn(async () => ok({ content: "{}", recoveryInfo: null })),
+    },
     appVersion: () => "0.0.0-test",
     capabilities: () => vscodeCapabilities,
     colorTheme: () => "dark",
@@ -103,6 +110,39 @@ function makeDeps(overrides: Partial<IpcDeps> = {}): IpcDeps {
 }
 
 describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
+  it("forwards legacy records, recovery actions and conflict errors", async () => {
+    const deps = makeDeps();
+    const legacy = { main: "{broken", backup: null };
+    await handleVscodeInvoke(request("workspace-load", { legacy }), deps);
+    expect(deps.workspace.load).toHaveBeenCalledWith(legacy);
+    await handleVscodeInvoke(
+      request("workspace-recovery", { action: "restore" }),
+      deps,
+    );
+    expect(deps.workspace.recover).toHaveBeenCalledWith("restore");
+    vi.mocked(deps.workspace.save).mockResolvedValue(
+      fail(
+        createMamepError({
+          code: "PERSISTENCE_CONFLICT",
+          category: "persistence",
+          userMessageKey: "errors.persistenceError",
+          technicalMessage: "Reload the changed file",
+        }),
+      ),
+    );
+    const result = await handleVscodeInvoke(
+      request("workspace-save", { content: "{}" }),
+      deps,
+    );
+    expect(result).toMatchObject({
+      type: "error",
+      payload: {
+        code: "PERSISTENCE_CONFLICT",
+        category: "persistence",
+        technicalMessage: "Reload the changed file",
+      },
+    });
+  });
   it("get-capabilities 返回 VSCode 能力矩阵（骨架如实声明）", async () => {
     const result = await handleVscodeInvoke(
       request("get-capabilities"),
@@ -326,7 +366,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     }
   });
 
-  it("workspace-load/save/clear/create-backup 返回能力错误（VSCode filesystem unsupported，2026-08-30；ADR-049 增 create-backup）", async () => {
+  it("routes workspace requests through the host repository", async () => {
     for (const kind of [
       "workspace-load",
       "workspace-save",
@@ -337,10 +377,9 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
         request(kind, kind === "workspace-save" ? { content: "{}" } : {}),
         makeDeps(),
       );
-      expect(result.type).toBe("error");
+      expect(result.type).toBe("response");
       if (result.type === "error") {
-        expect(result.payload.code).toBe("WORKSPACE_FILESYSTEM_UNSUPPORTED");
-        expect(result.payload.category).toBe("capability");
+        throw new Error(result.payload.technicalMessage);
       }
     }
   });

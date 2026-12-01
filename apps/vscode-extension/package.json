@@ -23,6 +23,18 @@
         "command": "mamep2026.openMainPanel",
         "title": "Mamep2026: 打开主面板",
         "category": "Mamep2026"
+      },
+      {
+        "command": "mamep2026.workspace.createShared",
+        "title": "Mamep2026: Create Shared Workspace File"
+      },
+      {
+        "command": "mamep2026.workspace.openShared",
+        "title": "Mamep2026: Open Shared Workspace File"
+      },
+      {
+        "command": "mamep2026.workspace.useState",
+        "title": "Mamep2026: Use VSCode Workspace Storage"
       }
     ]
   },
@@ -33,6 +45,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@mamep2026/workspace": "workspace:*",
     "@mamep2026/application": "workspace:*",
     "@mamep2026/communication": "workspace:*",
     "@mamep2026/domain": "workspace:*",

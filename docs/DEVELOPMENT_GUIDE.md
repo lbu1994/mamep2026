@@ -193,6 +193,34 @@ VSCode 存储单测使用 Memento 替身和系统临时目录中的真实文件�
 临时目录在每例结束时删除。这些检查不能代替真实 Extension Host/Webview 运行。
 Node 运行时单测检查恢复前的批准拒绝。
 
+### VSCode 双后端工作区专项
+
+宿主仓储用例使用 Memento 替身及系统临时目录中的真实文件；Webview 用例检查只读迁移桥、
+已有目标优先、迁移失败和默认宿主接线。命令用例检查文件选择取消、确认取消和面板重开。
+这些单测不代表真实 VSCode 状态落盘或原生对话框已通过验证。
+
+```powershell
+pnpm --filter @mamep2026/vscode-extension exec vitest run src/workspace-repository.test.ts src/workspace-commands.test.ts src/ipc.test.ts
+pnpm --filter @mamep2026/web exec vitest run src/vscode-workspace-repository.test.ts src/vscode-app-host.test.ts src/file-workspace-repository.test.ts
+pnpm --filter @mamep2026/platform-api exec vitest run src/host-message.test.ts
+pnpm build:vscode
+$env:MAMEP_VSCODE_EXECUTABLE = 'C:\Program Files\Microsoft VS Code\Code.exe'
+pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.storage.config.ts -g 'workspace host state'
+Remove-Item Env:MAMEP_VSCODE_EXECUTABLE
+```
+
+生产专项检查真实 Extension Host/Webview 的宿主保存、进程退出重启、已有宿主数据优先于
+旧 IndexedDB、旧副本不变和设备保持断开。插件存储隔离用例同时保留非空 IndexedDB 旧副本
+作为攻击目标，并检查宿主工作区不变；不能再用 IndexedDB 是否更新判断当前工作区保存成功。
+
+人工检查共享文件时使用独立 VSCode 工作区：等待保存完成后关闭主面板，分别执行 README 中
+三个存储命令；取消文件选择和确认时检查绑定不变。打开第二个工作区绑定同一文件，先由第一个
+窗口保存，再在第二个窗口编辑，确认返回冲突且文件保留第一个窗口的内容。
+保留第二个窗口需要的编辑后重新打开面板，确认加载新文件并保持离线。
+用副本制造坏 JSON、缺失文件和坏 UTF-8，检查恢复预览、原文导出、确认恢复及重置。
+记录 VSCode 版本、状态存储范围、路径、原文、备份、响应和清理结果；删除专用测试工作区前
+先关闭测试进程。残留 `.mamep-lock` 只能在确认没有写入进程后人工清理。
+
 VSCode 生产存储专项使用以下入口，不需要串口或 TCP 从站：
 
 ```powershell

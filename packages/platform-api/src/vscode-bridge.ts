@@ -237,12 +237,14 @@ export function createVscodeBridge(
           ? { suggestedName: options.suggestedName }
           : {}),
       }),
-    // ---- 工作区文件仓储：VSCode filesystem 维持 unsupported，
-    // 宿主返回能力错误；转发保留契约一致性（VscodeHostApi 继承 MamepHostApi）。----
+    // Workspace storage and recovery use the host state or its selected shared file.
     workspaceRecovery: (action: "restore" | "export") =>
       postRequest<WorkspaceLoadResponse>("workspace-recovery", { action }),
-    workspaceLoad: () =>
-      postRequest<WorkspaceLoadResponse>("workspace-load", {}),
+    workspaceLoad: (legacy?: { main: string | null; backup: string | null }) =>
+      postRequest<WorkspaceLoadResponse>(
+        "workspace-load",
+        legacy === undefined ? {} : { legacy },
+      ),
     workspaceSave: (content: string) =>
       postRequest<null>("workspace-save", { content }),
     workspaceClear: () => postRequest<null>("workspace-clear", {}),

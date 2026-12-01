@@ -24,6 +24,29 @@ function createHarness() {
 }
 
 describe("createVscodeBridge（HostMessage v2 编解码）", () => {
+  it("sends raw legacy snapshots through the workspace-load request", async () => {
+    const { posted, bridge, dispatch } = createHarness();
+    const legacy = { main: "{broken", backup: "{}" };
+    const promise = bridge.workspaceLoad(legacy);
+    const request = posted[0] as Record<string, unknown>;
+    expect(request).toMatchObject({
+      kind: "workspace-load",
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      payload: { legacy },
+    });
+    dispatch({
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      type: "response",
+      messageId: request.messageId,
+      kind: "workspace-load",
+      ok: true,
+      payload: { content: "{}", recoveryInfo: null },
+    });
+    expect(await promise).toEqual({
+      ok: true,
+      value: { content: "{}", recoveryInfo: null },
+    });
+  });
   it("sends trace identity and retains it in sample events", async () => {
     const { posted, bridge, dispatch } = createHarness();
     const identity = { sheetId: "sheet-1", rowId: "row-1", generation: 42 };

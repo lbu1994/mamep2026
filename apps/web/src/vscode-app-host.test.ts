@@ -10,6 +10,7 @@ import {
   createDefaultRtuProfile,
   createDefaultTcpProfile,
   createEmptyRow,
+  createEmptyWorkspace,
   RegisterAddress,
 } from "@mamep2026/domain";
 import type { ConnectionState } from "@mamep2026/communication";
@@ -31,6 +32,7 @@ import { buildTheme, type CssVarSource } from "@mamep2026/ui-theme";
 import { InMemoryWorkspaceRepository } from "@mamep2026/test-kit";
 import { useAppStore } from "@mamep2026/ui";
 import { VscodeAppHost } from "./vscode-app-host";
+import { serializeWorkspace } from "@mamep2026/workspace";
 
 function createFakeBridge(): {
   bridge: VscodeHostApi;
@@ -78,7 +80,7 @@ function createFakeBridge(): {
       }),
     ),
     // ---- 工作区文件仓储（增 recoveryInfo/create-backup）：
-    // VSCode filesystem unsupported，fake 返回能力错误（VscodeAppHost 不走这些桥）。----
+    // Tests inject a repository unless they explicitly exercise the production host bridge.
     workspaceLoad: vi.fn(
       async (): Promise<Result<{ content: string; recoveryInfo: null }>> => ({
         ok: false,
@@ -280,6 +282,32 @@ function themedCssVarSource(vars: Record<string, string>): CssVarSource {
 }
 
 describe("VscodeAppHost", () => {
+  it("uses the host repository by default and restores without connecting", async () => {
+    const { bridge } = createFakeBridge();
+    const workspace = createEmptyWorkspace();
+    workspace.name = "Host storage";
+    vi.mocked(bridge.workspaceLoad).mockResolvedValue({
+      ok: true,
+      value: { content: serializeWorkspace(workspace), recoveryInfo: null },
+    });
+    vi.mocked(bridge.workspaceSave).mockResolvedValue({
+      ok: true,
+      value: null,
+    });
+    const host = new VscodeAppHost(bridge, {
+      cssVarSource: { getPropertyValue: () => "" },
+      scheduleFrame: (callback) => callback(),
+    });
+    const loaded = await host.loadWorkspace();
+    expect(loaded).toMatchObject({ ok: true, value: { name: "Host storage" } });
+    expect(bridge.workspaceLoad).toHaveBeenCalledOnce();
+    expect(bridge.sessionConnect).not.toHaveBeenCalled();
+    expect(bridge.sessionTcpConnect).not.toHaveBeenCalled();
+    host.scheduleSave(workspace);
+    expect((await host.flush()).ok).toBe(true);
+    expect(bridge.workspaceSave).toHaveBeenCalledOnce();
+    await host.dispose();
+  });
   beforeEach(() => {
     // 重置共享 store 主题与主题令牌，避免跨测试污染。
     useAppStore.getState().setTheme("light");

@@ -238,6 +238,9 @@ importers:
 
   apps/vscode-extension:
     dependencies:
+      '@mamep2026/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@mamep2026/application':
         specifier: workspace:*
         version: link:../../packages/application
