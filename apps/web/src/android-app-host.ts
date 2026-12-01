@@ -74,6 +74,8 @@ import type {
 } from "@mamep2026/ui";
 import {
   AndroidPlatformHost,
+  AndroidTextFileHost,
+  type AndroidFileBridge,
   androidCapabilities,
   applyAndroidTcpDefaults,
   serialUnsupportedError,
@@ -83,6 +85,8 @@ import {
 import { BrowserAppHost, deriveCapabilities } from "./AppHost";
 
 export interface AndroidAppHostOptions {
+  /** SAF text-file bridge; omitted when the native file plugin is unavailable. */
+  fileBridge?: AndroidFileBridge | undefined;
   /** 传输桥（生产 = `createCapacitorTransportBridge()`，由 composition root 注入；测试注入 fake）。 */
   bridge: MamepTransportBridge;
   repository: WorkspaceRepositoryPort;
@@ -138,6 +142,7 @@ export class AndroidAppHost
   readonly platform = "android" as const;
 
   private readonly platformHost: PlatformHost;
+  private readonly files: AndroidTextFileHost | null;
   private readonly inner: BrowserAppHost;
   private readonly tcp: TcpSessionHost;
   /** 平台宿主的串口面（enumerated 平台专用）；注入的自定义宿主不提供则为 null。 */
@@ -175,6 +180,9 @@ export class AndroidAppHost
       options.platformHost ??
       new AndroidPlatformHost({ bridge: options.bridge });
     this.platformHost = platformHost;
+    this.files = options.fileBridge
+      ? new AndroidTextFileHost(options.fileBridge)
+      : null;
     this.serialHost = hasSerialApi(platformHost) ? platformHost : null;
     this.appLifecycle = options.appLifecycle ?? null;
     this.isMockMode = options.mockTransport === true;
@@ -680,33 +688,35 @@ export class AndroidAppHost
     return this.inner.readTextFromClipboard();
   }
 
-  // ---- 文件（当前返回能力错误）----
-  async saveTextFile(_options: {
+  // File calls use SAF. Shared UI entries still obey the release capability flags.
+  async saveTextFile(options: {
     suggestedName: string;
     content: string;
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
+    if (this.files !== null) return this.files.saveTextFile(options);
     return fail(
       createMamepError({
         code: "LOG_EXPORT_UNSUPPORTED",
         category: "capability",
         retryable: false,
         userMessageKey: "errors.workspaceExportUnsupported",
-        technicalMessage: "android file export is not implemented in Phase 1",
+        technicalMessage: "Android file bridge is not configured",
       }),
     );
   }
 
-  async openTextFile(_options?: {
+  async openTextFile(options?: {
     suggestedName?: string;
   }): Promise<Result<OpenTextFileResponse>> {
+    if (this.files !== null) return this.files.openTextFile(options);
     return fail(
       createMamepError({
         code: "WORKSPACE_IMPORT_UNSUPPORTED",
         category: "capability",
         retryable: false,
         userMessageKey: "errors.workspaceImportUnsupported",
-        technicalMessage: "android file import is not implemented in Phase 1",
+        technicalMessage: "Android file bridge is not configured",
       }),
     );
   }
@@ -733,6 +743,7 @@ export class AndroidAppHost
   }
 
   async dispose(): Promise<void> {
+    this.files?.dispose();
     this.connectionListeners.clear();
     this.commLogListeners.clear();
     this.messageListeners.clear();

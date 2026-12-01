@@ -124,6 +124,44 @@ pnpm --filter @mamep2026/web exec vitest run src/sync-registries.test.ts src/app
 重新启用、同名重装、源码更新、激活失败、宿主释放、同步期间再次保存及旧请求失效。
 它们不代表 Electron/VSCode 生产桥、Android 真机或真实串口/TCP 设备验证。
 
+## Android 文本文件通道专项
+
+`MamepFiles` SAF 通道的实现与用例已补齐；本次按用户要求不执行测试、类型检查、构建或
+真机验证。待执行任务位于 `ToDoList.md` 首项；当前三个文件能力位保持 `unsupported`。
+
+离线回归入口：
+
+```powershell
+pnpm --filter @mamep2026/platform-android exec vitest run src/android-text-file-host.test.ts
+pnpm --filter @mamep2026/web exec vitest run src/android-app-host.test.ts src/android-capabilities-probe.test.ts
+pnpm --filter @mamep2026/platform-android typecheck
+pnpm --filter @mamep2026/web typecheck
+pnpm lint
+```
+
+桥用例覆盖 JSON/CSV、空文本与取消、版本/字段/URI 拒绝、UTF-8 大小预算、错误映射、
+并发拒绝与宿主释放后的迟到响应。原生 `TextFileIoTest` 覆盖独立 UTF-8 字节向量、BOM、
+边界长度、无长度流超限、编码错误和读取失败；这些用例不打开 SAF 选择器。
+
+准备受支持 JDK 和完整 SDK 后，先使用既有入口构建 APK，再运行原生单测：
+
+```powershell
+pnpm build:android
+# Gradle 直接调用使用当前 JAVA_HOME；先按 Android 环境说明设置受支持的 JDK。
+Push-Location apps/android/android
+try {
+  .\gradlew.bat :app:testDebugUnitTest --tests com.mamep2026.app.TextFileIoTest
+} finally {
+  Pop-Location
+}
+```
+
+按 [AF-01～AF-11](../tests/manual/android-text-files.md)在独立测试候选构建中完成 SAF、
+导入预览、工作区/CSV 保存、取消、权限拒绝、I/O 失败、生命周期及清理闭环，并保存独立
+文件内容证据。只有完成实际选取、保存及取消闭环后，才将正式
+`workspaceImport`、`workspaceExport`、`logExport` 改为 `file`，同步调整能力门控断言及文档。
+不得用测试桥、类型检查或 Web 构建结果替代 Android 证据。
+
 ## 插件通信授权的针对性检查
 
 SEC-05 生命周期和配额回归使用以下入口。插件 API 用例使用虚拟计时器和注入端点，
@@ -524,7 +562,7 @@ pnpm --filter @mamep2026/e2e-android exec playwright test --config playwright.us
 - **生产 CSP 与可执行插件**：四端生产产物注入的 CSP 必须**同时**放行 `worker-src 'self' blob:` 与 **`script-src 'self' blob:`**。只放行 `worker-src` 会失败，因为 Worker 内部（以及同进程路径）对 **blob: URL 的动态 `import()`** 由 `script-src` 管控；缺 `blob:` 时报 `Loading the script 'blob:…' violates … "script-src 'self'"`，表现为安装可执行插件时提示 `Failed to load the plugin entry.`（`errors.pluginLoadFailed`）。**dev server 不注入 CSP，e2e-web（dev）无法覆盖该问题**：CSP / 产物类改动必须用生产产物验证（`build:electron` + Electron e2e、`build:vscode` + VSCode e2e）。回归保护：`apps/web/src/csp.test.ts`、`apps/vscode-extension/src/webview/prod-csp.test.ts`。
 - **宿主侧插件执行面**：宿主（Electron 主进程 / VSCode 扩展宿主）侧插件**只能**经 `PluginStorePort` 加载（`@mamep2026/platform-node/plugin` 的 `HostPluginRuntime`），**不得**在 `main.ts` / `extension.ts` 里静态 import 插件包；`sync()` 按已启用 same-process 插件的 ID 与批准内容摘要比较，变化时先撤销插件 codec 范围，再重建 dataType/addressTransform 注册表（这两个注册表无注销 API，复用旧表会让卸载/禁用插件的变换继续生效）。同步期间的新保存会触发再次读取最新存储。VSCode 的插件 entrySource 存 `globalState`（单插件约 0.5MB，VSCode 会提示 `large extension state detected`，体积大时应落盘）。
 - **构建代码分割（懒加载 + rolldown 自动分包）**：四端渲染器共用 `apps/web/vite.config.ts`。应用与 antd 使用 rolldown 自动分包，仅将完整 `react-dom` 包隔离为独立 chunk，不设置 `maxSize`、不按包内部模块继续切分。历史上 `react` / `antd` / `vendor` 自定义分组曾把 `@ant-design/colors` 基类与子类拆开，导致 Electron 白屏，禁止恢复。纯领域/契约包声明 `sideEffects: false`，antd 组件使用稳定深路径导入；每个 Web 构建都会执行 `scripts/verify-web-bundle-budget.mjs`，要求任一 JS chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。UI 侧懒加载使用 `React.lazy` + 每组件独立 `<Suspense>` + `useOpenedOnce` 门控；连接设置在宿主就绪后加载，兼容性/恢复横幅按条件加载。**浏览器 dev 不打包**，分包改动必须验证四端生产产物。jsdom 单测里懒加载组件首次挂载要异步等待。
-- **平台宿主懒加载边界**：`App.tsx` 先同步渲染启动骨架，首帧后动态加载共享组合根 `host-assembly.ts` / `platform-context.ts`；`loadPlatformHostFactory` 再按平台动态 `import()` 专属宿主。开发服务器使用 `host-factories/loader.ts` 做运行时平台探测；生产构建把 `./host-factories/loader` 别名到 `loader.browser.ts` / `loader.electron.ts` / `loader.vscode.ts` / `loader.android.ts`，只保留共享 Browser Host 与目标平台工厂，Vite 构建会校验其他工厂或 `@capacitor/*` 不得进入产物。Android 探测只走 `@mamep2026/platform-android/detect-android` 纯子路径，禁止从 Android 包根入口导入探测函数；`@capacitor/core` / `@capacitor/app` **只能**从 `host-factories/android.ts` 经 `/capacitor`、`/capacitor-app` 子路径可达。装配取消必须用 `AbortSignal`，并在每个 `await` 后检查 `aborted`。启动骨架由 `useAppStore.hostStatus` 驱动，失败时保持「无 Host 可操作」。首屏字节口径为「HTML + 入口 + `modulepreload` + CSS」。
+- **平台宿主懒加载边界**：`App.tsx` 先同步渲染启动骨架，首帧后动态加载共享组合根 `host-assembly.ts` / `platform-context.ts`；`loadPlatformHostFactory` 再按平台动态 `import()` 专属宿主。开发服务器使用 `host-factories/loader.ts` 做运行时平台探测；生产构建把 `./host-factories/loader` 别名到 `loader.browser.ts` / `loader.electron.ts` / `loader.vscode.ts` / `loader.android.ts`，只保留共享 Browser Host 与目标平台工厂，Vite 构建会校验其他工厂或 `@capacitor/*` 不得进入产物。Android 探测只走 `@mamep2026/platform-android/detect-android` 纯子路径，禁止从 Android 包根入口导入探测函数；`@capacitor/core` / `@capacitor/app` **只能**从 `host-factories/android.ts` 经 `/capacitor`、`/capacitor-files`、`/capacitor-app` 子路径可达。装配取消必须用 `AbortSignal`，并在每个 `await` 后检查 `aborted`。启动骨架由 `useAppStore.hostStatus` 驱动，失败时保持「无 Host 可操作」。首屏字节口径为「HTML + 入口 + `modulepreload` + CSS」。
 
 ## 测试约定与测试基础设施
 

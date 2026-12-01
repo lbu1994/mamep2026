@@ -1,4 +1,4 @@
-# Android 传输适配
+# Android 传输与文件适配
 
 ## 1. Capacitor 传输适配（Android）
 
@@ -76,7 +76,62 @@ Android composition root 因而使用 300 ms / 2 次的本平台默认值，不�
 `exchange(bytes) → bytes`，在 JS 侧合成 `TransportPort` 事件；因接缝保持在
 字节流，上层会话、调度和协议语义无需改写。
 
-## 2. 桥性能与正式实现结论
+## 2. SAF 文本文件通道
+
+**Base behavior**：`AndroidAppHost.openTextFile()` 和 `saveTextFile()` 直接返回能力错误。
+
+**Current behavior**：Android 装配入口注入独立的 `MamepFiles` 文件桥。共享界面仍以
+`workspaceImport`、`workspaceExport`、`logExport` 控制入口；当前三个能力位均为
+`unsupported`。文件桥存在不意味着界面自动开放能力。
+
+实现分工：
+
+- [file-bridge-contract.ts](../../../../packages/platform-android/src/file-bridge-contract.ts)
+  定义版本 `1`、方法白名单和严格请求/响应 Schema；
+- [AndroidTextFileHost](../../../../packages/platform-android/src/android-text-file-host.ts)
+  校验入参、响应和 UTF-8 字节预算，转换结构化错误；
+- [MamepFilesPlugin](../../../../apps/android/android/app/src/main/java/com/mamep2026/app/MamepFilesPlugin.kt)
+  通过 SAF 弹出系统选择器，在单独线程执行文件 I/O；
+- [TextFileIo](../../../../apps/android/android/app/src/main/java/com/mamep2026/app/TextFileIo.kt)
+  执行有界读取和严格 UTF-8 编解码；工作区解析、迁移和导入确认仍由共享层负责。
+
+| 方法 | 请求 | 成功响应 |
+| --- | --- | --- |
+| `openTextFile` | `{ version: 1, suggestedName?: string }` | `{ version: 1, content: string \| null }` |
+| `saveTextFile` | `{ version: 1, suggestedName: string, content: string, mimeType: string }` | `{ version: 1, saved: boolean, filePath: null }` |
+
+文件选择遵循 [Android SAF 契约](https://developer.android.com/training/data-storage/shared/documents-files)。
+打开使用 `ACTION_OPEN_DOCUMENT` 与 `CATEGORY_OPENABLE`。为兼容将 JSON 标记为二进制的
+文件提供方，选择器允许任意 MIME；读取后必须通过严格 UTF-8 校验，工作区内容再经过现有
+导入预览流程。打开请求的 `suggestedName` 仅作兼容性校验，不限定用户选择或指定初始 URI。
+取消返回 `content: null`，空文件返回空字符串，读取失败不得返回部分文本。
+
+保存使用 `ACTION_CREATE_DOCUMENT`，仅接受 `application/json`、`text/csv`、`text/plain`。
+JS 适配层移除 MIME 中的 `charset` 等参数；实际编码固定为 UTF-8，保留 BOM、换行和正文。
+文件名最多 255 个 UTF-16 代码单元，不允许路径分隔符、控制字符、空白名称或 `.`、`..`。
+系统选择器处理重名，不通过路径覆盖已有文件。只有写入、flush、关闭流和描述符全部成功后，
+才返回 `saved: true`；取消返回 `saved: false`。
+
+每个文件最多 16 MiB UTF-8 字节，JS 和原生均检查。原生流按 8192 字节块读取，超过上限时
+最多额外读取一个字节即拒绝，不依赖文件提供方上报的长度。预算是文件大小上限，不是跨桥
+JSON、编码副本或 WebView 的总内存上限。单个宿主/原生插件最多有一个文件操作；选择器或
+I/O 尚未结束时，新操作返回 `FILE_BUSY`，不排队打开第二个选择器。
+
+取消选择属于正常结果；权限拒绝为 `FILE_PERMISSION_DENIED`，无选择器或插件不可用为
+`FILE_PICKER_UNAVAILABLE`，I/O 失败为 `FILE_IO_FAILED`，超限为 `FILE_TOO_LARGE`，编码
+错误为 `FILE_ENCODING_INVALID`。JS 请求/回包校验失败分别为 `FILE_REQUEST_INVALID` /
+`FILE_RESPONSE_INVALID`。错误不包含文件正文、提供方异常原文或 URI。
+
+宿主释放后拒绝新请求并丢弃迟到结果；已提交的原生文件操作可能继续完成，不自动重试。
+原生插件销毁时拒绝未完成调用、取消描述符打开、关闭活动流并停止执行器。进程重建后的
+旧选择结果不得恢复执行写入。保存失败或销毁时，已创建的文件可能为空或包含部分字节；
+不报告保存成功，也不自动删除用户选中的文档。
+
+URI 只留在原生回调，不接受来自 JS 的路径或 URI，不申请持久 URI 授权，不提供目录访问。
+此通道不依赖 Capacitor Filesystem，不增加通用存储权限，不改变 IndexedDB 工作区持久化。
+分享属于独立动作，本通道不自动分享文件。
+
+## 3. 桥性能与正式实现结论
 
 真机测量结果（vivo V2303A / Android 16 / WebView 151，200 次采样）：
 

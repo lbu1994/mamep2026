@@ -22,9 +22,14 @@ Android 能力矩阵由静态基线加必要的运行时探测生成：
 - 插件安装：上传本地 manifest 或单文件可执行插件；
 - 可执行插件：启动时运行时探测 Blob Worker 和 Worker 内动态 import 能力，失败时保持 fail-closed；
 - Host 插件：不加载；
-- 文件系统：通过 Capacitor Filesystem 分阶段实现。
+- 文件系统：工作区仍持久化到 IndexedDB；用户文本文件通过独立 `MamepFiles` SAF 桥读写，
+  不依赖 Capacitor Filesystem。当前文件界面能力位保持 `unsupported`，不随桥装配自动启用。
 
 不支持的能力必须如实声明，不得因为其他平台支持而翻转 Android 能力位。
+
+文件桥由 [Android 装配入口](../../../../apps/web/src/host-factories/android.ts) 注入
+`AndroidAppHost`，复用 `FileHost` 的打开/保存响应。详细契约、取消及失败副作用见
+[SAF 文本文件通道](../../adapters/platform-android/Capacitor适配.md#2-saf-文本文件通道)。
 
 ## 3. 插件安装与执行
 

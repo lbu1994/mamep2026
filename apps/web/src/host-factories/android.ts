@@ -1,9 +1,9 @@
 /**
  * Android（Capacitor）Host 工厂（本模块只在 Android 平台被动态 `import()`）。
  *
- * **本模块是 `@capacitor/core` / `@capacitor/app` 的唯一加载边界**（经 `platform-android` 的
- * `/capacitor`、`/capacitor-app` 子路径）：浏览器 / Electron / VSCode 产物不再包含 Capacitor
- * （改前实测 `@capacitor/core` chunk 会被首屏 `modulepreload` 预加载）。
+ * Load Capacitor runtime modules only for Android through the platform package's
+ * `/capacitor`, `/capacitor-files`, and `/capacitor-app` subpaths.
+ * Browser, Electron and VSCode builds do not load these runtime modules.
  *
  * 会话仍在 JS 内（`AndroidAppHost` 委托 `BrowserAppHost` + 本地 `TcpSessionHost`），传输桥由本
  * 工厂注入 —— 红线：Capacitor 插件调用只允许出现在 `packages/platform-android` 与 `apps/android`
@@ -15,6 +15,7 @@
  */
 import type { AndroidAppLifecycleBridge } from "@mamep2026/platform-android";
 import { createCapacitorTransportBridge } from "@mamep2026/platform-android/capacitor";
+import { createCapacitorFileBridge } from "@mamep2026/platform-android/capacitor-files";
 import { createCapacitorAppLifecycleBridge } from "@mamep2026/platform-android/capacitor-app";
 import { IndexedDBWorkspaceRepository } from "@mamep2026/platform-web";
 import { AndroidAppHost } from "../android-app-host";
@@ -35,6 +36,7 @@ export const createAndroidHost: PlatformHostFactory = async ({
   const kv = context.createIdbKeyValueStore();
   const host = new AndroidAppHost({
     bridge: createCapacitorTransportBridge(),
+    fileBridge: createCapacitorFileBridge(),
     appLifecycle,
     capabilities,
     repository: new IndexedDBWorkspaceRepository(kv),

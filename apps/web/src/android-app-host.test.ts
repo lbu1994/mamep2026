@@ -19,6 +19,7 @@ import {
   ANDROID_TCP_DEFAULT_REQUEST_TIMEOUT_MS,
   ANDROID_TCP_DEFAULT_RETRY_COUNT,
   type AndroidAppLifecycleBridge,
+  type AndroidFileBridge,
 } from "@mamep2026/platform-android";
 import { FakeTransportBridge } from "@mamep2026/platform-android/testing";
 import { AndroidAppHost } from "./android-app-host";
@@ -67,6 +68,7 @@ class FakeAppLifecycleBridge implements AndroidAppLifecycleBridge {
 function createHost(
   bridge = new FakeTransportBridge(),
   appLifecycle: AndroidAppLifecycleBridge | null = null,
+  fileBridge?: AndroidFileBridge,
 ): {
   host: AndroidAppHost;
   bridge: FakeTransportBridge;
@@ -77,9 +79,73 @@ function createHost(
       bridge,
       repository: new InMemoryWorkspaceRepository(),
       appLifecycle,
+      fileBridge,
     }),
   };
 }
+
+describe("Android file host wiring", () => {
+  it("uses the injected file bridge while release capability flags stay disabled", async () => {
+    const fileBridge = {
+      openTextFile: vi.fn<AndroidFileBridge["openTextFile"]>(async () => ({
+        version: 1,
+        content: "{}",
+      })),
+      saveTextFile: vi.fn<AndroidFileBridge["saveTextFile"]>(async () => ({
+        version: 1,
+        saved: true,
+        filePath: null,
+      })),
+    };
+    const { host } = createHost(new FakeTransportBridge(), null, fileBridge);
+    try {
+      expect(host.capabilities).toMatchObject({
+        workspaceImport: "unsupported",
+        workspaceExport: "unsupported",
+        logExport: "unsupported",
+      });
+      expect(await host.openTextFile()).toEqual({
+        ok: true,
+        value: { content: "{}" },
+      });
+      expect(
+        await host.saveTextFile({
+          suggestedName: "log.csv",
+          content: "Address,Data\r\n1,2",
+          mimeType: "text/csv;charset=utf-8",
+        }),
+      ).toEqual({ ok: true, value: { saved: true, filePath: null } });
+      expect(fileBridge.saveTextFile).toHaveBeenCalledWith({
+        version: 1,
+        suggestedName: "log.csv",
+        content: "Address,Data\r\n1,2",
+        mimeType: "text/csv",
+      });
+    } finally {
+      await host.dispose();
+    }
+    expect(await host.openTextFile()).toMatchObject({
+      ok: false,
+      error: { code: "FILE_HOST_CLOSED" },
+    });
+    expect(fileBridge.openTextFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns capability errors when no file bridge is configured", async () => {
+    const { host } = createHost();
+    try {
+      expect(await host.openTextFile()).toMatchObject({
+        ok: false,
+        error: { category: "capability" },
+      });
+      expect(
+        await host.saveTextFile({ suggestedName: "log.csv", content: "" }),
+      ).toMatchObject({ ok: false, error: { category: "capability" } });
+    } finally {
+      await host.dispose();
+    }
+  });
+});
 
 function makeRow(address: number): RegisterRow {
   const row = createEmptyRow();

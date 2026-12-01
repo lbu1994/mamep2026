@@ -27,7 +27,7 @@ export const androidCapabilities: PlatformCapabilities = Object.freeze({
   clipboard: true,
   nodePlugins: false,
   webPlugins: true,
-  // 当前 Android 文件导出/导入能力尚不支持。
+  // SAF is wired. Keep UI entries disabled until the device acceptance task is complete.
   logExport: "unsupported",
   workspaceImport: "unsupported",
   workspaceExport: "unsupported",
