@@ -131,6 +131,7 @@ function start() {
   activate({
     extensionMode: 2,
     extensionUri: { fsPath: "C:/fixture" },
+    globalStorageUri: { fsPath: "C:/fixture/storage" },
     extension: { packageJSON: { version: "test" } },
     subscriptions,
     globalState: { get: () => undefined, update: async () => {} },

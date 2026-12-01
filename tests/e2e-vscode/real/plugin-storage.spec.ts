@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { pathToFileURL } from "node:url";
 import {
@@ -42,6 +43,7 @@ interface Plugin {
     version: string;
     apiVersion: string;
     description: string;
+    requiredCapabilities?: string[];
     executionRequirements?: { version: 1; requiredExecution: Mode };
     platform: { web: boolean; node: boolean };
     permissions: string[];
@@ -330,7 +332,58 @@ class VSCodeStorageRun {
         .get(EXTENSION_ID);
       if (typeof row?.value !== "string")
         throw new Error("Extension globalState missing");
-      return JSON.parse(row.value)[STORAGE_KEY] as Store;
+      const index = JSON.parse(row.value)[STORAGE_KEY] as {
+        storageVersion: number;
+        schemaVersion: 7;
+        plugins: Array<Omit<Plugin, "entrySource"> & { entryFile?: string }>;
+      };
+      expect(index.storageVersion).toBe(1);
+      expect(JSON.stringify(index)).not.toContain('"entrySource"');
+      return {
+        schemaVersion: index.schemaVersion,
+        plugins: index.plugins.map(({ entryFile, ...metadata }) => {
+          expect(entryFile).toMatch(/^[a-f0-9]{64}\.mjs$/);
+          if (entryFile === undefined)
+            throw new Error("Executable source reference missing");
+          const entrySource = readFileSync(
+            path.join(
+              this.directory,
+              "user-data/User/globalStorage",
+              EXTENSION_ID,
+              "plugin-sources",
+              entryFile,
+            ),
+            "utf8",
+          );
+          expect(
+            `${createHash("sha256").update(entrySource).digest("hex")}.mjs`,
+          ).toBe(entryFile);
+          return { ...metadata, entrySource };
+        }),
+      };
+    } finally {
+      database.close();
+    }
+  }
+
+  /** Seed the previous format only in this stopped, isolated test profile. */
+  seedLegacyStore(data: Store): void {
+    if (this.app !== undefined)
+      throw new Error("Close VSCode before seeding legacy data");
+    const database = new DatabaseSync(
+      path.join(this.directory, "user-data/User/globalStorage/state.vscdb"),
+    );
+    try {
+      const row = database
+        .prepare("SELECT value FROM ItemTable WHERE key = ?")
+        .get(EXTENSION_ID);
+      if (typeof row?.value !== "string")
+        throw new Error("Extension globalState missing");
+      const state = JSON.parse(row.value);
+      state[STORAGE_KEY] = data;
+      database
+        .prepare("UPDATE ItemTable SET value = ? WHERE key = ?")
+        .run(JSON.stringify(state), EXTENSION_ID);
     } finally {
       database.close();
     }
@@ -510,6 +563,7 @@ function unapproved(id: string, name: string, source: string): Plugin {
       version: "1.0.0",
       apiVersion: "2.0",
       description: "Storage access must fail with SecurityError",
+      requiredCapabilities: [],
       platform: { web: true, node: false },
       permissions: [],
       contributes: {},
@@ -1059,6 +1113,49 @@ export function activate() {}
     }
     await info.attach("consent-snapshots", {
       body: JSON.stringify({ approved, changed, restored }, null, 2),
+      contentType: "application/json",
+    });
+  },
+);
+
+storageTest(
+  "large legacy plugin migrates to source files and survives a full restart",
+  async ({ run }, info) => {
+    const source = `\uFEFF// ${"x".repeat(2 * 1024 * 1024)}\r\nexport function activate() {}\r\n`;
+    const legacy: Store = {
+      schemaVersion: 7,
+      plugins: [unapproved("large-legacy", "Large legacy", source)],
+    };
+    let frame = await run.launch();
+    await saveStore(frame, { schemaVersion: 7, plugins: [] });
+    await run.close();
+    run.seedLegacyStore(legacy);
+    frame = await run.launch();
+    expect(await loadStore(frame)).toEqual(legacy);
+    await run.close();
+    expect(run.diskStore()).toEqual(legacy);
+    frame = await run.launch();
+    expect(await loadStore(frame)).toEqual(legacy);
+    await saveStore(frame, { schemaVersion: 7, plugins: [] });
+    await run.close();
+    expect(run.diskStore()).toEqual({ schemaVersion: 7, plugins: [] });
+    await expect(
+      readFile(
+        path.join(
+          run.directory,
+          "user-data/User/globalStorage",
+          EXTENSION_ID,
+          "plugin-sources",
+          `${createHash("sha256").update(source).digest("hex")}.mjs`,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+    await info.attach("large-plugin-migration", {
+      body: JSON.stringify({
+        sourceBytes: Buffer.byteLength(source),
+        restarts: run.pids,
+        removed: true,
+      }),
       contentType: "application/json",
     });
   },

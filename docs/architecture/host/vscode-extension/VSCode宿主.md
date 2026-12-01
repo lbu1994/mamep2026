@@ -93,7 +93,39 @@ Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记
 
 插件 Webview 保存成功后触发宿主同步；保存失败不得同步。扩展停用时注销宿主插件并释放可重建注册表。Webview 不直接加载或执行 Node Host 插件，也不取得插件 entry 或注册表对象。
 
-插件 entrySource 当前随插件记录保存在全局状态中。较大的插件记录可能触发 VSCode 的大扩展状态警告；需要承载大体积可执行插件时，应迁移到 `globalStorageUri` 等文件存储，并保持当前受控加载与同步契约不变。
+### 插件源码文件存储
+
+**Base behavior**：`entrySource` 随完整插件记录写入 `globalState`，大型插件增加扩展状态体积。
+
+**Current behavior**：[GlobalStatePluginStore](../../../../apps/vscode-extension/src/plugin-store.ts)
+在 `globalState` 的 `mamep2026.plugins` 键保存 `storageVersion: 1` 文件索引。
+索引保留 `schemaVersion: 7`、Manifest、启用状态、执行模式、完整性摘要和批准记录；
+可执行插件以 `entryFile` 替代 `entrySource`。源码写入
+`globalStorageUri/plugin-sources/<SHA-256>.mjs`，摘要取原始源码的 UTF-8 字节。
+纯清单插件没有源码文件。共享 `PluginStorePort` 和 IPC 仍传递完整 v7 数据，不暴露文件路径操作。
+
+保存依次执行：
+
+1. 校验并复制调用方快照，同一实例最多接受 32 个未完成保存，按调用顺序执行。
+2. 复用内容完全一致的源码；新源码先写入独占的随机临时文件，再重命名为摘要文件名，
+   并读回比较。保留 BOM、换行和首尾空白，不更改批准摘要的输入。
+3. 所有源码可读后才更新索引；此前保留旧索引和旧源码。索引拒绝写入时尝试恢复旧值，
+   避免 Memento 已改变缓存而磁盘写入失败。新旧源码均保留，以便重试或重启恢复。
+4. 索引提交后删除不再引用的旧源码。删除失败报告结构化警告
+   `PLUGIN_STORE_CLEANUP_FAILED`，索引中的 `obsoleteFiles` 保留待清理引用，后续加载或保存重试。
+   清理成功后压缩该列表；清理记录更新失败也报告该警告，不改变已经提交的插件集合。
+
+加载与保存共用实例内队列。无索引时返回空存储；旧内联记录先沿现有 v1～v7 规则迁移，
+再按上述顺序写入文件与索引，成功前保留原记录。未知索引版本、内联源码混入文件索引、
+非法文件引用或非法清理引用返回 `PLUGIN_STORE_SCHEMA_INVALID`。文件名只接受 64 位小写
+十六进制摘要和 `.mjs` 后缀，拒绝绝对路径、URL 和目录跳转。加载校验文件内容与文件名摘要，
+缺失、不可读或摘要不符返回 `PLUGIN_STORE_READ_FAILED`，不改为空插件列表。
+
+源码发布、索引提交或卸载索引更新失败返回 `PLUGIN_STORE_WRITE_FAILED`，宿主不执行保存成功同步。
+若索引更新和旧值恢复均失败，当前实例拒绝加载，直到后续保存成功或 Extension Host 重启。
+索引已提交但旧文件清理失败时，保存仍成功，禁用和卸载照常撤销运行时；结构化警告进入宿主诊断。
+失败期间已经发布的新源码保留在扩展私有目录，不扫描删除没有索引引用的文件，避免删除恢复副本。
+文件摘要用于存储一致性检查；恢复执行前仍须检查既有完整性与批准记录。
 
 ### webview
 
@@ -104,5 +136,3 @@ Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记
 - 适配 VSCode 主题；
 - 不直接访问 Node.js；
 - 不承担通信队列。
-
-

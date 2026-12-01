@@ -241,7 +241,7 @@ function createDeps(
         );
       }
     },
-    // 插件存储（plugin-store-load/save）：Extension Host globalState 承载。
+    // Store metadata in globalState and source files in globalStorageUri.
     pluginStore,
     // 保存成功即同步宿主侧插件执行面：插件安装/卸载/启停后，
     // 宿主会话内的插件同步能力（codec / addressTransform）随之更新。
@@ -281,11 +281,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const postEvent = (event: HostEventMessage): void => {
     if (panel !== undefined) void panel.webview.postMessage(event);
   };
-  // 宿主侧插件执行面：Extension Host 从同一份插件存储
-  // （context.globalState，即渲染端 plugin-store-save 的落点）加载「已启用 + same-process」
-  // 插件并执行，使其贡献的同步能力（codec / addressTransform）在宿主会话中真正生效
-  // 插件由 HostPluginRuntime 加载，宿主入口不静态 import 插件包。
-  const pluginStore = new GlobalStatePluginStore(context.globalState);
+  // Load enabled same-process plugins through the shared store and HostPluginRuntime.
+  // globalState holds metadata; globalStorageUri holds source files.
+  // The runtime supplies codec and address-transform contributions to host sessions.
+  const pluginStore = new GlobalStatePluginStore(
+    context.globalState,
+    context.globalStorageUri.fsPath,
+  );
   const hostPlugins = createHostPluginRuntime({
     store: pluginStore,
     codecRegistry: createCodecRegistry(),

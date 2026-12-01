@@ -464,10 +464,10 @@ export async function handleVscodeRequest(
         "capability",
       );
     case "plugin-store-load":
-      // 插件存储：Extension Host globalState 承载（无数据 = 空数组）。
+      // Read metadata and source files through the Extension Host store.
       return sessionResult(message, () => deps.pluginStore.load());
     case "plugin-store-save": {
-      // 插件存储：载荷为结构化插件存储数据，宿主校验后写入 globalState。
+      // Validate the full snapshot before publishing source files and metadata.
       return sessionResult(message, async () => {
         const saved = await deps.pluginStore.save(message.payload.data);
         if (saved.ok) await deps.onPluginStoreSaved?.();

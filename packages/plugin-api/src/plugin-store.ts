@@ -4,7 +4,7 @@
  * IndexedDB/文件系统，只通过该接口访问。三端实现：
  * - 浏览器：IndexedDB KV（apps/web `IndexedDBPluginStore`，复用 createIdbKeyValueStore）；
  * - Electron：主进程 userData `plugins.json`（apps/electron `PluginFileStore`，原子保存 + .bak）；
- * - VSCode：Extension Host `context.globalState`。
+ * - VSCode: Extension Host globalState metadata and globalStorageUri source files.
  * 存储 schema 版本独立于工作区 schemaVersion / 消息协议版本。
  */
 import { z } from "zod";

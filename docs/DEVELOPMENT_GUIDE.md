@@ -187,8 +187,11 @@ pnpm --filter @mamep2026/e2e-electron exec playwright test plugin-host-execution
 ```
 
 Electron 专项使用独立临时 `userData`，检查真实文件仓储及进程重启；结束后删除该临时目录。
-VSCode 存储单测使用 Memento 替身，检查 `mamep2026.plugins` 键、批准保留及内容绑定，
-不能代替真实 Extension Host/Webview 运行。Node 运行时单测检查恢复前的批准拒绝。
+VSCode 存储单测使用 Memento 替身和系统临时目录中的真实文件，检查版本化索引、源码与批准保留、
+旧记录迁移、2 MiB 源码重建存储后的加载、路径限制及保存顺序。文件操作注入覆盖目录创建、
+写入、替换、读回、索引更新和清理失败；确认失败保留恢复内容，已提交的卸载不因清理警告而报失败。
+临时目录在每例结束时删除。这些检查不能代替真实 Extension Host/Webview 运行。
+Node 运行时单测检查恢复前的批准拒绝。
 
 VSCode 生产存储专项使用以下入口，不需要串口或 TCP 从站：
 
@@ -214,7 +217,17 @@ VSCode，再以同一用户目录启动新进程。源码先由可信测试驱�
 字段，避免把宿主默认主题变化误判为插件篡改。
 
 覆盖不透明来源 Worker 及嵌套 Worker 的存储拒绝、伪造存储消息、工作区与备份内容、
-真实 `globalState` 落盘、正常批准恢复、禁用后重启及重新启用。另一组用例单独修改源码、
+真实 `globalState` 索引和 `globalStorageUri` 源码落盘、正常批准恢复、禁用后重启及重新启用。
+大型插件用例在独立测试进程退出后向测试数据库写入旧格式的 2 MiB 内联源码，启动后检查迁移，
+再次完整退出并启动检查文件恢复，最后卸载并检查源码删除。磁盘检查同时确认索引不包含
+`entrySource`、文件引用受限且文件摘要一致。可仅运行该例：
+
+```powershell
+pnpm build:vscode
+pnpm --filter @mamep2026/e2e-vscode test:storage --grep "large legacy plugin"
+```
+
+另一组用例单独修改源码、
 执行模式、批准及 Manifest，使用顶层 DOM 标记和 Node 文件标记检查恢复前是否执行了
 源码，同时保留完整批准的正向对照。篡改由可信测试驱动经真实桥注入，不能作为隔离插件
 可写入 `globalState` 或取得 Node 权限的证据；`same-process` 仍属于显式完全信任模式。
