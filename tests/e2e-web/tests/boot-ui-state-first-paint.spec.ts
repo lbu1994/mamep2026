@@ -103,11 +103,11 @@ interface ShellBootRecord {
 }
 
 /**
- * 逐字段比对首帧快照与稳定态快照（**除 `bottomHeight`**）。
+ * 逐字段比对首帧快照与稳定态快照（含 `bottomHeight`，严格相等）。
  *
- * `bottomHeight` 单独用容差断言：antd `Splitter` 的首帧布局会先落在一个沉降中间值、次帧才
- * 采用受控 `size`（逐帧实测：持久化 280 → 首帧 239 → 次帧 280；**持久化为默认 200 时同样如此**
- * → 179 → 200）。这是 Splitter 自身的首帧布局行为，与持久化值恢复无关。
+ * 底部面板在首帧之后才挂载（`MamepApp` 的 `bottomPanelReady`），此时 Splitter 的容器尺寸
+ * 已测量完成，首次出现即为受控 `size`。曾记录的首帧沉降（280 → 239 → 280，见 416d6ba）
+ * 来自底部面板与 Splitter 同帧挂载的旧结构；现结构下未复现，故不再使用容差掩盖。
  */
 function expectShellStateMatch(
   actual: ShellSnapshot | null,
@@ -115,24 +115,12 @@ function expectShellStateMatch(
   options: { ignoreVirtualRowCount?: boolean } = {},
 ): void {
   if (actual === null) throw new Error("shell never appeared");
-  const {
-    bottomHeight: actualHeight,
-    rows: actualRows,
-    ...actualRest
-  } = actual;
-  const {
-    bottomHeight: expectedHeight,
-    rows: expectedRows,
-    ...expectedRest
-  } = expected;
+  const { rows: actualRows, ...actualRest } = actual;
+  const { rows: expectedRows, ...expectedRest } = expected;
   expect(actualRest).toEqual(expectedRest);
   if (!options.ignoreVirtualRowCount) {
     expect(actualRows).toBe(expectedRows);
   }
-  // 首帧高度允许沉降误差（范围保守），但必须已按持久化量级布局（非默认值）。
-  expect(Math.abs((actualHeight ?? 0) - (expectedHeight ?? 0))).toBeLessThan(
-    80,
-  );
 }
 
 async function openApp(page: Page): Promise<string[]> {
@@ -352,7 +340,7 @@ test("侧栏宽度 / 底部面板高度：刷新后首帧即持久化值", async
     // 本用例验证尺寸持久化，不比较虚拟 DOM 行数。
     ignoreVirtualRowCount: true,
   });
-  // 侧栏宽度首帧即精确到位（Splitter 水平方向的受控 size 首帧生效；对比见上方助手注释）。
+  // 侧栏宽度首帧即精确到位（Splitter 水平方向的受控 size 首帧生效）。
   expect(record.shellAtFirstAppearance?.sidebarWidth).toBe(
     settled.sidebarWidth,
   );
