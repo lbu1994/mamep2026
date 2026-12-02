@@ -22,6 +22,7 @@ import {
   createCancellationToken,
   type CancellationToken,
 } from "./cancellation";
+import { isRtuBroadcast } from "./broadcast";
 import type { Clock, TimeoutHandle } from "./clock";
 import type { CommunicationSession, WriteOutcome } from "./session";
 
@@ -77,6 +78,13 @@ export class WriteVerifyCoordinator {
       route: resolvedRoute,
     });
     if (!writeResult.ok) return writeResult;
+
+    // RTU 广播写无应答：不回读（回读即地址 0 的读取，已被会话层禁止）。
+    if (
+      isRtuBroadcast(this.session.getConfig().protocol, resolvedRoute.unitAddress)
+    ) {
+      return writeResult;
+    }
 
     // 未启用回读：保持既有行为（write-succeeded-no-verify）。
     if (settings.mode === "off") {

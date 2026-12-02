@@ -70,7 +70,7 @@ RTU 从站（`modbus-slave.config.json`）字段：
 | `dataBits`        | `8`      | 数据位（5–8）                                                                                     |
 | `stopBits`        | `1`      | 停止位（1/1.5/2）                                                                                 |
 | `parity`          | `"none"` | 校验位（none/even/odd/mark/space）                                                                |
-| `slaveAddress`    | `1`      | 从站地址（0–255；广播地址 0 默认不支持，仅响应相同地址）                                          |
+| `slaveAddress`    | `1`      | 从站地址（0–255；地址 0 为广播：仅执行 FC10/FC0F 写入，不回帧；其他请求忽略）                      |
 | `responseDelayMs` | `0`      | 模拟设备响应延迟（毫秒）                                                                          |
 | `logLevel`        | `"info"` | debug/info/warn/error                                                                             |
 | `logFrames`       | `true`   | 是否输出收发帧十六进制（`[RX]`/`[TX]`）                                                           |

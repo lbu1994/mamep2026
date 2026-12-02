@@ -1,6 +1,6 @@
 /**
  * Modbus RTU 从站地址：已确认允许范围 0~255。
- * 从站地址 0 为广播语义；不实现广播写入，配置为 0 时设备按标准不应答。
+ * 从站地址 0 在 RTU 下为广播语义：仅允许广播写入（FC10/FC0F），不读取、不轮询、不回读、不自动重试。
  */
 import { createMamepError, type MamepError } from "./errors";
 import { fail, ok, type Result } from "./result";

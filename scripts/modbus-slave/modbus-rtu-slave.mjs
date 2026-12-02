@@ -14,7 +14,7 @@
  * - 不支持的功能码：回异常 0x01（非法功能）
  * - 地址区间 → 读写行为规则（默认与 DEFAULT_MOCK_RULES 一致）；规则外回退正常行为
  * - 寄存器存储：Map<address, value>（可配置初始值，默认 0）；读返回当前值、写更新并回执
- * - 健壮性：CRC 校验失败静默丢弃；从站地址不匹配忽略（广播地址 0 默认不支持）；
+ * - 健壮性：CRC 校验失败静默丢弃；从站地址不匹配忽略（地址 0 广播：仅接受 FC10/FC0F 写入并不回帧）；
  *   RTU 分包缓冲（InterByteTimeoutParser 按 3.5 字符静默间隔组帧，不得假设一次收齐）；
  *   帧长度 < 8 字节直接忽略
  * - 响应延迟：config.responseDelayMs（默认 0），模拟设备处理延迟
@@ -196,6 +196,8 @@ class ModbusRtuSlave {
     }
     this.port = null;
     this.parser = null;
+    /** 正在处理地址 0 广播写入：respond 不回帧。 */
+    this.inBroadcast = false;
   }
 
   setRegister(address, value) {
@@ -267,6 +269,20 @@ class ModbusRtuSlave {
     }
     const slave = chunk[0] ?? 0;
     if (slave !== this.config.slaveAddress) {
+      // 地址 0 广播：仅接受写入（FC10/FC0F），执行后不回帧；读取与其他广播忽略。
+      const fc = chunk[1] ?? 0;
+      if (
+        slave === 0 &&
+        (fc === FUNCTION_WRITE_MULTIPLE || fc === FUNCTION_WRITE_MULTIPLE_COILS)
+      ) {
+        this.inBroadcast = true;
+        try {
+          this.handleFrame(chunk);
+        } finally {
+          this.inBroadcast = false;
+        }
+        return;
+      }
       this.log.debug(
         `从站地址不匹配（收到 ${slave}，期望 ${this.config.slaveAddress}），忽略`,
       );
@@ -657,6 +673,10 @@ class ModbusRtuSlave {
 
   /** 追加 CRC 并按行为投递（normal 用 responseDelayMs；扩展延迟/拆段由 sendWithBehavior 处理）。 */
   respond(body, behavior = { kind: "normal" }) {
+    if (this.inBroadcast) {
+      this.log.info("广播写入（地址 0）：已执行，不回帧");
+      return;
+    }
     const frame = appendCrc(body);
     const logWrite = (chunk) => {
       if (this.log.frames) this.log.debug(`[TX] ${toHex(chunk)}`);

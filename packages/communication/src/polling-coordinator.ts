@@ -10,6 +10,7 @@ import type {
   Result,
 } from "@mamep2026/domain";
 import { snapshotRequestRoute } from "@mamep2026/domain";
+import { isRtuBroadcast } from "./broadcast";
 import type { Clock, TimeoutHandle } from "./clock";
 import type { CommunicationSession } from "./session";
 
@@ -153,6 +154,12 @@ export class PollingCoordinator {
   private tick(): void {
     if (!this.runningFlag) return;
     for (const target of this.targets) {
+      // RTU 广播地址（0）不参与轮询：轮询不产生请求，也不计入跳过次数。
+      if (
+        isRtuBroadcast(this.session.getConfig().protocol, target.route.unitAddress)
+      ) {
+        continue;
+      }
       if (this.inFlight.has(target.key) || this.deferred.has(target.key)) {
         this.skippedTicks.set(
           target.key,

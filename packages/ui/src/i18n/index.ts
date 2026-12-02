@@ -614,6 +614,8 @@ export const en = {
     requestTimeout: "No response from the device within the timeout.",
     requestRouteInvalid:
       "The request contains an invalid Slave Address or Unit ID.",
+    broadcastReadNotAllowed:
+      "Slave Address 0 is the RTU broadcast address and cannot be read. Use a write operation to send a broadcast.",
     addressTransformInvalid:
       "The selected address transform is unavailable or invalid.",
     requestRouteProtocolMismatch:
@@ -1262,6 +1264,8 @@ export const zh: TranslationResources = {
     notConnected: "未连接设备。",
     requestTimeout: "设备在超时时间内未响应。",
     requestRouteInvalid: "请求中的从站地址或单元 ID 无效。",
+    broadcastReadNotAllowed:
+      "从站地址 0 为串口广播地址，不能读取；如需写入广播请使用写入操作。",
     addressTransformInvalid: "所选地址变换不可用或无效。",
     requestRouteProtocolMismatch: "请求协议与当前连接协议不匹配。",
     writeVerifyMismatch: "写入成功但回读值不一致。",

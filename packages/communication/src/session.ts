@@ -49,6 +49,11 @@ import {
 } from "./cancellation";
 import type { Clock } from "./clock";
 import {
+  broadcastReadNotAllowedError,
+  DEFAULT_BROADCAST_SETTLE_MS,
+  isRtuBroadcast,
+} from "./broadcast";
+import {
   ConnectionStateMachine,
   type ConnectionState,
 } from "./connection-state-machine";
@@ -394,6 +399,8 @@ export interface SessionOptions {
   onLog?: (event: CommunicationLogEvent) => void;
   onStateChange?: (state: ConnectionState) => void;
   fairnessThresholdMs?: number;
+  /** RTU 广播写入发送后的静默等待（ms），缺省 DEFAULT_BROADCAST_SETTLE_MS。 */
+  broadcastSettleMs?: number;
 }
 
 // Separate host runtimes must not produce the same connection or request IDs.
@@ -718,6 +725,9 @@ export class CommunicationSession {
     }
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
+    if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
+      return Promise.resolve(fail(broadcastReadNotAllowedError()));
+    }
     const basicCodec =
       this.protocol === "tcp"
         ? getBasicTablesTcpCodec(route.value.protocol)
@@ -790,6 +800,9 @@ export class CommunicationSession {
     }
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
+    if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
+      return Promise.resolve(fail(broadcastReadNotAllowedError()));
+    }
     return this.scheduler
       .enqueue(() => this.executeCodecRead(addresses, meta, route.value), {
         priority: meta.priority ?? "manual-read",
@@ -844,6 +857,37 @@ export class CommunicationSession {
     if (!prepared.ok) return Promise.resolve(prepared);
     const request = prepared.value;
     const writeValues = [...values];
+    if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
+      const codec = this.codec;
+      const broadcastEntries = writeValues.map((value, index) => ({
+        address: request.addresses[index] ?? sentAddress,
+        value,
+      }));
+      return this.enqueueBroadcastWrite(
+        codec !== null
+          ? () =>
+              this.buildCodecWriteAttempt(codec, broadcastEntries, route.value)
+                .frame
+          : () =>
+              this.buildWriteAttempt(sentAddress, writeValues, route.value)
+                .frame,
+        {
+          source: request.meta.source,
+          unitAddress: route.value.unitAddress,
+          userAddress: request.meta.userAddress ?? null,
+          sentAddress,
+          functionCode: codec === null ? FUNCTION_WRITE_MULTIPLE : null,
+          quantity: writeValues.length,
+          pluginId: request.meta.pluginId ?? this.codecPluginId,
+          beforeSend: request.meta.beforeSend,
+        },
+        meta,
+      ).then((result) =>
+        request.isCurrent()
+          ? this.codecResult(result)
+          : fail(cancelledError("address-transform-revoked")),
+      );
+    }
     const run =
       this.codec !== null
         ? () =>
@@ -901,6 +945,24 @@ export class CommunicationSession {
     }
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
+    if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
+      const codec = this.codec;
+      if (codec === null) return Promise.resolve(fail(codecRequiredError()));
+      return this.enqueueBroadcastWrite(
+        () => this.buildCodecWriteAttempt(codec, entries, route.value).frame,
+        {
+          source: meta.source,
+          unitAddress: route.value.unitAddress,
+          userAddress: meta.userAddress ?? null,
+          sentAddress: entries[0]?.address ?? null,
+          functionCode: null,
+          quantity: entries.length,
+          pluginId: meta.pluginId ?? this.codecPluginId,
+          beforeSend: meta.beforeSend,
+        },
+        meta,
+      ).then((result) => this.codecResult(result));
+    }
     return this.scheduler
       .enqueue(() => this.executeCodecWrite(entries, meta, route.value), {
         priority: meta.priority ?? "manual-write",
@@ -1163,6 +1225,92 @@ export class CommunicationSession {
       return ok({ kind: "write-succeeded-no-verify" });
     }
     return fail(unexpectedResponseKindError("codec write", decoded.value));
+  }
+
+  /**
+   * RTU 广播写（地址 0）入队：经调度器串行发送一次，不等待应答。
+   * 不回读、不自动重试（无法判断设备是否已执行，重试可能重复写入）。
+   */
+  private enqueueBroadcastWrite(
+    buildFrame: () => Uint8Array,
+    exchange: ExchangeMeta,
+    meta: WriteRegistersMeta,
+  ): Promise<Result<WriteOutcome>> {
+    return this.scheduler.enqueue(
+      () => this.executeBroadcastWrite(buildFrame, exchange),
+      {
+        priority: meta.priority ?? "manual-write",
+        cancelToken: meta.cancelToken,
+      },
+    );
+  }
+
+  /** RTU 广播写执行：发送一帧，静默等待后视为写入成功；无应答不计为失败。 */
+  private async executeBroadcastWrite(
+    buildFrame: () => Uint8Array,
+    meta: ExchangeMeta,
+  ): Promise<Result<WriteOutcome>> {
+    if (this.stateMachine.getState() !== "connected") {
+      return fail(notConnectedError());
+    }
+    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+    const authorized = meta.beforeSend?.();
+    if (authorized !== undefined && !authorized.ok) return authorized;
+    const frame = buildFrame();
+    const stillAuthorized = meta.beforeSend?.();
+    if (stillAuthorized !== undefined && !stillAuthorized.ok)
+      return stillAuthorized;
+    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+
+    const startedAt = this.options.clock.now();
+    this.emitLog({
+      timestamp: startedAt,
+      direction: "request",
+      bytes: frame,
+      protocol: this.protocol,
+      slaveAddress: meta.unitAddress,
+      functionCode: meta.functionCode,
+      userAddress: meta.userAddress,
+      sentAddress: meta.sentAddress,
+      quantity: meta.quantity,
+      attempt: 1,
+      status: "success",
+      errorCode: null,
+      exceptionCode: null,
+      source: meta.source,
+      pluginId: meta.pluginId,
+      durationMs: null,
+    });
+    const writeResult = await this.options.transport.write(frame);
+    if (!writeResult.ok) {
+      this.emitExchangeLog(
+        new Uint8Array(0),
+        1,
+        startedAt,
+        meta,
+        "failure",
+        writeResult.error.code,
+        null,
+      );
+      return fail(writeResult.error);
+    }
+    // 广播无应答：静默等待后结束；等待期间调度器保持串行，不会并发发下一帧。
+    await new Promise<void>((resolve) => {
+      this.options.clock.schedule(
+        resolve,
+        this.options.broadcastSettleMs ?? DEFAULT_BROADCAST_SETTLE_MS,
+      );
+    });
+    this.emitExchangeLog(
+      new Uint8Array(0),
+      1,
+      startedAt,
+      meta,
+      "success",
+      null,
+      null,
+    );
+    return ok({ kind: "write-succeeded-no-verify" });
   }
 
   /** 构建 codec 读尝试（frame + expect + parser）。 */
