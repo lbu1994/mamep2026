@@ -115,4 +115,22 @@ describe("register cell hints", () => {
     expect(screen.getByRole("combobox", { name: "Type" })).toBe(control);
     expect(document.activeElement).toBe(control);
   });
+
+  it("表头与 Type 选项未截断时不输出原生 title，悬停不弹提示", async () => {
+    const user = userEvent.setup();
+    render(<RegisterTable sheetId={firstSheet().sheetId} />);
+    const header = screen.getByRole("columnheader", { name: "Name" });
+    expect(header.getAttribute("title")).toBeNull();
+    await user.hover(header.querySelector("span") ?? header);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    await user.click(screen.getByRole("combobox", { name: "Type" }));
+    const label = await screen.findByText("Binary", {
+      selector: ".ant-select-item-option-content > span",
+    });
+    const option = label.closest(".ant-select-item-option");
+    expect(option?.getAttribute("title") ?? "").toBe("");
+    await user.hover(label);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
 });

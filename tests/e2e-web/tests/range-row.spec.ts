@@ -155,7 +155,8 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
   const type1 = child1.locator('[data-register-cell="type"]');
   await type1.click();
   await page
-    .locator(".ant-select-dropdown:visible [title='Unsigned Dec.']")
+    .locator(".ant-select-dropdown:visible")
+    .getByText("Unsigned Dec.", { exact: true })
     .click();
   await expect(child1.getByLabel("Scale")).toBeEnabled();
   const data1 = child1.locator('[data-register-cell="data"]');

@@ -40,7 +40,10 @@ async function setBinaryType(
   row: ReturnType<typeof parentRow>,
 ): Promise<void> {
   await row.locator('[data-register-cell="type"]').click();
-  await page.locator(".ant-select-dropdown:visible [title='Binary']").click();
+  await page
+    .locator(".ant-select-dropdown:visible")
+    .getByText("Binary", { exact: true })
+    .click();
 }
 
 async function expectBit(row: Locator, value: "1" | "0"): Promise<void> {

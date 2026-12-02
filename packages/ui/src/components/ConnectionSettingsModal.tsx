@@ -382,11 +382,14 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     label: t("connection.protocolRtu"),
                     value: "rtu",
                     disabled: !supportsRtu,
+                    // 可见文字已足够：置空 title，关闭 Segmented 默认写入的原生提示。
+                    title: "",
                   },
                   {
                     label: t("connection.protocolTcp"),
                     value: "tcp",
                     disabled: !supportsTcp,
+                    title: "",
                   },
                 ]}
               />
@@ -483,6 +486,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <ConnectionField label={t("connection.baudRate")}>
                         <Select
                           aria-label={t("connection.baudRate")}
+                          title=""
                           style={{ width: "100%" }}
                           value={field.value}
                           onChange={(v) => field.onChange(v)}
@@ -491,6 +495,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                           ).map((v) => ({
                             value: v,
                             label: String(v),
+                            title: "",
                             disabled:
                               !serialSupport.customBaudRates &&
                               !serialSupport.baudRates.includes(v),
@@ -506,6 +511,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <ConnectionField label={t("connection.dataBits")}>
                         <Select
                           aria-label={t("connection.dataBits")}
+                          title=""
                           style={{ width: "100%" }}
                           value={field.value}
                           onChange={(v) => field.onChange(v)}
@@ -513,6 +519,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                             disabled: !serialSupport.dataBits.includes(v),
                             value: v,
                             label: `${v} BIT`,
+                            title: "",
                           }))}
                         />
                       </ConnectionField>
@@ -530,6 +537,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       >
                         <Select
                           aria-label={t("connection.stopBits")}
+                          title=""
                           style={{ width: "100%" }}
                           value={field.value}
                           onChange={(v) => field.onChange(v)}
@@ -537,6 +545,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                             disabled: !serialSupport.stopBits.includes(v),
                             value: v,
                             label: `${v} BIT`,
+                            title: "",
                           }))}
                         />
                       </ConnectionField>
@@ -549,6 +558,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <ConnectionField label={t("connection.parity")}>
                         <Select
                           aria-label={t("connection.parity")}
+                          title=""
                           style={{ width: "100%" }}
                           value={field.value}
                           onChange={(v) => field.onChange(v)}
@@ -556,12 +566,18 @@ export function ConnectionSettingsModal(): React.ReactNode {
                             {
                               value: "none",
                               label: t("connection.parityNone"),
+                              title: "",
                             },
                             {
                               value: "even",
                               label: t("connection.parityEven"),
+                              title: "",
                             },
-                            { value: "odd", label: t("connection.parityOdd") },
+                            {
+                              value: "odd",
+                              label: t("connection.parityOdd"),
+                              title: "",
+                            },
                           ]}
                         />
                       </ConnectionField>
@@ -581,20 +597,27 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       >
                         <Select
                           aria-label={t("connection.flowControl")}
+                          title=""
                           style={{ width: "100%" }}
                           value={field.value}
                           onChange={(v) => field.onChange(v)}
                           options={[
-                            { value: "off", label: t("connection.flowOff") },
+                            {
+                              value: "off",
+                              label: t("connection.flowOff"),
+                              title: "",
+                            },
                             {
                               value: "rts-cts",
                               label: t("connection.flowRtsCts"),
+                              title: "",
                               disabled:
                                 !serialSupport.flowControl.includes("rts-cts"),
                             },
                             {
                               value: "xon-xoff",
                               label: t("connection.flowXonXoff"),
+                              title: "",
                               disabled:
                                 !serialSupport.flowControl.includes("xon-xoff"),
                             },
@@ -621,6 +644,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <ConnectionField label={t("connection.timeout")}>
                         <Select
                           aria-label={t("connection.timeout")}
+                          title=""
                           style={{ width: "100%" }}
                           showSearch
                           value={field.value}
@@ -629,6 +653,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                           options={RTU_TIMEOUT_OPTIONS.map((v) => ({
                             value: v,
                             label: `${v} ms`,
+                            title: "",
                           }))}
                         />
                       </ConnectionField>

@@ -99,7 +99,8 @@ test("focused Data accepts successful polling, preserves failed input, and never
   const type = row(page).locator('[data-register-cell="type"]');
   await type.click();
   await page
-    .locator(".ant-select-dropdown:visible [title='Unsigned Dec.']")
+    .locator(".ant-select-dropdown:visible")
+    .getByText("Unsigned Dec.", { exact: true })
     .click();
   await expect(data).toHaveAttribute("data-committed-value", "171");
   expect(

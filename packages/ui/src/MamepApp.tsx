@@ -83,6 +83,7 @@ import { AppShortcutLayer } from "./components/AppShortcutLayer";
 import { AppStartupPlaceholder } from "./components/AppStartupPlaceholder";
 import type { DocumentationContribution } from "./components/documentation-markdown";
 import { SheetNameEditor } from "./components/SheetNameEditor";
+import { TruncatedText } from "./components/TruncatedText";
 import { buildSheetMenuItems } from "./components/SheetMenu";
 import { scheduleAfterInput } from "./defer-user-commit";
 import { useOpenedOnce } from "./opened-once";
@@ -178,18 +179,14 @@ function sidebarGroupIcon(sheetType: SheetType): ReactNode {
   }
 }
 
-/** 分组标题 Tooltip：同时响应悬停与键盘焦点提示完整名称。 */
+/** 分组标题：仅被截断时悬停或聚焦才提示完整名称（见 TruncatedText）。 */
 function SidebarGroupTitle({ title }: { title: string }): ReactNode {
   return (
-    <Tooltip title={title} trigger={["hover", "focus"]}>
-      <span
-        className="sheet-sidebar__group-title"
-        tabIndex={0}
-        aria-label={title}
-      >
-        {title}
-      </span>
-    </Tooltip>
+    <TruncatedText
+      text={title}
+      className="sheet-sidebar__group-title"
+      focusable
+    />
   );
 }
 
@@ -1083,7 +1080,11 @@ function MamepAppContent({
                     className="connection-settings-button"
                     icon={<ControlOutlined />}
                     aria-label={t("topbar.connectionSettings")}
-                    title={t("topbar.connectionSettings")}
+                    title={
+                      isMobileLayout
+                        ? t("topbar.connectionSettings")
+                        : undefined
+                    }
                     onClick={openConnectionSettings}
                     onPointerEnter={() =>
                       void loadConnectionSettingsModalModule()
@@ -1124,7 +1125,6 @@ function MamepAppContent({
                         className="app-settings-button"
                         icon={<SettingOutlined aria-hidden />}
                         aria-label={t("topbar.settings")}
-                        title={t("topbar.settings")}
                         onClick={openSettings}
                         onPointerEnter={() => void loadSettingsDrawerModule()}
                         onFocus={() => void loadSettingsDrawerModule()}

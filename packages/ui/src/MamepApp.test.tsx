@@ -10,7 +10,7 @@
  * 右键菜单（Dropdown 弹层）在 jsdom 无法渲染弹层，其交互与提交/同步行为由 Playwright
  * e2e（tests/e2e-web/tests/sidebar-menu.spec.ts）覆盖。本文件保留页签头（双击）用例。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
   fireEvent,
@@ -413,5 +413,43 @@ describe("启动骨架（hostStatus，2026-09-13 装配按平台动态 import）
 
     expect(screen.queryByTestId("app-startup")).toBeNull();
     expect(document.querySelector(".mamep-header")).not.toBeNull();
+  });
+});
+
+describe("侧边栏分组标题 Tooltip（仅截断时提示）", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function groupTitleElement(): HTMLElement {
+    const element = document.querySelector<HTMLElement>(
+      ".sheet-sidebar__group-title",
+    );
+    if (element === null) throw new Error("missing sidebar group title");
+    return element;
+  }
+
+  it("未截断时悬停不弹出与可见文字重复的提示", async () => {
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(100);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
+    const user = userEvent.setup();
+    render(<MamepApp />);
+    await user.hover(groupTitleElement());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("截断时悬停弹出完整分组名称，辅助名称始终保留", async () => {
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
+    const user = userEvent.setup();
+    render(<MamepApp />);
+    const element = groupTitleElement();
+    const fullName = element.getAttribute("aria-label") ?? "";
+    expect(fullName).not.toBe("");
+    await user.hover(element);
+    expect((await screen.findByRole("tooltip")).textContent).toContain(
+      fullName,
+    );
+    expect(element.getAttribute("aria-label")).toBe(fullName);
   });
 });

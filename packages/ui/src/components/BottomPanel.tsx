@@ -17,7 +17,6 @@ import type { ListyRef } from "antd/es/listy";
 import Switch from "antd/es/switch";
 import Tabs from "antd/es/tabs";
 import Tag from "antd/es/tag";
-import Tooltip from "antd/es/tooltip";
 import Typography from "antd/es/typography";
 import { theme } from "antd";
 import {
@@ -334,20 +333,18 @@ export function BottomPanel({
       <div className="comm-log__toolbar">
         {/* 视图开关组（Auto scroll）与操作组（Copy/Clear）分组 + 竖分隔，与主表工具栏同语言 */}
         <span className="comm-log__toolbar-group">
-          <Tooltip title={t("panel.autoScroll")}>
-            <span className="comm-log__autoscroll">
-              <Switch
-                size="small"
-                checked={autoScroll}
-                onChange={(checked) => {
-                  stickToBottom.current = checked;
-                  setAutoScroll(checked);
-                }}
-                aria-label={t("panel.autoScroll")}
-              />
-              <Typography.Text>{t("panel.autoScroll")}</Typography.Text>
-            </span>
-          </Tooltip>
+          <span className="comm-log__autoscroll">
+            <Switch
+              size="small"
+              checked={autoScroll}
+              onChange={(checked) => {
+                stickToBottom.current = checked;
+                setAutoScroll(checked);
+              }}
+              aria-label={t("panel.autoScroll")}
+            />
+            <Typography.Text>{t("panel.autoScroll")}</Typography.Text>
+          </span>
         </span>
         <span className="comm-log__toolbar-sep" aria-hidden="true" />
         <span className="comm-log__toolbar-group">

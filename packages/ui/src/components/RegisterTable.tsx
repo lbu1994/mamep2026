@@ -132,6 +132,7 @@ import type {
 import { clampColumnWidth } from "./column-resize";
 import { buildRowMenuItems, type RowMenuActions } from "./RegisterRowMenu";
 import { ReadAllResultMessage } from "./ReadAllResultMessage";
+import { TruncatedText } from "./TruncatedText";
 import {
   isAnyModalOpen,
   isArrowNavigationBlocked,
@@ -160,7 +161,23 @@ const MobileNativeSelectContext = createContext(false);
 const SLAVE_ADDRESS_OPTIONS = Array.from({ length: 256 }, (_, value) => ({
   value,
   label: String(value),
+  title: "",
 }));
+
+/**
+ * Type / Scale 下拉项渲染：文字被截断时悬停才提示完整文字。
+ * 调用方的选项需设 title: ""，关闭 rc-select 默认写入的原生 title。
+ */
+function renderTruncatableOption(option: {
+  data: { label?: React.ReactNode };
+}): React.ReactNode {
+  // antd optionRender 接收的是 rc-select 扁平化项，原始选项位于 data。
+  const { label } = option.data;
+  if (typeof label === "string" || typeof label === "number") {
+    return <TruncatedText text={String(label)} />;
+  }
+  return label ?? null;
+}
 
 type TableTranslation = Pick<ReturnType<typeof useTranslation>, "t" | "i18n">;
 const TableTranslationContext = createContext<TableTranslation | null>(null);
@@ -1738,9 +1755,11 @@ function TypeControl({
           ...RADIX_OPTIONS.map((r) => ({
             value: r,
             label: t(RADIX_LABEL_KEYS[r]),
+            title: "",
           })),
-          ...pluginDataTypeOptions,
+          ...pluginDataTypeOptions.map((o) => ({ ...o, title: "" })),
         ]}
+        optionRender={renderTruncatableOption}
       />
     </CellTooltip>
   );
@@ -1798,7 +1817,8 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
         onChange={(value: ScaleValue) =>
           setRowDataType(rowId, combineRadixScale(radix, value))
         }
-        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s }))}
+        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
+        optionRender={renderTruncatableOption}
       />
     </CellTooltip>
   );
@@ -1938,7 +1958,9 @@ const ChildTypeCell = memo(function ChildTypeCell({
       options={RADIX_OPTIONS.filter((r) => r !== "float32" && r !== "float64").map((r) => ({
         value: r,
         label: t(RADIX_LABEL_KEYS[r]),
+        title: "",
       }))}
+      optionRender={renderTruncatableOption}
     />
   );
 });
@@ -1977,7 +1999,8 @@ const ChildScaleCell = memo(function ChildScaleCell({
             },
           )
         }
-        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s }))}
+        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
+        optionRender={renderTruncatableOption}
       />
     </Tooltip>
   );
@@ -3868,6 +3891,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
         return {
           ...col,
           ...(width !== undefined ? { width } : {}),
+          // 表头文字：仅被截断时悬停提示完整名称。包成元素后 rc-table 不再把字符串写入原生 title。
+          ...(typeof col.title === "string" && col.title !== ""
+            ? { title: <TruncatedText text={col.title} /> }
+            : {}),
           onHeaderCell,
           onCell: (record, index) => ({
             ...col.onCell?.(record, index),
@@ -4210,8 +4237,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 size="small"
                 aria-label={t("table.addressFormat")}
                 options={[
-                  { label: "DEC", value: "dec" },
-                  { label: "HEX", value: "hex" },
+                  { label: "DEC", value: "dec", title: "" },
+                  { label: "HEX", value: "hex", title: "" },
                 ]}
                 value={registerRadix}
                 onChange={(value) => {
@@ -4222,37 +4249,30 @@ const RegisterTableContent = memo(function RegisterTableContent({
               />
             </span>
           </Tooltip>
-          <Tooltip
-            title={
-              activeProtocol === "tcp"
-                ? t("table.unitIdHint")
-                : t("table.slaveAddressHint")
-            }
-          >
-            <span className="table-toolbar__slave">
-              <span className="table-toolbar__slave-label">
-                {activeProtocol === "tcp"
-                  ? t("table.unitIdLabel")
-                  : t("table.slaveAddressLabel")}
-              </span>
-              <Suspense fallback={null}>
-                <Select<number>
-                  key={sheetId}
-                  size="small"
-                  aria-label={
-                    activeProtocol === "tcp"
-                      ? t("table.unitId")
-                      : t("table.slaveAddress")
-                  }
-                  showSearch={{ optionFilterProp: "label" }}
-                  options={SLAVE_ADDRESS_OPTIONS}
-                  value={slaveAddress}
-                  onChange={(value) => setSheetSlaveAddress(sheetId, value)}
-                  style={{ width: 88 }}
-                />
-              </Suspense>
+          <span className="table-toolbar__slave">
+            <span className="table-toolbar__slave-label">
+              {activeProtocol === "tcp"
+                ? t("table.unitIdLabel")
+                : t("table.slaveAddressLabel")}
             </span>
-          </Tooltip>
+            <Suspense fallback={null}>
+              <Select<number>
+                key={sheetId}
+                size="small"
+                aria-label={
+                  activeProtocol === "tcp"
+                    ? t("table.unitId")
+                    : t("table.slaveAddress")
+                }
+                showSearch={{ optionFilterProp: "label" }}
+                options={SLAVE_ADDRESS_OPTIONS}
+                value={slaveAddress}
+                onChange={(value) => setSheetSlaveAddress(sheetId, value)}
+                style={{ width: 88 }}
+                title=""
+              />
+            </Suspense>
+          </span>
         </div>
         {activeProtocol === "tcp" &&
         host?.platform === "electron" &&
@@ -4270,7 +4290,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   : ""
               }
               options={[
-                { value: "", label: t("table.addressAdjustOff") },
+                { value: "", label: t("table.addressAdjustOff"), title: "" },
                 ...tcpTransforms.map(({ payload }) => ({
                   value: payload.id,
                   label: payload.titleKey ? t(payload.titleKey) : payload.id,
@@ -4387,8 +4407,16 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   );
                 }}
                 options={[
-                  { value: "off", label: t("table.addressAdjustOff") },
-                  { value: "on", label: t("table.addressAdjustOn") },
+                  {
+                    value: "off",
+                    label: t("table.addressAdjustOff"),
+                    title: "",
+                  },
+                  {
+                    value: "on",
+                    label: t("table.addressAdjustOn"),
+                    title: "",
+                  },
                 ]}
               />
             </span>
@@ -4414,6 +4442,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
             <DeferredSelect
               size="small"
               aria-label={t("table.writeVerify")}
+              title=""
               style={{ width: 132 }}
               value={writeVerifyValue}
               onChange={(value) => {
@@ -4432,6 +4461,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                     : t(writeVerifyOptionLabel(o.value), {
                         ms: writeVerifyOptionMs(o.value),
                       }),
+                title: "",
               }))}
             />
           </span>
@@ -4448,17 +4478,15 @@ const RegisterTableContent = memo(function RegisterTableContent({
         >
           {t("table.settingsColumns")}
         </div>
-        <Tooltip title={t("table.restoreColumnLayoutHint")}>
-          <Button
-            size="small"
-            block
-            icon={<ColumnWidthOutlined />}
-            disabled={!hasCustomColumnLayout}
-            onClick={handleRestoreColumnLayout}
-          >
-            {t("table.restoreColumnLayout")}
-          </Button>
-        </Tooltip>
+        <Button
+          size="small"
+          block
+          icon={<ColumnWidthOutlined />}
+          disabled={!hasCustomColumnLayout}
+          onClick={handleRestoreColumnLayout}
+        >
+          {t("table.restoreColumnLayout")}
+        </Button>
       </section>
 
       {toolbarActions.length > 0 ? (
@@ -4491,7 +4519,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 : `${communicationReasonId}-plugin-${index}`;
               return (
                 <span key={action.payload.id}>
-                  <Tooltip title={disabledReason ?? t(action.payload.titleKey)}>
+                  <Tooltip title={disabledReason ?? undefined}>
                     <span>
                       <Button
                         size="small"

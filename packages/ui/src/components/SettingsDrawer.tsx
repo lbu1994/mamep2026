@@ -163,8 +163,8 @@ export function SettingsDrawer({
           value={theme}
           onChange={(value) => setTheme(value as "light" | "dark")}
           options={[
-            { value: "light", label: t("settings.themeLight") },
-            { value: "dark", label: t("settings.themeDark") },
+            { value: "light", label: t("settings.themeLight"), title: "" },
+            { value: "dark", label: t("settings.themeDark"), title: "" },
           ]}
         />
       </div>
@@ -198,6 +198,7 @@ export function SettingsDrawer({
         <Select
           data-testid="settings-language-select"
           aria-label={t("settings.language")}
+          title=""
           size="small"
           value={i18n.language}
           style={{ width: 100, marginLeft: 8 }}
@@ -266,10 +267,12 @@ export function SettingsDrawer({
                 {
                   value: "cold",
                   label: t("settings.fieldPerformanceCold"),
+                  title: "",
                 },
                 {
                   value: "warm",
                   label: t("settings.fieldPerformanceWarm"),
+                  title: "",
                 },
               ]}
             />
@@ -282,6 +285,7 @@ export function SettingsDrawer({
               size="small"
               style={{ marginLeft: 8, minWidth: 96 }}
               aria-label={t("settings.fieldPerformanceZoom")}
+              title=""
               value={performanceSettings.zoomPercent}
               onChange={(value) => performanceSettings.setZoomPercent(value)}
               options={[100, 125, 150].map((value) => ({
@@ -298,6 +302,7 @@ export function SettingsDrawer({
               size="small"
               style={{ marginLeft: 8, minWidth: 128 }}
               aria-label={t("settings.fieldPerformanceNetwork")}
+              title=""
               value={performanceSettings.networkProfile}
               onChange={(value) =>
                 performanceSettings.setNetworkProfile(

@@ -384,6 +384,7 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
               <Select
                 size="small"
                 style={{ width: 110 }}
+                title=""
                 value={windowModel.bufferSize}
                 onChange={(v: BufferSizeOption) => setTraceBufferSize(rowId, v)}
                 options={bufferOptions}

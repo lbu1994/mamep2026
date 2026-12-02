@@ -198,10 +198,11 @@ async function readRow(p: Page): Promise<void> {
 }
 
 /** 把活动表首行 Type（进制列）切到指定选项（antd Select 选项按 title 定位）。 */
-async function setRowType(p: Page, optionTitle: string): Promise<void> {
+async function setRowType(p: Page, optionName: string): Promise<void> {
   await activeTable(p).locator('[data-register-cell="type"]').first().click();
   await p
-    .locator(`.ant-select-dropdown:visible [title='${optionTitle}']`)
+    .locator(".ant-select-dropdown:visible")
+    .getByText(optionName, { exact: true })
     .click();
 }
 

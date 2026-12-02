@@ -192,6 +192,36 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
     expect(switchEl.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("协议选项不输出与可见文字重复的原生 title 提示", () => {
+    const { host } = makeHost({});
+    renderModal(host);
+    for (const name of ["Modbus RTU", "Modbus TCP"]) {
+      const option = screen.getByRole("radio", { name }).closest("label");
+      expect(option).not.toBeNull();
+      expect(option?.getAttribute("title") ?? "").toBe("");
+    }
+  });
+
+  it("下拉选项不输出与可见文字重复的原生 title 提示", async () => {
+    const { host } = makeHost({});
+    renderModal(host);
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Data Length" }));
+    const option = await screen.findByRole("option", { name: "8 BIT" });
+    expect(option.getAttribute("title") ?? "").toBe("");
+  });
+
+  it("下拉框选中项不输出与可见文字重复的原生 title 提示", () => {
+    const { host } = makeHost({});
+    renderModal(host);
+    const select = screen.getByRole("combobox", { name: "Speed" });
+    const selected = select
+      .closest(".ant-select")
+      ?.querySelector(".ant-select-content");
+    expect(selected).not.toBeNull();
+    expect(selected?.textContent).not.toBe("");
+    expect(selected?.getAttribute("title") ?? "").toBe("");
+  });
+
   it("keeps the unsupported TCP option disabled without rendering its parameters", () => {
     const { host } = makeHost({ modbusTcp: false });
     renderModal(host);

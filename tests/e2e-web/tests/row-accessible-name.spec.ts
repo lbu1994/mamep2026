@@ -168,7 +168,10 @@ test("范围父行与位明细的焦点顺序可区分，位开关携带地址",
   );
   await setAddress(bitParentRow, "2");
   await bitParentRow.locator('[data-register-cell="type"]').click();
-  await page.locator(".ant-select-dropdown:visible [title='Binary']").click();
+  await page
+    .locator(".ant-select-dropdown:visible")
+    .getByText("Binary", { exact: true })
+    .click();
   await bitParentRow.locator('button[aria-label="Expand row"]').click();
 
   const bit15 = page

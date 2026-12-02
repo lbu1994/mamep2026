@@ -31,9 +31,9 @@ test("installed custom function plugin contributes a table and selectable data t
     )
     .first();
   await first.locator('[data-register-cell="type"]').click();
-  const option = page.locator(
-    ".ant-select-dropdown:visible [title='Scaled (x0.1, example)']",
-  );
+  const option = page
+    .locator(".ant-select-dropdown:visible")
+    .getByText("Scaled (x0.1, example)", { exact: true });
   await expect(option).toBeVisible();
   await option.click();
   await expect(first).toContainText("Scaled (x0.1, example)");

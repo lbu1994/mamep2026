@@ -203,7 +203,7 @@ describe("range editing", () => {
     fireEvent.mouseDown(within(cell("type")).getByRole("combobox"));
     fireEvent.click(
       await screen.findByText("Unsigned Dec.", {
-        selector: ".ant-select-item-option-content",
+        selector: ".ant-select-item-option-content > span",
       }),
     );
     await waitFor(() =>
@@ -231,7 +231,7 @@ describe("range editing", () => {
     fireEvent.mouseDown(within(cell("type")).getByRole("combobox"));
     fireEvent.click(
       await screen.findByText("HEX", {
-        selector: ".ant-select-item-option-content",
+        selector: ".ant-select-item-option-content > span",
       }),
     );
     await waitFor(() =>

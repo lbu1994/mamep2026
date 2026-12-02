@@ -234,15 +234,10 @@ export const en = {
     emptySheetHint: "Set a row address and type, then read it from the device.",
     rowCount: "{{count}} rows",
     restoreColumnLayout: "Reset layout",
-    restoreColumnLayoutHint:
-      "Reset column widths and order to default for this table.",
     slaveAddress: "Slave Address",
     slaveAddressLabel: "Slave Address:",
-    slaveAddressHint:
-      "Slave Address used for this table's read/write requests.",
     unitId: "Unit ID",
     unitIdLabel: "Unit ID:",
-    unitIdHint: "Modbus TCP Unit ID used for this table's read/write requests.",
     // 写后回读：每表独立配置。
     writeVerify: "Write verification",
     writeVerifyLabel: "Verify:",
@@ -905,13 +900,10 @@ export const zh: TranslationResources = {
     emptySheetHint: "设置行地址和类型后，即可从设备读取。",
     rowCount: "{{count}} 行",
     restoreColumnLayout: "恢复列布局",
-    restoreColumnLayoutHint: "将本表列宽与列排序恢复为默认。",
     slaveAddress: "从站地址",
     slaveAddressLabel: "从站地址：",
-    slaveAddressHint: "本表读写请求使用的从站地址。",
     unitId: "单元 ID",
     unitIdLabel: "单元 ID：",
-    unitIdHint: "本表读写请求使用的 Modbus TCP 单元 ID。",
     // 写后回读：每表独立配置。
     writeVerify: "写后回读",
     writeVerifyLabel: "回读：",
