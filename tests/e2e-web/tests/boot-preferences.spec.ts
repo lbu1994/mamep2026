@@ -8,6 +8,9 @@
  * 验证：切暗色 + 中文 → 等自动保存 → reload；首帧渲染时标记即为已保存值，
  * 且主题标记序列中**不出现** `light`（无明亮 → 暗色跳变）。
  *
+ * 模块前置（`<head>` 主题脚本，见 `apps/web/src/boot-theme-script.ts`）：应用模块失败或延迟时，
+ * `<html data-mamep-theme>` 与画布背景仍是缓存的深色，且 CSP 不拦截内联脚本。
+ *
  * 全程无 console 错误。
  */
 import { expect, test, type Page } from "./helpers/test";
@@ -197,4 +200,65 @@ test("首次访问（无缓存）：首帧为默认明亮 + en-US", async ({ pag
   expect(record.themeAtFirstRender).toBe("light");
   expect(record.langAtFirstRender).toBe("en-US");
   expect(errors).toEqual([]);
+});
+
+/** 应用模块脚本（生产构建的 `/assets/*.js`）；CSS 不在此列，保持样式可用。 */
+const APP_MODULE_URL = /\/assets\/[^?]*\.js(\?.*)?$/;
+/** `#0e0f13`（`--mamep-bg-app` 暗色）的 computed 形式。 */
+const DARK_APP_BACKGROUND = "rgb(14, 15, 19)";
+
+test("模块脚本失败：前置脚本仍按缓存画出深色画布（无白帧）", async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await selectDarkTheme(page);
+  await closeSettings(page);
+
+  // 缓存已写入；之后阻断应用模块，模拟模块下载/执行失败。
+  await page.route(APP_MODULE_URL, (route) => route.abort());
+  const cspViolations: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to execute inline script/i.test(message.text())) {
+      cspViolations.push(message.text());
+    }
+  });
+  await page.goto(BASE_URL);
+
+  // React 从未挂载，但 <head> 的前置脚本已经同步设置了主题并驱动 CSS 变量。
+  await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    )
+    .toBe(DARK_APP_BACKGROUND);
+  expect(await page.locator("#root").evaluate((el) => el.childElementCount)).toBe(0);
+  // 内联脚本哈希授权有效：不得出现 CSP 拦截。
+  expect(cspViolations).toEqual([]);
+});
+
+test("慢网络：模块延迟加载期间首帧已是缓存的深色主题", async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await selectDarkTheme(page);
+  await closeSettings(page);
+
+  // 延迟应用模块 3 秒，观察「模块尚未执行」这一窗口。
+  await page.route(APP_MODULE_URL, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue();
+  });
+  await page.goto(BASE_URL, { waitUntil: "commit" });
+
+  await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
+  expect(await page.locator("#root").evaluate((el) => el.childElementCount)).toBe(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    )
+    .toBe(DARK_APP_BACKGROUND);
+
+  // 模块最终加载后应用正常就绪，且首帧标记与缓存一致。
+  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+    timeout: 15000,
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
 });

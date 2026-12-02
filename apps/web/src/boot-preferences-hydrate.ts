@@ -1,10 +1,12 @@
 import { initI18n, useAppStore } from "@mamep2026/ui/runtime";
 import {
   applyBootPreferencesToDocument,
-  DEFAULT_BOOT_PREFERENCES,
   preferencesFromState,
   readBootPreferences,
+  readHostTheme,
+  resolveBootPreferences,
   resolveBootStorage,
+  resolveDocumentElement,
   writeBootPreferences,
   type BootPreferences,
   type BootPreferencesDocument,
@@ -47,17 +49,29 @@ export function applyBootPreferencesToStore(
   }));
 }
 
-/** 在完整 App 首次 render 前把缓存偏好同步到 Store、i18n 与 `<html>`。 */
+/**
+ * 在完整 App 首次 render 前把首屏偏好同步到 Store、i18n 与 `<html>`。
+ *
+ * 主题优先级：宿主标记（VSCode 编辑器主题）> 启动缓存 > 默认值。与 `<head>` 中的前置脚本
+ * （`boot-theme-script.ts`）保持一致，避免前置脚本画出的主题在 React 首次提交时被改写。
+ */
 export function hydrateBootPreferences(
   deps: HydrateBootPreferencesDeps = {},
 ): BootPreferences {
   const storage =
     deps.storage === undefined ? resolveBootStorage() : deps.storage;
-  const preferences = readBootPreferences(storage) ?? DEFAULT_BOOT_PREFERENCES;
+  const documentElement =
+    deps.documentElement === undefined
+      ? resolveDocumentElement()
+      : deps.documentElement;
+  const preferences = resolveBootPreferences(
+    readBootPreferences(storage),
+    readHostTheme(documentElement),
+  );
 
   (deps.setPreferences ?? applyBootPreferencesToStore)(preferences);
   (deps.initI18n ?? initI18n)(preferences.language);
-  applyBootPreferencesToDocument(preferences, deps.documentElement);
+  applyBootPreferencesToDocument(preferences, documentElement);
   return preferences;
 }
 

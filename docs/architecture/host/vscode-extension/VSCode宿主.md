@@ -11,9 +11,11 @@
 - `src/webview/vscode-bridge.ts` 是 Webview 侧类型化桥；
 - 构建任务先用 Vite 生成共享 UI，再复制到 `dist/media/`，最后用 esbuild 生成 Extension Host bundle 和 Webview bridge。
 
-生产模式从 `dist/media/` 加载静态资源，所有资源 URI 经 `asWebviewUri()` 重写，`localResourceRoots` 只允许 media 目录。构建期 CSP 使用 `webview.cspSource`，禁止 inline script 和远程脚本，只为 Ant Design CSS-in-JS 放行 `style-src 'unsafe-inline'`。
+生产模式从 `dist/media/` 加载静态资源，所有资源 URI 经 `asWebviewUri()` 重写，`localResourceRoots` 只允许 media 目录。构建期 CSP 使用 `webview.cspSource`，禁止远程脚本与 `'unsafe-inline'` 脚本，只为 Ant Design CSS-in-JS 放行 `style-src 'unsafe-inline'`。唯一的内联脚本是两条经精确 SHA-256 哈希授权的脚本：插件沙箱引导脚本，以及首屏主题前置脚本；后者的哈希由 bundled CSP 原样保留到 Webview CSP。
 
-开发模式仅在 `MAMEP_DEV_URL` 存在时用 iframe 加载 Vite dev server，以复用热更新；生产构建不得依赖 dev server，e2e 必须验证本地资源路径、bridge 注入和 CSP 不含 dev 地址。
+首屏主题：扩展生成 HTML 时把 `activeColorTheme` 映射后的 `light` / `dark` 写入根 `<html data-mamep-host-theme>`（`webview/host-theme.ts`）。前置脚本据此在共享 UI 模块加载前着色，且优先于 Webview 启动缓存，使 VSCode 首帧与编辑器主题一致。主题变化后的事件仍经 `color-theme-changed` 推送，只影响面板重建时的首帧。
+
+开发模式仅在 `MAMEP_DEV_URL` 存在时用 iframe 加载 Vite dev server，以复用热更新；iframe 地址携带 `mamepHostTheme=light|dark` 查询参数，由 dev 变换写入根 `<html data-mamep-host-theme>`，与生产注入等价；生产构建不得依赖 dev server，e2e 必须验证本地资源路径、bridge 注入和 CSP 不含 dev 地址。
 
 ### Webview RPC 与生命周期
 

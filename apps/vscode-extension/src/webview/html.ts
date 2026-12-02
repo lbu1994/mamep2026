@@ -23,14 +23,24 @@
  * 变量清单与 packages/ui-theme/src/theme-colors.ts 的 VSCODE_CSS_VAR_NAMES 同源。
  */
 import { VSCODE_CSS_VAR_NAMES } from "@mamep2026/ui-theme/theme-colors";
+import type { HostThemeKind } from "./host-theme";
 
 export interface DevHtmlOptions {
   /** Vite dev server 地址（如 http://localhost:5173），尾斜杠可带可不带。 */
   devUrl: string;
+  /**
+   * 编辑器当前主题。经 iframe 查询参数 `mamepHostTheme` 传给 dev 页面，由
+   * apps/web 的 dev 变换写入根 `<html data-mamep-host-theme>`（与生产注入等价）。
+   */
+  theme?: HostThemeKind;
 }
 
-export function getDevHtml({ devUrl }: DevHtmlOptions): string {
+export function getDevHtml({ devUrl, theme }: DevHtmlOptions): string {
   const devOrigin = devUrl.replace(/\/+$/, "");
+  const frameQuery =
+    theme === undefined
+      ? "mamepVscode=1"
+      : `mamepVscode=1&mamepHostTheme=${theme}`;
   // 主 frame 只承载 iframe + 内联中继脚本（acquireVsCodeApi 仅在 Webview 主 frame 可用）；
   // 应用在 iframe 内（Vite index.html 自带 CSP 场景），主 frame 无需放行 dev server 脚本源。
   const csp = [
@@ -63,7 +73,7 @@ export function getDevHtml({ devUrl }: DevHtmlOptions): string {
   </style>
 </head>
 <body>
-  <iframe id="app" src="${devOrigin}/?mamepVscode=1"></iframe>
+  <iframe id="app" src="${devOrigin}/?${frameQuery}"></iframe>
   <script>
     (function () {
       var vscode = acquireVsCodeApi();

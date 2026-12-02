@@ -56,6 +56,7 @@ import {
 import { VscodeSessionHost } from "./session-host";
 import { getDevHtml } from "./webview/html";
 import { buildWebviewCsp } from "./webview/prod-csp";
+import { withHostThemeAttribute } from "./webview/host-theme";
 
 /** 当前主面板（单实例：重复命令 reveal）。 */
 let panel: vscode.WebviewPanel | undefined;
@@ -429,6 +430,7 @@ export function activate(context: vscode.ExtensionContext): void {
           webviewPanel.webview,
           context.extensionUri,
           devUrl,
+          activeDeps.colorTheme(),
         );
         postThemeEvent(webviewPanel, activeDeps.colorTheme());
       },
@@ -467,6 +469,7 @@ function openMainPanel(
     panel.webview,
     context.extensionUri,
     devUrl,
+    deps.colorTheme(),
   );
 }
 
@@ -511,11 +514,12 @@ function getWebviewHtml(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
   devUrl: string | undefined,
+  theme: ColorThemeKind,
 ): string {
-  if (devUrl === undefined) return getProdHtml(webview, extensionUri);
+  if (devUrl === undefined) return getProdHtml(webview, extensionUri, theme);
   // dev 模式：主 frame 以 iframe 加载 dev server + 中继脚本桥接 window.mamepHost
   // （详见 webview/html.ts；iframe 内应用用 postMessage 桥，主 frame 中继到扩展宿主）。
-  return getDevHtml({ devUrl });
+  return getDevHtml({ devUrl, theme });
 }
 
 /**
@@ -525,16 +529,20 @@ function getWebviewHtml(
  * window.mamepHost 先于共享 UI 就绪）。
  * CSP：VSCode 1.134+ 的 webview 资源经 file+.vscode-resource.vscode-cdn.net 虚拟源加载
  * （非文档同源），构建期静态 CSP 的 'self' 会拦截脚本；因此用 webview.cspSource（资源源）
- * 重写 CSP meta，并保留 style-src 'unsafe-inline'（antd CSS-in-JS）。
+ * 重写 CSP meta，并保留 style-src 'unsafe-inline'（antd CSS-in-JS）。构建期的首屏主题脚本
+ * hash 从 bundled CSP 原样保留（见 ./webview/prod-csp.ts）。
+ * 首屏主题：把当前编辑器主题写入 <html data-mamep-host-theme>（见 ./webview/host-theme.ts），
+ * 前置脚本据此在模块加载前着色。
  */
 function getProdHtml(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
+  theme: ColorThemeKind,
 ): string {
   const mediaUri = vscode.Uri.joinPath(extensionUri, "dist", "media");
-  const indexHtml = fs.readFileSync(
-    vscode.Uri.joinPath(mediaUri, "index.html").fsPath,
-    "utf8",
+  const indexHtml = withHostThemeAttribute(
+    fs.readFileSync(vscode.Uri.joinPath(mediaUri, "index.html").fsPath, "utf8"),
+    theme,
   );
   const bridgeUri = webview.asWebviewUri(
     vscode.Uri.joinPath(mediaUri, "vscode-bridge.js"),

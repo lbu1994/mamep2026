@@ -27,6 +27,18 @@ describe("buildWebCsp (docs/TECH_DESIGN.md §22.1)", () => {
     expect(scriptSrc).not.toContain("unsafe-inline");
   });
 
+  it("额外授权的内联脚本 hash（首屏主题前置脚本）追加到 script-src，且不放开 unsafe-inline", () => {
+    const bootHash = `sha256-${"A".repeat(43)}=`;
+    const scriptSrc = buildWebCsp([bootHash])
+      .split("; ")
+      .find((directive) => directive.startsWith("script-src "));
+
+    expect(scriptSrc).toBe(
+      `script-src 'self' blob: '${PLUGIN_SANDBOX_LOADER_HASH}' '${bootHash}'`,
+    );
+    expect(scriptSrc).not.toContain("unsafe-inline");
+  });
+
   it("保留既有基线指令", () => {
     const csp = buildWebCsp();
 

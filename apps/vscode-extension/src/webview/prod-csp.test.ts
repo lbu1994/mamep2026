@@ -20,6 +20,22 @@ describe("buildWebviewCsp (docs/TECH_DESIGN.md §22.2)", () => {
     expect(script).toBe(`script-src ${CSP_SOURCE} 'self' blob: '${hash}'`);
   });
 
+  it("保留首屏主题前置脚本 hash（与插件 loader hash 并存，且不放开 unsafe-inline）", () => {
+    const pluginHash = `sha256-${"P".repeat(43)}=`;
+    const bootHash = `sha256-${"T".repeat(43)}=`;
+    const csp = buildWebviewCsp(
+      CSP_SOURCE,
+      `default-src 'self'; script-src 'self' blob: '${pluginHash}' '${bootHash}'; worker-src 'self' blob:`,
+    );
+    const script = csp
+      .split("; ")
+      .find((entry) => entry.startsWith("script-src "));
+    expect(script).toBe(
+      `script-src ${CSP_SOURCE} 'self' blob: '${pluginHash}' '${bootHash}'`,
+    );
+    expect(script).not.toContain("unsafe-inline");
+  });
+
   it("放行 Blob Worker（插件隔离运行时）", () => {
     const workerSrc = buildWebviewCsp(CSP_SOURCE)
       .split("; ")

@@ -41,6 +41,15 @@ describe("getDevHtml（dev 模式 iframe + 主 frame 中继）", () => {
     expect(html).not.toContain("/src/main.tsx");
   });
 
+  it("编辑器主题经 iframe 查询参数传给 dev 页面（首屏前置脚本读取）", () => {
+    const dark = getDevHtml({ devUrl: DEV_URL, theme: "dark" });
+    expect(dark).toContain(
+      `<iframe id="app" src="${DEV_URL}/?mamepVscode=1&mamepHostTheme=dark"></iframe>`,
+    );
+    const light = getDevHtml({ devUrl: DEV_URL, theme: "light" });
+    expect(light).toContain("mamepHostTheme=light");
+  });
+
   it("devUrl 带尾斜杠时归一化", () => {
     const html = getDevHtml({ devUrl: "http://localhost:5173/" });
     expect(html).toContain('src="http://localhost:5173/?mamepVscode=1"');

@@ -14,15 +14,25 @@
  * Worker 内 import blob entry 时被 `script-src 'self'` 拦截（实测报错：Loading the script
  * 'blob:。' violates 。 "script-src 'self'"）。故两条指令都需 `blob:`。
  * （dev 不注入 CSP，故此类问题只在打包产物暴露。）
+ *
+ * **首屏主题前置脚本**（`boot-theme-script.ts`）是另一条精确授权的内联脚本：其 SHA-256
+ * 由 `vite.config.ts` 在构建期从同一份源码计算后作为 `scriptHashes` 传入。不得为它放宽为
+ * `'unsafe-inline'`；VSCode Webview 的 CSP 会从这份策略中原样保留 hash（见 `prod-csp.ts`）。
  */
 import { PLUGIN_SANDBOX_LOADER_HASH } from "@mamep2026/platform-web/plugin-sandbox-loader";
 
-export function buildWebCsp(): string {
+/**
+ * @param scriptHashes 额外授权的内联脚本哈希（不带引号，形如 `sha256-...`）。
+ */
+export function buildWebCsp(scriptHashes: readonly string[] = []): string {
+  const inlineScriptSources = [PLUGIN_SANDBOX_LOADER_HASH, ...scriptHashes].map(
+    (hash) => `'${hash}'`,
+  );
   return [
     "default-src 'self'",
     // 插件 entry 经 blob: URL 动态 import（同进程加载 / Worker 内加载）。
-    // Permit only the fixed sandbox loader as inline script, including file:// builds.
-    `script-src 'self' blob: '${PLUGIN_SANDBOX_LOADER_HASH}'`,
+    // Permit only the fixed sandbox loader and the boot theme script as inline scripts.
+    `script-src 'self' blob: ${inlineScriptSources.join(" ")}`,
     // 插件 Blob Worker（无此指令则回退到 script-src 'self'，blob: 被拦截）。
     "worker-src 'self' blob:",
     // antd CSS-in-JS 依赖内联 <style>，必须放行 unsafe-inline。

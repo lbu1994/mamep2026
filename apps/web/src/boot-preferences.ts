@@ -23,12 +23,21 @@
  * `packages/ui` 保持不接触具体存储实现的平台无关性。
  */
 import type { AppLanguage } from "@mamep2026/ui/runtime";
+import {
+  BOOT_DEFAULT_THEME,
+  BOOT_PREFERENCES_KEY,
+  BOOT_PREFERENCES_VERSION,
+  HOST_THEME_ATTRIBUTE,
+  HOST_THEME_DATASET_KEY,
+} from "./boot-preferences-contract";
 
-/** 缓存键（`localStorage`）。 */
-export const BOOT_PREFERENCES_KEY = "mamep:preferences";
-
-/** 载荷版本：结构变更时递增，旧版本一律视为无效（退回默认值）。 */
-export const BOOT_PREFERENCES_VERSION = 1;
+// 纯常量在 contract 模块（供 Node 侧的前置脚本生成器使用）；此处重新导出以保持导入路径不变。
+export {
+  BOOT_PREFERENCES_KEY,
+  BOOT_PREFERENCES_VERSION,
+  HOST_THEME_ATTRIBUTE,
+  HOST_THEME_DATASET_KEY,
+};
 
 export type BootTheme = "light" | "dark";
 
@@ -46,11 +55,15 @@ export interface BootPreferences {
 }
 
 export const DEFAULT_BOOT_PREFERENCES: BootPreferences = {
-  theme: "light",
+  theme: BOOT_DEFAULT_THEME,
   themePrimary: null,
   themePrimarySeed: null,
   language: "en-US",
 };
+
+// 宿主主题标记（`HOST_THEME_ATTRIBUTE`，仅 VSCode 生产 Webview 写入编辑器主题）存在且合法时
+// 优先于启动缓存：VSCode 主题跟随编辑器，缓存只是上次的快照。前置脚本（`boot-theme-script.ts`）
+// 读取同一标记，两侧优先级必须一致。
 
 /** 同步存储面（`window.localStorage` 结构兼容；测试注入假实现）。 */
 export interface BootPreferencesStorage {
@@ -74,12 +87,33 @@ export function resolveBootStorage(): BootPreferencesStorage | null {
   }
 }
 
-function resolveDocumentElement(): BootPreferencesDocument | null {
+/** 取 `<html>`；无 DOM（node 环境）或访问失败返回 null。 */
+export function resolveDocumentElement(): BootPreferencesDocument | null {
   try {
     return typeof document === "undefined" ? null : document.documentElement;
   } catch {
     return null;
   }
+}
+
+/** 读取宿主主题标记；缺失或非法值 → null（表示沿用缓存偏好）。 */
+export function readHostTheme(
+  documentElement: BootPreferencesDocument | null,
+): BootTheme | null {
+  const value = documentElement?.dataset[HOST_THEME_DATASET_KEY];
+  return value === "light" || value === "dark" ? value : null;
+}
+
+/**
+ * 合成首屏偏好（纯函数）：缓存缺失时用默认值；宿主主题存在时覆盖缓存的主题，
+ * 其余字段（语言、主题色）仍取缓存。
+ */
+export function resolveBootPreferences(
+  cached: BootPreferences | null,
+  hostTheme: BootTheme | null,
+): BootPreferences {
+  const base = cached ?? DEFAULT_BOOT_PREFERENCES;
+  return hostTheme === null ? base : { ...base, theme: hostTheme };
 }
 
 /** 解析缓存载荷（纯函数）：任何不合法输入返回 null，绝不抛出。 */

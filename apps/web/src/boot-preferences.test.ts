@@ -14,8 +14,11 @@ import {
   BOOT_PREFERENCES_KEY,
   BOOT_PREFERENCES_VERSION,
   DEFAULT_BOOT_PREFERENCES,
+  HOST_THEME_ATTRIBUTE,
   parseBootPreferences,
   readBootPreferences,
+  readHostTheme,
+  resolveBootPreferences,
   writeBootPreferences,
   type BootPreferences,
   type BootPreferencesStorage,
@@ -223,6 +226,65 @@ describe("hydrateBootPreferences", () => {
         documentElement: null,
       }),
     ).not.toThrow();
+  });
+});
+
+describe("宿主主题标记（VSCode 编辑器主题优先于缓存）", () => {
+  it("readHostTheme：仅 light / dark 有效，其余返回 null", () => {
+    const element = (value: string | undefined) => ({
+      lang: "en",
+      dataset: { mamepHostTheme: value },
+    });
+    expect(readHostTheme(element("dark"))).toBe("dark");
+    expect(readHostTheme(element("light"))).toBe("light");
+    expect(readHostTheme(element("high-contrast"))).toBeNull();
+    expect(readHostTheme(element(undefined))).toBeNull();
+    expect(readHostTheme(null)).toBeNull();
+  });
+
+  it("resolveBootPreferences：宿主主题只覆盖主题，其余字段保留缓存", () => {
+    expect(resolveBootPreferences(DARK_ZH, "light")).toEqual({
+      ...DARK_ZH,
+      theme: "light",
+    });
+    expect(resolveBootPreferences(DARK_ZH, null)).toEqual(DARK_ZH);
+    expect(resolveBootPreferences(null, "dark")).toEqual({
+      ...DEFAULT_BOOT_PREFERENCES,
+      theme: "dark",
+    });
+    expect(resolveBootPreferences(null, null)).toEqual(
+      DEFAULT_BOOT_PREFERENCES,
+    );
+  });
+
+  it("hydrateBootPreferences：宿主主题覆盖缓存主题并写入 <html>（语言仍取缓存）", () => {
+    const { storage } = makeStorage({
+      [BOOT_PREFERENCES_KEY]: payload(DARK_ZH),
+    });
+    const setPreferences = vi.fn();
+    const initI18n = vi.fn();
+    const documentElement = {
+      lang: "",
+      dataset: {
+        mamepHostTheme: "light",
+      } as Record<string, string | undefined>,
+    };
+
+    const applied = hydrateBootPreferences({
+      storage,
+      setPreferences,
+      initI18n,
+      documentElement,
+    });
+
+    expect(applied).toEqual({ ...DARK_ZH, theme: "light" });
+    expect(setPreferences).toHaveBeenCalledWith({ ...DARK_ZH, theme: "light" });
+    expect(initI18n).toHaveBeenCalledWith("zh-CN");
+    expect(documentElement.dataset.mamepTheme).toBe("light");
+  });
+
+  it("宿主属性名与前置脚本 / VSCode 扩展约定一致", () => {
+    expect(HOST_THEME_ATTRIBUTE).toBe("data-mamep-host-theme");
   });
 });
 

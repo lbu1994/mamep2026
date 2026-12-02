@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -6,6 +7,8 @@ import electron from "vite-plugin-electron/simple";
 // 显式带 .ts 扩展名：Vite 未来主版本默认 configLoader: 'native'（Node 原生类型剥离，
 // 遵循 ESM 显式扩展名解析规则）下无扩展名相对导入不再支持。
 import { buildWebCsp } from "./src/csp.ts";
+import { buildBootThemeScript } from "./src/boot-theme-script.ts";
+import { applyDevHostThemeQuery } from "./src/dev-host-theme.ts";
 
 // https://vite.dev/config/
 // 默认模式（pnpm dev / pnpm build）只构建网页端；
@@ -109,21 +112,70 @@ function enforcePlatformHostBuildBoundary(
 }
 
 /**
- * 生产构建向 index.html 注入 CSP meta（docs/TECH_DESIGN.md §22.1、§22.4）。
- * Electron 生产模式用 loadFile(file://) 加载页面，file:// 请求不经过 webRequest headers，
- * 因此 CSP 必须在 HTML 内声明；dev（vite）不注入以保 HMR。
- * 策略内容见 `src/csp.ts`（回归保护：`src/csp.test.ts`；含插件 Blob Worker 所需 worker-src）。
+ * 向 index.html 的 `<head>` 注入两样东西（docs/TECH_DESIGN.md §22.1、§22.4）：
+ *
+ * 1. 生产构建的 CSP meta（仅 build）。Electron 生产模式用 loadFile(file://) 加载页面，
+ *    file:// 请求不经过 webRequest headers，因此 CSP 必须在 HTML 内声明；dev 不注入以保 HMR。
+ *    策略内容见 `src/csp.ts`（回归保护：`src/csp.test.ts`；含插件 Blob Worker 所需 worker-src）。
+ * 2. 首屏主题前置脚本（dev 与 build 都注入，早于模块脚本执行，用于消除白帧；源码见
+ *    `src/boot-theme-script.ts`）。其 SHA-256 与脚本源码同源计算后写入 CSP，不放宽为 unsafe-inline。
+ *
+ * generateBundle 阶段复核最终产物：若压缩器改写了内联脚本或 CSP 中缺少对应 hash，直接构建失败，
+ * 避免「脚本与 hash 不一致」在浏览器中静默被拦截（白帧回归）。
  */
-function injectCspMeta(): Plugin {
-  const csp = buildWebCsp();
+function injectBootHead(isBuild: boolean): Plugin {
+  const bootScript = buildBootThemeScript();
+  const bootScriptHash = `sha256-${createHash("sha256")
+    .update(bootScript, "utf8")
+    .digest("base64")}`;
+  const csp = buildWebCsp([bootScriptHash]);
+  const inlineScriptTag = `<script>${bootScript}</script>`;
   return {
-    name: "mamep-inject-csp-meta",
-    apply: "build",
+    name: "mamep-inject-boot-head",
     transformIndexHtml(html) {
-      return html.replace(
-        "<head>",
-        `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`,
-      );
+      const cspMeta = isBuild
+        ? `\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
+        : "";
+      return html.replace("<head>", `<head>${cspMeta}\n    ${inlineScriptTag}`);
+    },
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        if (!isBuild) return;
+        for (const output of Object.values(bundle)) {
+          if (output.type !== "asset" || !output.fileName.endsWith(".html")) {
+            continue;
+          }
+          const source =
+            typeof output.source === "string"
+              ? output.source
+              : new TextDecoder().decode(output.source);
+          if (!source.includes(inlineScriptTag)) {
+            this.error(
+              `[boot-theme-script] ${output.fileName} 中的首屏主题脚本已被构建改写，与 CSP hash 不再一致`,
+            );
+          }
+          if (!source.includes(`'${bootScriptHash}'`)) {
+            this.error(
+              `[boot-theme-script] ${output.fileName} 的 CSP 缺少首屏主题脚本 hash`,
+            );
+          }
+        }
+      },
+    },
+  };
+}
+
+/**
+ * dev 专用：把 VSCode 开发 iframe 查询参数中的宿主主题写入根 `<html>`（见 `src/dev-host-theme.ts`），
+ * 使开发模式的前置脚本与生产一致。`apply: "serve"`，生产构建不包含。
+ */
+function injectDevHostTheme(): Plugin {
+  return {
+    name: "mamep-dev-host-theme",
+    apply: "serve",
+    transformIndexHtml(html, ctx) {
+      return applyDevHostThemeQuery(html, ctx.originalUrl);
     },
   };
 }
@@ -235,7 +287,8 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       react(),
-      injectCspMeta(),
+      injectBootHead(command === "build"),
+      injectDevHostTheme(),
       ...(buildTarget === "auto"
         ? []
         : [enforcePlatformHostBuildBoundary(buildTarget)]),

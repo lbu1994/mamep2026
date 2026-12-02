@@ -147,6 +147,12 @@ body,
   padding: 0;
 }
 
+/* 画布底色：与 body 同源，保证 body 解析前（或模块失败时）也不露出默认白底。
+   前置脚本（boot-theme-script.ts）在首次绘制前设置 data-mamep-theme。 */
+html {
+  background: var(--mamep-bg-app);
+}
+
 body {
   background: var(--mamep-bg-app);
   font-family: var(--mamep-font-ui);
