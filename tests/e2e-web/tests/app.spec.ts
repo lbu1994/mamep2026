@@ -147,10 +147,13 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
   );
 
   // Add a row and enter an address.
+  // 虚拟行按 key 错开落定，`.first()` 会在点击与填写之间漂移到其他行；全程按行号 1 定位。
   await page
     .getByRole("button", { name: "Add Row" })
     .evaluate((el) => (el as HTMLElement).click());
-  const addressInput = page.locator('[data-register-cell="address"]').first();
+  const addressInput = page.locator(
+    '[data-register-cell="address"][aria-label*=", row 1, "]',
+  );
   await addressInput.click();
   await addressInput.fill("1");
   await addressInput.press("Enter");
@@ -172,10 +175,11 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
 
   // Read: Data shows 00AB (hex).
   await page
-    .getByRole("button", { name: /^Read row / })
-    .first()
+    .getByRole("button", { name: /^Read row 1\b/ })
     .evaluate((el) => (el as HTMLElement).click());
-  const dataInput = page.locator('[data-register-cell="data"]').first();
+  const dataInput = page.locator(
+    '[data-register-cell="data"][aria-label*=", row 1, "]',
+  );
   await expect(dataInput).toHaveText("00AB");
 
   // Write: entering 12AB updates the mock device register.
@@ -184,8 +188,7 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
   await dataInput.fill("12AB");
   await dataInput.press("Enter");
   await page
-    .getByRole("button", { name: /^Write row / })
-    .first()
+    .getByRole("button", { name: /^Write row 1\b/ })
     .evaluate((el) => (el as HTMLElement).click());
   await expect
     .poll(async () =>

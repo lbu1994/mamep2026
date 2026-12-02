@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -188,11 +188,22 @@ async function openApp(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/**
+ * 第 1 行的地址格。虚拟行按 key 错开落定（未落定时为占位、无 data-register-cell），
+ * 若用 `.first()`，点击与填写之间第一行可能已换成别的行，因此按行号精确定位。
+ * 编辑态的 Input 沿用同一 aria-label，定位器在点击前后指向同一行。
+ */
+function row1AddressCell(page: Page): Locator {
+  return page.locator(
+    '[data-register-cell="address"][aria-label*=", row 1, "]',
+  );
+}
+
 async function addEligibleRow(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: "Add Row" })
     .evaluate((el) => (el as HTMLElement).click());
-  const addressInput = page.locator('[data-register-cell="address"]').first();
+  const addressInput = row1AddressCell(page);
   await addressInput.click();
   await addressInput.fill("1");
   await addressInput.press("Enter");
@@ -205,9 +216,9 @@ async function openCommLogTab(page: Page): Promise<void> {
 }
 
 async function readOnce(page: Page): Promise<void> {
+  // 与 addEligibleRow 同一行：按行号定位，避免 .first() 在行落定顺序变化时点到其他行。
   await page
-    .getByRole("button", { name: /^Read row / })
-    .first()
+    .getByRole("button", { name: /^Read row 1\b/ })
     .evaluate((el) => (el as HTMLElement).click());
 }
 

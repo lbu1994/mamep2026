@@ -70,18 +70,20 @@ test("WP polling shows a non-color polling indicator while online", async ({
   // 开启 WP 前：无轮询指示。
   await expect(page.locator(".register-table__wp-indicator")).toHaveCount(0);
 
-  // 设置地址并开启 WP。
-  const addressInput = page.locator('[data-register-cell="address"]').first();
+  // 设置地址并开启 WP。地址与轮询开关都按第 1 行定位（虚拟行按 key 错开落定，
+  // `.first()` 会在点击与填写之间漂移到其他行，导致 fill 找不到输入框）。
+  const addressInput = page.locator(
+    '[data-register-cell="address"][aria-label*=", row 1, "]',
+  );
   await addressInput.click();
   await addressInput.fill("0006");
   await addressInput.press("Enter");
-  await page
-    .getByLabel(/^Poll row /)
-    .first()
-    .click();
+  await page.getByLabel(/^Poll row 1\b/).click();
 
   // 已连接 + 合法地址 + WP 开启 → 等待态图标出现，辅助文本同步表达状态。
-  const wp = page.locator(".register-table__wp").first();
+  const wp = page
+    .locator(".register-table__wp")
+    .filter({ has: page.getByRole("switch", { name: /^Poll row 1\b/ }) });
   await expect(wp).not.toHaveAttribute("data-polling-state", "off");
   await expect(wp.locator(".register-table__wp-indicator")).toBeVisible();
   const statusId = await wp
@@ -93,10 +95,7 @@ test("WP polling shows a non-color polling indicator while online", async ({
   );
 
   // 关闭 WP 后指示消失。
-  await page
-    .getByLabel(/^Poll row /)
-    .first()
-    .click();
+  await page.getByLabel(/^Poll row 1\b/).click();
   await expect(wp).toHaveAttribute("data-polling-state", "off");
   await expect(page.locator(".register-table__wp-indicator")).toHaveCount(0);
 });

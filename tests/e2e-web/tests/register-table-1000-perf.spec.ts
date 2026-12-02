@@ -939,6 +939,11 @@ test("1000 行含范围行：tree 数据兼容虚拟滚动后仍可滚动与展�
   await expect(activeRow(page, rowId("range", 0))).toBeVisible({
     timeout: 15_000,
   });
+  // 首行数据格可能仍是占位 span（DeferredCellPlaceholder，按 key 哈希延迟约 0–382ms 升级）；
+  // 等待真实单元格挂载，与首屏探针的判定口径一致。
+  await expect(
+    activeRow(page, rowId("range", 0)).locator('[data-register-cell="data"]'),
+  ).toBeVisible({ timeout: 15_000 });
   const startup = await getPerfState(page);
   expect(startup.firstInteractiveAt).not.toBeNull();
   expect(startup.firstInteractiveAt ?? Infinity).toBeLessThanOrEqual(
@@ -1038,6 +1043,10 @@ test("1000 行含位明细：tree 数据兼容虚拟滚动后展开位行仍可�
   await expect(activeRow(page, rowId("bit", 0))).toBeVisible({
     timeout: 15_000,
   });
+  // 同范围行用例：等待首行数据格从占位升级为真实单元格后再读取首屏探针。
+  await expect(
+    activeRow(page, rowId("bit", 0)).locator('[data-register-cell="data"]'),
+  ).toBeVisible({ timeout: 15_000 });
   const startup = await getPerfState(page);
   expect(startup.firstInteractiveAt).not.toBeNull();
   expect(startup.firstInteractiveAt ?? Infinity).toBeLessThanOrEqual(
