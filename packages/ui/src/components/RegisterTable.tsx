@@ -35,7 +35,7 @@ import type {
 } from "antd/es/select";
 import Switch from "antd/es/switch";
 import Table, { type TableRef } from "antd/es/table";
-import Tooltip from "antd/es/tooltip";
+import Tooltip, { type TooltipProps } from "antd/es/tooltip";
 import Typography from "antd/es/typography";
 import {
   ApiOutlined,
@@ -188,10 +188,12 @@ interface DeferredCellRenderSnapshot {
   version: number;
 }
 
-function createDeferredCellRenderStore(): DeferredCellRenderStore {
+function createDeferredCellRenderStore(
+  initiallyScrolling = false,
+): DeferredCellRenderStore {
   let snapshot: DeferredCellRenderSnapshot = {
     deferred: false,
-    scrolling: false,
+    scrolling: initiallyScrolling,
     version: 0,
   };
   const listeners = new Set<() => void>();
@@ -270,10 +272,12 @@ function useDeferredCellRenderStore(): DeferredCellRenderStore {
 
 function DeferredCellRenderProvider({
   children,
+  deferStartup,
 }: {
   children: React.ReactNode;
+  deferStartup: boolean;
 }): React.ReactNode {
-  const [store] = useState(createDeferredCellRenderStore);
+  const [store] = useState(() => createDeferredCellRenderStore(deferStartup));
   const importReplacementPending = useAppStore(
     (state) =>
       state.workspaceImportDraft !== null &&
@@ -811,12 +815,74 @@ interface TmCellProps {
   registerCount: number;
 }
 
+/** Format accessible names when interactive cells replace hidden placeholders. */
+function DeferredCellLabel({
+  row,
+  column,
+  radix,
+  tableType,
+  children,
+}: {
+  row: RegisterRow;
+  column: EditableCellColumnKey;
+  radix: RegisterRadix;
+  tableType: string;
+  children: (label: string) => React.ReactNode;
+}): React.ReactNode {
+  const { t } = useTableTranslation();
+  const placeholder = useDeferredCellPlaceholder();
+  if (placeholder && !isVirtualRow(row)) return children("");
+  const { rowNumber, addressText } = editableCellRowContext(row, radix, t);
+  const columnLabel =
+    column === "address"
+      ? t(radix === "hex" ? "table.addressHex" : "table.addressDec")
+      : t(`table.${column}`);
+  return children(
+    editableCellAriaLabel(t, columnLabel, rowNumber, addressText, tableType),
+  );
+}
+
+/** Keep the selection outline visible while deferring the interactive checkbox. */
+function SelectionCell({
+  checked,
+  disabled,
+  children,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  children: React.ReactNode;
+}): React.ReactNode {
+  const placeholder = useDeferredCellPlaceholder();
+  return placeholder ? (
+    <DeferredCellPlaceholder className="register-table__virtual-placeholder--checkbox">
+      <span className="register-table__selection-placeholder">
+        <span
+          className={`register-table__selection-box${checked ? " register-table__selection-box--checked" : ""}${disabled ? " register-table__selection-box--disabled" : ""}`}
+        >
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={disabled}
+            readOnly
+            tabIndex={-1}
+          />
+        </span>
+      </span>
+    </DeferredCellPlaceholder>
+  ) : (
+    children
+  );
+}
+
 const TmCell = memo(function TmCell(props: TmCellProps) {
   const placeholder = useDeferredCellPlaceholder();
   return placeholder ? (
     <DeferredCellPlaceholder className="register-table__virtual-placeholder--checkbox">
-      <Checkbox
+      <input
+        type="checkbox"
+        className="register-table__trace-checkbox"
         checked={props.traceEnabled}
+        readOnly
         disabled={(props.registerCount > 1 && props.dataType === "string") ||
           (isFloatType(props.dataType) && !isValidRegisterCount(props.dataType, props.registerCount))}
         tabIndex={-1}
@@ -847,7 +913,9 @@ function TmControl({
   const traceDisabled = (registerCount > 1 && dataType === "string") ||
     (isFloatType(dataType) && !isValidRegisterCount(dataType, registerCount));
   return (
-    <Checkbox
+    <input
+      type="checkbox"
+      className="register-table__trace-checkbox"
       checked={traceEnabled}
       disabled={traceDisabled}
       aria-label={rowControlAriaLabel(
@@ -1019,6 +1087,44 @@ function PollingTooltip({
       {children}
       {open ? (
         <Tooltip title={title} open trigger={[]}>
+          <span className="register-table__wp-hint-anchor" aria-hidden />
+        </Tooltip>
+      ) : null}
+    </span>
+  );
+}
+
+/** Keep cell controls mounted; create tooltip positioning only on hover or focus. */
+function CellTooltip({
+  title,
+  placement = "top",
+  children,
+}: {
+  title: string | undefined;
+  placement?: TooltipProps["placement"];
+  children: React.ReactNode;
+}): React.ReactNode {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <span
+      className="register-table__cell-hint"
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key === "Escape") {
+          setHovered(false);
+          setFocused(false);
+        }
+      }}
+    >
+      {children}
+      {title !== undefined && (hovered || focused) ? (
+        <Tooltip title={title} placement={placement} open trigger={[]}>
           <span className="register-table__wp-hint-anchor" aria-hidden />
         </Tooltip>
       ) : null}
@@ -1259,9 +1365,7 @@ function ReadControl({
   // 禁用元素不触发 Tooltip，需包一层 span；文本原因同时供 aria-describedby 读取。
   return (
     <>
-      <Tooltip title={reason ?? undefined}>
-        <span>{button}</span>
-      </Tooltip>
+      <CellTooltip title={reason ?? undefined}>{button}</CellTooltip>
       {reason !== null && communicationAvailable ? (
         <span id={localReasonId} className="register-table__sr-only">
           {reason}
@@ -1525,9 +1629,7 @@ function WriteControl({
   );
   return (
     <>
-      <Tooltip title={reason ?? undefined}>
-        <span>{button}</span>
-      </Tooltip>
+      <CellTooltip title={reason ?? undefined}>{button}</CellTooltip>
       {reason !== null && communicationAvailable ? (
         <span id={localReasonId} className="register-table__sr-only">
           {reason}
@@ -1540,12 +1642,12 @@ function WriteControl({
 interface TypeCellProps {
   rowId: RowId;
   dataType: DataType;
-  /** 类型列校验错误：范围长度与类型合法集不匹配时红框 + Tooltip。 */
-  error?: RowFailure | undefined;
 }
 
 const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   const { t } = useTableTranslation();
+  // Row memoization must not retain an error after validation clears it.
+  const error = useAppStore((s) => s.cellValidationErrors[`${props.rowId}:type`]);
   const useNativeSelect = useContext(MobileNativeSelectContext);
   const placeholder = useDeferredCellPlaceholder();
   const labelKey = dataTypeLabelKey(props.dataType);
@@ -1555,7 +1657,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   return placeholder && !useNativeSelect ? (
     <DeferredCellPlaceholder
       className={`register-table__virtual-placeholder--select${
-        props.error === undefined
+        error === undefined
           ? ""
           : " register-table__virtual-placeholder--error"
       }`}
@@ -1568,7 +1670,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
       </span>
     </DeferredCellPlaceholder>
   ) : (
-    <TypeControl {...props} />
+    <TypeControl {...props} error={error} />
   );
 });
 
@@ -1576,7 +1678,7 @@ function TypeControl({
   rowId,
   dataType,
   error,
-}: TypeCellProps): React.ReactNode {
+}: TypeCellProps & { error: RowFailure | undefined }): React.ReactNode {
   const { t, i18n } = useTableTranslation();
   const setRowDataType = useAppStore((s) => s.setRowDataType);
   const host = useAppStore((s) => s.host);
@@ -1610,10 +1712,9 @@ function TypeControl({
         : error.messageKey
       : undefined;
   return (
-    <Tooltip
+    <CellTooltip
       title={errorTip}
       placement="topLeft"
-      open={error !== undefined ? undefined : false}
     >
       <DeferredSelect
         size="small"
@@ -1641,7 +1742,7 @@ function TypeControl({
           ...pluginDataTypeOptions,
         ]}
       />
-    </Tooltip>
+    </CellTooltip>
   );
 }
 
@@ -1682,10 +1783,9 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
   const scale = dataTypeToScale(dataType);
   const applicable = isScaleApplicable(radix);
   return (
-    <Tooltip
-      title={t("table.scaleHint")}
+    <CellTooltip
+      title={applicable ? t("table.scaleHint") : undefined}
       placement="topLeft"
-      open={applicable ? undefined : false}
     >
       <DeferredSelect
         size="small"
@@ -1700,7 +1800,7 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
         }
         options={SCALE_OPTIONS.map((s) => ({ value: s, label: s }))}
       />
-    </Tooltip>
+    </CellTooltip>
   );
 }
 
@@ -2052,6 +2152,59 @@ interface RowContextProps {
 }
 
 const RowContext = createContext<RowContextProps>({});
+
+type RowDragBinding = Pick<
+  ReturnType<typeof useSortable>,
+  | "attributes"
+  | "listeners"
+  | "setActivatorNodeRef"
+  | "transition"
+  | "isDragging"
+> & { transform: string | undefined };
+
+/** Register drag targets only when the row's interactive controls are restored. */
+function RowDragRegistration({
+  rowId,
+  rowRef,
+  onChange,
+}: {
+  rowId: string;
+  rowRef: React.RefObject<HTMLElement | null>;
+  onChange: (binding: RowDragBinding) => void;
+}): null {
+  const {
+    setNodeRef,
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: rowId });
+  useLayoutEffect(() => {
+    setNodeRef(rowRef.current);
+    return () => setNodeRef(null);
+  }, [rowRef, setNodeRef]);
+  useLayoutEffect(() => {
+    onChange({
+      attributes,
+      listeners,
+      setActivatorNodeRef,
+      transform: CSS.Translate.toString(transform),
+      transition,
+      isDragging,
+    });
+  }, [
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+    onChange,
+  ]);
+  return null;
+}
 
 const DragHandle = memo(function DragHandle({
   ariaLabel,
@@ -3392,29 +3545,31 @@ const RegisterTableContent = memo(function RegisterTableContent({
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
-          const columnLabel = t("table.name");
-          const { rowNumber, addressText } = editableCellRowContext(
-            row,
-            registerRadix,
-            t,
-          );
-          const ariaLabel = editableCellAriaLabel(
-            t,
-            columnLabel,
-            rowNumber,
-            addressText,
-            tableTypeTitle,
-          );
-          return isVirtualBitRow(row) ? (
-            <BitNameCell
+          return (
+            <DeferredCellLabel
               row={row}
-              writable={sheetWritable}
-              ariaLabel={ariaLabel}
-            />
-          ) : isVirtualChildRow(row) ? (
-            <ChildNameCell row={row} ariaLabel={ariaLabel} />
-          ) : (
-            <NameCell rowId={row.rowId} name={row.name} ariaLabel={ariaLabel} />
+              column="name"
+              radix={registerRadix}
+              tableType={tableTypeTitle}
+            >
+              {(ariaLabel) =>
+                isVirtualBitRow(row) ? (
+                  <BitNameCell
+                    row={row}
+                    writable={sheetWritable}
+                    ariaLabel={ariaLabel}
+                  />
+                ) : isVirtualChildRow(row) ? (
+                  <ChildNameCell row={row} ariaLabel={ariaLabel} />
+                ) : (
+                  <NameCell
+                    rowId={row.rowId}
+                    name={row.name}
+                    ariaLabel={ariaLabel}
+                  />
+                )
+              }
+            </DeferredCellLabel>
           );
         },
       },
@@ -3438,24 +3593,25 @@ const RegisterTableContent = memo(function RegisterTableContent({
           if (isVirtualChildRow(row)) {
             return <ChildAddressCell row={row} radix={registerRadix} />;
           }
-          const ariaLabel = editableCellAriaLabel(
-            t,
-            registerRadix === "hex"
-              ? t("table.addressHex")
-              : t("table.addressDec"),
-            row.order,
-            row.addressDraft,
-            tableTypeTitle,
-          );
           return (
-            <RegisterCell
-              rowId={row.rowId}
-              addressDraft={row.addressDraft}
-              ariaLabel={ariaLabel}
-              {...(cellValidationErrors[`${row.rowId}:address`] !== undefined
-                ? { error: cellValidationErrors[`${row.rowId}:address`] }
-                : {})}
-            />
+            <DeferredCellLabel
+              row={row}
+              column="address"
+              radix={registerRadix}
+              tableType={tableTypeTitle}
+            >
+              {(ariaLabel) => (
+                <RegisterCell
+                  rowId={row.rowId}
+                  addressDraft={row.addressDraft}
+                  ariaLabel={ariaLabel}
+                  {...(cellValidationErrors[`${row.rowId}:address`] !==
+                  undefined
+                    ? { error: cellValidationErrors[`${row.rowId}:address`] }
+                    : {})}
+                />
+              )}
+            </DeferredCellLabel>
           );
         },
       },
@@ -3502,35 +3658,34 @@ const RegisterTableContent = memo(function RegisterTableContent({
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
-          const { rowNumber, addressText } = editableCellRowContext(
-            row,
-            registerRadix,
-            t,
-          );
-          const ariaLabel = editableCellAriaLabel(
-            t,
-            t("table.data"),
-            rowNumber,
-            addressText,
-            tableTypeTitle,
-          );
-          return isVirtualBitRow(row) ? (
-            <BitDataCell
+          return (
+            <DeferredCellLabel
               row={row}
-              writable={sheetWritable}
-              ariaLabel={ariaLabel}
-            />
-          ) : isVirtualChildRow(row) ? (
-            <ChildDataCell row={row} ariaLabel={ariaLabel} />
-          ) : (
-            <DataCell
-              rowId={row.rowId}
-              cellText={row.cellText}
-              ariaLabel={ariaLabel}
-              {...(cellValidationErrors[`${row.rowId}:data`] !== undefined
-                ? { error: cellValidationErrors[`${row.rowId}:data`] }
-                : {})}
-            />
+              column="data"
+              radix={registerRadix}
+              tableType={tableTypeTitle}
+            >
+              {(ariaLabel) =>
+                isVirtualBitRow(row) ? (
+                  <BitDataCell
+                    row={row}
+                    writable={sheetWritable}
+                    ariaLabel={ariaLabel}
+                  />
+                ) : isVirtualChildRow(row) ? (
+                  <ChildDataCell row={row} ariaLabel={ariaLabel} />
+                ) : (
+                  <DataCell
+                    rowId={row.rowId}
+                    cellText={row.cellText}
+                    ariaLabel={ariaLabel}
+                    {...(cellValidationErrors[`${row.rowId}:data`] !== undefined
+                      ? { error: cellValidationErrors[`${row.rowId}:data`] }
+                      : {})}
+                  />
+                )
+              }
+            </DeferredCellLabel>
           );
         },
       },
@@ -3565,13 +3720,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
             <ChildTypeCell row={row} />
           ) : (
-            <TypeCell
-              rowId={row.rowId}
-              dataType={row.dataType}
-              {...(cellValidationErrors[`${row.rowId}:type`] !== undefined
-                ? { error: cellValidationErrors[`${row.rowId}:type`] }
-                : {})}
-            />
+            <TypeCell rowId={row.rowId} dataType={row.dataType} />
           ),
       },
       {
@@ -3594,32 +3743,31 @@ const RegisterTableContent = memo(function RegisterTableContent({
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
-          const { rowNumber, addressText } = editableCellRowContext(
-            row,
-            registerRadix,
-            t,
-          );
-          const ariaLabel = editableCellAriaLabel(
-            t,
-            t("table.comment"),
-            rowNumber,
-            addressText,
-            tableTypeTitle,
-          );
-          return isVirtualBitRow(row) ? (
-            <BitCommentCell
+          return (
+            <DeferredCellLabel
               row={row}
-              writable={sheetWritable}
-              ariaLabel={ariaLabel}
-            />
-          ) : isVirtualChildRow(row) ? (
-            <ChildCommentCell row={row} ariaLabel={ariaLabel} />
-          ) : (
-            <CommentCell
-              rowId={row.rowId}
-              comment={row.comment}
-              ariaLabel={ariaLabel}
-            />
+              column="comment"
+              radix={registerRadix}
+              tableType={tableTypeTitle}
+            >
+              {(ariaLabel) =>
+                isVirtualBitRow(row) ? (
+                  <BitCommentCell
+                    row={row}
+                    writable={sheetWritable}
+                    ariaLabel={ariaLabel}
+                  />
+                ) : isVirtualChildRow(row) ? (
+                  <ChildCommentCell row={row} ariaLabel={ariaLabel} />
+                ) : (
+                  <CommentCell
+                    rowId={row.rowId}
+                    comment={row.comment}
+                    ariaLabel={ariaLabel}
+                  />
+                )
+              }
+            </DeferredCellLabel>
           );
         },
       },
@@ -3739,7 +3887,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
     !deferBody || startupColumnLimit >= orderedColumns.length;
   useEffect(() => {
     if (startupColumnsComplete) markUiStartup("table-columns-ready");
-  }, [startupColumnsComplete]);
+    // Restore rows in separate tasks after the initial table geometry is committed.
+    if (tableReady && startupColumnsComplete) {
+      deferredCellRenderStore.setScrolling(false);
+    }
+  }, [tableReady, startupColumnsComplete, deferredCellRenderStore]);
   const columns = useMemo<ColumnsType<RegisterRow>>(
     () =>
       startupColumnsComplete
@@ -3854,7 +4006,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   // 本表不设行样式，选中/悬停类经 className 按字符串值比较传递）。
   // 依赖与 columns useMemo 一致：任一外部渲染依赖变化时重建行组件，强制全行重渲染，避免陈旧内容。
   // 虚拟子行不注册 useSortable：不可拖拽（不在 SortableContext items 中），
-  // 虚拟模式用 div、非虚拟小表用 tr（hooks 规则：useSortable 只在 SortableRow 内调用）。
+  // Virtual rows use div; small tables use tr. Drag hooks live in RowDragRegistration.
   const MemoRow = useMemo(() => {
     const SortableRow = forwardRef<HTMLElement, MemoTableRowProps>(
       function SortableRow(props, ref) {
@@ -3862,54 +4014,58 @@ const RegisterTableContent = memo(function RegisterTableContent({
         void _index;
         void _selection;
         void _colOrder;
-        // rc-table 在空数据时也会用自定义行组件渲染空态占位行（record 为 undefined）。
-        // 此时无真实数据行，dnd-kit 用占位 id（不参与 SortableContext 排序），
-        // 避免 useSortable 的 _record.rowId 崩溃；hooks 保持无条件调用（Hooks 规则）。
+        // Empty table rows have no record and must not register a drag target.
         const isEmpty = _record === undefined || _record === null;
-        // dnd-kit 可排序行：id 用 rowId（稳定，行数据更新不重建 droppable）。
-        // useSortable 内部状态（transform/isDragging）变化会自渲染，不受外层 memo 影响。
-        const {
-          attributes,
-          listeners,
-          setNodeRef,
-          setActivatorNodeRef,
-          transform,
-          transition,
-          isDragging,
-        } = useSortable({
-          id: isEmpty ? "__mamep_empty_row__" : _record.rowId,
-        });
-        // 组合 dnd-kit 的 setNodeRef 与 rc-table 转发的 ref（虚拟滚动测量依赖转发 ref）。
+        // Pending rows render their cells before registering drag state.
+        const placeholder = useDeferredCellPlaceholder();
+        const rowRef = useRef<HTMLElement | null>(null);
+        const [binding, setBindingState] = useState<RowDragBinding | null>(null);
+        const setBinding = useCallback((next: RowDragBinding): void => {
+          // useSortable can return a new transform object with unchanged coordinates.
+          // Publish only changed drag values to avoid a parent/child render loop.
+          setBindingState((current) =>
+            current !== null &&
+            current.attributes === next.attributes &&
+            current.listeners === next.listeners &&
+            current.setActivatorNodeRef === next.setActivatorNodeRef &&
+            current.transform === next.transform &&
+            current.transition === next.transition &&
+            current.isDragging === next.isDragging
+              ? current
+              : next,
+          );
+        }, []);
+        const activeBinding = placeholder ? null : binding;
+        const setActivatorNodeRef = activeBinding?.setActivatorNodeRef;
+        const listeners = activeBinding?.listeners;
+        // Keep the row DOM and the table measurement ref stable during restoration.
         const setRefs = useCallback(
           (node: HTMLElement | null) => {
-            setNodeRef(node);
-            if (ref !== null && ref !== undefined) {
-              if (typeof ref === "function") {
-                ref(node);
-              } else {
-                ref.current = node;
-              }
-            }
+            rowRef.current = node;
+            if (typeof ref === "function") ref(node);
+            else if (ref !== null && ref !== undefined) ref.current = node;
           },
-          [ref, setNodeRef],
+          [ref],
         );
         const contextValue = useMemo<RowContextProps>(
-          () => ({ setActivatorNodeRef, listeners }),
+          () => ({
+            ...(setActivatorNodeRef === undefined ? {} : { setActivatorNodeRef }),
+            listeners,
+          }),
           [setActivatorNodeRef, listeners],
         );
-        // 拖拽中行浮起；transform/transition 来自 dnd-kit，虚拟滚动下行渲染不受影响。
         const style: React.CSSProperties = {
           ...rest.style,
-          transform: CSS.Translate.toString(transform),
-          transition,
-          ...(isDragging ? { position: "relative", zIndex: 9999 } : {}),
+          transform: activeBinding?.transform,
+          transition: activeBinding?.transition,
+          ...(activeBinding?.isDragging ? { position: "relative", zIndex: 9999 } : {}),
         };
         return (
           <RowContext.Provider value={contextValue}>
             {virtualScrollingEnabled ? (
               <div
                 {...rest}
-                {...(isEmpty ? {} : attributes)}
+                {...(isEmpty ? {} : activeBinding?.attributes)}
                 ref={setRefs}
                 style={style}
                 role="row"
@@ -3918,13 +4074,20 @@ const RegisterTableContent = memo(function RegisterTableContent({
             ) : (
               <tr
                 {...rest}
-                {...(isEmpty ? {} : attributes)}
+                {...(isEmpty ? {} : activeBinding?.attributes)}
                 ref={setRefs}
                 style={style}
                 role="row"
                 tabIndex={-1}
               />
             )}
+            {!placeholder && !isEmpty ? (
+              <RowDragRegistration
+                rowId={_record.rowId}
+                rowRef={rowRef}
+                onChange={setBinding}
+              />
+            ) : null}
           </RowContext.Provider>
         );
       },
@@ -4572,6 +4735,14 @@ const RegisterTableContent = memo(function RegisterTableContent({
                       getCheckboxProps: (record) => ({
                         disabled: isVirtualRow(record),
                       }),
+                      renderCell: (checked, record, _index, originNode) => (
+                        <SelectionCell
+                          checked={checked}
+                          disabled={isVirtualRow(record)}
+                        >
+                          {originNode}
+                        </SelectionCell>
+                      ),
                       selections: [
                         Table.SELECTION_ALL,
                         Table.SELECTION_INVERT,
@@ -4688,7 +4859,7 @@ export const RegisterTable = memo(function RegisterTable(
   }
   return (
     <TableTranslationContext.Provider value={translation}>
-      <DeferredCellRenderProvider>
+      <DeferredCellRenderProvider deferStartup={props.deferBody === true}>
         <RegisterTableContent {...props} />
       </DeferredCellRenderProvider>
     </TableTranslationContext.Provider>

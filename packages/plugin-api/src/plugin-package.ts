@@ -27,7 +27,8 @@ export const pluginPackageSchema = z
   .superRefine((value, context) => {
     if ((value.entrySource === undefined) !== (value.integrity === undefined)) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        // Avoid loading Zod's compatibility constants in the startup path.
+        code: "custom",
         message: "entrySource and integrity must appear together",
       });
     }

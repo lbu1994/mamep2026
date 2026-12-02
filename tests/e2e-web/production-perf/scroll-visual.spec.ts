@@ -127,15 +127,20 @@ async function captureScroll(page: Page, target: "bottom" | "top") {
               }
               cell
                 .querySelectorAll<HTMLElement>(
-                  ".anticon, button, input[type=checkbox], .ant-select, .register-table__virtual-placeholder--select",
+                  ".anticon, button, input[type=checkbox], .ant-checkbox, .register-table__selection-box, .ant-select, .register-table__virtual-placeholder--select",
                 )
                 .forEach((element, index) => {
                   part(
                     `${column}:control:${index}`,
-                    element.getAttribute("data-icon") ??
-                      element.querySelector("svg")?.getAttribute("data-icon") ??
-                      element.getAttribute("aria-checked") ??
-                      "",
+                    element instanceof HTMLInputElement &&
+                      element.type === "checkbox"
+                      ? String(element.checked)
+                      : (element.getAttribute("data-icon") ??
+                          element
+                            .querySelector("svg")
+                            ?.getAttribute("data-icon") ??
+                          element.getAttribute("aria-checked") ??
+                          ""),
                     element.getBoundingClientRect(),
                     element,
                   );
@@ -212,6 +217,8 @@ for (const scenario of [
     await expect(
       page.locator(".register-table__virtual-placeholder"),
     ).toHaveCount(0);
+    // Include checked selection outlines when pending rows become interactive.
+    await page.locator('.ant-table-thead input[type="checkbox"]').check();
     // Let ResizeObserver finish the requested scaling before starting a scroll.
     await page.evaluate(async () => {
       await document.fonts.ready;

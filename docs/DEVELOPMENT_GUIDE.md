@@ -29,6 +29,11 @@
   错误。预算、原始样本、中位数与通过状态写入
   `test-reports/run-<时间戳>/web-performance-baseline.json`；单独在包内执行时写入
   `tests/e2e-web/test-results/`。系统 Edge 不在标准路径时设置 `MAMEP_EDGE_PATH`。
+  Lighthouse 固定使用[统一 headless 模式](https://developer.chrome.com/docs/automation-and-testing/headless/)
+  （`--headless=new`），避免自动化采样依赖桌面窗口可见性；桌面/移动节流参数、样本数和
+  性能预算保持不变。汇总报告的 `metrics.browserMode` 记录运行模式，每次原始 LHR 写入
+  同目录的 `lighthouse-<runId>-<formFactor>-<run>.json`，缺失 FCP 等运行失败也保留原始
+  报告并使测试失败。比较历史数据时须区分 headful 与 headless 运行模式。
   本地性能采样仅供开发与测试，普通 Settings 默认隐藏。浏览器地址加上
   `?fieldPerformance=1`（已有查询参数时追加 `&fieldPerformance=1`）后，
   在 Settings → General 手动开启并导出真实设备字段 INP，再用

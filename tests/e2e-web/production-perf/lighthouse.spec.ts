@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import lighthouse, { desktopConfig } from "lighthouse";
@@ -14,6 +14,8 @@ import {
   finishPerformanceReport,
   maxBudgetCheck,
   median,
+  performanceReportDirectory,
+  performanceRunId,
   type BudgetCheck,
 } from "./performance-report";
 
@@ -93,6 +95,7 @@ async function runLighthouseSample(
       port,
       userDataDir,
       chromeFlags: [
+        "--headless=new",
         "--disable-gpu",
         "--no-first-run",
         "--no-default-browser-check",
@@ -111,6 +114,21 @@ async function runLighthouseSample(
     );
     if (result === undefined) throw new Error("Lighthouse returned no result");
     const { lhr } = result;
+    // Keep every sample, including runtime failures that have no numeric audits.
+    const reportDirectory = performanceReportDirectory();
+    mkdirSync(reportDirectory, { recursive: true });
+    writeFileSync(
+      join(
+        reportDirectory,
+        `lighthouse-${performanceRunId()}-${formFactor}-${run}.json`,
+      ),
+      JSON.stringify(lhr),
+    );
+    if (lhr.runtimeError !== undefined) {
+      throw new Error(
+        `Lighthouse ${formFactor} run ${run}: ${lhr.runtimeError.message}`,
+      );
+    }
     const requests = networkItems(lhr.audits);
     const scripts = requests.filter(
       (request) => request.resourceType === "Script",
@@ -137,7 +155,7 @@ async function runLighthouseSample(
       lighthouseVersion: lhr.lighthouseVersion,
       fetchedAt: lhr.fetchTime,
       userAgent: lhr.userAgent,
-      runtimeError: lhr.runtimeError?.message ?? null,
+      runtimeError: null,
     };
   } finally {
     terminateLaunchedChrome(chrome, userDataDir);
@@ -247,6 +265,7 @@ test("Lighthouse 桌面与移动模拟各 3 次并校验中位数预算", async 
     name: "lighthouse",
     metrics: {
       baseUrl: BASE_URL,
+      browserMode: "headless",
       sampleCountPerFormFactor: SAMPLE_COUNT,
       samples,
       medians: {

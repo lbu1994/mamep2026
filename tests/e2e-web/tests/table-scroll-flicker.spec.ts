@@ -215,7 +215,7 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
             );
             const incompleteVisibleRows = interactiveRows.filter(
               (row) =>
-                (row.querySelectorAll(".ant-checkbox").length < 2 &&
+                (row.querySelectorAll('input[type="checkbox"]').length < 2 &&
                   row.querySelector(
                     ".register-table__virtual-placeholder--checkbox",
                   ) === null) ||
@@ -327,7 +327,7 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
                 ".register-table__virtual-placeholder--checkbox",
               ).length,
               checkboxPlaceholderComponentCount: holder.querySelectorAll(
-                ".register-table__virtual-placeholder--checkbox .ant-checkbox",
+                '.register-table__virtual-placeholder--checkbox input[type="checkbox"]',
               ).length,
               switchRowOffsets: visibleRows.flatMap((row) => {
                 const switches = Array.from(
