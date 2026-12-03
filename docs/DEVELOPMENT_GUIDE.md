@@ -73,8 +73,21 @@ pnpm --filter @mamep2026/ui test RegisterTable.float-type.test.tsx type-split.te
 
 用例覆盖桌面与移动布局中的单一浮点数选项、中文显示、2/4 个寄存器的精度映射、
 其他数量禁用、原始值解释、单寄存器子行限制、范围编辑失败，以及精度切换的撤销和重做。
-旧 `float32` / `float64` 行继续显示统一名称，倍率保持禁用。
+旧 `float32` / `float64` 行继续显示统一名称，倍率框隐藏。
 这些检查使用 jsdom，不连接设备，也不替代四端生产 E2E 或真机验证。
+
+### 类型与倍率合并定向检查
+
+```powershell
+pnpm --filter @mamep2026/ui test RegisterTable.type-scale.test.tsx RegisterTable.float-type.test.tsx RegisterTable.type-support.test.tsx type-split.test.ts column-resize.test.ts
+pnpm --filter @mamep2026/ui typecheck
+pnpm --filter @mamep2026/e2e-web test type-scale.spec.ts column-sort.spec.ts column-layout-restore.spec.ts row-drag.spec.ts range-row.spec.ts unix-timestamp.spec.ts table-scroll-flicker.spec.ts
+```
+
+检查 Type 列中两个选择框的左右布局、十进制倍率显示与切换、主行与子行独立编辑、
+撤销重做、工作区恢复、旧 Scale 布局忽略，以及插件类型不显示倍率。
+浏览器检查使用系统 Edge 和 E2E 构建产物；先释放 5173 端口。
+这些检查使用 jsdom 或模拟传输，不代表四端宿主和真实设备验证。
 
 ### Electron TCP 插件消费专项
 

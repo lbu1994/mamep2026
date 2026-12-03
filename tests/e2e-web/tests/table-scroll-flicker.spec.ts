@@ -215,7 +215,8 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
             );
             const incompleteVisibleRows = interactiveRows.filter(
               (row) =>
-                (row.querySelectorAll('input[type="checkbox"]').length < 2 &&
+                // Row selection is a checkbox; polling is checked separately as a switch.
+                (row.querySelectorAll('input[type="checkbox"]').length < 1 &&
                   row.querySelector(
                     ".register-table__virtual-placeholder--checkbox",
                   ) === null) ||
@@ -244,8 +245,10 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
                 row.querySelectorAll(".ant-select").length +
                   row.querySelectorAll(
                     ".register-table__virtual-placeholder--select",
-                  ).length <
-                  2 ||
+                  ).length !==
+                  (/无符号十进制|有符号十进制/.test(
+                    row.querySelector(".register-table__type-control")?.textContent ?? "",
+                  ) ? 2 : 1) ||
                 row.querySelectorAll(
                   ".register-table__editable-cell-value-wrap",
                 ).length +
@@ -516,7 +519,7 @@ test("移动端虚拟表行与单元格保持 44px 触控高度", async ({ page 
   expect([...new Set(heights.cells)]).toEqual([44]);
 });
 
-test("移动端 Type/Scale 列滚动期不出现占位，直接渲染原生 select", async ({
+test("mobile Type cells keep native selectors and show Scale only for decimals while scrolling", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -550,4 +553,20 @@ test("移动端 Type/Scale 列滚动期不出现占位，直接渲染原生 sele
       element.querySelectorAll(".register-table__native-select").length,
   );
   expect(nativeSelects).toBeGreaterThan(0);
+  const mismatches = await holder.evaluate(
+    (element) =>
+      Array.from(element.querySelectorAll('[data-column-key="type"]')).filter(
+        (cell) => {
+          const type = cell.querySelector<HTMLSelectElement>(
+            'select[aria-label="Type"]',
+          );
+          if (!type) return true;
+          const scale = cell.querySelector('select[aria-label="Scale"]');
+          return (
+            (scale !== null) !== ["unsigned", "signed"].includes(type.value)
+          );
+        },
+      ).length,
+  );
+  expect(mismatches).toBe(0);
 });

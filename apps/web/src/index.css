@@ -282,6 +282,25 @@ body {
   flex: 1;
 }
 
+/* Keep Type and its optional Scale control on one line. */
+.register-table__type-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.register-table__type-control {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.register-table__scale-control {
+  flex: 0 0 80px;
+  min-width: 0;
+}
+
 /* 移动端单元格使用原生 select：语义、触控和键盘行为与 combobox 一致，
    避免为可视区每个 Type/Scale 单元格创建完整 AntD Select 树。 */
 .register-table__native-select {

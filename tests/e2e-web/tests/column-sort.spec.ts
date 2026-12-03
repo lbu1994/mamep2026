@@ -13,7 +13,6 @@ const DEFAULT_ORDER = [
   "Data",
   "Write",
   "Type",
-  "Scale",
   "Comment",
 ];
 
@@ -36,7 +35,6 @@ const HEADER_TO_KEY: Record<string, string> = {
   Data: "data",
   Write: "write",
   Type: "type",
-  Scale: "scale",
   Comment: "comment",
 };
 
@@ -139,6 +137,91 @@ async function dragColumnTo(
   await page.mouse.up();
 }
 
+test("legacy Scale layout is ignored during restore and column dragging", async ({
+  page,
+}) => {
+  await openApp(page);
+  // Persist one user edit before replacing this test browser's saved layout.
+  const name = page.locator('[data-register-cell="name"]').first();
+  await name.click();
+  await name.fill("Legacy layout");
+  await name.press("Enter");
+  await waitForAutosave(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("mamep2026", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const transaction = db.transaction("kv", "readwrite");
+          const store = transaction.objectStore("kv");
+          const read = store.get("workspace");
+          read.onsuccess = () => {
+            const workspace = read.result as {
+              activeSheetId: string;
+              sheets: {
+                sheetId: string;
+                columnOrder: string[];
+                columnWidths: Record<string, number>;
+              }[];
+            };
+            const sheet = workspace.sheets.find(
+              (value) => value.sheetId === workspace.activeSheetId,
+            );
+            if (!sheet) {
+              transaction.abort();
+              return;
+            }
+            sheet.columnOrder = [
+              "no",
+              "name",
+              "address",
+              "wp",
+              "read",
+              "data",
+              "write",
+              "scale",
+              "type",
+              "comment",
+              "drag",
+            ];
+            sheet.columnWidths = { type: 72, scale: 240 };
+            store.put(workspace, "workspace");
+          };
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onabort = transaction.onerror = () => {
+            db.close();
+            reject(
+              transaction.error ?? new Error("Legacy layout write failed"),
+            );
+          };
+        };
+      }),
+  );
+  await page.reload();
+  await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
+  await expect.poll(() => columnHeaders(page)).toEqual(DEFAULT_ORDER);
+  expect(
+    await headerCell(page, "Type").evaluate(
+      (cell) => cell.getBoundingClientRect().width,
+    ),
+  ).toBeCloseTo(160, 0);
+  await dragColumnTo(page, "Type", "Write");
+  const expected = arrayMove(
+    DEFAULT_ORDER,
+    DEFAULT_ORDER.indexOf("Type"),
+    DEFAULT_ORDER.indexOf("Write"),
+  );
+  await expect.poll(() => columnHeaders(page)).toEqual(expected);
+  await waitForAutosave(page);
+  await page.reload();
+  await expect.poll(() => columnHeaders(page)).toEqual(expected);
+});
+
 test("dragging a column header reorders the columns", async ({ page }) => {
   const errors = await openApp(page);
   expect(await columnHeaders(page)).toEqual(DEFAULT_ORDER);
@@ -155,7 +238,6 @@ test("dragging a column header reorders the columns", async ({ page }) => {
       "Data",
       "Write",
       "Type",
-      "Scale",
       "Comment",
     ]);
   // body 数据列必须同步跟随表头（不允许表头/数据错位）。
@@ -212,7 +294,6 @@ test("column order persists across a page reload", async ({ page }) => {
       "Data",
       "Write",
       "Type",
-      "Scale",
       "Comment",
     ]);
   // 等待操作之后的自动保存落盘，避免刷新竞态。
@@ -232,7 +313,6 @@ test("column order persists across a page reload", async ({ page }) => {
     "Data",
     "Write",
     "Type",
-    "Scale",
     "Comment",
   ]);
 });
@@ -252,7 +332,6 @@ test("column order is independent per tab (不共享)", async ({ page }) => {
       "Data",
       "Write",
       "Type",
-      "Scale",
       "Comment",
     ]);
   // 新建表 2（侧边栏添加入口，自动激活）。
@@ -279,7 +358,6 @@ test("column order is independent per tab (不共享)", async ({ page }) => {
     "Data",
     "Write",
     "Type",
-    "Scale",
     "Comment",
   ]);
 });

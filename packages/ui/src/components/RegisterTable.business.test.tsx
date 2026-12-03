@@ -111,7 +111,7 @@ it("F9 displays a batch summary and is suppressed while Settings is open", async
 describe("basic table UI routes", () => {
   it.each([
     ["coil", 1, "1"],
-    ["discrete-input", 1, "0001"],
+    ["discrete-input", 1, "1"],
     ["input-register", 0x1234, "1234"],
   ] as const)(
     "reads %s through its route and preserves data on timeout",
@@ -146,16 +146,18 @@ describe("basic table UI routes", () => {
       );
       expect(cell("data").textContent).toBe(text);
       if (type !== "coil") {
-        const write = screen.getAllByRole("button", { name: /^Write row / })[0];
-        expect(write).toHaveProperty("disabled", true);
-        if (write !== undefined) fireEvent.click(write);
+        expect(
+          screen.queryAllByRole("button", { name: /^Write row / }),
+        ).toHaveLength(0);
+        expect(
+          screen.queryByRole("columnheader", { name: "Write" }),
+        ).toBeNull();
         expect(host.writeRow).not.toHaveBeenCalled();
       } else {
-        expect(cell("type").textContent).toContain("Bool");
+        expect(screen.queryByRole("combobox", { name: "Type" })).toBeNull();
+        expect(sheet.rows[0]?.dataType).toBe("bool");
         await waitFor(() =>
-          expect(
-            screen.getAllByRole("combobox", { name: "Scale" })[0],
-          ).toHaveProperty("disabled", true),
+          expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull(),
         );
         vi.mocked(host.writeRow).mockResolvedValue(
           ok({ kind: "write-succeeded-no-verify" }),
@@ -190,15 +192,13 @@ describe("range editing", () => {
     const { host, sheet } = prepare();
     mount(sheet.sheetId);
     await waitFor(() =>
-      expect(
-        screen.getAllByRole("combobox", { name: "Scale" })[0],
-      ).toHaveProperty("disabled", true),
+      expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull(),
     );
-    edit("address", "0-2");
+    edit("address", "0-1");
     await waitFor(() =>
       expect(
         useAppStore.getState().workspace.sheets[0]?.rows[0]?.registerCount,
-      ).toBe(3),
+      ).toBe(2),
     );
     fireEvent.mouseDown(within(cell("type")).getByRole("combobox"));
     fireEvent.click(
@@ -211,6 +211,7 @@ describe("range editing", () => {
         screen.getAllByRole("combobox", { name: "Scale" })[0],
       ).toHaveProperty("disabled", false),
     );
+    edit("address", "0-2");
     await waitFor(() =>
       expect(cell("type").closest(".ant-select-status-error")).not.toBeNull(),
     );
@@ -235,9 +236,7 @@ describe("range editing", () => {
       }),
     );
     await waitFor(() =>
-      expect(
-        screen.getAllByRole("combobox", { name: "Scale" })[0],
-      ).toHaveProperty("disabled", true),
+      expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull(),
     );
   });
 

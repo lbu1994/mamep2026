@@ -111,14 +111,17 @@ test("dragging far left clamps the column to its min width", async ({
   expect(errors).toEqual([]);
 });
 
-test("Type column defaults to half of the previous width (72px)", async ({
+test("Type column fits both controls and clamps resizing to 160px", async ({
   page,
 }) => {
   await openApp(page);
-  // 默认宽 72：antd 单元格 border-box，offsetWidth ≈ 72（与 Name 钳制测试同款容差 ±5）。
+  // Keep the merged controls on one line at the default and minimum widths.
   const width = await columnWidth(page, "Type");
-  expect(width).toBeGreaterThanOrEqual(67);
-  expect(width).toBeLessThanOrEqual(77);
+  expect(width).toBeGreaterThanOrEqual(175);
+  expect(width).toBeLessThanOrEqual(185);
+  await dragHeaderHandle(page, "Type", -100);
+  await expect.poll(() => columnWidth(page, "Type")).toBeLessThanOrEqual(165);
+  expect(await columnWidth(page, "Type")).toBeGreaterThanOrEqual(155);
 });
 
 test("resized column widths persist across a page reload", async ({ page }) => {

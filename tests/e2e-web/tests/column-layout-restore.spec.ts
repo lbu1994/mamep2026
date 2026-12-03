@@ -13,7 +13,6 @@ const DEFAULT_ORDER = [
   "Data",
   "Write",
   "Type",
-  "Scale",
   "Comment",
 ];
 
@@ -27,7 +26,6 @@ const HEADER_TO_KEY: Record<string, string> = {
   Data: "data",
   Write: "write",
   Type: "type",
-  Scale: "scale",
   Comment: "comment",
 };
 
@@ -190,7 +188,6 @@ test("clicking restore resets column order and widths for the current sheet", as
       "Data",
       "Write",
       "Type",
-      "Scale",
       "Comment",
     ]);
   await dragHeaderHandle(page, "Name", 60);
@@ -274,6 +271,6 @@ test("restore only affects the current sheet (不共享)", async ({ page }) => {
   expect(order2.indexOf("Data")).toBeGreaterThan(order2.indexOf("Write"));
   await expect
     .poll(async () => columnWidth(page, "Type"), { timeout: 3000 })
-    .toBeGreaterThanOrEqual(105);
-  expect(await columnWidth(page, "Type")).toBeLessThanOrEqual(120);
+    .toBeGreaterThanOrEqual(215);
+  expect(await columnWidth(page, "Type")).toBeLessThanOrEqual(225);
 });

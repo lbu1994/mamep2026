@@ -1,5 +1,5 @@
 /**
- * type-split（Type 双列拆分）单测：进制/scale ↔ DataType 映射。
+ * Type and Scale controls: mapping to and from saved DataType IDs.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -8,9 +8,35 @@ import {
   dataTypeToRadix,
   dataTypeToScale,
   isScaleApplicable,
+  isScaleApplicableToType,
   RADIX_OPTIONS,
   SCALE_OPTIONS,
 } from "./type-split";
+
+describe("isScaleApplicableToType", () => {
+  it.each(["unsigned", "signed"])("allows all saved %s scales", (radix) => {
+    for (const scale of SCALE_OPTIONS) {
+      expect(
+        isScaleApplicableToType(scale === "1" ? radix : `${radix}-${scale}`),
+      ).toBe(true);
+    }
+  });
+
+  it.each([
+    "hex",
+    "binary",
+    "string",
+    "bool",
+    "float32",
+    "float64",
+    "unix-timestamp",
+    "example:word",
+    "signed-custom",
+    "unsigned-0.2",
+  ])("hides Scale for %s without using the radix fallback", (type) =>
+    expect(isScaleApplicableToType(type)).toBe(false),
+  );
+});
 
 describe("dataTypeToRadix", () => {
   it("maps plain radices to themselves", () => {

@@ -4,10 +4,10 @@
  */
 
 /**
- * 各列可拖拽的最小宽度（px）。
- * 窄功能列（No/WP/READ/WRITE）40；数据列（Name/Register/Data/Comment）80；
- * Type 72（其默认宽已减半为 72，minWidth 同步为 72 保证默认宽不被钳制）；
- * 操作列（Actions）96，避免操作按钮换行。
+ * Minimum column widths in pixels.
+ * Compact action columns use 40; data columns use 80.
+ * Type uses 160 to fit the Type and Scale controls in one cell.
+ * Actions uses 96 to keep its buttons on one line.
  */
 export const COLUMN_MIN_WIDTHS: Record<string, number> = {
   no: 40,
@@ -17,8 +17,7 @@ export const COLUMN_MIN_WIDTHS: Record<string, number> = {
   read: 40,
   write: 40,
   data: 80,
-  type: 72,
-  scale: 80,
+  type: 160,
   comment: 80,
   actions: 96,
 };

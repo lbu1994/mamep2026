@@ -60,7 +60,7 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
       await option.click();
       await expect(
         row(page).getByRole("combobox", { name: "Scale", exact: true }),
-      ).toBeDisabled();
+      ).toHaveCount(0);
       await setWords(page, [0x6553, 0xf100]);
       await row(page)
         .getByRole("button", { name: /^Read row/ })

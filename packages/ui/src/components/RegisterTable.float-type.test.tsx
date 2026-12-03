@@ -81,10 +81,8 @@ describe.each([false, true])(
         );
         if (enabled) {
           expect(
-            screen
-              .getByRole("combobox", { name: "Scale" })
-              .hasAttribute("disabled"),
-          ).toBe(true);
+            screen.queryByRole("combobox", { name: "Scale" }),
+          ).toBeNull();
         }
       },
     );

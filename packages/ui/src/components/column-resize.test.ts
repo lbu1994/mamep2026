@@ -15,10 +15,11 @@ describe("clampColumnWidth", () => {
     expect(clampColumnWidth("actions", 50)).toBe(COLUMN_MIN_WIDTHS["actions"]);
   });
 
-  it("type column default width (72) sits at its min width and is not clamped away", () => {
-    expect(COLUMN_MIN_WIDTHS["type"]).toBe(72);
-    expect(clampColumnWidth("type", 72)).toBe(72);
-    expect(clampColumnWidth("type", 10)).toBe(72);
+  it("keeps both controls usable when restoring or resizing the Type column", () => {
+    expect(COLUMN_MIN_WIDTHS["type"]).toBe(160);
+    expect(clampColumnWidth("type", 180)).toBe(180);
+    expect(clampColumnWidth("type", 72)).toBe(160);
+    expect(clampColumnWidth("type", 10)).toBe(160);
   });
 
   it("uses the fallback minimum for unknown column keys", () => {

@@ -1,11 +1,11 @@
 /**
- * Map Type and Scale columns to a DataType ID.
+ * Map Type and Scale controls to a DataType ID.
  * Only unsigned and signed types support scaling. The floating-point option
  * selects float32 for 2 registers and float64 for 4 registers, with scale 1.
  */
 import { isBuiltinDataType, type DataType } from "@mamep2026/domain";
 
-/** 进制列取值（与 domain DataType 前缀对应）。bool 为基础表位值类型。 */
+/** Type selector values. Bool represents core bit-table values. */
 export type DataRadix =
   | "hex"
   | "unsigned"
@@ -16,7 +16,7 @@ export type DataRadix =
   | "float"
   | "unix-timestamp";
 
-/** scale 列取值（字符串表示，便于 Select 直接使用）。 */
+/** Scale selector values, stored as strings for Select. */
 export type ScaleValue = "1" | "0.1" | "0.01" | "0.001" | "0.0001";
 
 export const RADIX_OPTIONS: readonly DataRadix[] = [
@@ -38,7 +38,7 @@ export const SCALE_OPTIONS: readonly ScaleValue[] = [
   "0.0001",
 ];
 
-/** 进制列的 i18n key（对应 i18n table.*）。 */
+/** Translation keys for the Type selector. */
 export const RADIX_LABEL_KEYS: Record<DataRadix, string> = {
   hex: "table.hex",
   unsigned: "table.unsigned",
@@ -112,4 +112,9 @@ export function combineRadixScale(
 /** scale 是否对当前进制可用（仅 unsigned/signed）。 */
 export function isScaleApplicable(radix: DataRadix): boolean {
   return radix === "unsigned" || radix === "signed";
+}
+
+/** Show Scale only for built-in decimal types, including saved scaled types. */
+export function isScaleApplicableToType(type: DataType): boolean {
+  return isBuiltinDataType(type) && isScaleApplicable(dataTypeToRadix(type));
 }

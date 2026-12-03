@@ -81,10 +81,10 @@ test("范围行：输入范围→展开子行→多寄存器读→多值写→�
   await expect(first.locator('[data-register-cell="data"]')).toHaveText(
     "1111 2222",
   );
-  await expect(childRows.nth(0).locator(".ant-table-cell").nth(7)).toHaveText(
+  await expect(childRows.nth(0).locator('[data-register-cell="data"]')).toHaveText(
     "1111",
   );
-  await expect(childRows.nth(1).locator(".ant-table-cell").nth(7)).toHaveText(
+  await expect(childRows.nth(1).locator('[data-register-cell="data"]')).toHaveText(
     "2222",
   );
 
@@ -128,6 +128,8 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
   // 子行 Name/Data/Type/Scale/Comment 可编辑（其余列维持不可用：无 Read/Write、无拖拽、复选框禁用）。
   const child0 = childRows.nth(0);
   const child1 = childRows.nth(1);
+  await expect(child0.getByLabel("Scale")).toHaveCount(0);
+  await expect(child1.getByLabel("Scale")).toHaveCount(0);
   await expect(child0.getByRole("button", { name: /^Read row / })).toHaveCount(
     0,
   );
@@ -159,6 +161,9 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
     .getByText("Unsigned Dec.", { exact: true })
     .click();
   await expect(child1.getByLabel("Scale")).toBeEnabled();
+  await expect(
+    child1.locator('[data-column-key="type"]').getByLabel("Scale"),
+  ).toBeEnabled();
   const data1 = child1.locator('[data-register-cell="data"]');
   await data1.click();
   await data1.fill("300");

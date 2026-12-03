@@ -50,9 +50,7 @@ describe("register cell hints", () => {
     const row = firstSheet().rows[0];
     if (row === undefined) throw new Error("Missing fixture row");
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
-    expect(
-      screen.queryByRole("columnheader", { name: "TM" }),
-    ).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "TM" })).toBeNull();
     const handle = screen.getByRole("button", { name: "Drag to reorder" });
     fireEvent.contextMenu(handle);
     fireEvent.click(
@@ -154,16 +152,17 @@ describe("register cell hints", () => {
     const user = userEvent.setup();
     const row = firstSheet().rows[0];
     if (row === undefined) throw new Error("Missing fixture row");
-    useAppStore.setState({
-      cellValidationErrors: {
-        [`${row.rowId}:type`]: { messageKey: "Test type error", detail: null },
-      },
-    });
+    // Type errors are derived from the saved row and the current resolver.
+    useAppStore.getState().updateRow(row.rowId, (value) => ({
+      ...value,
+      dataType: "float32",
+      registerCount: 1,
+    }));
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
     const control = await screen.findByRole("combobox", { name: "Type" });
     act(() => control.focus());
     expect((await screen.findByRole("tooltip")).textContent).toBe(
-      "Test type error",
+      "Register count is not valid for this type.",
     );
     expect(document.activeElement).toBe(control);
     await user.keyboard("{Escape}");
@@ -172,7 +171,7 @@ describe("register cell hints", () => {
 
     await user.hover(control);
     expect((await screen.findByRole("tooltip")).textContent).toBe(
-      "Test type error",
+      "Register count is not valid for this type.",
     );
     act(() => useAppStore.getState().setRowDataType(row.rowId, "hex"));
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());

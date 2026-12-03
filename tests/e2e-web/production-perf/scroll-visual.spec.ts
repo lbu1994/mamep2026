@@ -195,7 +195,7 @@ for (const scenario of [
     };
     const sheet = workspace.sheets[0];
     if (sheet === undefined) throw new Error("Seed sheet missing");
-    // Exercise clipped names, different radix labels, and enabled/disabled scale controls.
+    // Exercise clipped names, different radix labels, and visible/hidden scale controls.
     sheet.rows.forEach((row, index) => {
       row.name = `Long register name for visual alignment ${index}`;
       row.comment = `Comment ${index}`;

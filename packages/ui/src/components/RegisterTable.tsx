@@ -102,7 +102,7 @@ import {
   dataTypeToRadix,
   dataTypeLabelKey,
   dataTypeToScale,
-  isScaleApplicable,
+  isScaleApplicableToType,
   RADIX_LABEL_KEYS,
   RADIX_OPTIONS,
   SCALE_OPTIONS,
@@ -1708,7 +1708,7 @@ function TypeControl({
         ? t(c.payload.titleKey)
         : c.payload.id,
     }));
-  // Type 双列拆分：进制列 + scale 列，组合映射回 dataType。
+  // Type and Scale share a cell and map to one saved dataType.
   const radix = dataTypeToRadix(dataType);
   const scale = dataTypeToScale(dataType);
   // 插件类型行：Select 显示插件类型 id；内置行显示进制。
@@ -1789,7 +1789,7 @@ function TypeControl({
   );
 }
 
-/** Type scale 列：仅 unsigned/signed 可用，其余进制禁用。 */
+/** Scale control for built-in unsigned and signed decimal rows. */
 interface ScaleCellProps {
   rowId: RowId;
   dataType: DataType;
@@ -1801,11 +1801,7 @@ const ScaleCell = memo(function ScaleCell(props: ScaleCellProps) {
   // 移动端渲染原生 select（廉价控件），无需滚动占位（同 TypeCell）。
   return placeholder && !useNativeSelect ? (
     <DeferredCellPlaceholder
-      className={`register-table__virtual-placeholder--select${
-        isScaleApplicable(dataTypeToRadix(props.dataType))
-          ? ""
-          : " register-table__virtual-placeholder--disabled"
-      }`}
+      className="register-table__virtual-placeholder--select"
     >
       <span className="register-table__virtual-placeholder-select-value">
         {dataTypeToScale(props.dataType)}
@@ -1824,12 +1820,8 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
   const setRowDataType = useAppStore((s) => s.setRowDataType);
   const radix = dataTypeToRadix(dataType);
   const scale = dataTypeToScale(dataType);
-  const applicable = isScaleApplicable(radix);
   return (
-    <CellTooltip
-      title={applicable ? t("table.scaleHint") : undefined}
-      placement="topLeft"
-    >
+    <CellTooltip title={t("table.scaleHint")} placement="topLeft">
       <DeferredSelect
         size="small"
         style={{ width: "100%" }}
@@ -1837,7 +1829,6 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
         aria-label={t("table.scale")}
         placement="bottomLeft"
         variant="borderless"
-        disabled={!applicable}
         onChange={(value: ScaleValue) => {
           const nextType = combineRadixScale(radix, value);
           if (nextType !== null) setRowDataType(rowId, nextType);
@@ -1886,9 +1877,9 @@ function CommentControl({
 }
 
 // ---- 范围行虚拟子行（+ 子行可编辑化）----
-// 子行=每寄存器一行：Address 列只读展示实际地址；Name/Data/Type/Scale/Comment 五列
-// 可编辑，经 app-store 的 commitChildCellText / setChildMeta 路由回父行（registers[i] +
-// registerValues[i] 落盘）；其余列（No/WP/Read/Write/拖拽/多选/右键菜单）维持不可用。
+// Each child represents one register. Address shows its read-only address.
+// Name, Data, Type (including Scale), and Comment edits update the parent through
+// commitChildCellText / setChildMeta. Children do not expose device or row actions.
 
 /** 子行 Address 列：实际地址（按表进制格式化），只读。 */
 const ChildAddressCell = memo(function ChildAddressCell({
@@ -2005,7 +1996,7 @@ const ChildTypeCell = memo(function ChildTypeCell({
   );
 });
 
-/** 子行 Scale 列：可下拉选择（仅 unsigned/signed 可用），写回父行 registers[i].dataType。 */
+/** Update the scale of a decimal child in its parent register metadata. */
 const ChildScaleCell = memo(function ChildScaleCell({
   row,
 }: {
@@ -2015,13 +2006,8 @@ const ChildScaleCell = memo(function ChildScaleCell({
   const setChildMeta = useAppStore((s) => s.setChildMeta);
   const radix = dataTypeToRadix(row.dataType);
   const scale = dataTypeToScale(row.dataType);
-  const applicable = isScaleApplicable(radix);
   return (
-    <Tooltip
-      title={t("table.scaleHint")}
-      placement="topLeft"
-      open={applicable ? undefined : false}
-    >
+    <Tooltip title={t("table.scaleHint")} placement="topLeft">
       <DeferredSelect
         size="small"
         style={{ width: "100%" }}
@@ -2029,7 +2015,6 @@ const ChildScaleCell = memo(function ChildScaleCell({
         aria-label={t("table.scale")}
         placement="bottomLeft"
         variant="borderless"
-        disabled={!applicable}
         onChange={(value: ScaleValue) => {
           const nextType = combineRadixScale(radix, value);
           if (nextType !== null) {
@@ -3789,43 +3774,44 @@ const RegisterTableContent = memo(function RegisterTableContent({
             } satisfies ColumnType<RegisterRow>,
           ]
         : []),
-      ...(coreTableTypeMeta(sheetType)?.bitValue ? [] : [{
-        title: t("table.type"),
-        key: "type",
-        // 默认宽 72：兼顾地址列紧凑性与进制下拉显示。进制下拉在窄列下省略显示；
-        // 拖拽仍可自由调整（COLUMN_MIN_WIDTHS.type 已同步下调为 72，保证默认宽不被钳制）。
-        width: 72,
-        align: "center",
-        className: "register-table__cell--center",
-        render: (_, row) =>
-          isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
-            <ChildTypeCell row={row} sheetType={sheetType} />
-          ) : (
-            <TypeCell
-              registers={row.registers}
-              sheetType={sheetType}
-              rowId={row.rowId}
-              dataType={row.dataType}
-              registerCount={row.registerCount}
-            />
-          ),
-      } satisfies ColumnType<RegisterRow>]),
       ...(coreTableTypeMeta(sheetType)?.bitValue
         ? []
         : [
             {
-              // Type scale 列：进制+scale 两列表达类型。
-              title: t("table.scale"),
-              key: "scale",
-              width: 80,
+              title: t("table.type"),
+              key: "type",
+              width: 180,
               align: "center",
               className: "register-table__cell--center",
-              render: (_, row) =>
-                isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
-                  <ChildScaleCell row={row} />
-                ) : (
-                  <ScaleCell rowId={row.rowId} dataType={row.dataType} />
-                ),
+              render: (_, row) => {
+                if (isVirtualBitRow(row)) return null;
+                return (
+                  <div className="register-table__type-controls">
+                    <div className="register-table__type-control">
+                      {isVirtualChildRow(row) ? (
+                        <ChildTypeCell row={row} sheetType={sheetType} />
+                      ) : (
+                        <TypeCell
+                          registers={row.registers}
+                          sheetType={sheetType}
+                          rowId={row.rowId}
+                          dataType={row.dataType}
+                          registerCount={row.registerCount}
+                        />
+                      )}
+                    </div>
+                    {isScaleApplicableToType(row.dataType) ? (
+                      <div className="register-table__scale-control">
+                        {isVirtualChildRow(row) ? (
+                          <ChildScaleCell row={row} />
+                        ) : (
+                          <ScaleCell rowId={row.rowId} dataType={row.dataType} />
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              },
             } satisfies ColumnType<RegisterRow>,
           ]),
       {
@@ -3935,7 +3921,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
         const width =
           fixed || col.width === undefined || key === undefined
             ? col.width
-            : (colWidths[key] ?? col.width);
+            : key === "type"
+              ? clampColumnWidth(key, colWidths[key] ?? Number(col.width))
+              : (colWidths[key] ?? col.width);
         const onHeaderCell = (
           column: ColumnType<RegisterRow>,
         ): ResizeHeaderCellProps => {
@@ -4045,7 +4033,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
       if (overId === undefined || active.id === overId) return;
       const state = useAppStore.getState();
       const sheet = state.workspace.sheets.find((sh) => sh.sheetId === sheetId);
-      const currentOrder = sheet?.columnOrder ?? defaultColumnKeys;
+      // Old workspaces can retain the removed Scale column in their saved order.
+      const currentOrder = (sheet?.columnOrder ?? defaultColumnKeys).filter(
+        (key) => key !== "scale",
+      );
       const activeIndex = currentOrder.findIndex((key) => key === active.id);
       const overIndex = currentOrder.findIndex((key) => key === overId);
       if (activeIndex === -1 || overIndex === -1) return;
@@ -4072,7 +4063,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
       // 渲染期实时读取 store（zustand getState 恒为最新已提交状态），与当前渲染列序保持一致。
       const state = useAppStore.getState();
       const sheet = state.workspace.sheets.find((sh) => sh.sheetId === sheetId);
-      const columnKeys = sheet?.columnOrder ?? defaultColumnKeys;
+      const columnKeys = (sheet?.columnOrder ?? defaultColumnKeys).filter(
+        (key) => key !== "scale",
+      );
       return (
         <DndContext
           sensors={effectiveColumnSensors}
