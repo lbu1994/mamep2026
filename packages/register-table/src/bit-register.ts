@@ -26,7 +26,9 @@ import {
   createDataTypeResolver,
   formatRawValues,
   formatFloatWords,
+  formatTimestampWords,
   isFloatType,
+  isUnixTimestampType,
   parseCompositeText,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
@@ -197,8 +199,10 @@ export function setRegisterBit(
     return ok(row);
   }
   base[registerIndex] = next;
-  if (isFloatType(row.dataType)) {
-    const formatted = formatFloatWords(base, row.dataType);
+  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
+    const formatted = isUnixTimestampType(row.dataType)
+      ? formatTimestampWords(base)
+      : formatFloatWords(base, row.dataType);
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];

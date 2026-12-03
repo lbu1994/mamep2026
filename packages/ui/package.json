@@ -32,6 +32,7 @@
     "@mamep2026/ui-theme": "workspace:*",
     "@mamep2026/workspace": "workspace:*",
     "antd": "catalog:",
+    "dayjs": "1.11.21",
     "i18next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

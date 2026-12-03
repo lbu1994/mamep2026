@@ -134,6 +134,7 @@ describe("options", () => {
       "bool",
       "float32",
       "float64",
+      "unix-timestamp",
     ]);
     expect(SCALE_OPTIONS).toEqual(["1", "0.1", "0.01", "0.001", "0.0001"]);
   });
@@ -150,4 +151,11 @@ describe("options", () => {
     expect(dataTypeLabelKey(type)).toBe(`table.${type}`);
     expect(isScaleApplicable(type)).toBe(false);
   });
+});
+
+it("maps Unix timestamps without scale", () => {
+  expect(dataTypeToRadix("unix-timestamp")).toBe("unix-timestamp");
+  expect(combineRadixScale("unix-timestamp", "0.01")).toBe("unix-timestamp");
+  expect(dataTypeLabelKey("unix-timestamp")).toBe("table.unixTimestamp");
+  expect(isScaleApplicable("unix-timestamp")).toBe(false);
 });

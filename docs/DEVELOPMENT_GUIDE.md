@@ -477,3 +477,8 @@ pnpm --filter @mamep2026/e2e-web exec playwright test tests/crash-recovery.spec.
 Main/Preload 桥与隔离 `userData`，检查原文字节、预览、导出、确认及重启。
 这些检查不连接真实设备，也不能代替 Android 真机或 VSCode 实际 Webview 的平台验收。
 `ELECTRON_RUN_AS_NODE` 仅在当前测试终端清除，避免 Electron 被作为 Node 启动。
+
+## Unix 时间戳专项验证
+
+类型约束、UTC 日期编辑、64 位整数回退及测试命令见
+[Unix 时间戳验证](testing/Unix时间戳.md)。该专项使用离线数据和模拟传输，不代表真实设备验证。

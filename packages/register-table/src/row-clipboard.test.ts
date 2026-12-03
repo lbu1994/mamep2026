@@ -339,3 +339,14 @@ describe("clipboard CSV encode/decode", () => {
     expect(updated.rows[0]?.registerCount).toBe(3);
   });
 });
+
+
+it("preserves Unix timestamp range text through CSV and paste", () => {
+  const clipboard: RowClipboardData[] = [{ name: "Timestamp", addressValue: 100, registerCount: 4, dataType: "unix-timestamp", cellText: "9007199254740993", comment: "UTC" }];
+  const decoded = decodeClipboardCsv(encodeClipboardCsv(clipboard));
+  const pasted = pasteClipboardRows(sheetWithRows(0), "", decoded.rows, "dec");
+  expect(pasted.issues).toEqual([]);
+  expect(pasted.sheet.rows[0]?.dataType).toBe("unix-timestamp");
+  expect(pasted.sheet.rows[0]?.registerCount).toBe(4);
+  expect(pasted.sheet.rows[0]?.cellText).toBe("9007199254740993");
+});

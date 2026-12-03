@@ -732,6 +732,9 @@ importers:
       antd:
         specifier: 'catalog:'
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      dayjs:
+        specifier: 1.11.21
+        version: 1.11.21
       i18next:
         specifier: 'catalog:'
         version: 26.3.6(typescript@6.0.3)

@@ -50,6 +50,7 @@ describe("computeTraceAverage", () => {
 
   it("returns null when no sample has an averageable numeric type", () => {
     expect(computeTraceAverage([])).toBeNull();
+    expect(computeTraceAverage([{ no: 1, rawValue: 9007199254740992, rawValues: [0x20, 0, 0, 1], dataType: "unix-timestamp" }])).toBeNull();
     expect(computeTraceAverage([sample(1, 0x4142, "string")])).toBeNull();
     expect(computeTraceAverage([sample(1, 123, "example.numeric")])).toBeNull();
   });

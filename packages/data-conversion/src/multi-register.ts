@@ -25,6 +25,8 @@ import {
   isSigned,
 } from "./data-types";
 
+import { isUnixTimestampType, formatTimestampWords, parseTimestampWords } from "./unix-timestamp";
+
 const DECIMAL_ALLOWED = [1, 2, 4];
 const BINARY_ALLOWED = [1, 2, 3, 4];
 
@@ -58,6 +60,7 @@ export function allowedRegisterCounts(
 ): readonly number[] | "any" {
   if (type === "hex" || type === "string") return "any";
   if (type === "binary") return BINARY_ALLOWED;
+  if (isUnixTimestampType(type)) return [2, 4];
   if (type === "float32") return [2];
   if (type === "float64") return [4];
   // bool：单寄存器（线圈/离散输入一行一个位）。
@@ -76,6 +79,11 @@ export function isValidRegisterCount(type: DataType, count: number): boolean {
 
 /** 把组合值（各寄存器原始值，大端）格式化为单元格显示文本。 */
 export function formatRawValues(values: number[], type: DataType): string {
+  if (isUnixTimestampType(type)) {
+    const formatted = formatTimestampWords(values);
+    if (!formatted.ok) throw new Error(formatted.error.technicalMessage);
+    return formatted.value;
+  }
   if (isFloatType(type)) {
     const formatted = formatFloatWords(values, type);
     if (!formatted.ok) throw new Error(formatted.error.technicalMessage);
@@ -133,6 +141,7 @@ export function parseCompositeText(
   if (trimmed === "") {
     return fail(multiError("DATA_EMPTY", "cell text is empty"));
   }
+  if (isUnixTimestampType(type)) return parseTimestampWords(trimmed, registerCount);
   if (isFloatType(type)) return parseFloatWords(trimmed, type);
   switch (type) {
     case "hex":

@@ -17,6 +17,8 @@ import {
   formatRawValues,
   formatFloatWords,
   isFloatType,
+  isUnixTimestampType,
+  formatTimestampWords,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
 
@@ -29,8 +31,10 @@ export function applyReadValueToRow(
   raw: number,
   resolver?: DataTypeResolver,
 ): Result<RegisterRow> {
-  if (isFloatType(row.dataType)) {
-    const formatted = formatFloatWords([raw], row.dataType);
+  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
+    const formatted = isUnixTimestampType(row.dataType)
+      ? formatTimestampWords([raw])
+      : formatFloatWords([raw], row.dataType);
     if (!formatted.ok) return formatted;
   }
   const rawValue = RawRegisterValue.create(raw);
@@ -49,16 +53,18 @@ export function applyReadValuesToRow(
   row: RegisterRow,
   values: readonly number[],
 ): Result<RegisterRow> {
-  if (isFloatType(row.dataType)) {
+  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     if (values.length !== row.registerCount) {
       return fail(createMamepError({
         code: "DATA_INVALID_REGISTER_COUNT",
         category: "validation",
         userMessageKey: "errors.dataInvalidNumber",
-        technicalMessage: "read width does not match the floating-point row",
+        technicalMessage: "read width does not match the multi-register row",
       }));
     }
-    const formatted = formatFloatWords(values, row.dataType);
+    const formatted = isUnixTimestampType(row.dataType)
+      ? formatTimestampWords(values)
+      : formatFloatWords(values, row.dataType);
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];

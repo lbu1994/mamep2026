@@ -22,6 +22,9 @@ import { ok } from "@mamep2026/domain";
 import {
   formatRegisterAddressRange,
   isValidRegisterCount,
+  isUnixTimestampType,
+  parseTimestampWords,
+  formatTimestampWords,
   parseRegisterAddressDraft,
 } from "@mamep2026/data-conversion";
 import { resizeRegisters } from "./child-register";
@@ -45,8 +48,17 @@ export function commitAddress(
     parsedValue === null
       ? ""
       : formatRegisterAddressRange(parsedValue.value, count, radix);
+  let cellText = row.cellText;
+  if (isUnixTimestampType(row.dataType) && count !== row.registerCount && cellText !== "") {
+    const parsedText = parseTimestampWords(cellText, count);
+    if (parsedText.ok) {
+      const formatted = formatTimestampWords(parsedText.value);
+      if (formatted.ok) cellText = formatted.value;
+    }
+  }
   return ok({
     ...row,
+    cellText,
     addressDraft: normalizedDraft,
     addressValue: addressResult === null ? null : addressResult.value,
     registerCount: count,

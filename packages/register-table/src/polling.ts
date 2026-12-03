@@ -17,6 +17,7 @@ import type {
 import {
   formatRawValue,
   isFloatType,
+  isUnixTimestampType,
   isValidRegisterCount,
 } from "@mamep2026/data-conversion";
 import { applyAddressTransform, resolveSheetAddressTransform } from "./address";
@@ -62,7 +63,7 @@ export function buildPollingTargets(
     for (const row of sheet.rows) {
       if (!row.pollingEnabled) continue;
       if (
-        isFloatType(row.dataType) &&
+        (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
         !isValidRegisterCount(row.dataType, row.registerCount)
       )
         continue;
@@ -163,7 +164,7 @@ export function applyPollResult(
     if (sheet.sheetId !== event.sheetId) continue;
     const row = sheet.rows.find((candidate) => candidate.rowId === event.key);
     if (row === undefined) continue;
-    if (isFloatType(row.dataType) && !Array.isArray(raw)) return null;
+    if ((isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) && !Array.isArray(raw)) return null;
     // 多寄存器行：一次请求读回 values[]，按组合类型格式化。
     if (Array.isArray(raw)) {
       const applied = applyReadValuesToRow(row, raw);

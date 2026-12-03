@@ -14,7 +14,8 @@ export type DataRadix =
   | "string"
   | "bool"
   | "float32"
-  | "float64";
+  | "float64"
+  | "unix-timestamp";
 
 /** scale 列取值（字符串表示，便于 Select 直接使用）。 */
 export type ScaleValue = "1" | "0.1" | "0.01" | "0.001" | "0.0001";
@@ -28,6 +29,7 @@ export const RADIX_OPTIONS: readonly DataRadix[] = [
   "bool",
   "float32",
   "float64",
+  "unix-timestamp",
 ];
 
 export const SCALE_OPTIONS: readonly ScaleValue[] = [
@@ -48,11 +50,13 @@ export const RADIX_LABEL_KEYS: Record<DataRadix, string> = {
   bool: "table.bool",
   float32: "table.float32",
   float64: "table.float64",
+  "unix-timestamp": "table.unixTimestamp",
 };
 
 /** DataType → 进制（开放联合：显式收窄，插件类型回退 signed 显示）。 */
 export function dataTypeToRadix(type: DataType): DataRadix {
   if (type === "float32") return "float32";
+  if (type === "unix-timestamp") return "unix-timestamp";
   if (type === "float64") return "float64";
   if (type === "hex" || type === "binary" || type === "string") {
     return type as DataRadix;
@@ -97,7 +101,8 @@ export function combineRadixScale(
     radix === "string" ||
     radix === "bool" ||
     radix === "float32" ||
-    radix === "float64"
+    radix === "float64" ||
+    radix === "unix-timestamp"
   ) {
     return radix;
   }

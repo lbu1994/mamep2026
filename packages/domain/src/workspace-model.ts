@@ -17,7 +17,7 @@ export type ConnectionProfileId = string & {
 };
 export type PluginId = string & { readonly __brand: "PluginId" };
 
-/** Built-in register types; float32 and float64 require two and four words. */
+/** Built-in types; floats have fixed widths and Unix timestamps use two or four words. */
 export type BuiltinDataType =
   | "hex"
   | "unsigned"
@@ -34,6 +34,7 @@ export type BuiltinDataType =
   | "string"
   | "float32"
   | "float64"
+  | "unix-timestamp"
   | "bool";
 
 /**
@@ -58,6 +59,7 @@ export const dataTypes: readonly BuiltinDataType[] = [
   "string",
   "float32",
   "float64",
+  "unix-timestamp",
   "bool",
 ];
 
@@ -143,12 +145,16 @@ export function createRegisterSubRowMeta(
   return { name: "", comment: "", dataType: singleRegisterDataType(dataType) };
 }
 
-/** Use HEX for individual words of a floating-point parent row. */
+/** Use HEX for individual words of floating-point and timestamp parent rows. */
 export function singleRegisterDataType(dataType: DataType): DataType {
-  return dataType === "float32" || dataType === "float64" ? "hex" : dataType;
+  return dataType === "float32" ||
+    dataType === "float64" ||
+    dataType === "unix-timestamp"
+    ? "hex"
+    : dataType;
 }
 
-/** Create per-word metadata for a range; floating-point parents use HEX children. */
+/** Create per-word metadata; floating-point and timestamp parents use HEX children. */
 export function createRegisterSubRowMetas(
   count: number,
   dataType: DataType,

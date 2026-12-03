@@ -25,6 +25,7 @@ import Dropdown from "antd/es/dropdown";
 import Empty from "antd/es/empty";
 import Flex from "antd/es/flex";
 import Input from "antd/es/input";
+import { UnixTimestampInput } from "./UnixTimestampInput";
 import type { InputRef } from "antd/es/input";
 import Popover from "antd/es/popover";
 import Segmented from "antd/es/segmented";
@@ -90,7 +91,7 @@ import {
   defaultConfig,
   sheetTypeWritable,
 } from "@mamep2026/domain";
-import { formatRegisterAddress, isFloatType, isValidRegisterCount } from "@mamep2026/data-conversion";
+import { formatRegisterAddress, isFloatType, isUnixTimestampType, isValidRegisterCount } from "@mamep2026/data-conversion";
 import {
   applyColumnOrder,
   isRowTypeCountValid,
@@ -516,6 +517,7 @@ function writeVerifyOptionMs(value: WriteVerifyOptionValue): number | null {
 // 组件内部 editing/草稿状态不影响行级 MemoRow 的引用比较（P2 优化保持不变）。
 
 interface EditableCellValueProps {
+  timestampRegisterCount?: number | undefined;
   /** Subscribe to equal-value reads only while editing this row. */
   readRowId?: RowId | undefined;
   /** 单元格值：非编辑态显示；进入编辑态时作为初始草稿。 */
@@ -539,6 +541,7 @@ interface EditableCellValueProps {
 }
 
 function EditableCellValue({
+  timestampRegisterCount,
   value,
   readRowId,
   columnKey,
@@ -674,6 +677,18 @@ function EditableCellValue({
   };
 
   if (editing) {
+    if (timestampRegisterCount !== undefined) {
+      return (
+        <UnixTimestampInput
+          value={draft}
+          registerCount={timestampRegisterCount}
+          ariaLabel={ariaLabel}
+          error={error}
+          onChange={(text) => { setDraft(text); draftRef.current = text; }}
+          onCommit={commit}
+        />
+      );
+    }
     return (
       <Input
         ref={inputRef}
@@ -901,7 +916,7 @@ const TmCell = memo(function TmCell(props: TmCellProps) {
         checked={props.traceEnabled}
         readOnly
         disabled={(props.registerCount > 1 && props.dataType === "string") ||
-          (isFloatType(props.dataType) && !isValidRegisterCount(props.dataType, props.registerCount))}
+          ((isFloatType(props.dataType) || isUnixTimestampType(props.dataType)) && !isValidRegisterCount(props.dataType, props.registerCount))}
         tabIndex={-1}
       />
     </DeferredCellPlaceholder>
@@ -928,7 +943,7 @@ function TmControl({
     (s) => s.traceWindows[rowId] !== undefined,
   );
   const traceDisabled = (registerCount > 1 && dataType === "string") ||
-    (isFloatType(dataType) && !isValidRegisterCount(dataType, registerCount));
+    ((isFloatType(dataType) || isUnixTimestampType(dataType)) && !isValidRegisterCount(dataType, registerCount));
   return (
     <input
       type="checkbox"
@@ -1393,6 +1408,8 @@ function ReadControl({
 }
 
 interface DataCellProps {
+  dataType: DataType;
+  registerCount: number;
   rowId: RowId;
   cellText: string;
   ariaLabel: string;
@@ -1451,6 +1468,8 @@ const DataCell = memo(function DataCell(props: DataCellProps) {
 interface DataControlProps extends DataCellProps, DataStatusProps {}
 
 function DataControl({
+  dataType,
+  registerCount,
   rowId,
   cellText,
   ariaLabel,
@@ -1479,6 +1498,7 @@ function DataControl({
   return (
     <EditableCellValue
       value={cellText}
+      timestampRegisterCount={isUnixTimestampType(dataType) ? registerCount : undefined}
       readRowId={rowId}
       columnKey="data"
       ariaLabel={ariaLabel}
@@ -1657,6 +1677,7 @@ function WriteControl({
 }
 
 interface TypeCellProps {
+  registerCount: number;
   rowId: RowId;
   dataType: DataType;
 }
@@ -1692,6 +1713,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
 });
 
 function TypeControl({
+  registerCount,
   rowId,
   dataType,
   error,
@@ -1730,7 +1752,7 @@ function TypeControl({
       : undefined;
   return (
     <CellTooltip
-      title={errorTip}
+      title={errorTip ?? (isUnixTimestampType(dataType) ? t("table.unixTimestampHint") : undefined)}
       placement="topLeft"
     >
       <DeferredSelect
@@ -1755,6 +1777,7 @@ function TypeControl({
           ...RADIX_OPTIONS.map((r) => ({
             value: r,
             label: t(RADIX_LABEL_KEYS[r]),
+            disabled: isUnixTimestampType(r) && !isValidRegisterCount(r, registerCount),
             title: "",
           })),
           ...pluginDataTypeOptions.map((o) => ({ ...o, title: "" })),
@@ -1955,7 +1978,7 @@ const ChildTypeCell = memo(function ChildTypeCell({
           dataType: combineRadixScale(value, scale),
         })
       }
-      options={RADIX_OPTIONS.filter((r) => r !== "float32" && r !== "float64").map((r) => ({
+      options={RADIX_OPTIONS.filter((r) => r !== "float32" && r !== "float64" && r !== "unix-timestamp").map((r) => ({
         value: r,
         label: t(RADIX_LABEL_KEYS[r]),
         title: "",
@@ -3039,7 +3062,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       rows.map((row) => ({
         key: row.rowId,
         sheetId,
-        address: isFloatType(row.dataType) && !isRowTypeCountValid(row)
+        address: (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) && !isRowTypeCountValid(row)
           ? null : row.addressValue?.value ?? null,
         // 多寄存器范围行：一次 FC03 批量读取全部连续寄存器。
         ...(row.registerCount > 1 ? { quantity: row.registerCount } : {}),
@@ -3700,6 +3723,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   <ChildDataCell row={row} ariaLabel={ariaLabel} />
                 ) : (
                   <DataCell
+                    dataType={row.dataType}
+                    registerCount={row.registerCount}
                     rowId={row.rowId}
                     cellText={row.cellText}
                     ariaLabel={ariaLabel}
@@ -3744,7 +3769,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
             <ChildTypeCell row={row} />
           ) : (
-            <TypeCell rowId={row.rowId} dataType={row.dataType} />
+            <TypeCell rowId={row.rowId} dataType={row.dataType} registerCount={row.registerCount} />
           ),
       },
       {

@@ -880,3 +880,25 @@ describe("panelLayout persistence", () => {
     expect(parsed.value.panelLayout.sidebarWidth).toBe(160);
   });
 });
+
+
+it("round-trips Unix timestamp words and exact integer text", () => {
+  const workspace = createEmptyWorkspace();
+  const sheet = workspace.sheets[0];
+  const row = sheet?.rows[0];
+  if (!row || !sheet) throw new Error("Missing fixture row");
+  row.dataType = "unix-timestamp";
+  row.registerCount = 4;
+  row.cellText = "9007199254740993";
+  row.registerValues = [0x20, 0, 0, 1].map((word) => {
+    const result = RawRegisterValue.create(word);
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  });
+  sheet.rows = [row];
+  const serialized = serializeWorkspace(workspace);
+  const parsed = parseWorkspace(JSON.parse(serialized));
+  if (!parsed.ok) throw new Error(parsed.error.code);
+  expect(parsed.value.sheets[0]?.rows[0]).toEqual(row);
+  expect(serializeWorkspace(parsed.value)).toBe(serialized);
+});

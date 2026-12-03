@@ -27,7 +27,9 @@ import {
   createDataTypeResolver,
   formatRawValues,
   formatFloatWords,
+  formatTimestampWords,
   isFloatType,
+  isUnixTimestampType,
   parseCompositeText,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
@@ -125,8 +127,10 @@ export function commitChildCellText(
       : Array.from({ length: row.registerCount }, () => 0);
   }
   base[index] = parsed.value;
-  if (isFloatType(row.dataType)) {
-    const formatted = formatFloatWords(base, row.dataType);
+  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
+    const formatted = isUnixTimestampType(row.dataType)
+      ? formatTimestampWords(base)
+      : formatFloatWords(base, row.dataType);
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];
@@ -150,7 +154,7 @@ export function setChildMeta(
   index: number,
   patch: ChildMetaPatch,
 ): Result<RegisterRow> {
-  if (patch.dataType !== undefined && isFloatType(patch.dataType)) {
+  if (patch.dataType !== undefined && (isFloatType(patch.dataType) || isUnixTimestampType(patch.dataType))) {
     return fail(createMamepError({
       code: "DATA_INVALID_REGISTER_COUNT",
       category: "validation",

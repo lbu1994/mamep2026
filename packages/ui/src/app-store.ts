@@ -40,6 +40,8 @@ import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import {
   createDataTypeResolver,
   isFloatType,
+  isUnixTimestampType,
+  parseTimestampWords,
   isValidRegisterCount,
 } from "@mamep2026/data-conversion";
 import {
@@ -1122,6 +1124,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         rowId,
         result.ok ? rowTypeCountError(result.value) : null,
       );
+      if (result.ok && isUnixTimestampType(result.value.dataType)) {
+        const key = `${rowId}:data`;
+        const parsed = result.value.cellText === "" ? null : parseTimestampWords(result.value.cellText, result.value.registerCount);
+        withType.cellValidationErrors = { ...withType.cellValidationErrors };
+        if (parsed !== null && !parsed.ok) {
+          withType.cellValidationErrors[key] = { messageKey: parsed.error.userMessageKey, detail: parsed.error.code };
+        } else {
+          delete withType.cellValidationErrors[key];
+        }
+      }
       return {
         rowResults: withType.rowResults,
         rowDirty: withType.rowDirty,
@@ -2164,7 +2176,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       state.host === null ||
       sheet === undefined ||
       row?.addressValue == null ||
-      (isFloatType(row.dataType) &&
+      ((isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
         !isValidRegisterCount(row.dataType, row.registerCount))
     )
       return null;

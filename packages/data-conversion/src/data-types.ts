@@ -10,6 +10,7 @@ import {
   type Result,
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
+import { isUnixTimestampType } from "./unix-timestamp";
 import { isFloatType } from "./floating-point";
 
 const SCALE_DIGITS: Partial<Record<DataType, number>> = {
@@ -149,7 +150,7 @@ function formatScaled(raw: number, type: DataType): string {
 
 /** 把单元格文本按类型解析为原始值（0..65535）。失败返回结构化错误，不清空输入。 */
 export function parseCellText(text: string, type: DataType): Result<number> {
-  if (isFloatType(type)) {
+  if (isFloatType(type) || isUnixTimestampType(type)) {
     return fail(createMamepError({
       code: "DATA_INVALID_REGISTER_COUNT",
       category: "validation",

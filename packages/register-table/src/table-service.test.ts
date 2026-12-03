@@ -77,6 +77,9 @@ function makeRow(address: number, dataType: DataType = "unsigned") {
 
 describe("RegisterTableService", () => {
   it.each([
+    ["unix-timestamp", 2, "2023-11-14 22:13:20 UTC", [0x6553, 0xf100], "2023-11-14 22:13:20 UTC"],
+    ["unix-timestamp", 4, "2023-11-14 22:13:20.123 UTC", [0, 0x18b, 0xcfe5, 0x687b], "2023-11-14 22:13:20.123 UTC"],
+    ["unix-timestamp", 4, "18446744073709551615", [0xffff, 0xffff, 0xffff, 0xffff], "18446744073709551615"],
     ["float32", 2, "0.1", [0x3dcc, 0xcccd], "0.10000000149011612"],
     ["float64", 4, "-2.5", [0xc004, 0, 0, 0], "-2.5"],
   ] as const)("writes, verifies, batch-reads and logs %s words unchanged", async (type, count, text, words, expectedText) => {

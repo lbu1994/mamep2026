@@ -1,0 +1,180 @@
+import { expect, test, type Page } from "./helpers/test";
+
+interface MockDevice {
+  setRegister(address: number, value: number): void;
+  getRegister(address: number): number | null;
+}
+
+function row(page: Page) {
+  return page
+    .locator(
+      ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]",
+    )
+    .first();
+}
+
+async function setCount(page: Page, count: number) {
+  const address = row(page).locator('[data-register-cell="address"]');
+  await address.click();
+  await address.fill(count === 1 ? "100" : `100-${99 + count}`);
+  await address.press("Enter");
+  await expect(address).toHaveAttribute(
+    "data-committed-value",
+    count === 1 ? "100" : `100-${99 + count}`,
+  );
+}
+
+async function setWords(page: Page, words: number[]) {
+  await page.evaluate((values) => {
+    const device = (window as unknown as { __mamepMock: MockDevice })
+      .__mamepMock;
+    values.forEach((value, index) => device.setRegister(100 + index, value));
+  }, words);
+}
+
+for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId });
+    test("keeps UTC dates, millisecond words and exact integer fallback", async ({
+      page,
+    }) => {
+      await page.goto(
+        `${process.env.MAMEP_TIMESTAMP_E2E_URL ?? "http://localhost:5173"}/?mockTransport=1`,
+      );
+      await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+        timeout: 15_000,
+      });
+      await setCount(page, 1);
+      const type = row(page).getByRole("combobox", {
+        name: "Type",
+        exact: true,
+      });
+      await type.click();
+      const option = page
+        .locator(".ant-select-item-option")
+        .filter({ hasText: "Unix timestamp" });
+      await expect(option).toHaveClass(/ant-select-item-option-disabled/);
+      await type.press("Escape");
+      await setCount(page, 2);
+      await type.click();
+      await option.click();
+      await expect(
+        row(page).getByRole("combobox", { name: "Scale", exact: true }),
+      ).toBeDisabled();
+      await setWords(page, [0x6553, 0xf100]);
+      await row(page)
+        .getByRole("button", { name: /^Read row/ })
+        .click();
+      const data = row(page).locator('[data-register-cell="data"]');
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-14 22:13:20 UTC",
+      );
+
+      await setCount(page, 4);
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-14 22:13:20.000 UTC",
+      );
+      await data.click();
+      const input = row(page).locator(".ant-picker input");
+      await input.fill("2023-11-14 22:13:20.123");
+      await input.press("Enter");
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-14 22:13:20.123 UTC",
+      );
+      await row(page)
+        .getByRole("button", { name: /^Write row/ })
+        .click();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const device = (window as unknown as { __mamepMock: MockDevice })
+              .__mamepMock;
+            return [100, 101, 102, 103].map((address) =>
+              device.getRegister(address),
+            );
+          }),
+        )
+        .toEqual([0, 0x18b, 0xcfe5, 0x687b]);
+
+      await data.click();
+      await input.click();
+      await expect(
+        page.locator(".ant-picker-dropdown").filter({ visible: true }),
+      ).toBeVisible();
+      // Selecting a calendar day must keep the editor alive until confirmation.
+      await page.locator('.ant-picker-cell[title="2023-11-15"]').click();
+      await expect(input).toBeVisible();
+      await page.locator(".ant-picker-ok button").click();
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-15 22:13:20.123 UTC",
+      );
+
+      await data.click();
+      await input.click();
+      await page.locator('.ant-picker-cell[title="2023-11-16"]').click();
+      await page
+        .locator(".ant-layout-header")
+        .click({ position: { x: 10, y: 10 } });
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-16 22:13:20.123 UTC",
+      );
+      await data.click();
+      await input.fill("2023-02-29 12:00:00.123");
+      await input.press("Enter");
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-02-29 12:00:00.123",
+      );
+      await expect(data).toHaveClass(/--error/);
+      await data.click();
+      // An invalid draft reopens as text so the user can correct it without losing it.
+      await expect(data).toHaveValue("2023-02-29 12:00:00.123");
+      await data.fill("2023-11-15 22:13:20.123 UTC");
+      await data.press("Tab");
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-15 22:13:20.123 UTC",
+      );
+      await setWords(page, [0xffff, 0xffff, 0xffff, 0xffff]);
+      await row(page)
+        .getByRole("button", { name: /^Read row/ })
+        .click();
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "18446744073709551615",
+      );
+      await data.click();
+      await expect(row(page).locator(".ant-picker")).toHaveCount(0);
+      await data.fill("9007199254740993");
+      await data.press("Enter");
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "9007199254740993",
+      );
+      await setWords(page, [0x20, 0, 0, 1]);
+      await row(page)
+        .getByLabel(/^Trace row /)
+        .click();
+      const trace = page.locator(".trace-window");
+      await trace.getByRole("button", { name: "Play", exact: true }).click();
+      await expect(trace.locator(".ant-table-tbody")).toContainText(
+        "9007199254740993",
+      );
+      await trace.getByRole("button", { name: /Stop$/ }).click();
+      await expect(trace.getByLabel("Average")).toHaveValue("");
+      await trace.getByRole("button", { name: "Close", exact: true }).click();
+      await setCount(page, 3);
+      await expect(
+        row(page).getByRole("button", { name: /^Read row/ }),
+      ).toBeDisabled();
+      await expect(
+        row(page).getByRole("button", { name: /^Write row/ }),
+      ).toBeDisabled();
+    });
+  });
+}

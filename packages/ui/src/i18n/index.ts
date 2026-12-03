@@ -192,6 +192,8 @@ export const en = {
     bool: "Bool",
     float32: "Float32",
     float64: "Float64",
+    unixTimestamp: "Unix timestamp",
+    unixTimestampHint: "UTC; 2 registers: unsigned seconds; 4 registers: unsigned milliseconds",
     readOnlyTable:
       "This table is read-only (discrete inputs / input registers)",
     // 核心表类型标题（侧边栏分组/新建表）： 起明确读/写属性、
@@ -860,6 +862,8 @@ export const zh: TranslationResources = {
     bool: "布尔值",
     float32: "32 位浮点数",
     float64: "64 位浮点数",
+    unixTimestamp: "Unix 时间戳",
+    unixTimestampHint: "UTC；2 个寄存器：无符号秒；4 个寄存器：无符号毫秒",
     readOnlyTable: "该表为只读（离散输入 / 输入寄存器）",
     // 核心表类型标题（侧边栏分组/新建表）： 起明确读/写属性。
     tableType: {
