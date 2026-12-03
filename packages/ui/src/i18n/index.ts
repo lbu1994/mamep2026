@@ -116,7 +116,6 @@ export const en = {
   },
   table: {
     no: "No",
-    tm: "TM",
     name: "Name",
     // ROM/RAM Enter（安川插件工具栏动作）。
     enterRom: "Enter ROM (EEPROM)",
@@ -134,7 +133,10 @@ export const en = {
     addressRadixLabel: "Address:",
     wp: "WP",
     pollAction: "Poll",
-    traceAction: "Trace",
+    openTrace: "Open Trace",
+    traceStringUnsupported: "Trace does not support multi-register strings.",
+    traceRegisterCountInvalid:
+      "The register count does not match the data type.",
     rowControlLabel: "{{action}} row {{row}}, address {{address}}",
     rowControlLabelNoAddress: "{{action}} row {{row}}",
     editableCellLabel:
@@ -791,7 +793,6 @@ export const zh: TranslationResources = {
   },
   table: {
     no: "No",
-    tm: "TM",
     name: "名称",
     // ROM/RAM Enter（安川插件工具栏动作）。
     enterRom: "Enter ROM（EEPROM）",
@@ -807,7 +808,9 @@ export const zh: TranslationResources = {
     addressRadixLabel: "地址：",
     wp: "WP",
     pollAction: "轮询",
-    traceAction: "追踪",
+    openTrace: "打开追踪",
+    traceStringUnsupported: "追踪不支持多寄存器字符串。",
+    traceRegisterCountInvalid: "寄存器数量与数据类型不匹配。",
     rowControlLabel: "{{action}}第 {{row}} 行，地址 {{address}}",
     rowControlLabelNoAddress: "{{action}}第 {{row}} 行",
     editableCellLabel:

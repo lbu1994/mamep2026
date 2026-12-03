@@ -131,6 +131,7 @@ import type {
   ToolbarActionContribution,
 } from "../plugin/plugin-registries";
 import { clampColumnWidth } from "./column-resize";
+import { traceUnavailableReason } from "../trace-availability";
 import { buildRowMenuItems, type RowMenuActions } from "./RegisterRowMenu";
 import { ReadAllResultMessage } from "./ReadAllResultMessage";
 import { TruncatedText } from "./TruncatedText";
@@ -837,16 +838,6 @@ function editableCellRowContext(
   return { rowNumber: row.order, addressText: row.addressDraft };
 }
 
-interface TmCellProps {
-  rowId: RowId;
-  rowNumber: number;
-  addressDraft: string;
-  traceEnabled: boolean;
-  /** 多寄存器字符串行：Trace 对组合数值采样，字符串行禁用。 */
-  dataType: DataType;
-  registerCount: number;
-}
-
 /** Format accessible names when interactive cells replace hidden placeholders. */
 function DeferredCellLabel({
   row,
@@ -903,77 +894,6 @@ function SelectionCell({
     </DeferredCellPlaceholder>
   ) : (
     children
-  );
-}
-
-const TmCell = memo(function TmCell(props: TmCellProps) {
-  const placeholder = useDeferredCellPlaceholder();
-  return placeholder ? (
-    <DeferredCellPlaceholder className="register-table__virtual-placeholder--checkbox">
-      <input
-        type="checkbox"
-        className="register-table__trace-checkbox"
-        checked={props.traceEnabled}
-        readOnly
-        disabled={(props.registerCount > 1 && props.dataType === "string") ||
-          ((isFloatType(props.dataType) || isUnixTimestampType(props.dataType)) && !isValidRegisterCount(props.dataType, props.registerCount))}
-        tabIndex={-1}
-      />
-    </DeferredCellPlaceholder>
-  ) : (
-    <TmControl {...props} />
-  );
-});
-
-function TmControl({
-  rowId,
-  rowNumber,
-  addressDraft,
-  traceEnabled,
-  dataType,
-  registerCount,
-}: TmCellProps): React.ReactNode {
-  const { t } = useTableTranslation();
-  const updateRow = useAppStore((s) => s.updateRow);
-  const openTraceWindow = useAppStore((s) => s.openTraceWindow);
-  const closeTraceWindow = useAppStore((s) => s.closeTraceWindow);
-  const host = useAppStore((s) => s.host);
-  // 窗口打开期间 Checkbox 保持勾选，禁止通过取消勾选关闭窗口（单向同步）。
-  const traceWindowOpen = useAppStore(
-    (s) => s.traceWindows[rowId] !== undefined,
-  );
-  const traceDisabled = (registerCount > 1 && dataType === "string") ||
-    ((isFloatType(dataType) || isUnixTimestampType(dataType)) && !isValidRegisterCount(dataType, registerCount));
-  return (
-    <input
-      type="checkbox"
-      className="register-table__trace-checkbox"
-      checked={traceEnabled}
-      disabled={traceDisabled}
-      aria-label={rowControlAriaLabel(
-        t,
-        t("table.traceAction"),
-        rowNumber,
-        addressDraft,
-      )}
-      onChange={(e) => {
-        if (!e.target.checked && traceWindowOpen) {
-          // 窗口打开时取消勾选无效：不更新状态、不关闭窗口，保持勾选。
-          return;
-        }
-        updateRow(rowId, (r) => ({
-          ...r,
-          traceEnabled: e.target.checked,
-          updatedAt: Date.now(),
-        }));
-        if (e.target.checked) {
-          openTraceWindow(rowId);
-        } else {
-          host?.traceStop(rowId);
-          closeTraceWindow(rowId);
-        }
-      }}
-    />
   );
 }
 
@@ -1895,7 +1815,7 @@ function CommentControl({
 // ---- 范围行虚拟子行（+ 子行可编辑化）----
 // 子行=每寄存器一行：Address 列只读展示实际地址；Name/Data/Type/Scale/Comment 五列
 // 可编辑，经 app-store 的 commitChildCellText / setChildMeta 路由回父行（registers[i] +
-// registerValues[i] 落盘）；其余列（No/TM/WP/Read/Write/拖拽/多选/右键菜单）维持不可用。
+// registerValues[i] 落盘）；其余列（No/WP/Read/Write/拖拽/多选/右键菜单）维持不可用。
 
 /** 子行 Address 列：实际地址（按表进制格式化），只读。 */
 const ChildAddressCell = memo(function ChildAddressCell({
@@ -2071,7 +1991,7 @@ const ChildCommentCell = memo(function ChildCommentCell({
 // 位行 = 一个 16 位寄存器展开出的 16 行之一（bit15 → bit0）：Name 列位名称（可编辑，同 Comment 列），
 // Address 列显示「寄存器地址 + Bit 序号」（掩码作为 hover 提示），Data 列**只有开关 1/0**
 // （未读取时开关内显示 `—` 代替 `0`；只改当前值、**不写设备**），Comment 列可编辑位注释（入撤销栈）。
-// 其余列（No/TM/WP/Read/Write/Type/Scale/拖拽/多选/右键菜单）维持不可用；
+// 其余列（No/WP/Read/Write/Type/Scale/拖拽/多选/右键菜单）维持不可用；
 // 只读表（discrete-input/input-register）可展开查看但开关与 Name/注释编辑禁用。
 
 /** 位行 Name 列：位名称（可编辑，语义同 Comment 列；只读表禁用）。 */
@@ -2320,7 +2240,6 @@ function DragHandleControl({
 // 仅「可拖拽列」挂 onHeaderCell：固定列不提供拖拽手柄、并忽略会话内 colWidths 覆盖。
 const FIXED_WIDTH_COLUMNS = new Set<string>([
   "no",
-  "tm",
   "wp",
   "read",
   "write",
@@ -3501,7 +3420,19 @@ const RegisterTableContent = memo(function RegisterTableContent({
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  const traceWindowOpen = useAppStore(
+    (s) => menuRowId !== null && s.traceWindows[menuRowId] !== undefined,
+  );
+  const menuRow = rows.find((row) => row.rowId === menuRowId);
+  const traceDisabledReason =
+    menuRow === undefined || traceWindowOpen
+      ? null
+      : traceUnavailableReason(menuRow);
   const rowMenuActions: RowMenuActions = {
+    onOpenTrace: (rowId) => {
+      setMenuRowId(null);
+      useAppStore.getState().openTraceWindow(rowId);
+    },
     onInsertAbove: (rowId) => insertRowBefore(sheetId, rowId),
     onInsertBelow: (rowId) => insertRowAfter(sheetId, rowId),
     onMoveUp: () => moveSelectedRows(sheetId, "up"),
@@ -3517,7 +3448,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
       ? []
       : buildRowMenuItems(
           t,
-          { rowId: menuRowId, selectionCount: selectedRowIds.length },
+          {
+            rowId: menuRowId,
+            selectionCount: selectedRowIds.length,
+            traceDisabledReason,
+          },
           rowMenuActions,
         );
 
@@ -3582,23 +3517,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
         className: "register-table__cell--no",
         render: (_, row) =>
           isVirtualRow(row) ? null : <NoCell order={row.order} />,
-      },
-      {
-        title: t("table.tm"),
-        key: "tm",
-        width: 40,
-        align: "center",
-        render: (_, row) =>
-          isVirtualRow(row) ? null : (
-            <TmCell
-              rowId={row.rowId}
-              rowNumber={row.order}
-              addressDraft={row.addressDraft}
-              traceEnabled={row.traceEnabled}
-              dataType={row.dataType}
-              registerCount={row.registerCount}
-            />
-          ),
       },
       {
         title: t("table.name"),

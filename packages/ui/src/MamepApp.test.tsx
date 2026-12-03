@@ -182,6 +182,24 @@ describe("Sheet 名重命名编辑态隔离", () => {
 });
 
 describe("平台生命周期能力门控", () => {
+  it("keeps the existing screen-awake policy when Trace opens and closes", async () => {
+    const setKeepScreenOn = vi.fn();
+    const { host } = makeHost({ keepAwake: true }, { setKeepScreenOn });
+    useAppStore.setState({ host, traceWindows: {}, traceFocusRequest: null });
+    const row = useAppStore.getState().workspace.sheets[0]?.rows[0];
+    if (!row) throw new Error("Missing fixture row");
+    render(<MamepApp />);
+    act(() => useAppStore.getState().openTraceWindow(row.rowId));
+    await waitFor(() => expect(setKeepScreenOn).toHaveBeenLastCalledWith(true));
+    setKeepScreenOn.mockClear();
+    act(() => useAppStore.getState().openTraceWindow(row.rowId));
+    expect(setKeepScreenOn).not.toHaveBeenCalled();
+    act(() => useAppStore.getState().closeTraceWindow(row.rowId));
+    await waitFor(() =>
+      expect(setKeepScreenOn).toHaveBeenLastCalledWith(false),
+    );
+  });
+
   it("keepAwake=false 时不调用可选 KeepAwake 桥", () => {
     const setKeepScreenOn = vi.fn();
     const { host } = makeHost({ keepAwake: false }, { setKeepScreenOn });

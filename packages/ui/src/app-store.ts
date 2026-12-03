@@ -5,6 +5,7 @@
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import { requestRouteForSheet } from "./request-route";
+import { traceUnavailableReason } from "./trace-availability";
 import { combineRadixScale } from "./type-split";
 import type {
   AddressTransformConfig,
@@ -240,6 +241,10 @@ export interface AppStoreState {
   messages: ApplicationMessage[];
   commLog: CommunicationLogEntry[];
   traceWindows: Record<string, TraceWindowModel>;
+  /** Back-to-front window order, independent of row ID spelling. */
+  traceWindowOrder: RowId[];
+  /** Each new request focuses the target after its menu has closed. */
+  traceFocusRequest: { rowId: RowId } | null;
   pollingKeys: Record<string, string>;
   /** 当前会话中每行最近一次轮询结果；不持久化，加载工作区或重新开启 WP 时清除。 */
   pollingOutcomes: Record<RowId, "success" | "failure" | undefined>;
@@ -769,6 +774,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   messages: [],
   commLog: [],
   traceWindows: {},
+  traceWindowOrder: [],
+  traceFocusRequest: null,
   pollingKeys: {},
   pollingOutcomes: {},
   rowReadCompletions: {},
@@ -2122,33 +2129,82 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     })),
 
   openTraceWindow: (rowId) =>
-    set((state) => ({
-      traceWindows: {
-        ...state.traceWindows,
-        [rowId]: {
-          rowId,
-          bufferSize: "continue",
-          // 修正后左侧为 Quick：40 仍对应旧默认的 860ms 采样间隔。
-          speed: 40,
-          // 打开窗口不自动开始采样，等待用户手动点击 Play。
-          playing: false,
-          started: false,
-          buffer: new TraceBuffer<TraceWindowSample>(TRACE_CONTINUE_CAPACITY),
-          generation: ++nextTraceGeneration,
-          restartVersion: 0,
-          nextNo: 1,
-          binding: null,
-          average: null,
-          averageStats: null,
+    set((state) => {
+      const row = state.workspace.sheets
+        .flatMap((sheet) => sheet.rows)
+        .find((candidate) => candidate.rowId === rowId);
+      if (row === undefined) return state;
+      const current = state.traceWindows[rowId];
+      const traceFocusRequest = { rowId };
+      const traceWindowOrder = [
+        ...state.traceWindowOrder.filter(
+          (key) => key !== rowId && state.traceWindows[key] !== undefined,
+        ),
+        rowId,
+      ];
+      if (current !== undefined) {
+        // Move the existing keyed component last without replacing its model.
+        return { traceWindowOrder, traceFocusRequest };
+      }
+      if (traceUnavailableReason(row) !== null) return state;
+      return {
+        traceFocusRequest,
+        traceWindowOrder,
+        workspace: {
+          ...state.workspace,
+          sheets: state.workspace.sheets.map((sheet) =>
+            sheet.rows.some((candidate) => candidate.rowId === rowId)
+              ? {
+                  ...sheet,
+                  updatedAt: Date.now(),
+                  rows: sheet.rows.map((candidate) =>
+                    candidate.rowId === rowId
+                      ? {
+                          ...candidate,
+                          traceEnabled: true,
+                          updatedAt: Date.now(),
+                        }
+                      : candidate,
+                  ),
+                }
+              : sheet,
+          ),
+          updatedAt: Date.now(),
         },
-      },
-    })),
+        traceWindows: {
+          ...state.traceWindows,
+          [rowId]: {
+            rowId,
+            bufferSize: "continue",
+            // The default speed corresponds to an 860 ms sampling interval.
+            speed: 40,
+            // Wait for Play before starting any sampling requests.
+            playing: false,
+            started: false,
+            buffer: new TraceBuffer<TraceWindowSample>(TRACE_CONTINUE_CAPACITY),
+            generation: ++nextTraceGeneration,
+            restartVersion: 0,
+            nextNo: 1,
+            binding: null,
+            average: null,
+            averageStats: null,
+          },
+        },
+      };
+    }),
   closeTraceWindow: (rowId) =>
     set((state) => {
       state.host?.traceStop(rowId);
       const windows = { ...state.traceWindows };
       delete windows[rowId];
-      // 关闭窗口后同步复位对应行的 TM 勾选（traceEnabled），保持 Checkbox 与窗口单向同步。
+      const traceFocusRequest =
+        state.traceFocusRequest?.rowId === rowId
+          ? null
+          : state.traceFocusRequest;
+      const traceWindowOrder = state.traceWindowOrder.filter(
+        (key) => key !== rowId,
+      );
+      // Clear the compatibility flag when its runtime window closes.
       let found = false;
       const sheets = state.workspace.sheets.map((sheet) => {
         let changed = false;
@@ -2160,9 +2216,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         });
         return changed ? { ...sheet, rows, updatedAt: Date.now() } : sheet;
       });
-      if (!found) return { traceWindows: windows };
+      if (!found) {
+        return { traceWindows: windows, traceWindowOrder, traceFocusRequest };
+      }
       return {
         traceWindows: windows,
+        traceWindowOrder,
+        traceFocusRequest,
         workspace: {
           ...state.workspace,
           sheets,
@@ -2497,7 +2557,7 @@ useAppStore.subscribe((state, previous) => {
       sheet.rows.some((row) => row.rowId === rowId),
     );
     const row = sheet?.rows.find((row) => row.rowId === rowId);
-    if (row === undefined) {
+    if (row === undefined || sheet?.open === false) {
       state.closeTraceWindow(rowId);
       continue;
     }

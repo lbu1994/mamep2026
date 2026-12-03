@@ -58,7 +58,6 @@ import {
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import type {
-  RowId,
   RtuConnectionProfile,
   SheetId,
   SheetType,
@@ -457,10 +456,12 @@ function MamepAppContent({
   };
   const addSheet = useAppStore((s) => s.addSheet);
   const renameSheet = useAppStore((s) => s.renameSheet);
-  // 只订阅追踪窗的键集合（useShallow 逐项比较）：TM 采样（appendTraceSample 重建整个
-  // record）不改变键集合，MamepApp 不随之重渲染；TraceWindow 组件自身按 rowId 订阅数据。
+  // Subscribe to ordered window keys. Activation moves a key last; samples keep
+  // the order unchanged and do not rerender the window collection.
   const traceWindowKeys = useAppStore(
-    useShallow((s) => Object.keys(s.traceWindows)),
+    useShallow((s) =>
+      s.traceWindowOrder.filter((rowId) => s.traceWindows[rowId] !== undefined),
+    ),
   );
   const appendTraceSample = useAppStore((s) => s.appendTraceSample);
   const setPanelLayout = useAppStore((s) => s.setPanelLayout);
@@ -1546,7 +1547,7 @@ function MamepAppContent({
         )}
         {traceWindowKeys.map((rowId) => (
           <Suspense key={rowId} fallback={null}>
-            <TraceWindow rowId={rowId as RowId} />
+            <TraceWindow rowId={rowId} />
           </Suspense>
         ))}
 

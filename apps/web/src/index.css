@@ -1212,8 +1212,7 @@ body {
   display: contents;
 }
 
-/* A native checkbox avoids per-row style registration during virtual window changes. */
-.register-table__trace-checkbox,
+/* Keep the selection placeholder aligned with the interactive checkbox. */
 .register-table__selection-box {
   appearance: none;
   position: relative;
@@ -1229,13 +1228,11 @@ body {
   cursor: pointer;
 }
 
-.register-table__trace-checkbox:checked,
 .register-table__selection-box--checked {
   background: var(--ant-color-primary);
   border-color: var(--ant-color-primary);
 }
 
-.register-table__trace-checkbox:checked::after,
 .register-table__selection-box--checked::after {
   content: "";
   position: absolute;
@@ -1249,25 +1246,14 @@ body {
   transform: rotate(45deg) translate(-50%, -50%);
 }
 
-.register-table__trace-checkbox:disabled,
 .register-table__selection-box--disabled {
   cursor: not-allowed;
   background: var(--ant-color-bg-container-disabled);
   border-color: var(--ant-color-border);
 }
 
-.register-table__trace-checkbox:disabled:checked::after,
 .register-table__selection-box--disabled.register-table__selection-box--checked::after {
   border-color: var(--ant-color-text-disabled);
-}
-
-.register-table__trace-checkbox:not(:disabled):hover {
-  border-color: var(--ant-color-primary-hover);
-}
-
-.register-table__trace-checkbox:focus-visible {
-  outline: 2px solid var(--ant-color-primary-border);
-  outline-offset: 1px;
 }
 
 .register-table__selection-placeholder {

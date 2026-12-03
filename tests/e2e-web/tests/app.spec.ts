@@ -96,7 +96,6 @@ test("register table has the fixed column set and full READ/WRITE labels", async
   const header = page.locator(".ant-table-thead");
   for (const label of [
     "No",
-    "TM",
     "Name",
     "Address[DEC]",
     "WP",

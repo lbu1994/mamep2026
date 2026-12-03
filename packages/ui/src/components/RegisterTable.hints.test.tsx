@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createEmptyWorkspace } from "@mamep2026/domain";
 import { useAppStore } from "../app-store";
@@ -40,25 +46,83 @@ describe("register cell hints", () => {
     });
   });
 
-  it("opens Trace with Space, keeps it checked while open, and resets on close", async () => {
-    const user = userEvent.setup();
+  it("opens Trace from the row menu and preserves the existing model", async () => {
     const row = firstSheet().rows[0];
     if (row === undefined) throw new Error("Missing fixture row");
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
-    const checkbox = screen.getByRole<HTMLInputElement>("checkbox", {
-      name: /^Trace row 1/,
-    });
-    act(() => checkbox.focus());
-    await user.keyboard(" ");
-    expect(checkbox.checked).toBe(true);
-    expect(useAppStore.getState().traceWindows[row.rowId]?.playing).toBe(false);
-    await user.keyboard(" ");
-    expect(checkbox.checked).toBe(true);
-    expect(useAppStore.getState().traceWindows[row.rowId]).toBeDefined();
+    expect(
+      screen.queryByRole("columnheader", { name: "TM" }),
+    ).toBeNull();
+    const handle = screen.getByRole("button", { name: "Drag to reorder" });
+    fireEvent.contextMenu(handle);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Open Trace" }),
+    );
+    const model = useAppStore.getState().traceWindows[row.rowId];
+    expect(model?.playing).toBe(false);
+    fireEvent.contextMenu(handle);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Open Trace" }),
+    );
+    expect(useAppStore.getState().traceWindows[row.rowId]).toBe(model);
     act(() => useAppStore.getState().closeTraceWindow(row.rowId));
-    expect(checkbox.checked).toBe(false);
-    expect(document.activeElement).toBe(checkbox);
+    expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
   });
+
+  it("disables new Trace for multi-register strings and explains why", async () => {
+    const row = firstSheet().rows[0];
+    if (row === undefined) throw new Error("Missing fixture row");
+    useAppStore.getState().updateRow(row.rowId, (current) => ({
+      ...current,
+      dataType: "string",
+      registerCount: 2,
+    }));
+    render(<RegisterTable sheetId={firstSheet().sheetId} />);
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: "Drag to reorder" }),
+    );
+    const item = await screen.findByRole("menuitem", { name: "Open Trace" });
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    const user = userEvent.setup();
+    await user.hover(screen.getByText("Open Trace"));
+    expect((await screen.findByRole("tooltip")).textContent).toContain(
+      "multi-register strings",
+    );
+    fireEvent.click(item);
+    expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    "opens only the context row with previous multi-selection=%s",
+    async (selected) => {
+      const workspace = createEmptyWorkspace();
+      const sheet = workspace.sheets[0];
+      const first = sheet?.rows[0];
+      const second = sheet?.rows[1];
+      if (!sheet || !first || !second) throw new Error("Missing fixture rows");
+      sheet.rows = [first, second];
+      useAppStore.setState({
+        workspace,
+        selectedRowIds: selected ? [first.rowId, second.rowId] : [first.rowId],
+      });
+      render(<RegisterTable sheetId={sheet.sheetId} />);
+      const handles = screen.getAllByRole("button", {
+        name: "Drag to reorder",
+      });
+      const handle = handles[1];
+      if (!handle) throw new Error("Missing second row handle");
+      fireEvent.contextMenu(handle);
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Open Trace" }),
+      );
+      expect(Object.keys(useAppStore.getState().traceWindows)).toEqual([
+        second.rowId,
+      ]);
+      expect(useAppStore.getState().selectedRowIds).toEqual(
+        selected ? [first.rowId, second.rowId] : [second.rowId],
+      );
+    },
+  );
 
   it("loads a disabled action's explanation on hover without replacing its button", async () => {
     const user = userEvent.setup();

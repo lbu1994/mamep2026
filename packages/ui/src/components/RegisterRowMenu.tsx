@@ -1,3 +1,4 @@
+import Tooltip from "antd/es/tooltip";
 import type { MenuProps } from "antd/es/menu";
 import {
   ArrowDownOutlined,
@@ -13,6 +14,7 @@ import type { RowId } from "@mamep2026/domain";
 
 /** 行级右键菜单回调：动作复用 app-store action，不重复实现业务逻辑。 */
 export interface RowMenuActions {
+  onOpenTrace: (rowId: RowId) => void;
   onInsertAbove: (rowId: RowId) => void;
   onInsertBelow: (rowId: RowId) => void;
   onMoveUp: () => void;
@@ -28,11 +30,13 @@ export interface RowMenuContext {
   rowId: RowId;
   /** 当前选中行数（供菜单项提示）。 */
   selectionCount: number;
+  /** Translation key explaining why this row cannot create a Trace window. */
+  traceDisabledReason: string | null;
 }
 
 /**
- * 构建表格内行级右键菜单（插入上方/下方、上移/下移、复制、剪切、粘贴、删除）。
- * 参照 SheetMenu.buildSheetMenuItems 的构建模式；删除沿用现有无确认策略。
+ * Build the row menu for Trace, insertion, movement, clipboard, and deletion.
+ * Actions use the store; deletion retains its existing confirmation policy.
  */
 export function buildRowMenuItems(
   t: TFunction,
@@ -40,6 +44,20 @@ export function buildRowMenuItems(
   actions: RowMenuActions,
 ): NonNullable<MenuProps["items"]> {
   return [
+    {
+      key: "openTrace",
+      label:
+        ctx.traceDisabledReason === null ? (
+          t("table.openTrace")
+        ) : (
+          <Tooltip title={t(ctx.traceDisabledReason)}>
+            <span>{t("table.openTrace")}</span>
+          </Tooltip>
+        ),
+      disabled: ctx.traceDisabledReason !== null,
+      onClick: () => actions.onOpenTrace(ctx.rowId),
+    },
+    { type: "divider" },
     {
       key: "insertAbove",
       label: t("table.insertRowAbove"),

@@ -6,7 +6,6 @@ const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 默认业务列顺序（selection 列是 antd 内置第一列、无文本，不参与）。 */
 const DEFAULT_ORDER = [
   "No",
-  "TM",
   "Name",
   "Address[DEC]",
   "WP",
@@ -21,7 +20,6 @@ const DEFAULT_ORDER = [
 /** 表头文本 → 列 key（供 body 行同步断言映射）。 */
 const HEADER_TO_KEY: Record<string, string> = {
   No: "no",
-  TM: "tm",
   Name: "name",
   "Address[DEC]": "address",
   WP: "wp",
@@ -186,7 +184,6 @@ test("clicking restore resets column order and widths for the current sheet", as
     .toEqual([
       "Name",
       "No",
-      "TM",
       "Address[DEC]",
       "WP",
       "Read",

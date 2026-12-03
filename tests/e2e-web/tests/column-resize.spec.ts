@@ -75,9 +75,9 @@ test("resizable columns expose a resize handle; fixed-width and flexible columns
       headerCell(page, label).locator(".react-resizable-handle"),
     ).toHaveCount(1);
   }
-  // 固定宽列（No/TM/WP/Read/Write/Drag，FIXED_WIDTH_COLUMNS）与弹性列（Comment）不提供手柄；
+  // 固定宽列（No/WP/Read/Write/Drag，FIXED_WIDTH_COLUMNS）与弹性列（Comment）不提供手柄；
   // Comment 的宽度可通过拖其相邻列间接调整。
-  for (const label of ["No", "TM", "WP", "Read", "Write", "Comment"]) {
+  for (const label of ["No", "WP", "Read", "Write", "Comment"]) {
     await expect(
       headerCell(page, label).locator(".react-resizable-handle"),
     ).toHaveCount(0);

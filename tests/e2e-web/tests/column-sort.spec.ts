@@ -6,7 +6,6 @@ const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 默认业务列顺序（selection 列是 antd 内置第一列、无文本，不参与）。 */
 const DEFAULT_ORDER = [
   "No",
-  "TM",
   "Name",
   "Address[DEC]",
   "WP",
@@ -30,7 +29,6 @@ function arrayMove<T>(items: readonly T[], from: number, to: number): T[] {
 /** 表头文本 → 列 key（供 body 行同步断言映射）。 */
 const HEADER_TO_KEY: Record<string, string> = {
   No: "no",
-  TM: "tm",
   Name: "name",
   "Address[DEC]": "address",
   WP: "wp",
@@ -47,7 +45,7 @@ const DRAG_SEQUENCE: ReadonlyArray<readonly [string, string]> = [
   ["Name", "No"],
   ["Comment", "Data"],
   ["Type", "Write"],
-  ["Address[DEC]", "TM"],
+  ["Address[DEC]", "Name"],
   ["Data", "WP"],
   ["Write", "Read"],
   ["Comment", "No"],
@@ -57,7 +55,7 @@ const DRAG_SEQUENCE: ReadonlyArray<readonly [string, string]> = [
   ["Name", "Comment"],
   ["Data", "No"],
   ["Write", "Address[DEC]"],
-  ["Comment", "TM"],
+  ["Comment", "Name"],
   ["Type", "Read"],
 ];
 
@@ -151,7 +149,6 @@ test("dragging a column header reorders the columns", async ({ page }) => {
     .toEqual([
       "Name",
       "No",
-      "TM",
       "Address[DEC]",
       "WP",
       "Read",
@@ -165,7 +162,7 @@ test("dragging a column header reorders the columns", async ({ page }) => {
   const keys = await firstRowColumnKeys(page);
   expect(keys.indexOf("name")).toBe(1);
   expect(keys.indexOf("no")).toBe(2);
-  expect(keys.indexOf("address")).toBe(4);
+  expect(keys.indexOf("address")).toBe(3);
   // 拖拽不产生 console 错误。
   expect(errors).toEqual([]);
 });
@@ -209,7 +206,6 @@ test("column order persists across a page reload", async ({ page }) => {
     .toEqual([
       "Name",
       "No",
-      "TM",
       "Address[DEC]",
       "WP",
       "Read",
@@ -230,7 +226,6 @@ test("column order persists across a page reload", async ({ page }) => {
   expect(await columnHeaders(page)).toEqual([
     "Name",
     "No",
-    "TM",
     "Address[DEC]",
     "WP",
     "Read",
@@ -251,7 +246,6 @@ test("column order is independent per tab (不共享)", async ({ page }) => {
     .toEqual([
       "Name",
       "No",
-      "TM",
       "Address[DEC]",
       "WP",
       "Read",
@@ -279,7 +273,6 @@ test("column order is independent per tab (不共享)", async ({ page }) => {
   expect(await columnHeaders(page)).toEqual([
     "Name",
     "No",
-    "TM",
     "Address[DEC]",
     "WP",
     "Read",

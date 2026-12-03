@@ -1,6 +1,6 @@
 /**
  * 逐行重复控件的可访问名称：
- * - TM / WP / Read / Write / 位开关均包含行号和当前地址；
+ * - WP / Read / Write / 位开关均包含行号和当前地址；
  * - 地址提交、行重排、虚拟滚动后名称同步更新；
  * - 父行、范围子行与位明细行的键盘焦点顺序保持 DOM 列序。
  */
@@ -72,8 +72,8 @@ test("父行名称携带行号和地址，并在地址变化、重排后更新",
     first.getByRole("button", { name: "Write row 1, address 0" }),
   ).toBeVisible();
   await expect(
-    first.getByRole("checkbox", { name: "Trace row 1, address 0" }),
-  ).toBeVisible();
+    page.getByRole("columnheader", { name: "TM", exact: true }),
+  ).toHaveCount(0);
 
   // 父行内焦点仍按 WP → Read → Data → Write 的表头/列序移动。
   await poll.focus();

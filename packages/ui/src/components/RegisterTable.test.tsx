@@ -431,7 +431,7 @@ describe("RegisterTable 行级可访问名称", () => {
     });
   });
 
-  it("TM/WP/Read/Write 名称携带行号和地址，空地址退回行号", () => {
+  it("WP/Read/Write 名称携带行号和地址，空地址退回行号", () => {
     render(<RegisterTable sheetId={sheetId()} />);
 
     expect(
@@ -444,8 +444,8 @@ describe("RegisterTable 行级可访问名称", () => {
       screen.getByRole("button", { name: "Write row 1, address 0" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", { name: "Trace row 1, address 0" }),
-    ).toBeTruthy();
+      screen.queryByRole("columnheader", { name: "TM" }),
+    ).toBeNull();
     expect(
       screen.getByRole("switch", { name: "Poll row 2, address 1000" }),
     ).toBeTruthy();

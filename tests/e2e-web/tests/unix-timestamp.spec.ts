@@ -158,7 +158,10 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
       );
       await setWords(page, [0x20, 0, 0, 1]);
       await row(page)
-        .getByLabel(/^Trace row /)
+        .getByRole("button", { name: "Drag to reorder" })
+        .click({ button: "right" });
+      await page
+        .getByRole("menuitem", { name: "Open Trace", exact: true })
         .click();
       const trace = page.locator(".trace-window");
       await trace.getByRole("button", { name: "Play", exact: true }).click();

@@ -5,7 +5,6 @@ const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 默认业务列顺序（selection 列是 antd 内置第一列、无文本，不参与）。 */
 const DEFAULT_ORDER = [
   "No",
-  "TM",
   "Name",
   "Address[DEC]",
   "WP",

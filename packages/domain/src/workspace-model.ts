@@ -192,7 +192,7 @@ export interface RegisterRow {
   dataType: DataType;
   /** WP polling selection for the current app session; restored as false. */
   pollingEnabled: boolean;
-  /** TM trace selection for the current app session, independent of WP; restored as false. */
+  /** Compatibility flag for an open Trace window, independent of WP; restored as false. */
   traceEnabled: boolean;
   /** Data 单元格单一当前值（§15.1） */
   cellText: string;

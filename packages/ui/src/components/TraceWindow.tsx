@@ -54,6 +54,16 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
     }),
   );
   const windowModel = useAppStore((s) => s.traceWindows[rowId]);
+  const focusRequest = useAppStore((s) =>
+    s.traceFocusRequest?.rowId === rowId ? s.traceFocusRequest : null,
+  );
+  const windowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusRequest === null) return;
+    // Wait for the menu to close and restore its focus before focusing Trace.
+    const frame = requestAnimationFrame(() => windowRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest]);
   const closeTraceWindow = useAppStore((s) => s.closeTraceWindow);
   const clearTrace = useAppStore((s) => s.clearTrace);
   const bindTrace = useAppStore((s) => s.bindTrace);
@@ -219,6 +229,11 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
 
   return (
     <Card
+      ref={windowRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={t("trace.title")}
+      data-trace-row-id={rowId}
       size="small"
       className="trace-window"
       style={{

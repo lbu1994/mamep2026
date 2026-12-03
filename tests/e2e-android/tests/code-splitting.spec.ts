@@ -217,11 +217,12 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
   await closeDrawer(settingsDrawer);
 
-  // —— Trace Window（行 Trace 勾选即打开；用原生 click 规避移动端横向滚动/视口问题）——
+  // Open the existing row menu through its contextmenu event on Android.
   await page
-    .getByRole("checkbox", { name: /^Trace row 1\b/ })
+    .getByRole("button", { name: "Drag to reorder" })
     .first()
-    .evaluate((element) => (element as HTMLElement).click());
+    .dispatchEvent("contextmenu", { button: 2 });
+  await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   await waitForChunk(page, "TraceWindow-");
   await expect(page.locator(".trace-window")).toBeVisible();
   await page

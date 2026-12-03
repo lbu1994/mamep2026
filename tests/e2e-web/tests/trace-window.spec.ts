@@ -17,7 +17,7 @@ function firstRow(page: Page) {
     .first();
 }
 
-test("TM opens Memory Trace and Play keeps the page responsive", async ({
+test("Row menu opens Memory Trace and Play keeps the page responsive", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -41,8 +41,9 @@ test("TM opens Memory Trace and Play keeps the page responsive", async ({
   await address.press("Enter");
 
   await firstRow(page)
-    .getByLabel(/^Trace row /)
-    .click();
+    .getByRole("button", { name: "Drag to reorder" })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   const traceWindow = page.locator(".trace-window");
   await expect(traceWindow).toBeVisible({ timeout: 15_000 });
   await expect(traceWindow).toContainText("M@MEp2006 Advance [Memory Trace]");
@@ -82,18 +83,100 @@ test("TM opens Memory Trace and Play keeps the page responsive", async ({
     traceWindow.locator(".ant-table-tbody [data-row-key]"),
   ).toHaveCount(2, { timeout: 5000 });
 
-  // 窗口打开期间取消 TM 不会关闭追踪窗。
+  // Reopening an active Trace preserves its window and sampling state.
   await firstRow(page)
-    .getByLabel(/^Trace row /)
-    .click();
+    .getByRole("button", { name: "Drag to reorder" })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   await expect(traceWindow).toBeVisible();
-  await expect(firstRow(page).getByLabel(/^Trace row /)).toBeChecked();
+  await expect(traceWindow).toHaveCount(1);
+  await expect(traceWindow).toBeFocused();
+  await expect(
+    traceWindow.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeEnabled();
 
   await traceWindow.getByRole("button", { name: "Stop" }).click();
   await expect(traceWindow.getByLabel("Average")).not.toHaveValue("");
 
   await traceWindow.getByRole("button", { name: "Close" }).click();
   await expect(traceWindow).toBeHidden();
-  await expect(firstRow(page).getByLabel(/^Trace row /)).not.toBeChecked();
+  await firstRow(page)
+    .getByRole("button", { name: "Drag to reorder" })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
+  await expect(
+    traceWindow.locator(".ant-table-tbody [data-row-key]"),
+  ).toHaveCount(0);
+  await expect(
+    traceWindow.getByRole("button", { name: "Play", exact: true }),
+  ).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test("existing Trace moves forward without remounting or resetting its position", async ({
+  page,
+}) => {
+  await openApp(page);
+  const rows = page.locator(
+    ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]",
+  );
+  const first = rows.nth(0);
+  const second = rows.nth(1);
+  const firstId = await first.getAttribute("data-row-key");
+  const secondId = await second.getAttribute("data-row-key");
+  if (!firstId || !secondId) throw new Error("Missing fixture rows");
+  const open = async (index: number) => {
+    await rows
+      .nth(index)
+      .getByRole("button", { name: "Drag to reorder" })
+      .click({ button: "right" });
+    await page
+      .getByRole("menuitem", { name: "Open Trace", exact: true })
+      .click();
+  };
+  await open(0);
+  const firstWindow = page.locator(`[data-trace-row-id="${firstId}"]`);
+  await expect(firstWindow).toBeFocused();
+  const title = firstWindow.locator(".trace-window__title");
+  const box = await title.boundingBox();
+  if (!box) throw new Error("Missing Trace title");
+  await page.mouse.move(box.x + 30, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 70, box.y + 110, { steps: 4 });
+  await page.mouse.up();
+  const position = await firstWindow.boundingBox();
+  // A property on this node proves React keeps the same mounted window.
+  await firstWindow.evaluate((element) => {
+    element.setAttribute("data-instance", "original");
+  });
+  await open(1);
+  await expect(page.locator(".trace-window").last()).toHaveAttribute(
+    "data-trace-row-id",
+    secondId,
+  );
+  await open(0);
+  await expect(page.locator(".trace-window")).toHaveCount(2);
+  await expect(page.locator(".trace-window").last()).toHaveAttribute(
+    "data-trace-row-id",
+    firstId,
+  );
+  await expect(firstWindow).toBeFocused();
+  await expect(firstWindow).toHaveAttribute("data-instance", "original");
+  expect(await firstWindow.boundingBox()).toEqual(position);
+  // In the overlapping area, the activated window must win hit testing.
+  const secondWindow = page.locator(`[data-trace-row-id="${secondId}"]`);
+  const otherBox = await secondWindow.boundingBox();
+  if (!position || !otherBox) throw new Error("Missing window bounds");
+  const hit = await page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest(".trace-window")
+        ?.getAttribute("data-trace-row-id"),
+    {
+      x: Math.max(position.x, otherBox.x) + 10,
+      y: Math.max(position.y, otherBox.y) + 10,
+    },
+  );
+  expect(hit).toBe(firstId);
 });
