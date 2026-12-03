@@ -7,13 +7,14 @@
  * - discrete-input：FC02 读（只读）；
  * - input-register：FC04 读（只读）。
  *
- * 设计注记：`CodecReadRequest`/`CodecWriteRequest` 不携带表类型（仅 slaveAddress+addresses/entries），
- * 故每个基础表类型注册独立 codec 实例（protocolId 带表类型后缀），CommunicationSession codec 路径零改动。
+ * Each core table has a codec ID. CommunicationSession selects its RTU codec
+ * from the captured request route while keeping one scheduler per connection.
  * 帧编解码复用 protocol-modbus 帧层纯函数（encodeReadBitsRequest/encodeReadInputRegistersRequest/
  * encodeWriteMultipleCoilsRequest/decodeRtuResponse/expectedResponseLength）。
  */
 import {
   basicTablesProtocolId,
+  BASIC_SHEET_TYPE_IDS,
   createMamepError,
   fail,
   ok,
@@ -92,6 +93,8 @@ export class BasicTablesRtuCodec implements ProtocolCodec {
   readonly tableType: BasicSheetType;
   readonly maxRead: number;
   readonly maxWrite: number;
+  readonly readFunction: number;
+  readonly writeFunction = FUNCTION_WRITE_MULTIPLE_COILS;
 
   constructor(tableType: BasicSheetType) {
     this.tableType = tableType;
@@ -101,6 +104,7 @@ export class BasicTablesRtuCodec implements ProtocolCodec {
         ? MAX_READ_QUANTITY
         : MAX_READ_BITS_QUANTITY;
     this.maxWrite = tableType === "coil" ? MAX_WRITE_COILS_QUANTITY : 0;
+    this.readFunction = readFunctionFor(tableType);
   }
 
   /**
@@ -319,6 +323,20 @@ export class BasicTablesRtuCodec implements ProtocolCodec {
     }
     return expectedResponseLength("write-multiple-coils", 1);
   }
+}
+
+const coreCodecs = new Map(
+  BASIC_SHEET_TYPE_IDS.map((tableType) => {
+    const codec = new BasicTablesRtuCodec(tableType);
+    return [codec.protocolId, codec] as const;
+  }),
+);
+
+/** Resolve a core RTU table without allowing plugin protocols onto the connection. */
+export function getBasicTablesRtuCodec(
+  protocol: string,
+): BasicTablesRtuCodec | undefined {
+  return coreCodecs.get(protocol);
 }
 
 /** 向注册表注册全部基础表 codec（coil/discrete-input/input-register），三端装配共用。 */

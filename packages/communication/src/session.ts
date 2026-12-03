@@ -42,6 +42,7 @@ import type {
   ProtocolCodec,
 } from "./codec";
 import { getBasicTablesTcpCodec } from "./basic-tables-tcp-codec";
+import { getBasicTablesRtuCodec } from "./basic-tables-codec";
 import { TcpFrameParser } from "./tcp-frame-parser";
 import {
   createCancellationToken,
@@ -125,12 +126,14 @@ export interface WriteRegistersMeta {
 }
 
 interface ExchangeMeta {
+  /** RTU table protocol captured with the request; TCP keeps its connection protocol. */
+  protocol?: string;
   beforeSend?: (() => Result<void>) | undefined;
   source: RequestSource;
   unitAddress: number;
   userAddress: number | null;
   sentAddress: number | null;
-  /** 功能码（codec 路径由 codec 自定义，日志记录为 null）。 */
+  /** Core Modbus function code; plugin codecs leave it null. */
   functionCode: number | null;
   quantity: number;
   pluginId: string | null;
@@ -593,13 +596,30 @@ export class CommunicationSession {
     return this.protocol;
   }
 
-  /** Accept core table routes on the shared TCP connection and scheduler. */
+  /** Accept core table routes on one connection and scheduler. */
   supportsProtocol(protocol: string): boolean {
     return (
       protocol === this.protocol ||
+      (this.options.config.protocol === "rtu" &&
+        (this.protocol === "rtu" ||
+          getBasicTablesRtuCodec(this.protocol) !== undefined) &&
+        (protocol === "rtu" ||
+          getBasicTablesRtuCodec(protocol) !== undefined)) ||
       (this.protocol === "tcp" &&
         getBasicTablesTcpCodec(protocol) !== undefined)
     );
+  }
+
+  /** Select the codec from the captured route; plugin sessions keep their leased codec. */
+  private requestCodec(route: ResolvedRequestRoute): ProtocolCodec | null {
+    if (
+      this.options.config.protocol === "rtu" &&
+      (this.protocol === "rtu" ||
+        getBasicTablesRtuCodec(this.protocol) !== undefined)
+    ) {
+      return getBasicTablesRtuCodec(route.protocol) ?? null;
+    }
+    return this.codec;
   }
 
   /** 当前兼容上下文快照：仅用于无显式路由的插件/旧调用在创建时取一次。 */
@@ -725,6 +745,7 @@ export class CommunicationSession {
     }
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
+    const codec = this.requestCodec(route.value);
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
       return Promise.resolve(fail(broadcastReadNotAllowedError()));
     }
@@ -738,7 +759,7 @@ export class CommunicationSession {
     } else if (
       !Number.isInteger(quantity) ||
       quantity < 1 ||
-      quantity > (this.codec?.maxRead ?? MAX_READ_QUANTITY)
+      quantity > (codec?.maxRead ?? MAX_READ_QUANTITY)
     ) {
       return Promise.resolve(fail(quantityOutOfRangeError("read", quantity)));
     }
@@ -750,7 +771,7 @@ export class CommunicationSession {
     if (!prepared.ok) return Promise.resolve(prepared);
     const request = prepared.value;
     const run =
-      this.codec !== null
+      codec !== null
         ? () =>
             this.executeCodecRead(request.addresses, request.meta, route.value)
         : () =>
@@ -834,6 +855,7 @@ export class CommunicationSession {
     }
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
+    const codec = this.requestCodec(route.value);
     const basicCodec =
       this.protocol === "tcp"
         ? getBasicTablesTcpCodec(route.value.protocol)
@@ -843,7 +865,7 @@ export class CommunicationSession {
       if (!valid.ok) return Promise.resolve(valid);
     } else if (
       values.length < 1 ||
-      values.length > (this.codec?.maxWrite ?? MAX_WRITE_QUANTITY)
+      values.length > (codec?.maxWrite ?? MAX_WRITE_QUANTITY)
     ) {
       return Promise.resolve(
         fail(quantityOutOfRangeError("write", values.length)),
@@ -858,7 +880,6 @@ export class CommunicationSession {
     const request = prepared.value;
     const writeValues = [...values];
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
-      const codec = this.codec;
       const broadcastEntries = writeValues.map((value, index) => ({
         address: request.addresses[index] ?? sentAddress,
         value,
@@ -873,10 +894,13 @@ export class CommunicationSession {
                 .frame,
         {
           source: request.meta.source,
+          protocol: route.value.protocol,
           unitAddress: route.value.unitAddress,
           userAddress: request.meta.userAddress ?? null,
           sentAddress,
-          functionCode: codec === null ? FUNCTION_WRITE_MULTIPLE : null,
+          functionCode:
+            getBasicTablesRtuCodec(route.value.protocol)?.writeFunction ??
+            (codec === null ? FUNCTION_WRITE_MULTIPLE : null),
           quantity: writeValues.length,
           pluginId: request.meta.pluginId ?? this.codecPluginId,
           beforeSend: request.meta.beforeSend,
@@ -889,7 +913,7 @@ export class CommunicationSession {
       );
     }
     const run =
-      this.codec !== null
+      codec !== null
         ? () =>
             this.executeCodecWrite(
               writeValues.map((value, index) => ({
@@ -952,6 +976,7 @@ export class CommunicationSession {
         () => this.buildCodecWriteAttempt(codec, entries, route.value).frame,
         {
           source: meta.source,
+          protocol: route.value.protocol,
           unitAddress: route.value.unitAddress,
           userAddress: meta.userAddress ?? null,
           sentAddress: entries[0]?.address ?? null,
@@ -1085,6 +1110,10 @@ export class CommunicationSession {
       {
         source: meta.source,
         unitAddress: route.unitAddress,
+        protocol:
+          this.options.config.protocol === "rtu"
+            ? route.protocol
+            : this.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress,
         functionCode:
@@ -1130,6 +1159,10 @@ export class CommunicationSession {
       {
         source: meta.source,
         unitAddress: route.unitAddress,
+        protocol:
+          this.options.config.protocol === "rtu"
+            ? route.protocol
+            : this.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress,
         functionCode:
@@ -1169,16 +1202,21 @@ export class CommunicationSession {
     meta: ReadRegistersMeta,
     route: ResolvedRequestRoute,
   ): Promise<Result<number[]>> {
-    const codec = this.codec;
+    const codec = this.requestCodec(route);
     if (codec === null) return fail(codecRequiredError());
     const decoded = await this.executeExchange<CodecDecodedResponse>(
       () => this.buildCodecReadAttempt(codec, addresses, route),
       {
         source: meta.source,
         unitAddress: route.unitAddress,
+        protocol:
+          this.options.config.protocol === "rtu"
+            ? route.protocol
+            : this.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress: addresses[0] ?? null,
-        functionCode: null,
+        functionCode:
+          getBasicTablesRtuCodec(route.protocol)?.readFunction ?? null,
         quantity: addresses.length,
         pluginId: meta.pluginId ?? this.codecPluginId,
         beforeSend: meta.beforeSend,
@@ -1201,16 +1239,21 @@ export class CommunicationSession {
     meta: WriteRegistersMeta,
     route: ResolvedRequestRoute,
   ): Promise<Result<WriteOutcome>> {
-    const codec = this.codec;
+    const codec = this.requestCodec(route);
     if (codec === null) return fail(codecRequiredError());
     const decoded = await this.executeExchange<CodecDecodedResponse>(
       () => this.buildCodecWriteAttempt(codec, entries, route),
       {
         source: meta.source,
         unitAddress: route.unitAddress,
+        protocol:
+          this.options.config.protocol === "rtu"
+            ? route.protocol
+            : this.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress: entries[0]?.address ?? null,
-        functionCode: null,
+        functionCode:
+          getBasicTablesRtuCodec(route.protocol)?.writeFunction ?? null,
         quantity: entries.length,
         pluginId: meta.pluginId ?? this.codecPluginId,
         beforeSend: meta.beforeSend,
@@ -1267,7 +1310,7 @@ export class CommunicationSession {
       timestamp: startedAt,
       direction: "request",
       bytes: frame,
-      protocol: this.protocol,
+      protocol: meta.protocol ?? this.protocol,
       slaveAddress: meta.unitAddress,
       functionCode: meta.functionCode,
       userAddress: meta.userAddress,
@@ -1402,7 +1445,7 @@ export class CommunicationSession {
         timestamp: startedAt,
         direction: "request",
         bytes: frame,
-        protocol: this.protocol,
+        protocol: meta.protocol ?? this.protocol,
         slaveAddress: meta.unitAddress,
         functionCode: meta.functionCode,
         userAddress: meta.userAddress,
@@ -1699,7 +1742,7 @@ export class CommunicationSession {
       timestamp: this.options.clock.now(),
       direction: "response",
       bytes,
-      protocol: this.protocol,
+      protocol: meta.protocol ?? this.protocol,
       slaveAddress: meta.unitAddress,
       functionCode: meta.functionCode,
       userAddress: meta.userAddress,

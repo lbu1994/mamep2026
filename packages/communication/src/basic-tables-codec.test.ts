@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { appendCrc, crc16Modbus } from "@mamep2026/protocol-modbus";
 import { createDefaultRtuProfile } from "@mamep2026/domain";
 import { BasicTablesRtuCodec } from "./basic-tables-codec";
+import type { CommunicationLogEvent } from "./log-event";
 import { createCodecRegistry, type CodecExpect } from "./codec";
 import { CommunicationSession } from "./session";
+import { createCancellationToken } from "./cancellation";
 import { FakeTransport } from "./testing/fake-transport";
 import { ManualClock, advanceUntil } from "./testing/manual-clock";
 
@@ -12,6 +14,168 @@ function withCrc(payload: number[]): Uint8Array {
   void crc16Modbus(body);
   return appendCrc(body);
 }
+
+describe("core RTU request routing", () => {
+  async function setup() {
+    const transport = new FakeTransport();
+    const clock = new ManualClock();
+    const logs: CommunicationLogEvent[] = [];
+    const session = new CommunicationSession({
+      transport,
+      clock,
+      config: {
+        ...createDefaultRtuProfile(),
+        requestTimeoutMs: 100,
+        retryCount: 1,
+      },
+      onLog: (event) => logs.push(event),
+    });
+    expect(await session.connect()).toEqual({ ok: true, value: undefined });
+    return { session, transport, clock, logs };
+  }
+
+  it("serializes mixed table reads and keeps each queued route snapshot", async () => {
+    const h = await setup();
+    try {
+      const route = { unitAddress: 2, protocol: "modbus-basic-tables:coil" };
+      const coil = h.session.readRegisters(10, 9, {
+        source: "manual-read",
+        route,
+      });
+      route.unitAddress = 3;
+      route.protocol = "modbus-basic-tables:input-register";
+      const input = h.session.readRegister(20, { source: "polling", route });
+      route.protocol = "rtu";
+      const holding = h.session.readRegister(30, { source: "trace", route });
+      await advanceUntil(h.clock, () => h.transport.sentFrames.length === 1);
+      expect(h.transport.sentFrames).toHaveLength(1);
+      expect(h.transport.sentFrames[0]).toEqual(withCrc([2, 1, 0, 10, 0, 9]));
+      h.transport.simulateData(withCrc([2, 1, 2, 1, 1]));
+      expect(await coil).toEqual({
+        ok: true,
+        value: [1, 0, 0, 0, 0, 0, 0, 0, 1],
+      });
+      await advanceUntil(h.clock, () => h.transport.sentFrames.length === 2);
+      expect(h.transport.sentFrames).toHaveLength(2);
+      expect(h.transport.sentFrames[1]).toEqual(withCrc([3, 4, 0, 20, 0, 1]));
+      h.transport.simulateData(withCrc([3, 4, 2, 0x12, 0x34]));
+      expect(await input).toEqual({ ok: true, value: 0x1234 });
+      await advanceUntil(h.clock, () => h.transport.sentFrames.length === 3);
+      expect(h.transport.sentFrames[2]).toEqual(withCrc([3, 3, 0, 30, 0, 1]));
+      h.transport.simulateData(withCrc([3, 3, 2, 0, 42]));
+      expect(await holding).toEqual({ ok: true, value: 42 });
+      expect(
+        h.logs.map((event) => [
+          event.direction,
+          event.functionCode,
+          event.slaveAddress,
+        ]),
+      ).toEqual([
+        ["request", 1, 2],
+        ["response", 1, 2],
+        ["request", 4, 3],
+        ["response", 4, 3],
+        ["request", 3, 3],
+        ["response", 3, 3],
+      ]);
+    } finally {
+      await h.session.disconnect();
+    }
+  });
+
+  it("logs timeout retries, exception bytes and late responses on routed reads", async () => {
+    const h = await setup();
+    try {
+      const route = {
+        unitAddress: 1,
+        protocol: "modbus-basic-tables:discrete-input",
+      };
+      const read = h.session.readRegister(0, { source: "manual-read", route });
+      await advanceUntil(h.clock, () => h.transport.sentFrames.length === 2);
+      const exception = withCrc([1, 0x82, 2]);
+      h.transport.simulateData(exception);
+      expect(await read).toMatchObject({
+        ok: false,
+        error: { code: "MODBUS_EXCEPTION_02" },
+      });
+      expect(
+        h.logs.map((event) => [event.direction, event.status, event.attempt]),
+      ).toEqual([
+        ["request", "success", 1],
+        ["response", "timeout", 1],
+        ["request", "success", 2],
+        ["response", "failure", 2],
+      ]);
+      expect(h.logs[3]?.bytes).toEqual(exception);
+      h.transport.simulateData(withCrc([1, 2, 1, 1]));
+      expect(h.logs.at(-1)?.status).toBe("discarded");
+    } finally {
+      await h.session.disconnect();
+    }
+  });
+
+  it("rejects read-only writes and foreign protocols without sending frames", async () => {
+    const h = await setup();
+    try {
+      for (const protocol of [
+        "modbus-basic-tables:discrete-input",
+        "modbus-basic-tables:input-register",
+      ]) {
+        expect(
+          (
+            await h.session.writeRegister(0, 1, {
+              source: "manual-write",
+              route: { unitAddress: 1, protocol },
+            })
+          ).ok,
+        ).toBe(false);
+      }
+      for (const protocol of [
+        "tcp",
+        "yaskawa-memobus",
+        "modbus-basic-tables:unknown",
+      ]) {
+        expect(
+          (
+            await h.session.readRegister(0, {
+              source: "manual-read",
+              route: { unitAddress: 1, protocol },
+            })
+          ).ok,
+        ).toBe(false);
+      }
+      expect(h.transport.sentFrames).toEqual([]);
+      expect(h.logs).toEqual([]);
+    } finally {
+      await h.session.disconnect();
+    }
+  });
+
+  it("cancels mixed queued requests on disconnect without starting the next table", async () => {
+    const h = await setup();
+    const first = h.session.readRegister(0, {
+      source: "manual-read",
+      route: { unitAddress: 1, protocol: "modbus-basic-tables:coil" },
+    });
+    const queued = h.session.readRegister(0, {
+      source: "manual-read",
+      cancelToken: createCancellationToken(),
+      route: { unitAddress: 1, protocol: "modbus-basic-tables:input-register" },
+    });
+    await advanceUntil(h.clock, () => h.transport.sentFrames.length === 1);
+    await h.session.disconnect();
+    expect(await first).toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED" },
+    });
+    expect(await queued).toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED" },
+    });
+    h.clock.advance(1000);
+    expect(h.transport.sentFrames).toHaveLength(1);
+  });
+});
 
 function readExpect(
   tableType: "coil" | "discrete-input" | "input-register",

@@ -209,6 +209,33 @@ function exceptionResponse(slave: number, code: number): Uint8Array {
 }
 
 describe("CommunicationSession codec path (ADR-040)", () => {
+  it("keeps core table routes out of a plugin session", async () => {
+    const { session, transport } = makeCodecSession();
+    await session.connect();
+    try {
+      for (const protocol of [
+        "rtu",
+        "modbus-basic-tables:coil",
+        "modbus-basic-tables:discrete-input",
+        "modbus-basic-tables:input-register",
+      ]) {
+        expect(session.supportsProtocol(protocol)).toBe(false);
+        expect(
+          await session.readRegister(0, {
+            source: "manual-read",
+            route: { unitAddress: 1, protocol },
+          }),
+        ).toMatchObject({
+          ok: false,
+          error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" },
+        });
+      }
+      expect(transport.sentFrames).toEqual([]);
+    } finally {
+      await session.disconnect();
+    }
+  });
+
   it("readRegistersAt sends a codec frame and decodes the response values", async () => {
     const { session, transport, clock } = makeCodecSession();
     await session.connect();

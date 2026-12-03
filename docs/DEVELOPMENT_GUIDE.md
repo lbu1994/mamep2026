@@ -51,6 +51,20 @@
 
 > Android 端：`build:android`（web `--mode android` → `cap sync` → `gradlew assembleDebug`，需 JDK ≤24，详见 `apps/android/README.md`）与 `test:e2e:android`（真机 TCP e2e，需 USB 调试 + 解锁屏幕，**不进 `test:all`**）；不提供 `dev:android`。
 
+### RTU 核心表切换与通信日志检查
+
+```powershell
+pnpm --filter @mamep2026/communication test
+pnpm --filter @mamep2026/web exec vitest run src/app-host.test.ts src/host-assembly.test.ts
+pnpm --filter @mamep2026/application test basic-table-flows.test.ts rtu-session-host.test.ts tcp-session-host.test.ts
+pnpm --filter @mamep2026/e2e-web test basic-tables.spec.ts
+```
+
+检查连接后在保持寄存器、线圈、离散输入及输入寄存器之间切表，核对收发日志、
+线圈写入与回读、请求串行、路由快照、超时重试、异常响应及只读表写入拒绝。
+浏览器专项会构建 E2E 产物并使用系统 Edge，运行前须释放 5173 端口。
+这些检查使用模拟传输，不代表真实串口或设备验证。
+
 ### 浮点数类型选择定向检查
 
 ```powershell

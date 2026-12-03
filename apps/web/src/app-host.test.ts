@@ -11,8 +11,13 @@ import {
   RegisterAddress,
   createEmptyWorkspace,
   ok,
+  basicTablesProtocolId,
 } from "@mamep2026/domain";
-import type { CommunicationLogEvent } from "@mamep2026/communication";
+import {
+  createCodecRegistry,
+  registerBasicTablesCodecs,
+  type CommunicationLogEvent,
+} from "@mamep2026/communication";
 import { RegisterTableService } from "@mamep2026/register-table";
 import { InMemoryWorkspaceRepository } from "@mamep2026/test-kit";
 import { BrowserAppHost } from "./AppHost";
@@ -34,6 +39,82 @@ function makeRow(address: number) {
 }
 
 describe("BrowserAppHost 通信日志（一次读取 = 一次收发）", () => {
+  it.each([
+    "rtu",
+    "modbus-basic-tables:coil",
+    "modbus-basic-tables:discrete-input",
+    "modbus-basic-tables:input-register",
+  ])("logs every core table after connecting with %s", async (protocol) => {
+    const codecRegistry = createCodecRegistry();
+    registerBasicTablesCodecs(codecRegistry);
+    const host = new BrowserAppHost({
+      platform: null,
+      repository: new InMemoryWorkspaceRepository(),
+      mockTransport: true,
+      codecRegistry,
+    });
+    const logs: CommunicationLogEvent[] = [];
+    host.subscribeCommLog((event) => logs.push(event));
+    try {
+      expect(
+        (await host.connect(createDefaultRtuProfile(), null, { protocol })).ok,
+      ).toBe(true);
+      for (const [type, functionCode] of [
+        ["coil", 1],
+        ["discrete-input", 2],
+        ["input-register", 4],
+        ["holding-register", 3],
+      ] as const) {
+        logs.length = 0;
+        const route = {
+          unitAddress: 1,
+          protocol:
+            type === "holding-register" ? "rtu" : basicTablesProtocolId(type),
+        };
+        const row = makeRow(1);
+        row.dataType =
+          type === "coil" || type === "discrete-input" ? "bool" : "uint16";
+        expect(await host.readRow(row, route)).toMatchObject({ ok: true });
+        expect(logs.map((event) => event.direction)).toEqual([
+          "request",
+          "response",
+        ]);
+        for (const event of logs) {
+          expect(event.bytes[1]).toBe(functionCode);
+          expect(event.functionCode).toBe(functionCode);
+          expect(event.protocol).toBe(route.protocol);
+          expect(event.bytes.length).toBeGreaterThan(0);
+          expect(event.status).toBe("success");
+        }
+        if (type === "coil") {
+          logs.length = 0;
+          row.cellText = "1";
+          expect(
+            (
+              await host.writeRow(
+                row,
+                {
+                  writeVerify: { mode: "immediate", delayMs: null },
+                },
+                route,
+              )
+            ).ok,
+          ).toBe(true);
+          expect(
+            logs.map((event) => [event.direction, event.bytes[1]]),
+          ).toEqual([
+            ["request", 15],
+            ["response", 15],
+            ["request", 1],
+            ["response", 1],
+          ]);
+        }
+      }
+    } finally {
+      await host.dispose();
+    }
+  });
+
   it("mock 传输下一次读取产生恰好 1 条 request + 1 条 response", async () => {
     const host = makeMockHost();
     const logs: CommunicationLogEvent[] = [];

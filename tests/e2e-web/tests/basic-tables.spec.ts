@@ -1,5 +1,4 @@
-/** Browser smoke for core table groups, creation and BOOL/Scale controls.
- * Protocol and read/write cases live in basic-table-flows.test.ts. */
+/** Browser checks for core table creation, column visibility and RTU communication logs. */
 import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
@@ -22,9 +21,9 @@ async function addBasicSheet(page: Page, groupTitle: string): Promise<void> {
 
 function parentRow(page: Page, index: number) {
   return page
-    .locator(
-      ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]",
-    )
+    .locator(".register-table-tabs")
+    .getByRole("tabpanel")
+    .locator("[data-row-key]")
     .nth(index);
 }
 
@@ -36,9 +35,61 @@ test("侧边栏显示基础表分组并可新建线圈表", async ({ page }) => 
   await expect(sider).toContainText("INPUT REGISTERS (R)");
 
   await addBasicSheet(page, "COILS (R/W)");
-  // 新建线圈表成为活动表；其行默认 Type=BOOL（antd Select 标签渲染在 selection-item，非 combobox 输入框）。
+  // Core bit tables hide Type and Scale, as specified by the shared UI design.
   const first = parentRow(page, 0);
-  await expect(first.locator('[data-register-cell="type"]')).toBeVisible();
-  await expect(first).toContainText("Bool");
-  await expect(first.getByLabel("Scale")).toBeDisabled();
+  await expect(first.locator('[data-register-cell="address"]')).toBeVisible();
+  const table = page.locator(".register-table-tabs").getByRole("tabpanel");
+  await expect(
+    table.getByRole("columnheader", { name: "Type", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole("columnheader", { name: "Scale", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("core table switches produce visible RTU request and response logs", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole("tab", { name: "Comm Log", exact: true }).click();
+  for (const [group, fc] of [
+    ["COILS (R/W)", "01"],
+    ["DISCRETE INPUTS (R)", "02"],
+    ["INPUT REGISTERS (R)", "04"],
+  ] as const) {
+    await addBasicSheet(page, group);
+    const table = page.locator(".register-table-tabs").getByRole("tabpanel");
+    const address = table.locator(
+      '[data-register-cell="address"][aria-label*=", row 1, "]',
+    );
+    await address.click();
+    await address.fill("1");
+    await address.press("Enter");
+    await page
+      .locator(".comm-log")
+      .getByRole("button", { name: /Clear$/ })
+      .click();
+    await table.getByRole("button", { name: /^Read row 1\b/ }).click();
+    const rows = page.locator(".comm-log .log-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("Request");
+    await expect(rows.nth(1)).toContainText("Response");
+    await expect(rows.nth(0)).toContainText(`01 ${fc} 00 01 00 01`);
+    await expect(rows.nth(1)).toContainText(`01 ${fc}`);
+    if (fc === "01") {
+      const data = table.locator(
+        '[data-register-cell="data"][aria-label*=", row 1, "]',
+      );
+      await data.click();
+      await data.fill("1");
+      await data.press("Enter");
+      await page
+        .locator(".comm-log")
+        .getByRole("button", { name: /Clear$/ })
+        .click();
+      await table.getByRole("button", { name: /^Write row 1\b/ }).click();
+      await expect(rows.nth(0)).toContainText("01 0F 00 01 00 01 01 01");
+      await expect(rows.nth(1)).toContainText("01 0F 00 01 00 01");
+    }
+  }
 });
