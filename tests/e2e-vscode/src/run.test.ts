@@ -93,6 +93,7 @@ function registerRow(
   addressValue: number | null,
   cellText: string,
   registerCount = 1,
+  dataType = "hex",
 ): unknown {
   return {
     rowId: "e2e-row",
@@ -101,7 +102,7 @@ function registerRow(
     comment: "",
     addressDraft: "",
     addressValue: addressValue === null ? null : { value: addressValue },
-    dataType: "hex",
+    dataType,
     pollingEnabled: false,
     traceEnabled: false,
     cellText,
@@ -242,14 +243,14 @@ async function runBasicTableLoop(): Promise<void> {
 
   // 2. session-write-row：地址 1 线圈写 ON（FC0F；verify off 专注 codec 路径）。
   const write = await rpcEnvelope("session-write-row", {
-    row: registerRow(1, "1"),
+    row: registerRow(1, "1", 1, "bool"),
     writeVerify: { mode: "off", delayMs: null },
     route: BASIC_COIL_ROUTE,
   });
   assert.strictEqual(
     write.type,
     "response",
-    "session-write-row (coil) should succeed",
+    `session-write-row (coil) should succeed: ${JSON.stringify(write)}`,
   );
   assert.deepStrictEqual(write.payload, { kind: "write-succeeded-no-verify" });
   const afterWrite = await sessionStats();
@@ -266,7 +267,7 @@ async function runBasicTableLoop(): Promise<void> {
 
   // 3. session-read-row：地址 1 读回 1（FC01 位解包）。
   const read = await rpcEnvelope("session-read-row", {
-    row: registerRow(1, ""),
+    row: registerRow(1, "", 1, "bool"),
     route: BASIC_COIL_ROUTE,
   });
   assert.strictEqual(

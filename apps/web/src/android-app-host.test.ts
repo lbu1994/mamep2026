@@ -10,6 +10,7 @@ import {
   createDefaultRtuProfile,
   createEmptyRow,
   RegisterAddress,
+  type CoreSheetType,
   type RegisterRow,
   type TcpConnectionProfile,
 } from "@mamep2026/domain";
@@ -147,8 +148,12 @@ describe("Android file host wiring", () => {
   });
 });
 
-function makeRow(address: number): RegisterRow {
-  const row = createEmptyRow();
+/** 位表（coil / discrete-input）新行默认 Bool，与生产 createEmptyRow(sheetType) 一致。 */
+function makeRow(
+  address: number,
+  sheetType: CoreSheetType = "holding-register",
+): RegisterRow {
+  const row = createEmptyRow(sheetType);
   const parsed = RegisterAddress.create(address);
   row.addressValue = parsed.ok ? parsed.value : null;
   return row;
@@ -200,7 +205,7 @@ describe("Android core TCP table wiring", () => {
       const { host, bridge } = createHost();
       try {
         await host.connectTcp(tcpProfile());
-        const read = host.readRow(makeRow(10), {
+        const read = host.readRow(makeRow(10, table), {
           protocol: `modbus-basic-tables:${table}`,
           unitAddress: 255,
         });
@@ -242,7 +247,7 @@ describe("Android core TCP table wiring", () => {
     const { host, bridge } = createHost();
     try {
       await host.connectTcp(tcpProfile());
-      const row = makeRow(10);
+      const row = makeRow(10, "coil");
       row.cellText = "1";
       for (const table of ["discrete-input", "input-register"]) {
         expect(

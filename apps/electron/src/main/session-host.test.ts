@@ -69,8 +69,10 @@ function harness() {
   };
 }
 
-function row() {
-  const row = createEmptyRow();
+function row(
+  sheetType: Parameters<typeof createEmptyRow>[0] = "holding-register",
+) {
+  const row = createEmptyRow(sheetType);
   const address = RegisterAddress.create(10);
   if (!address.ok) throw new Error("invalid fixture address");
   row.addressValue = address.value;
@@ -91,7 +93,7 @@ describe("ElectronSessionHost core TCP table wiring", () => {
         expect((await h.host.connectTcp(createDefaultTcpProfile())).ok).toBe(
           true,
         );
-        const result = h.host.readRow(row(), {
+        const result = h.host.readRow(row(table), {
           protocol: `modbus-basic-tables:${table}`,
           unitAddress: 255,
         });
@@ -122,9 +124,9 @@ describe("ElectronSessionHost core TCP table wiring", () => {
     const h = harness();
     try {
       await h.host.connectTcp(createDefaultTcpProfile());
-      for (const table of ["discrete-input", "input-register"]) {
+      for (const table of ["discrete-input", "input-register"] as const) {
         expect(
-          await h.host.writeRow(row(), undefined, {
+          await h.host.writeRow(row(table), undefined, {
             protocol: `modbus-basic-tables:${table}`,
             unitAddress: 7,
           }),
@@ -134,7 +136,7 @@ describe("ElectronSessionHost core TCP table wiring", () => {
         });
       }
       expect(h.sent).toHaveLength(0);
-      const write = h.host.writeRow(row(), undefined, {
+      const write = h.host.writeRow(row("coil"), undefined, {
         protocol: "modbus-basic-tables:coil",
         unitAddress: 7,
       });

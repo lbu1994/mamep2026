@@ -4,6 +4,7 @@ import {
   createEmptyRow,
   RegisterAddress,
   ok,
+  type SheetType,
 } from "@mamep2026/domain";
 import {
   createCodecRegistry,
@@ -74,8 +75,9 @@ function harness(codecRegistry?: CodecRegistry) {
   };
 }
 
-function row() {
-  const row = createEmptyRow();
+/** 位表（coil / discrete-input）新行默认 Bool，与生产 createEmptyRow(sheetType) 一致。 */
+function row(sheetType: SheetType = "holding-register") {
+  const row = createEmptyRow(sheetType);
   const address = RegisterAddress.create(10);
   if (!address.ok) throw new Error("invalid fixture address");
   row.addressValue = address.value;
@@ -130,7 +132,7 @@ describe("VscodeSessionHost core TCP table wiring", () => {
         expect((await h.host.connectTcp(createDefaultTcpProfile())).ok).toBe(
           true,
         );
-        const result = h.host.readRow(row(), {
+        const result = h.host.readRow(row(table), {
           protocol: `modbus-basic-tables:${table}`,
           unitAddress: 255,
         });
@@ -173,7 +175,7 @@ describe("VscodeSessionHost core TCP table wiring", () => {
         });
       }
       expect(h.sent).toHaveLength(0);
-      const write = h.host.writeRow(row(), undefined, {
+      const write = h.host.writeRow(row("coil"), undefined, {
         protocol: "modbus-basic-tables:coil",
         unitAddress: 7,
       });

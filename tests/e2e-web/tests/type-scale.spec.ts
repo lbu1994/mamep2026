@@ -89,6 +89,7 @@ for (const mobile of [false, true]) {
       path: testInfo.outputPath("merged-type-cell.png"),
     });
     await page.reload();
+    await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
     await expect(typeCell).toContainText("Signed Dec.");
     await expect(typeCell).toContainText("0.01");
     await expect(scale).toBeEnabled();

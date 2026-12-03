@@ -17,7 +17,10 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
   });
   const open = async () => {
     await page.goto(baseURL ?? "http://localhost:5173");
-    await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible();
+    // 首屏 hydration 含 worker 导入等阶段，全量并发时可能超过默认 5s；与 plugin-authorization 保持一致。
+    await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
+      timeout: 30000,
+    });
     const connection = page
       .locator(".ant-modal-container")
       .filter({ hasText: "Connection Settings" });

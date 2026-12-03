@@ -142,10 +142,19 @@ test("legacy Scale layout is ignored during restore and column dragging", async 
 }) => {
   await openApp(page);
   // Persist one user edit before replacing this test browser's saved layout.
-  const name = page.locator('[data-register-cell="name"]').first();
+  // 限定在活动表格第 1 行，并等待其 aria-label 确认是 row 1：表格挂载期间
+  // 页面级 .first() 可能先命中第 2 行，导致点击并编辑了错误的行。
+  const name = page
+    .locator(
+      ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]",
+    )
+    .first()
+    .locator('[data-register-cell="name"]');
+  await expect(name).toHaveAttribute("aria-label", /^Name, row 1, /);
   await name.click();
-  await name.fill("Legacy layout");
-  await name.press("Enter");
+  const nameEditor = page.locator('input[data-register-cell="name"]');
+  await nameEditor.fill("Legacy layout");
+  await nameEditor.press("Enter");
   await waitForAutosave(page);
   await page.evaluate(
     () =>

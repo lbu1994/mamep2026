@@ -17,7 +17,7 @@ while (DateTime.UtcNow < deadline && root is null)
     root = desktop
         .FindAllChildren()
         .FirstOrDefault(candidate =>
-            candidate.ControlType == ControlType.Window &&
+            Safe(() => candidate.ControlType) == ControlType.Window &&
             (options.ProcessId is null ||
                 Safe(() => candidate.FrameworkAutomationElement.ProcessId) ==
                     options.ProcessId) &&
@@ -123,8 +123,8 @@ static AutomationElement? FindPortTarget(
             Safe(() => candidate.IsEnabled) &&
             portPattern.IsMatch(Safe(() => candidate.Name) ?? string.Empty))
         .OrderBy(candidate =>
-            candidate.ControlType == ControlType.ListItem ? 0 :
-            candidate.ControlType == ControlType.DataItem ? 1 :
+            Safe(() => candidate.ControlType) == ControlType.ListItem ? 0 :
+            Safe(() => candidate.ControlType) == ControlType.DataItem ? 1 :
             Safe(() => candidate.Patterns.SelectionItem.IsSupported) ? 2 :
             Safe(() => candidate.Patterns.Invoke.IsSupported) ? 3 :
             4)
@@ -141,7 +141,7 @@ static AutomationElement? WaitForConfirmTarget(
         var target = root
             .FindAllDescendants()
             .FirstOrDefault(candidate =>
-                candidate.ControlType == ControlType.Button &&
+                Safe(() => candidate.ControlType) == ControlType.Button &&
                 Safe(() => candidate.IsEnabled) &&
                 !Safe(() => candidate.IsOffscreen) &&
                 (Safe(() => candidate.ClassName) ?? string.Empty)

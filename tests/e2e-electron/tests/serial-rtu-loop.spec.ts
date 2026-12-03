@@ -380,17 +380,12 @@ test("范围行：多寄存器读/写闭环（ADR-030）", async () => {
       timeout: 8000,
     },
   );
-  const childDatas = await page.$$eval(
-    '.register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key*=":c"]',
-    (trs) =>
-      trs.map((tr) =>
-        (
-          Array.from(tr.querySelectorAll(".ant-table-cell"))[7] as
-            HTMLElement | undefined
-        )?.textContent?.trim(),
-      ),
-  );
-  expect(childDatas).toEqual(["1111", "2222"]);
+  // 子行 Data 单元格：按 data-register-cell 定位，不依赖列序号（子行无 Read/Write 按钮）。
+  await expect(
+    page.locator(
+      '.register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key*=":c"] [data-register-cell="data"]',
+    ),
+  ).toHaveText(["1111", "2222"]);
 
   // 多寄存器写（FC0x10 quantity=2 + 写后回读）：写入 fake 设备寄存器。
   const dataInput = page.locator('[data-register-cell="data"]').first();

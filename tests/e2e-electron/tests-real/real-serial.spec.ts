@@ -765,13 +765,13 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
     timeout: CONNECTED_TIMEOUT,
   });
 
-  // 离散输入表（只读）：FC02 读 input1（配置预置 1）→ "0001"。
+  // 离散输入表（只读）：FC02 读 input1（配置预置 1）→ Bool "1"（离散输入默认 Bool，Data 只显示 0/1，见 PRD）。
   await addBasicSheet(page, "DISCRETE INPUTS (R)");
   await setRadixHex(page);
   await reconnectAsActiveSheet(page);
   await setRowAddress(page, "0001");
   await readRow(page);
-  await expect(dataCell()).toHaveText("0001", {
+  await expect(dataCell()).toHaveText("1", {
     timeout: CONNECTED_TIMEOUT,
   });
 
