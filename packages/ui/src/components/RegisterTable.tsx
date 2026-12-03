@@ -1771,13 +1771,21 @@ function TypeControl({
             setRowDataType(rowId, plugin.value as DataType);
             return;
           }
-          setRowDataType(rowId, combineRadixScale(value as DataRadix, scale));
+          const nextType = combineRadixScale(
+            value as DataRadix,
+            scale,
+            registerCount,
+          );
+          if (nextType !== null) setRowDataType(rowId, nextType);
         }}
         options={[
           ...RADIX_OPTIONS.map((r) => ({
             value: r,
             label: t(RADIX_LABEL_KEYS[r]),
-            disabled: isUnixTimestampType(r) && !isValidRegisterCount(r, registerCount),
+            disabled:
+              r === "float"
+                ? combineRadixScale(r, "1", registerCount) === null
+                : isUnixTimestampType(r) && !isValidRegisterCount(r, registerCount),
             title: "",
           })),
           ...pluginDataTypeOptions.map((o) => ({ ...o, title: "" })),
@@ -1837,9 +1845,10 @@ function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
         placement="bottomLeft"
         variant="borderless"
         disabled={!applicable}
-        onChange={(value: ScaleValue) =>
-          setRowDataType(rowId, combineRadixScale(radix, value))
-        }
+        onChange={(value: ScaleValue) => {
+          const nextType = combineRadixScale(radix, value);
+          if (nextType !== null) setRowDataType(rowId, nextType);
+        }}
         options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
         optionRender={renderTruncatableOption}
       />
@@ -1973,12 +1982,17 @@ const ChildTypeCell = memo(function ChildTypeCell({
       aria-label={t("table.type")}
       placement="bottomLeft"
       variant="borderless"
-      onChange={(value: DataRadix) =>
-        setChildMeta(row.__virtualChild.parentRowId, row.__virtualChild.index, {
-          dataType: combineRadixScale(value, scale),
-        })
-      }
-      options={RADIX_OPTIONS.filter((r) => r !== "float32" && r !== "float64" && r !== "unix-timestamp").map((r) => ({
+      onChange={(value: DataRadix) => {
+        const nextType = combineRadixScale(value, scale);
+        if (nextType !== null) {
+          setChildMeta(row.__virtualChild.parentRowId, row.__virtualChild.index, {
+            dataType: nextType,
+          });
+        }
+      }}
+      options={RADIX_OPTIONS.filter(
+        (r) => r !== "float" && r !== "unix-timestamp",
+      ).map((r) => ({
         value: r,
         label: t(RADIX_LABEL_KEYS[r]),
         title: "",
@@ -2013,15 +2027,16 @@ const ChildScaleCell = memo(function ChildScaleCell({
         placement="bottomLeft"
         variant="borderless"
         disabled={!applicable}
-        onChange={(value: ScaleValue) =>
-          setChildMeta(
-            row.__virtualChild.parentRowId,
-            row.__virtualChild.index,
-            {
-              dataType: combineRadixScale(radix, value),
-            },
-          )
-        }
+        onChange={(value: ScaleValue) => {
+          const nextType = combineRadixScale(radix, value);
+          if (nextType !== null) {
+            setChildMeta(
+              row.__virtualChild.parentRowId,
+              row.__virtualChild.index,
+              { dataType: nextType },
+            );
+          }
+        }}
         options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
         optionRender={renderTruncatableOption}
       />

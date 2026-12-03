@@ -132,8 +132,7 @@ describe("options", () => {
       "binary",
       "string",
       "bool",
-      "float32",
-      "float64",
+      "float",
       "unix-timestamp",
     ]);
     expect(SCALE_OPTIONS).toEqual(["1", "0.1", "0.01", "0.001", "0.0001"]);
@@ -144,13 +143,24 @@ describe("options", () => {
     expect(combineRadixScale("bool", "0.1")).toBe("bool");
     expect(isScaleApplicable("bool")).toBe(false);
   });
-  it.each(["float32", "float64"] as const)("keeps %s unscaled and localized", (type) => {
-    expect(dataTypeToRadix(type)).toBe(type);
-    expect(dataTypeToScale(type)).toBe("1");
-    expect(combineRadixScale(type, "0.1")).toBe(type);
-    expect(dataTypeLabelKey(type)).toBe(`table.${type}`);
-    expect(isScaleApplicable(type)).toBe(false);
-  });
+  it.each(["float32", "float64"] as const)(
+    "keeps %s unscaled and localized",
+    (type) => {
+      expect(dataTypeToRadix(type)).toBe("float");
+      expect(dataTypeToScale(type)).toBe("1");
+      expect(
+        combineRadixScale("float", "0.1", type === "float32" ? 2 : 4),
+      ).toBe(type);
+      expect(dataTypeLabelKey(type)).toBe("table.float");
+      expect(isScaleApplicable("float")).toBe(false);
+    },
+  );
+  it.each([0, 1, 3, 5, 6, 8, 2.5, NaN])(
+    "rejects floating point with %s registers",
+    (count) => {
+      expect(combineRadixScale("float", "1", count)).toBeNull();
+    },
+  );
 });
 
 it("maps Unix timestamps without scale", () => {

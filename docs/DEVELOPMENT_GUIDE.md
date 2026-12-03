@@ -51,6 +51,17 @@
 
 > Android 端：`build:android`（web `--mode android` → `cap sync` → `gradlew assembleDebug`，需 JDK ≤24，详见 `apps/android/README.md`）与 `test:e2e:android`（真机 TCP e2e，需 USB 调试 + 解锁屏幕，**不进 `test:all`**）；不提供 `dev:android`。
 
+### 浮点数类型选择定向检查
+
+```powershell
+pnpm --filter @mamep2026/ui test RegisterTable.float-type.test.tsx type-split.test.ts
+```
+
+用例覆盖桌面与移动布局中的单一浮点数选项、中文显示、2/4 个寄存器的精度映射、
+其他数量禁用、原始值解释、单寄存器子行限制、范围编辑失败，以及精度切换的撤销和重做。
+旧 `float32` / `float64` 行继续显示统一名称，倍率保持禁用。
+这些检查使用 jsdom，不连接设备，也不替代四端生产 E2E 或真机验证。
+
 ### Electron TCP 插件消费专项
 
 ```powershell

@@ -5,6 +5,7 @@
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import { requestRouteForSheet } from "./request-route";
+import { combineRadixScale } from "./type-split";
 import type {
   AddressTransformConfig,
   DataType,
@@ -1086,6 +1087,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       };
     }
     const result = commitAddress(row, draft, sheet.registerRadix);
+    // Keep the floating-point selection aligned with the committed range.
+    // Unsupported widths retain the type and use the existing validation error.
+    if (result.ok && isFloatType(result.value.dataType)) {
+      const dataType = combineRadixScale("float", "1", result.value.registerCount);
+      if (dataType !== null) result.value = { ...result.value, dataType };
+    }
     // §23 校验失败保留用户输入：draft 回写；成功时由 result.value 更新（归一化后的 draft）。
     const beforeSnapshot = result.ok ? snapshotSheet(sheet) : null;
     get().updateRow(rowId, (r) =>

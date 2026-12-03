@@ -1,7 +1,7 @@
 /**
  * Map Type and Scale columns to a DataType ID.
- * Only unsigned and signed types support scaling. Floating-point types
- * select their own register width and always use scale 1.
+ * Only unsigned and signed types support scaling. The floating-point option
+ * selects float32 for 2 registers and float64 for 4 registers, with scale 1.
  */
 import { isBuiltinDataType, type DataType } from "@mamep2026/domain";
 
@@ -13,8 +13,7 @@ export type DataRadix =
   | "binary"
   | "string"
   | "bool"
-  | "float32"
-  | "float64"
+  | "float"
   | "unix-timestamp";
 
 /** scale 列取值（字符串表示，便于 Select 直接使用）。 */
@@ -27,8 +26,7 @@ export const RADIX_OPTIONS: readonly DataRadix[] = [
   "binary",
   "string",
   "bool",
-  "float32",
-  "float64",
+  "float",
   "unix-timestamp",
 ];
 
@@ -48,16 +46,14 @@ export const RADIX_LABEL_KEYS: Record<DataRadix, string> = {
   binary: "table.binary",
   string: "table.string",
   bool: "table.bool",
-  float32: "table.float32",
-  float64: "table.float64",
+  float: "table.float",
   "unix-timestamp": "table.unixTimestamp",
 };
 
 /** DataType → 进制（开放联合：显式收窄，插件类型回退 signed 显示）。 */
 export function dataTypeToRadix(type: DataType): DataRadix {
-  if (type === "float32") return "float32";
+  if (type === "float32" || type === "float64") return "float";
   if (type === "unix-timestamp") return "unix-timestamp";
-  if (type === "float64") return "float64";
   if (type === "hex" || type === "binary" || type === "string") {
     return type as DataRadix;
   }
@@ -90,18 +86,22 @@ export function dataTypeToScale(type: DataType): ScaleValue {
     : "1";
 }
 
-/** 进制 + scale → DataType（hex/binary/string/bool 忽略 scale 返回自身）。 */
+/** Map Type and Scale to a data type; return null for an unsupported float width. */
 export function combineRadixScale(
   radix: DataRadix,
   scale: ScaleValue,
-): DataType {
+  registerCount = 1,
+): DataType | null {
+  if (radix === "float") {
+    if (registerCount === 2) return "float32";
+    if (registerCount === 4) return "float64";
+    return null;
+  }
   if (
     radix === "hex" ||
     radix === "binary" ||
     radix === "string" ||
     radix === "bool" ||
-    radix === "float32" ||
-    radix === "float64" ||
     radix === "unix-timestamp"
   ) {
     return radix;
