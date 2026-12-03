@@ -247,6 +247,7 @@ export default function App(): React.ReactNode {
         // 确保 codec/地址变换贡献不会在启动阶段缺失。
         host.updatePollingTargets(
           buildPollingTargets(state.workspace.sheets, {
+            dataTypeResolver: state.dataTypeResolver,
             resolveAddressTransform: resolveTransformRef.current,
             resolveProtocol: requestProtocolResolver(host),
             resolveRoute: (sheet) => requestRouteForSheet(host, sheet),
@@ -279,7 +280,9 @@ export default function App(): React.ReactNode {
       if (
         state.loaded &&
         state.pluginsReady &&
-        (workspaceChanged || pluginsBecameReady)
+        (workspaceChanged ||
+          pluginsBecameReady ||
+          state.dataTypeResolver !== prevState.dataTypeResolver)
       ) {
         schedulePollingSync();
       }

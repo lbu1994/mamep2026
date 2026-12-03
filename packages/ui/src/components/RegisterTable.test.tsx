@@ -1864,9 +1864,9 @@ describe("RegisterTable 基础表（ADR-043 E-2）", () => {
     useAppStore.setState({ workspace: { ...workspace, sheets } });
   }
 
-  it("离散输入表（只读）：Write 按钮禁用并显示只读提示", () => {
+  it.each(["discrete-input", "input-register"])("%s hides the Write column", (type) => {
     initI18n();
-    withSheetType("discrete-input");
+    withSheetType(type);
     useAppStore.setState({
       host: null,
       connectionState: "connected",
@@ -1875,14 +1875,11 @@ describe("RegisterTable 基础表（ADR-043 E-2）", () => {
       rowSuccess: {},
       cellValidationErrors: {},
     });
+    useAppStore.getState().setSheetColumnOrder(sheetId(), ["write", "read", "data"]);
     render(<RegisterTable sheetId={sheetId()} />);
-    const writeButtons = screen.getAllByRole("button", {
-      name: /^Write row /,
-    });
-    expect(writeButtons.length).toBeGreaterThan(0);
-    for (const button of writeButtons) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expect(screen.queryByRole("columnheader", { name: "Write" })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^Write row / })).toHaveLength(0);
+    expect(screen.getByRole("columnheader", { name: "Read" })).toBeTruthy();
   });
 
   it("线圈表（可读写）：Write 按钮可用（connected + 合法地址）", () => {
@@ -1895,6 +1892,7 @@ describe("RegisterTable 基础表（ADR-043 E-2）", () => {
       index === 0
         ? {
             ...row,
+            dataType: "bool" as const,
             addressDraft: "0",
             addressValue: address.ok ? address.value : null,
           }

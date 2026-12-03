@@ -287,7 +287,7 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     titleKey: "table.tableType.discreteInput",
     readable: true,
     writable: false,
-    defaultDataType: "hex",
+    defaultDataType: "bool",
     bitValue: true,
   },
   {
@@ -299,6 +299,16 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     bitValue: false,
   },
 ];
+
+/** Core bit tables accept only Bool; core register tables exclude Bool. */
+export function isTableDataTypeSupported(
+  sheetType: SheetType,
+  dataType: DataType,
+): boolean {
+  const meta = coreTableTypeMeta(sheetType);
+  if (meta === null) return true;
+  return meta.bitValue ? dataType === "bool" : dataType !== "bool";
+}
 
 export function isCoreSheetType(type: string): type is CoreSheetType {
   return (CORE_SHEET_TYPE_IDS as readonly string[]).includes(type);
@@ -521,7 +531,9 @@ export function createDefaultTcpProfile(name = "TCP"): TcpConnectionProfile {
 }
 
 /** 创建新的空寄存器行。 */
-export function createEmptyRow(): RegisterRow {
+export function createEmptyRow(
+  sheetType: SheetType = "holding-register",
+): RegisterRow {
   const now = Date.now();
   return {
     rowId: newRowId(),
@@ -531,7 +543,7 @@ export function createEmptyRow(): RegisterRow {
     addressDraft: "",
     addressValue: null,
     registerCount: 1,
-    dataType: "hex",
+    dataType: coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
     pollingEnabled: false,
     traceEnabled: false,
     cellText: "",

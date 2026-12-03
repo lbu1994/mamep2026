@@ -24,6 +24,9 @@ import type {
 } from "@mamep2026/domain";
 import {
   isCoreSheetType,
+  isTableDataTypeSupported,
+  isBuiltinDataType,
+  fail,
   createDefaultRtuProfile,
   createDefaultTcpProfile,
   createEmptyRow,
@@ -44,7 +47,6 @@ import {
   isFloatType,
   isUnixTimestampType,
   parseTimestampWords,
-  isValidRegisterCount,
 } from "@mamep2026/data-conversion";
 import {
   addRowAfter,
@@ -65,6 +67,7 @@ import {
   renumberRows,
   retargetRowDataType,
   rowTypeCountError,
+  rowDataTypeError,
   setBitComment as setBitCommentUseCase,
   setBitName as setBitNameUseCase,
   setChildMeta as setChildMetaUseCase,
@@ -1175,7 +1178,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
-    const result = commitCellTextUseCase(row, text, get().dataTypeResolver);
+    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver);
+    const result =
+      typeError === null
+        ? commitCellTextUseCase(row, text, get().dataTypeResolver)
+        : fail(typeError);
     // §23 校验失败保留用户输入：cellText 回写；成功时由 result.value 更新（原引用短路零更新）。
     get().updateRow(rowId, (r) =>
       result.ok
@@ -1226,6 +1233,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
+    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver);
+    if (typeError !== null) return fail(typeError);
     const result = commitChildCellTextUseCase(
       row,
       index,
@@ -1248,6 +1257,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     );
     const row = sheet?.rows.find((r) => r.rowId === parentRowId);
     if (row === undefined || sheet === undefined) return;
+    if (
+      patch.dataType !== undefined &&
+      (!isBuiltinDataType(patch.dataType) ||
+        rowDataTypeError(
+          sheet.type,
+          { dataType: patch.dataType, registerCount: 1 },
+          get().dataTypeResolver,
+        ) !== null)
+    )
+      return;
     const result = setChildMetaUseCase(row, index, patch);
     if (!result.ok) return;
     // 范围行子行元数据修改（可撤销，§24.4；Data/读值路径不经过此）。
@@ -1351,7 +1370,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         if (last === undefined) {
           return {
             ...sheet,
-            rows: renumberRows([createEmptyRow()]),
+            rows: renumberRows([createEmptyRow(sheet.type)]),
             updatedAt: Date.now(),
           };
         }
@@ -1986,6 +2005,17 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     );
     const currentRow = sheet?.rows.find((r) => r.rowId === rowId);
     if (currentRow === undefined || sheet === undefined) return;
+    // Explicit Bool repair may keep an invalid range; all other selections require a valid width.
+    if (
+      !isTableDataTypeSupported(sheet.type, dataType) ||
+      !state.dataTypeResolver.isKnown(dataType) ||
+      (dataType !== "bool" &&
+        !state.dataTypeResolver.isValidRegisterCount(
+          dataType,
+          currentRow.registerCount,
+        ))
+    )
+      return;
     const beforeSnapshot = snapshotSheet(sheet);
     // Type/Scale 切换即时刷新显示文本：按旧 Type 解析当前文本 → 新 Type 格式化写回；
     // 原始值不变、绝不按新进制重解释；解析失败/空文本保留原文。不算编辑（不置脏标记/完成态）。
@@ -2243,8 +2273,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       state.host === null ||
       sheet === undefined ||
       row?.addressValue == null ||
-      ((isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
-        !isValidRegisterCount(row.dataType, row.registerCount))
+      rowDataTypeError(sheet.type, row, state.dataTypeResolver) !== null
     )
       return null;
     const binding = {
@@ -2548,7 +2577,8 @@ useAppStore.subscribe((state, previous) => {
   if (
     state.workspace === previous.workspace &&
     state.host === previous.host &&
-    state.connectionState === previous.connectionState
+    state.connectionState === previous.connectionState &&
+    state.dataTypeResolver === previous.dataTypeResolver
   )
     return;
   for (const windowModel of Object.values(state.traceWindows)) {
@@ -2574,6 +2604,8 @@ useAppStore.subscribe((state, previous) => {
       row.addressValue?.value !== binding.address ||
       row.registerCount !== binding.quantity ||
       row.dataType !== binding.dataType ||
+      (sheet !== undefined &&
+        rowDataTypeError(sheet.type, row, state.dataTypeResolver) !== null) ||
       route?.protocol !== binding.route.protocol ||
       route.unitAddress !== binding.route.unitAddress ||
       JSON.stringify(route.addressTransform) !==

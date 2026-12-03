@@ -1,3 +1,4 @@
+import { rowDataTypeError } from "./type-validation";
 /**
  * 行剪贴板模型（纯函数）。
  * - 复制/剪切只携带可粘贴字段，运行时状态（轮询/追踪/结果值）一律清零；
@@ -110,8 +111,11 @@ export function pasteClipboardRows(
     // 子行元数据初始化：按父行 dataType 生成默认数组（剪贴板不携带子行元数据）。
     row.registers = resizeRegisters(row, data.registerCount);
     // Data 文本规范化：成功写回规范文本；失败保留原文（错误在写入/编辑时按既有校验提示）。
-    const canonical = canonicalCellText(row, data.cellText, resolver);
-    row.cellText = canonical.ok ? canonical.value : data.cellText;
+    const canonical =
+      rowDataTypeError(sheet.type, row, resolver) === null
+        ? canonicalCellText(row, data.cellText, resolver)
+        : null;
+    row.cellText = canonical?.ok ? canonical.value : data.cellText;
     if (data.addressValue !== null) {
       const addressResult = RegisterAddress.create(data.addressValue);
       if (addressResult.ok) {

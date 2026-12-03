@@ -76,6 +76,33 @@ function makeRow(address: number, dataType: DataType = "unsigned") {
 }
 
 describe("RegisterTableService", () => {
+  it("rejects incompatible types and widths before sending any frame", async () => {
+    const { session, service, transport } = setup();
+    await session.connect();
+    const bitRoute = { protocol: "modbus-basic-tables:coil", unitAddress: 1 };
+    const word = makeRow(1, "hex");
+    const bit = { ...makeRow(1, "bool"), cellText: "1" };
+    expect(await service.readRow(word, bitRoute)).toMatchObject({
+      ok: false,
+      error: { code: "DATA_TYPE_TABLE_MISMATCH" },
+    });
+    expect(await service.writeRow(word, {}, bitRoute)).toMatchObject({
+      ok: false,
+      error: { code: "DATA_TYPE_TABLE_MISMATCH" },
+    });
+    expect(await service.readRow(bit)).toMatchObject({
+      ok: false,
+      error: { code: "DATA_TYPE_TABLE_MISMATCH" },
+    });
+    expect(
+      await service.readRow({ ...bit, registerCount: 2 }, bitRoute),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "DATA_INVALID_REGISTER_COUNT" },
+    });
+    expect(transport.sentFrames).toHaveLength(0);
+    await session.disconnect();
+  });
   it.each([
     ["unix-timestamp", 2, "2023-11-14 22:13:20 UTC", [0x6553, 0xf100], "2023-11-14 22:13:20 UTC"],
     ["unix-timestamp", 4, "2023-11-14 22:13:20.123 UTC", [0, 0x18b, 0xcfe5, 0x687b], "2023-11-14 22:13:20.123 UTC"],

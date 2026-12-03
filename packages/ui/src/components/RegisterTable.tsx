@@ -85,17 +85,18 @@ import type {
   RegisterRow,
   RowId,
   SheetId,
+  SheetType,
 } from "@mamep2026/domain";
 import {
   coreTableTypeMeta,
   defaultConfig,
   sheetTypeWritable,
 } from "@mamep2026/domain";
-import { formatRegisterAddress, isFloatType, isUnixTimestampType, isValidRegisterCount } from "@mamep2026/data-conversion";
 import {
-  applyColumnOrder,
-  isRowTypeCountValid,
-} from "@mamep2026/register-table";
+  formatRegisterAddress,
+  isUnixTimestampType,
+} from "@mamep2026/data-conversion";
+import { applyColumnOrder, rowDataTypeError } from "@mamep2026/register-table";
 import {
   combineRadixScale,
   dataTypeToRadix,
@@ -391,6 +392,7 @@ interface NativeSelectOption {
   value: string | number;
   label: React.ReactNode;
   disabled: boolean;
+  title?: string;
 }
 
 function nativeSelectOptions(value: unknown): NativeSelectOption[] {
@@ -413,6 +415,7 @@ function nativeSelectOptions(value: unknown): NativeSelectOption[] {
         value: option.value,
         label,
         disabled: option.disabled === true,
+        ...(typeof option.title === "string" ? { title: option.title } : {}),
       },
     ];
   });
@@ -438,11 +441,20 @@ function MobileNativeSelect<
         props.onChange?.(selected?.value as ValueType);
       }}
     >
+      {props.value !== undefined &&
+      !options.some(
+        (option) => String(option.value) === String(props.value),
+      ) ? (
+        <option value={String(props.value)} disabled hidden>
+          {String(props.value)}
+        </option>
+      ) : null}
       {options.map((option) => (
         <option
           key={String(option.value)}
           value={String(option.value)}
           disabled={option.disabled}
+          title={option.title}
         >
           {option.label}
         </option>
@@ -1277,7 +1289,7 @@ function ReadControl({
     : !hasAddress
       ? t("table.emptyAddressTooltip")
       : !typeCountValid
-        ? t("table.typeCountMismatchTooltip")
+        ? t("table.typeInvalidTooltip")
         : null;
   const disabled = reason !== null;
   const describedBy =
@@ -1328,6 +1340,7 @@ function ReadControl({
 }
 
 interface DataCellProps {
+  sheetType: SheetType;
   dataType: DataType;
   registerCount: number;
   rowId: RowId;
@@ -1344,6 +1357,22 @@ interface DataStatusProps {
 }
 
 const DataCell = memo(function DataCell(props: DataCellProps) {
+  const { t } = useTableTranslation();
+  const setRowDataType = useAppStore((s) => s.setRowDataType);
+  const resolver = useAppStore((s) => s.dataTypeResolver);
+  const parsed =
+    props.dataType === "bool" && props.cellText.trim() !== ""
+      ? resolver.parse(props.cellText, "bool")
+      : null;
+  const valueError =
+    parsed !== null && !parsed.ok
+      ? { messageKey: parsed.error.userMessageKey, detail: parsed.error.code }
+      : undefined;
+  const bitTable = coreTableTypeMeta(props.sheetType)?.bitValue === true;
+  const typeError = bitTable ? rowDataTypeError(props.sheetType, props, resolver) : null;
+  const needsRepair = bitTable && props.dataType !== "bool";
+  const error = typeError === null ? valueError ?? props.error
+    : { messageKey: typeError.userMessageKey, detail: typeError.code };
   const failure = useAppStore((s) => s.rowResults[props.rowId]);
   const dirty = useAppStore((s) => s.rowDirty[props.rowId] ?? false);
   const success = useAppStore((s) => s.rowSuccess[props.rowId]);
@@ -1356,12 +1385,10 @@ const DataCell = memo(function DataCell(props: DataCellProps) {
         : success
           ? "success"
           : null;
-  return placeholder ? (
+  const content = placeholder && !needsRepair ? (
     <DeferredCellPlaceholder
       className={`register-table__virtual-placeholder--text${
-        props.error === undefined
-          ? ""
-          : " register-table__virtual-placeholder--error"
+        error === undefined ? "" : " register-table__virtual-placeholder--error"
       }`}
     >
       <span className="register-table__editable-cell-value-wrap__text">
@@ -1381,8 +1408,22 @@ const DataCell = memo(function DataCell(props: DataCellProps) {
       )}
     </DeferredCellPlaceholder>
   ) : (
-    <DataControl {...props} failure={failure} dirty={dirty} success={success} />
+    <DataControl
+      {...props}
+      error={error}
+      failure={failure}
+      dirty={dirty}
+      success={success}
+    />
   );
+  return needsRepair ? (
+    <Flex align="center">
+      <div style={{ flex: 1, minWidth: 0 }}>{content}</div>
+      <Button size="small" type="link" onClick={() => setRowDataType(props.rowId, "bool")}>
+        {t("table.repairBool")}
+      </Button>
+    </Flex>
+  ) : content;
 });
 
 interface DataControlProps extends DataCellProps, DataStatusProps {}
@@ -1539,7 +1580,7 @@ function WriteControl({
     : !hasAddress
       ? t("table.emptyAddressTooltip")
       : !typeCountValid
-        ? t("table.typeCountMismatchTooltip")
+        ? t("table.typeInvalidTooltip")
         : !writable
           ? t("table.readOnlyTable")
           : null;
@@ -1597,6 +1638,8 @@ function WriteControl({
 }
 
 interface TypeCellProps {
+  registers: RegisterRow["registers"];
+  sheetType: SheetType;
   registerCount: number;
   rowId: RowId;
   dataType: DataType;
@@ -1605,14 +1648,21 @@ interface TypeCellProps {
 const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   const { t } = useTableTranslation();
   // Row memoization must not retain an error after validation clears it.
-  const error = useAppStore((s) => s.cellValidationErrors[`${props.rowId}:type`]);
+  const errorKey = useAppStore((s) => {
+    return rowDataTypeError(props.sheetType, props, s.dataTypeResolver)
+      ?.userMessageKey;
+  });
+  const error =
+    errorKey === undefined ? undefined : { messageKey: errorKey, detail: null };
   const useNativeSelect = useContext(MobileNativeSelectContext);
   const placeholder = useDeferredCellPlaceholder();
   const labelKey = dataTypeLabelKey(props.dataType);
   const label = labelKey === null ? String(props.dataType) : t(labelKey);
   // 移动端渲染原生 select（廉价控件），无需滚动占位：自绘 span 与原生 select
   // 外观不同，升级瞬间会“变脸”，故移动端直接渲染真实控件。
-  return placeholder && !useNativeSelect ? (
+  return placeholder &&
+    !useNativeSelect &&
+    !coreTableTypeMeta(props.sheetType)?.bitValue ? (
     <DeferredCellPlaceholder
       className={`register-table__virtual-placeholder--select${
         error === undefined
@@ -1633,6 +1683,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
 });
 
 function TypeControl({
+  sheetType,
   registerCount,
   rowId,
   dataType,
@@ -1663,7 +1714,9 @@ function TypeControl({
   // 插件类型行：Select 显示插件类型 id；内置行显示进制。
   const selectValue = pluginDataTypeOptions.some((o) => o.value === dataType)
     ? (dataType as string)
-    : radix;
+    : dataTypeResolver.isKnown(dataType)
+      ? radix
+      : dataType;
   const errorTip =
     error !== undefined
       ? i18n.exists(error.messageKey)
@@ -1699,16 +1752,36 @@ function TypeControl({
           if (nextType !== null) setRowDataType(rowId, nextType);
         }}
         options={[
-          ...RADIX_OPTIONS.map((r) => ({
-            value: r,
-            label: t(RADIX_LABEL_KEYS[r]),
-            disabled:
+          ...RADIX_OPTIONS.filter(
+            (r) => coreTableTypeMeta(sheetType) === null || r !== "bool",
+          ).map((r) => {
+            const type = combineRadixScale(r, "1", registerCount);
+            const disabled =
+              type === null ||
+              !dataTypeResolver.isValidRegisterCount(type, registerCount);
+            const counts =
               r === "float"
-                ? combineRadixScale(r, "1", registerCount) === null
-                : isUnixTimestampType(r) && !isValidRegisterCount(r, registerCount),
-            title: "",
+                ? [2, 4]
+                : dataTypeResolver.registerCounts(type ?? r);
+            return {
+              value: r,
+              label: t(RADIX_LABEL_KEYS[r]),
+              disabled,
+              title: disabled
+                ? t("table.typeRegisterCounts", {
+                    counts: Array.isArray(counts) ? counts.join(", ") : counts,
+                  })
+                : "",
+            };
+          }),
+          ...pluginDataTypeOptions.map((o) => ({
+            ...o,
+            disabled: registerCount !== 1,
+            title:
+              registerCount !== 1
+                ? t("table.typeRegisterCounts", { counts: "1" })
+                : "",
           })),
-          ...pluginDataTypeOptions.map((o) => ({ ...o, title: "" })),
         ]}
         optionRender={renderTruncatableOption}
       />
@@ -1886,13 +1959,23 @@ const ChildDataCell = memo(function ChildDataCell({
 /** 子行 Type 列：可下拉选择（写回父行 registers[i].dataType，仅影响该子行展示与编辑解析）。 */
 const ChildTypeCell = memo(function ChildTypeCell({
   row,
+  sheetType,
 }: {
   row: VirtualChildRow;
+  sheetType: SheetType;
 }) {
   const { t } = useTableTranslation();
   const setChildMeta = useAppStore((s) => s.setChildMeta);
   const radix = dataTypeToRadix(row.dataType);
   const scale = dataTypeToScale(row.dataType);
+  if (coreTableTypeMeta(sheetType)?.bitValue) {
+    const key = dataTypeLabelKey(row.dataType);
+    return (
+      <Typography.Text type="danger">
+        {key === null ? row.dataType : t(key)}
+      </Typography.Text>
+    );
+  }
   return (
     <DeferredSelect
       size="small"
@@ -1911,7 +1994,7 @@ const ChildTypeCell = memo(function ChildTypeCell({
         }
       }}
       options={RADIX_OPTIONS.filter(
-        (r) => r !== "float" && r !== "unix-timestamp",
+        (r) => r !== "float" && r !== "unix-timestamp" && r !== "bool",
       ).map((r) => ({
         value: r,
         label: t(RADIX_LABEL_KEYS[r]),
@@ -2472,6 +2555,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   );
   // 本表可写（位明细）：只读表（discrete-input/input-register）位切换与位注释编辑禁用。
   const sheetWritable = sheetTypeWritable(sheetType);
+  const dataTypeResolver = useAppStore((s) => s.dataTypeResolver);
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
     "tableType",
@@ -2993,11 +3077,17 @@ const RegisterTableContent = memo(function RegisterTableContent({
     const seq = ++readAllSeqRef.current;
     setReadAllRunning(true);
     const handle = host.readAllRows(
-      rows.map((row) => ({
+      sheet.rows.map((row) => ({
         key: row.rowId,
         sheetId,
-        address: (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) && !isRowTypeCountValid(row)
-          ? null : row.addressValue?.value ?? null,
+        address:
+          rowDataTypeError(
+            sheet.type,
+            row,
+            useAppStore.getState().dataTypeResolver,
+          ) !== null
+            ? null
+            : (row.addressValue?.value ?? null),
         // 多寄存器范围行：一次 FC03 批量读取全部连续寄存器。
         ...(row.registerCount > 1 ? { quantity: row.registerCount } : {}),
       })),
@@ -3624,7 +3714,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
               rowNumber={row.order}
               addressDraft={row.addressDraft}
               hasAddress={row.addressValue !== null}
-              typeCountValid={isRowTypeCountValid(row)}
+              typeCountValid={
+                rowDataTypeError(sheetType, row, dataTypeResolver) === null
+              }
               communicationReasonId={communicationReasonId}
             />
           ),
@@ -3656,6 +3748,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   <ChildDataCell row={row} ariaLabel={ariaLabel} />
                 ) : (
                   <DataCell
+                    sheetType={sheetType}
                     dataType={row.dataType}
                     registerCount={row.registerCount}
                     rowId={row.rowId}
@@ -3671,26 +3764,32 @@ const RegisterTableContent = memo(function RegisterTableContent({
           );
         },
       },
-      {
-        title: t("table.write"),
-        key: "write",
-        width: 64,
-        align: "center",
-        render: (_, row) =>
-          isVirtualRow(row) ? null : (
-            <WriteCell
-              sheetId={sheetId}
-              writable={sheetWritable}
-              rowId={row.rowId}
-              rowNumber={row.order}
-              addressDraft={row.addressDraft}
-              hasAddress={row.addressValue !== null}
-              typeCountValid={isRowTypeCountValid(row)}
-              communicationReasonId={communicationReasonId}
-            />
-          ),
-      },
-      {
+      ...(sheetWritable
+        ? [
+            {
+              title: t("table.write"),
+              key: "write",
+              width: 64,
+              align: "center",
+              render: (_, row) =>
+                isVirtualRow(row) ? null : (
+                  <WriteCell
+                    sheetId={sheetId}
+                    writable={sheetWritable}
+                    rowId={row.rowId}
+                    rowNumber={row.order}
+                    addressDraft={row.addressDraft}
+                    hasAddress={row.addressValue !== null}
+                    typeCountValid={
+                      rowDataTypeError(sheetType, row, dataTypeResolver) === null
+                    }
+                    communicationReasonId={communicationReasonId}
+                  />
+                ),
+            } satisfies ColumnType<RegisterRow>,
+          ]
+        : []),
+      ...(coreTableTypeMeta(sheetType)?.bitValue ? [] : [{
         title: t("table.type"),
         key: "type",
         // 默认宽 72：兼顾地址列紧凑性与进制下拉显示。进制下拉在窄列下省略显示；
@@ -3700,25 +3799,35 @@ const RegisterTableContent = memo(function RegisterTableContent({
         className: "register-table__cell--center",
         render: (_, row) =>
           isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
-            <ChildTypeCell row={row} />
+            <ChildTypeCell row={row} sheetType={sheetType} />
           ) : (
-            <TypeCell rowId={row.rowId} dataType={row.dataType} registerCount={row.registerCount} />
+            <TypeCell
+              registers={row.registers}
+              sheetType={sheetType}
+              rowId={row.rowId}
+              dataType={row.dataType}
+              registerCount={row.registerCount}
+            />
           ),
-      },
-      {
-        // Type scale 列：进制+scale 两列表达类型。
-        title: t("table.scale"),
-        key: "scale",
-        width: 80,
-        align: "center",
-        className: "register-table__cell--center",
-        render: (_, row) =>
-          isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
-            <ChildScaleCell row={row} />
-          ) : (
-            <ScaleCell rowId={row.rowId} dataType={row.dataType} />
-          ),
-      },
+      } satisfies ColumnType<RegisterRow>]),
+      ...(coreTableTypeMeta(sheetType)?.bitValue
+        ? []
+        : [
+            {
+              // Type scale 列：进制+scale 两列表达类型。
+              title: t("table.scale"),
+              key: "scale",
+              width: 80,
+              align: "center",
+              className: "register-table__cell--center",
+              render: (_, row) =>
+                isVirtualBitRow(row) ? null : isVirtualChildRow(row) ? (
+                  <ChildScaleCell row={row} />
+                ) : (
+                  <ScaleCell rowId={row.rowId} dataType={row.dataType} />
+                ),
+            } satisfies ColumnType<RegisterRow>,
+          ]),
       {
         title: t("table.comment"),
         key: "comment",
@@ -3780,6 +3889,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
       sheetId,
       maxOrder,
       sheetWritable,
+      sheetType,
+      dataTypeResolver,
       tableTypeTitle,
       communicationReasonId,
     ],

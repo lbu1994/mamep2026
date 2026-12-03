@@ -12,7 +12,9 @@ import type {
   RowId,
   SheetId,
 } from "@mamep2026/domain";
+import { fail, sheetTypeWritable, createMamepError } from "@mamep2026/domain";
 import {
+  rowDataTypeError,
   applyReadValueToRow,
   applyReadValuesToRow,
 } from "@mamep2026/register-table";
@@ -54,7 +56,16 @@ export async function readRowById(
   const found = findSheetAndRow(rowId);
   if (found === null) return;
   const { sheet, row } = found;
-  const result = await host.readRow(row, requestRouteForSheet(host, sheet));
+  const typeError = rowDataTypeError(
+    sheet.type,
+    row,
+    useAppStore.getState().dataTypeResolver,
+  );
+  const result =
+    typeError === null
+      ? await host.readRow(row, requestRouteForSheet(host, sheet))
+      : fail(typeError);
+  if (typeError === null && !canApplyResult(sheet, row)) return;
   // 手动读结果 → 三态状态点（成功清失败态写成功点；失败写失败态并带错误码）。
   deps.recordManualResult(rowId, result, "read");
   if (result.ok) {
@@ -70,7 +81,27 @@ export async function readRowById(
   }
 }
 
-/** 写后回读成功（一致/不一致）：按读取规则（Type 格式化）强制覆盖单元格（§15.1）。 */
+/** Reject results for removed, reconfigured or currently invalid rows. */
+function canApplyResult(sheet: RegisterSheet, row: RegisterRow): boolean {
+  const current = findSheetAndRow(row.rowId);
+  if (current === null) return false;
+  return (
+    current.sheet.sheetId === sheet.sheetId &&
+    current.sheet.type === sheet.type &&
+    current.sheet.slaveAddress === sheet.slaveAddress &&
+    current.sheet.addressTransform === sheet.addressTransform &&
+    current.row.addressValue?.value === row.addressValue?.value &&
+    current.row.registerCount === row.registerCount &&
+    current.row.dataType === row.dataType &&
+    rowDataTypeError(
+      current.sheet.type,
+      current.row,
+      useAppStore.getState().dataTypeResolver,
+    ) === null
+  );
+}
+
+/** Apply a write verification result using the current row formatter. */
 function applyReadBackValue(
   deps: Pick<RowIoDeps, "updateRow">,
   rowId: RowId,
@@ -106,11 +137,29 @@ export async function writeRowById(
     mode: "off" as const,
     delayMs: null,
   };
+  const typeError = rowDataTypeError(sheet.type, row, state.dataTypeResolver);
+  if (typeError !== null || !sheetTypeWritable(sheet.type)) {
+    deps.recordManualResult(
+      rowId,
+      fail(
+        typeError ??
+          createMamepError({
+            code: "BASIC_TABLES_READ_ONLY",
+            category: "validation",
+            userMessageKey: "table.readOnlyTable",
+            technicalMessage: "table is read-only",
+          }),
+      ),
+      "write",
+    );
+    return;
+  }
   const result = await host.writeRow(
     row,
     { writeVerify },
     requestRouteForSheet(host, sheet),
   );
+  if (!canApplyResult(sheet, row)) return;
   // 手动写结果 → 三态状态点（writeOutcome 支持 §18.2 verify 结果映射）。
   deps.recordManualResult(
     rowId,

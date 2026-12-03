@@ -192,6 +192,10 @@ export const en = {
     binary: "Binary",
     string: "String",
     bool: "Bool",
+    repairBool: "Change to Bool",
+    typeInvalidTooltip:
+      "The row type or length is invalid for this table. Correct the Type error first.",
+    typeRegisterCounts: "Allowed register counts: {{counts}}",
     float: "Floating point",
     unixTimestamp: "Unix timestamp",
     unixTimestampHint: "UTC; 2 registers: unsigned seconds; 4 registers: unsigned milliseconds",
@@ -634,6 +638,12 @@ export const en = {
     dataOutOfRange:
       "Data exceeds the range or length allowed by the selected type and register count.",
     dataInvalidRegisterCount: "Register count is not valid for this type.",
+    dataTypeTableMismatch:
+      "This table does not support the stored data type. Select a supported type.",
+    dataTypeUnavailable:
+      "This data type is not registered. Enable its plugin or select another type.",
+    dataInvalidChildType:
+      "A child register has an unsupported type. Correct the child type.",
     dataEmpty: "Value is empty.",
     persistenceError: "Persistence error.",
     webSerialUnsupported: "Web Serial API is not supported.",
@@ -862,6 +872,9 @@ export const zh: TranslationResources = {
     binary: "二进制",
     string: "字符串",
     bool: "布尔值",
+    repairBool: "改为 Bool",
+    typeInvalidTooltip: "该行的类型或长度不适用于此表，请先修复 Type 错误。",
+    typeRegisterCounts: "允许的寄存器数量：{{counts}}",
     float: "浮点数",
     unixTimestamp: "Unix 时间戳",
     unixTimestampHint: "UTC；2 个寄存器：无符号秒；4 个寄存器：无符号毫秒",
@@ -1279,6 +1292,9 @@ export const zh: TranslationResources = {
     dataInvalidNumber: "数字格式无效。",
     dataOutOfRange: "数据超出所选类型和寄存器数量允许的范围或长度。",
     dataInvalidRegisterCount: "寄存器数量与该类型不匹配。",
+    dataTypeTableMismatch: "此表不支持已保存的数据类型，请选择支持的类型。",
+    dataTypeUnavailable: "此数据类型未注册，请启用对应插件或选择其他类型。",
+    dataInvalidChildType: "子寄存器的数据类型不受支持，请修改子行类型。",
     dataEmpty: "值为空。",
     persistenceError: "持久化错误。",
     webSerialUnsupported: "不支持 Web Serial API。",

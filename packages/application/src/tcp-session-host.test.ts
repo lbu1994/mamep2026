@@ -120,7 +120,7 @@ describe("TCP basic table operations", () => {
     const h = createHarness();
     await connect(h);
     const result = h.host.writeRow(
-      makeRow(10, "1"),
+      { ...makeRow(10, "1"), dataType: "bool" },
       { writeVerify: { mode: "immediate", delayMs: null } },
       route,
     );

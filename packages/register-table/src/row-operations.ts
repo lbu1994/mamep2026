@@ -37,6 +37,16 @@ export function applyReadValueToRow(
       : formatFloatWords([raw], row.dataType);
     if (!formatted.ok) return formatted;
   }
+  if (row.dataType === "bool" && raw !== 0 && raw !== 1) {
+    return fail(
+      createMamepError({
+        code: "DATA_INVALID_BOOL",
+        category: "validation",
+        userMessageKey: "errors.dataInvalidNumber",
+        technicalMessage: "bit value must be 0 or 1",
+      }),
+    );
+  }
   const rawValue = RawRegisterValue.create(raw);
   if (!rawValue.ok) return rawValue;
   return ok({
@@ -91,7 +101,7 @@ export function addRowAfter(
   afterRowId: string,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === afterRowId);
-  const newRow = createEmptyRow();
+  const newRow = createEmptyRow(sheet.type);
   const rows =
     index === -1
       ? [...sheet.rows, newRow]
@@ -183,7 +193,7 @@ export function insertRowBefore(
   rowId: string,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === rowId);
-  const newRow = createEmptyRow();
+  const newRow = createEmptyRow(sheet.type);
   const rows =
     index === -1
       ? [...sheet.rows, newRow]

@@ -11,6 +11,11 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  BUILTIN_CONTRIBUTION_POINTS,
+  ContributionPointRegistry,
+  PluginRegistry,
+} from "@mamep2026/plugin-api";
+import {
   browserCapabilities,
   createEmptyWorkspace,
   createMamepError,
@@ -39,6 +44,7 @@ function makeFakeHost(
 ) {
   const pollResultListeners: PollResultListener[] = [];
   const host = {
+    pluginRegistry: new PluginRegistry(),
     capabilities: {
       ...browserCapabilities,
       backgroundLifecycle: options.backgroundLifecycle ?? true,
@@ -155,6 +161,52 @@ function makeSheetWithRow(slaveAddress: number): RegisterSheet {
 }
 
 describe("startAppHost", () => {
+  it("refreshes the active formatter view when a plugin is disabled or removed", async () => {
+    const { host } = makeFakeHost();
+    const contributions = new ContributionPointRegistry();
+    for (const point of BUILTIN_CONTRIBUTION_POINTS)
+      contributions.registerPoint(point);
+    host.pluginRegistry = new PluginRegistry({
+      contributionRegistry: contributions,
+    });
+    const deps = makeDeps({ loadHostFactory: async () => () => asHost(host) });
+    deps.context.dataTypeResolver.register("example:word", {
+      parse: () => ({ ok: true, value: 1 }),
+      format: (value) => String(value),
+    });
+    expect(
+      host.pluginRegistry.register(
+        {
+          id: "example-word",
+          name: "Word",
+          version: "1.0.0",
+          apiVersion: "2.0",
+          description: "Fixture formatter",
+          requiredCapabilities: [],
+          platform: { web: true, node: false },
+          permissions: ["ui-contribution"],
+          contributes: {
+            dataType: { id: "example:word", titleKey: "example.word" },
+          },
+        },
+        { source: "installed" },
+      ).ok,
+    ).toBe(true);
+    const controller = new AbortController();
+    await startAppHost(deps, controller.signal);
+    const latestResolver = () =>
+      vi.mocked(deps.sinks.setDataTypeResolver).mock.lastCall?.[0];
+    expect(latestResolver()?.isKnown("example:word")).toBe(true);
+    await host.pluginRegistry.setEnabled("example-word", false);
+    expect(deps.context.dataTypeResolver.isKnown("example:word")).toBe(true);
+    expect(latestResolver()?.isKnown("example:word")).toBe(false);
+    await host.pluginRegistry.setEnabled("example-word", true);
+    expect(latestResolver()?.isKnown("example:word")).toBe(true);
+    expect(host.pluginRegistry.unregister("example-word").ok).toBe(true);
+    expect(latestResolver()?.list()).toEqual([]);
+    controller.abort();
+  });
+
   it("按平台加载工厂并透传上下文 / 桥 / 取消信号", async () => {
     const { host } = makeFakeHost();
     const factory = vi.fn(() => asHost(host));

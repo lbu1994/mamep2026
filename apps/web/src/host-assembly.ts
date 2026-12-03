@@ -27,7 +27,13 @@ import type {
   WorkspaceRecoveryInfo,
 } from "@mamep2026/domain";
 import { createDefaultRtuProfile } from "@mamep2026/domain";
-import { decodeFloatWords, isFloatType, isUnixTimestampType, decodeTimestampWords } from "@mamep2026/data-conversion";
+import {
+  restrictDataTypeResolver,
+  decodeFloatWords,
+  isFloatType,
+  isUnixTimestampType,
+  decodeTimestampWords,
+} from "@mamep2026/data-conversion";
 import type {
   CommunicationLogEvent,
   ConnectionState,
@@ -40,6 +46,7 @@ import type {
 import type { MamepHostApi, VscodeHostApi } from "@mamep2026/platform-api";
 import {
   applyPollResult,
+  rowDataTypeError,
   pollResultTargetMatches,
 } from "@mamep2026/register-table";
 import type { SaveStatus } from "@mamep2026/workspace";
@@ -180,7 +187,17 @@ export async function startAppHost(
   }
 }
 
-/** 接线 + 启动（仅在未取消时调用一次）。 */
+/** Expose only registered types contributed by active plugins. */
+function activeDataTypeResolver(host: AppHost, context: PlatformHostContext) {
+  return restrictDataTypeResolver(
+    context.dataTypeResolver,
+    host.pluginRegistry
+      .getContributions<{ id: string }>("dataType")
+      .map(({ payload }) => payload.id),
+  );
+}
+
+/** Wire and start a host once, after checking cancellation. */
 function wireHost(
   host: AppHost,
   deps: HostAssemblyDeps,
@@ -194,6 +211,11 @@ function wireHost(
   const backgroundCleanups = new Set<() => void>();
   // 数据类型解析器注入 store，单元格解析/读取格式化/CSV 白名单经它转发。
   sinks.setDataTypeResolver(context.dataTypeResolver);
+  const refreshDataTypes = (): void => {
+    sinks.setDataTypeResolver(activeDataTypeResolver(host, context));
+  };
+  refreshDataTypes();
+  backgroundCleanups.add(host.pluginRegistry.subscribe(refreshDataTypes));
   sinks.setHost(host);
   sinks.setActiveHost(host);
 
@@ -298,8 +320,23 @@ async function startDeferredServices(
       }
       // 轮询/全表读取逐行结果 → 三态状态点：成功清失败/编辑完成态（不产生成功点）；
       // 失败幂等写失败态（同因子返回原引用，设备掉线时 store 零更新）。
-      const row = sheet.rows.find((candidate) => candidate.rowId === pollResult.key);
-      if (pollResult.result.ok && row !== undefined && (isFloatType(row.dataType) || isUnixTimestampType(row.dataType))) {
+      const row = sheet.rows.find(
+        (candidate) => candidate.rowId === pollResult.key,
+      );
+      if (
+        row === undefined ||
+        rowDataTypeError(
+          sheet.type,
+          row,
+          activeDataTypeResolver(host, context),
+        ) !== null
+      )
+        return;
+      if (
+        pollResult.result.ok &&
+        row !== undefined &&
+        (isFloatType(row.dataType) || isUnixTimestampType(row.dataType))
+      ) {
         const raw = pollResult.result.value;
         const words = Array.isArray(raw) ? raw : [raw];
         const decoded = isUnixTimestampType(row.dataType)
@@ -316,7 +353,10 @@ async function startDeferredServices(
         sheets,
         pollResult,
         pollResult.result.value,
-        { resolveAddressTransform: context.resolveAddressTransform },
+        {
+          resolveAddressTransform: context.resolveAddressTransform,
+          dataTypeResolver: activeDataTypeResolver(host, context),
+        },
       );
       if (updated !== null) {
         sinks.updateRow(pollResult.key as RowId, () => updated);

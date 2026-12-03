@@ -15,13 +15,16 @@ import type {
   RequestRoute,
 } from "@mamep2026/domain";
 import {
-  formatRawValue,
   isFloatType,
   isUnixTimestampType,
-  isValidRegisterCount,
+  type DataTypeResolver,
+  createDataTypeResolver,
 } from "@mamep2026/data-conversion";
+import { rowDataTypeError } from "./type-validation";
 import { applyAddressTransform, resolveSheetAddressTransform } from "./address";
 import { applyReadValueToRow, applyReadValuesToRow } from "./row-operations";
+
+const defaultResolver = createDataTypeResolver();
 
 export interface PollingTarget {
   key: string;
@@ -46,6 +49,7 @@ function sheetTransform(
 export function buildPollingTargets(
   sheets: readonly RegisterSheet[],
   options?: {
+    dataTypeResolver?: DataTypeResolver;
     resolveAddressTransform?: (id: string) => AddressTransform | null;
     resolveProtocol?: (sheetType: string) => string;
     resolveRoute?: (sheet: RegisterSheet) => RequestRoute;
@@ -62,10 +66,7 @@ export function buildPollingTargets(
         : sheetTransform(sheet, resolve);
     for (const row of sheet.rows) {
       if (!row.pollingEnabled) continue;
-      if (
-        (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
-        !isValidRegisterCount(row.dataType, row.registerCount)
-      )
+      if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver) !== null)
         continue;
       const address = row.addressValue?.value;
       if (address === undefined) continue;
@@ -155,6 +156,7 @@ export function applyPollResult(
   event: Pick<PollResultContext, "key" | "sheetId" | "address" | "route">,
   raw: number | number[],
   options?: {
+    dataTypeResolver?: DataTypeResolver;
     resolveAddressTransform?: (id: string) => AddressTransform | null;
     resolveProtocol?: (sheetType: string) => string;
   },
@@ -164,7 +166,13 @@ export function applyPollResult(
     if (sheet.sheetId !== event.sheetId) continue;
     const row = sheet.rows.find((candidate) => candidate.rowId === event.key);
     if (row === undefined) continue;
-    if ((isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) && !Array.isArray(raw)) return null;
+    if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver) !== null)
+      return null;
+    if (
+      (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
+      !Array.isArray(raw)
+    )
+      return null;
     // 多寄存器行：一次请求读回 values[]，按组合类型格式化。
     if (Array.isArray(raw)) {
       const applied = applyReadValuesToRow(row, raw);
@@ -173,11 +181,12 @@ export function applyPollResult(
     if (
       row.registerValues !== null &&
       row.registerValues[0]?.value === raw &&
-      row.cellText === formatRawValue(raw, row.dataType)
+      row.cellText ===
+        (options?.dataTypeResolver ?? defaultResolver).format(raw, row.dataType)
     ) {
       return row;
     }
-    const applied = applyReadValueToRow(row, raw);
+    const applied = applyReadValueToRow(row, raw, options?.dataTypeResolver);
     return applied.ok ? applied.value : null;
   }
   return null;

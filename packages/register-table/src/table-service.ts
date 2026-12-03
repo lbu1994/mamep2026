@@ -7,6 +7,12 @@
  */
 import {
   createEmptyRow,
+  isBasicSheetType,
+  isBuiltinDataType,
+  coreTableTypeMeta,
+  type MamepError,
+  sheetTypeWritable,
+  type SheetType,
   createMamepError,
   type AddressTransform,
   type ReadVerifySettings,
@@ -26,9 +32,9 @@ import {
   parseCompositeText,
   decodeFloatWords,
   isFloatType,
-  isValidRegisterCount,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
+import { rowDataTypeError } from "./type-validation";
 import { applyAddressTransform } from "./address";
 import { applyReadValueToRow, applyReadValuesToRow } from "./row-operations";
 
@@ -66,6 +72,36 @@ function addressEmptyError() {
 /** 模块级缺省解析器（仅内置插件类型由 UI 装配点注入）。 */
 const defaultResolver: DataTypeResolver = createDataTypeResolver();
 
+/** Core routes identify their table; plugin routes retain their own type rules. */
+function sheetTypeForProtocol(protocol: string): SheetType {
+  if (protocol === "rtu" || protocol === "tcp") return "holding-register";
+  const basicType = protocol.replace(/^modbus-basic-tables:/, "");
+  return isBasicSheetType(basicType) ? basicType : protocol;
+}
+
+/** Hosts without a plugin formatter defer availability to the caller's active resolver. */
+function serviceRowTypeError(
+  sheetType: SheetType,
+  row: RegisterRow,
+  resolver?: DataTypeResolver,
+): MamepError | null {
+  if (
+    isBuiltinDataType(row.dataType) ||
+    coreTableTypeMeta(sheetType)?.bitValue ||
+    resolver !== undefined
+  ) {
+    return rowDataTypeError(sheetType, row, resolver);
+  }
+  return row.registerCount === 1
+    ? null
+    : createMamepError({
+        code: "DATA_INVALID_REGISTER_COUNT",
+        category: "validation",
+        userMessageKey: "errors.dataInvalidRegisterCount",
+        technicalMessage: "plugin types require one register",
+      });
+}
+
 export class RegisterTableService {
   private readonly deps: TableServiceDeps;
 
@@ -82,14 +118,12 @@ export class RegisterTableService {
     if (session === null) return fail(notConnectedError());
     const address = row.addressValue?.value;
     if (address === undefined) return fail(addressEmptyError());
-    if (isFloatType(row.dataType) && !isValidRegisterCount(row.dataType, row.registerCount)) {
-      return fail(createMamepError({
-        code: "DATA_INVALID_REGISTER_COUNT",
-        category: "validation",
-        userMessageKey: "errors.dataInvalidNumber",
-        technicalMessage: `invalid register count for ${row.dataType}`,
-      }));
-    }
+    const typeError = serviceRowTypeError(
+      sheetTypeForProtocol(route?.protocol ?? session.getProtocol()),
+      row,
+      this.deps.dataTypeResolver,
+    );
+    if (typeError !== null) return fail(typeError);
     const sent = applyAddressTransform(
       address,
       route?.addressTransform !== undefined
@@ -147,6 +181,24 @@ export class RegisterTableService {
         : this.deps.getAddressTransform(),
     );
     if (!sent.ok) return sent;
+    const sheetType = sheetTypeForProtocol(
+      route?.protocol ?? session.getProtocol(),
+    );
+    if (!sheetTypeWritable(sheetType))
+      return fail(
+        createMamepError({
+          code: "BASIC_TABLES_READ_ONLY",
+          category: "validation",
+          userMessageKey: "table.readOnlyTable",
+          technicalMessage: "table is read-only",
+        }),
+      );
+    const typeError = serviceRowTypeError(
+      sheetType,
+      row,
+      this.deps.dataTypeResolver,
+    );
+    if (typeError !== null) return fail(typeError);
     const writeVerify = options.writeVerify;
 
     // 多寄存器行：组合值一次 FC0x10 写全部连续寄存器。

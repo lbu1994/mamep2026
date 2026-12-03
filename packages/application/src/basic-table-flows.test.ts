@@ -47,7 +47,7 @@ async function setup(type: "coil" | "discrete-input" | "input-register") {
       })
     ).ok,
   ).toBe(true);
-  const row = createEmptyRow();
+  const row = createEmptyRow(type);
   const address = RegisterAddress.create(
     type === "coil" ? 0 : type === "discrete-input" ? 1 : 2,
   );

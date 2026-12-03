@@ -46,6 +46,28 @@ export interface DataTypeResolver {
   list(): string[];
 }
 
+/** Limit runtime lookups to builtins and the currently active plugin contributions. */
+export function restrictDataTypeResolver(
+  resolver: DataTypeResolver,
+  activeIds: readonly string[],
+): DataTypeResolver {
+  const active = new Set(activeIds);
+  const isKnown = (type: string): boolean =>
+    isBuiltinDataType(type) || (active.has(type) && resolver.isKnown(type));
+  return {
+    ...resolver,
+    isKnown,
+    list: () => resolver.list().filter((type) => active.has(type)),
+    get: (type) => (isKnown(type) ? resolver.get(type) : undefined),
+    parse: (text, type) =>
+      isKnown(type)
+        ? resolver.parse(text, type)
+        : fail(unsupportedTypeError(type)),
+    format: (raw, type) =>
+      isKnown(type) ? resolver.format(raw, type) : formatRawValue(raw, "hex"),
+  };
+}
+
 function unsupportedTypeError(type: string) {
   return createMamepError({
     code: "DATA_UNSUPPORTED_TYPE",

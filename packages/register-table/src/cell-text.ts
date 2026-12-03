@@ -148,5 +148,7 @@ function reformatByType(
   const parsed = resolve.parse(text, row.dataType);
   if (!parsed.ok) return text;
   if (!resolve.isValidRegisterCount(nextType, 1)) return text;
+  if (nextType === "bool" && parsed.value !== 0 && parsed.value !== 1)
+    return text;
   return resolve.format(parsed.value, nextType);
 }
