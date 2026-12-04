@@ -1,3 +1,7 @@
+import type {
+  DeviceTransferRequest,
+  DeviceTransferReply,
+} from "@mamep2026/domain";
 import { parseHostPluginResult } from "./host-message";
 /**
  * VSCode Webview 侧消息桥（docs/TECH_DESIGN.md §6.3、§22.2、docs/AGENTS.md §23）。
@@ -219,14 +223,20 @@ export function createVscodeBridge(
       postRequest<null>("session-trace-stop", { key }),
     sessionTcpConnect: (payload: SessionTcpConnectPayload) =>
       postRequest<null>("session-tcp-connect", payload),
+    deviceTransfer: (request: DeviceTransferRequest) =>
+      postRequest<DeviceTransferReply>("device-transfer", request),
     saveTextFile: (options: {
       suggestedName: string;
       content: string;
+      encoding?: "utf8" | "base64";
       mimeType?: string;
     }) =>
       postRequest<SaveTextFileResponse>("save-text-file", {
         suggestedName: options.suggestedName,
         content: options.content,
+        ...(options.encoding !== undefined
+          ? { encoding: options.encoding }
+          : {}),
         ...(options.mimeType !== undefined
           ? { mimeType: options.mimeType }
           : {}),

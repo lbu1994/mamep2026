@@ -457,6 +457,28 @@ export class PluginRegistry {
     );
   }
 
+  /** Device tools may submit opaque commands only after explicit installation consent. */
+  canUseDeviceTool(pluginId: string): boolean {
+    const plugin = this.plugins.get(pluginId);
+    return (
+      plugin?.enabled === true &&
+      plugin.lifecycleState === "active" &&
+      ["ui-contribution", "communication", "device-write"].every((permission) =>
+        plugin.grantedPermissions.some((granted) => granted === permission),
+      )
+    );
+  }
+
+  /** Saving is a user action and requires a separate approved file permission. */
+  canExportToolFiles(pluginId: string): boolean {
+    const plugin = this.plugins.get(pluginId);
+    return (
+      plugin?.enabled === true &&
+      plugin.lifecycleState === "active" &&
+      plugin.grantedPermissions.includes("file-write")
+    );
+  }
+
   /** A request belongs to one active registration; replaced instances cannot return values. */
   async invokeTool(pluginId: string, request: ToolRequest): Promise<ToolReply> {
     const plugin = this.plugins.get(pluginId);

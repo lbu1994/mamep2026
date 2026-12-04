@@ -16,7 +16,7 @@ import { PERMISSION_IDS } from "./permissions";
  * 插件由用户手动安装；插件上下文提供同步贡献面 `ctx.registries`
  * （codec/dataType/addressTransform 注册）。major 不兼容时禁止加载。
  */
-export const PLUGIN_API_VERSION = "2.1" as const;
+export const PLUGIN_API_VERSION = "2.2" as const;
 
 /** Versioned execution requirements describe the runtime; they never grant consent. */
 export const pluginExecutionRequirementsSchema = z

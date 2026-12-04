@@ -1,3 +1,9 @@
+import { pluginPermissionDenied } from "@mamep2026/plugin-api";
+import {
+  deviceTransferRequestSchema,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/plugin-api";
 /**
  * Android WebView Host（§4）。
  *
@@ -210,6 +216,10 @@ export class AndroidAppHost
         : {}),
     });
     this.pluginRegistry = this.inner.pluginRegistry;
+    this.pluginRegistry.subscribe(() => {
+      if (this.activeProtocol === "tcp")
+        this.tcp.getSession()?.releaseDeviceTransfer();
+    });
 
     // TCP 会话（本地）：传输经平台宿主打开；自动重连复用同一工厂。
     this.tcp = new TcpSessionHost({
@@ -513,6 +523,28 @@ export class AndroidAppHost
     };
   }
 
+  async deviceTransfer(
+    input: DeviceTransferRequest,
+  ): Promise<Result<DeviceTransferReply>> {
+    const request = deviceTransferRequestSchema.parse(input);
+    if (!this.pluginRegistry.canUseDeviceTool(request.pluginId))
+      return fail(
+        pluginPermissionDenied("Device tool access is not authorized."),
+      );
+    const session =
+      this.activeProtocol === "tcp"
+        ? this.tcp.getSession()
+        : this.inner.getSession();
+    if (session === null)
+      return fail(pluginPermissionDenied("Connect a device before reading."));
+    const current = this.pluginRegistry.captureRegistration(request.pluginId);
+    const authorize = () =>
+      current() && this.pluginRegistry.canUseDeviceTool(request.pluginId)
+        ? ok(undefined)
+        : fail(pluginPermissionDenied("Device tool access was revoked."));
+    return session.deviceRequest(request, authorize);
+  }
+
   getSession(): CommunicationSession | null {
     // 与 Electron TCP 路径一致：插件通信面在 TCP 活动时不可用（不新增远程会话面）。
     return this.activeProtocol === "tcp" ? null : this.inner.getSession();
@@ -692,6 +724,7 @@ export class AndroidAppHost
   async saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     if (this.files !== null) return this.files.saveTextFile(options);

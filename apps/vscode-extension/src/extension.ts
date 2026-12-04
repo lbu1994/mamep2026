@@ -187,6 +187,13 @@ function createDeps(
       // dev/e2e 假文件对话框（MAMEP_FAKE_DIALOG=1 && isDev 方案 A）：
       // 写入固定路径，使工作区导入导出闭环可确定性自动化（测试宿主无法桩替换真实对话框）。
       if (isDev && process.env.MAMEP_FAKE_DIALOG === "1") {
+        if (options.encoding === "base64") {
+          await vscode.workspace.fs.writeFile(
+            vscode.Uri.file(fakeDialogPaths().savePath),
+            Buffer.from(options.content, "base64"),
+          );
+          return ok({ saved: true, filePath: fakeDialogPaths().savePath });
+        }
         return fakeSaveTextFile(fakeDialogPaths().savePath, options.content);
       }
       try {
@@ -200,7 +207,7 @@ function createDeps(
         }
         await vscode.workspace.fs.writeFile(
           uri,
-          Buffer.from(options.content, "utf8"),
+          Buffer.from(options.content, options.encoding ?? "utf8"),
         );
         return ok({ saved: true, filePath: uri.fsPath });
       } catch (cause) {

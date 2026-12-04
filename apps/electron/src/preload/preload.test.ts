@@ -49,6 +49,7 @@ describe("preload 白名单桥", () => {
     expect(names).toEqual(["mamepHost"]);
     expect(Object.keys(bridge).sort()).toEqual([
       "copyTextToClipboard",
+      "deviceTransfer",
       "getAppVersion",
       "getCapabilities",
       "getDebugState",

@@ -199,6 +199,10 @@ export class TcpSessionHost {
     this.currentPortLabel = null;
   }
 
+  getSession(): import("@mamep2026/communication").CommunicationSession | null {
+    return this.core.getSession();
+  }
+
   getConnectionState(): ConnectionState {
     return this.coordinator?.getState() ?? this.core.getConnectionState();
   }

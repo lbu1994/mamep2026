@@ -238,7 +238,10 @@ const ipcDeps: IpcDeps = {
         // 用户取消保存对话框：非错误。
         return ok({ saved: false, filePath: null });
       }
-      await writeFile(result.filePath, options.content, "utf8");
+      await writeFile(
+        result.filePath,
+        Buffer.from(options.content, options.encoding ?? "utf8"),
+      );
       return ok({ saved: true, filePath: result.filePath });
     } catch (cause) {
       return fail(

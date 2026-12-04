@@ -12,7 +12,7 @@
 
 ## 安装
 
-需要支持插件 API `2.1` 的 Mamep2026。从仓库根执行：
+需要支持插件 API `2.2` 的 Mamep2026。从仓库根执行：
 
 ```powershell
 pnpm build:plugins

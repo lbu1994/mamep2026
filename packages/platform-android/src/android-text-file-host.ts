@@ -44,6 +44,7 @@ export class AndroidTextFileHost {
   async saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     return this.run("save", async () => {

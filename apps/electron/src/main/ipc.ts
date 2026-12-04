@@ -1,3 +1,4 @@
+import { authorizeStoredDeviceTool } from "@mamep2026/platform-node/device-tool-access";
 import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
 /**
  * 安全 IPC 处理核心（可测纯函数，docs/TECH_DESIGN.md §22.3、docs/AGENTS.md §23）。
@@ -54,6 +55,7 @@ export interface ElectronSessionLike {
   disconnect(): Promise<Result<void>>;
   /** TCP Unit ID 会话内动态修改（session-set-unit-id）。 */
   setUnitId(unitId: number): void;
+  getSession?(): import("@mamep2026/communication").CommunicationSession | null;
   getConnectionState(): ConnectionState;
   readRow(
     row: RegisterRow,
@@ -117,6 +119,7 @@ export interface IpcDeps {
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>>;
   /**
@@ -300,6 +303,28 @@ export async function handleRequest(
           value: { connectionState: deps.session.getConnectionState() },
         } satisfies Result<SessionStateResponse>),
       );
+    case "device-transfer":
+      return sessionResult(message, async () => {
+        const allowed = await authorizeStoredDeviceTool(
+          deps.pluginStore,
+          message.payload.pluginId,
+        );
+        const session = deps.session.getSession?.();
+        if (!allowed.ok) {
+          session?.releaseDeviceTransfer(message.payload.pluginId);
+          return allowed;
+        }
+        if (session == null)
+          return fail(
+            createMamepError({
+              code: "CONNECTION_NOT_CONNECTED",
+              category: "connection",
+              userMessageKey: "errors.notConnected",
+              technicalMessage: "Connect a device before reading.",
+            }),
+          );
+        return session.deviceRequest(message.payload, () => allowed);
+      });
     case "session-read-row": {
       const { row, route } = message.payload;
       return sessionResult(message, () =>
@@ -381,6 +406,9 @@ export async function handleRequest(
         deps.saveTextFile({
           suggestedName: message.payload.suggestedName,
           content: message.payload.content,
+          ...(message.payload.encoding !== undefined
+            ? { encoding: message.payload.encoding }
+            : {}),
           ...(message.payload.mimeType !== undefined
             ? { mimeType: message.payload.mimeType }
             : {}),
@@ -478,9 +506,11 @@ export async function handleRequest(
       // 插件存储：返回已安装插件清单 + 启用状态（无文件 = 空数组）。
       return sessionResult(message, () => deps.pluginStore.load());
     case "plugin-store-save": {
+      deps.session.getSession?.()?.releaseDeviceTransfer();
       // 插件存储：载荷为结构化插件存储数据，主进程校验后原子落盘。
       return sessionResult(message, async () => {
         const saved = await deps.pluginStore.save(message.payload.data);
+        deps.session.getSession?.()?.releaseDeviceTransfer();
         if (saved.ok) await deps.onPluginStoreSaved?.();
         return saved;
       });

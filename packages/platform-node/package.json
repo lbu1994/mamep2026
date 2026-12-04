@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./tcp": "./src/tcp.ts",
-    "./plugin": "./src/plugin.ts"
+    "./plugin": "./src/plugin.ts",
+    "./device-tool-access": "./src/device-tool-access.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

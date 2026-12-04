@@ -13,7 +13,7 @@ internal object TextFileIo {
     const val MAX_BYTES = 16 * 1024 * 1024
     const val MAX_NAME_LENGTH = 255
     private const val READ_CHUNK_BYTES = 8192
-    val MIME_TYPES = setOf("application/json", "text/csv", "text/plain")
+    val MIME_TYPES = setOf("application/json", "text/csv", "text/plain", "application/octet-stream", "application/zip", "application/wasm")
 
     class TooLargeException : Exception("Text file exceeds the byte limit")
 

@@ -98,6 +98,7 @@ export class SessionHostCore {
   private skippedProtocolNotice: string | null = null;
   /** 后台挂起标志（移动端生命周期）：挂起期间不启动轮询/追踪，回前台按原配置恢复。 */
   private backgroundSuspended = false;
+  private deviceTransferActive = false;
   private readonly activeTraces = new Map<
     string,
     {
@@ -160,6 +161,35 @@ export class SessionHostCore {
       return result;
     }
     this.session = session;
+    this.deviceTransferActive = false;
+    session.onDeviceTransfer((active) => {
+      if (
+        this.session !== session ||
+        connectionGeneration !== this.connectionGeneration
+      )
+        return;
+      this.deviceTransferActive = active;
+      if (active) {
+        this.stopPolling();
+        this.trace?.stopAll();
+      } else if (
+        !this.backgroundSuspended &&
+        session.getState() === "connected"
+      ) {
+        this.startPolling();
+        for (const [key, entry] of this.activeTraces) {
+          if (this.isRouteCompatible(entry.route))
+            this.trace?.start(
+              key,
+              entry.address,
+              entry.speedMs,
+              entry.quantity,
+              entry.route,
+              entry.identity,
+            );
+        }
+      }
+    });
 
     // 重建协调器并恢复轮询/追踪配置。
     this.polling = new PollingCoordinator(session, this.clock, {
@@ -176,10 +206,14 @@ export class SessionHostCore {
     });
 
     this.syncPollingTargets();
-    if (this.pollingTargets.length > 0 && !this.backgroundSuspended) {
+    if (
+      this.pollingTargets.length > 0 &&
+      !this.backgroundSuspended &&
+      !this.deviceTransferActive
+    ) {
       this.polling.start();
     }
-    if (!this.backgroundSuspended) {
+    if (!this.backgroundSuspended && !this.deviceTransferActive) {
       for (const [key, entry] of this.activeTraces) {
         if (this.isRouteCompatible(entry.route)) {
           this.trace.start(
@@ -395,7 +429,8 @@ export class SessionHostCore {
     if (
       compatible.length > 0 &&
       this.session !== null &&
-      !this.backgroundSuspended
+      !this.backgroundSuspended &&
+      !this.deviceTransferActive
     ) {
       this.polling?.start();
     } else {
@@ -410,7 +445,8 @@ export class SessionHostCore {
         this.isRouteCompatible(target.route),
       ) &&
       this.session !== null &&
-      !this.backgroundSuspended
+      !this.backgroundSuspended &&
+      !this.deviceTransferActive
     ) {
       this.polling?.start();
     }
@@ -439,7 +475,7 @@ export class SessionHostCore {
   resumeBackground(): void {
     if (!this.backgroundSuspended) return;
     this.backgroundSuspended = false;
-    if (this.session === null) return;
+    if (this.session === null || this.deviceTransferActive) return;
     if (this.pollingTargets.length > 0) {
       this.syncPollingTargets();
       this.polling?.start();
@@ -479,7 +515,7 @@ export class SessionHostCore {
       ...(identity !== undefined ? { identity: { ...identity } } : {}),
     });
     this.trace?.stop(key);
-    if (this.backgroundSuspended) return;
+    if (this.backgroundSuspended || this.deviceTransferActive) return;
     if (!this.isRouteCompatible(resolvedRoute)) {
       this.events.onMessage({
         timestamp: this.clock.now(),

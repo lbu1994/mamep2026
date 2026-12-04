@@ -1,4 +1,10 @@
 import {
+  deviceTransferRequestSchema,
+  decodeToolBytes,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/plugin-api";
+import {
   hostPluginSnapshotSchema,
   type HostPluginSnapshot,
 } from "@mamep2026/plugin-api";
@@ -94,6 +100,7 @@ export const HOST_REQUEST_KINDS = [
   // 表级 Address Adjust：host 端会话的活动表地址变换配置同步。
   "session-set-address-transform",
   "session-read-row",
+  "device-transfer",
   "session-write-row",
   "session-batch-read",
   "session-batch-cancel",
@@ -435,6 +442,11 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...requestBase,
+    kind: z.literal("device-transfer"),
+    payload: deviceTransferRequestSchema,
+  }),
+  z.object({
+    ...requestBase,
     kind: z.literal("session-read-row"),
     payload: z.object({
       row: registerRowPayloadSchema,
@@ -519,11 +531,23 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
     ...requestBase,
     kind: z.literal("save-text-file"),
     // 通信日志 CSV 导出：渲染端序列化好的 CSV 文本 + 建议文件名；落盘由平台侧完成。
-    payload: z.object({
-      suggestedName: z.string().min(1),
-      content: z.string(),
-      mimeType: z.string().optional(),
-    }),
+    payload: z
+      .object({
+        suggestedName: z.string().min(1),
+        content: z.string().max(48 * 1024 * 1024),
+        encoding: z.enum(["utf8", "base64"]).optional(),
+        mimeType: z.string().optional(),
+      })
+      .refine((value) => {
+        if (value.encoding !== "base64") return true;
+        if (value.content.length > Math.ceil((8 * 1024 * 1024) / 3) * 4)
+          return false;
+        try {
+          return decodeToolBytes(value.content).length <= 8 * 1024 * 1024;
+        } catch {
+          return false;
+        }
+      }, "Invalid or oversized binary file"),
   }),
   z.object({
     ...requestBase,
@@ -783,9 +807,13 @@ export interface MamepHostApi {
    * 保存文本文件（save-text-file 通信日志 CSV 导出）：
    * 浏览器触发 Blob 下载；桌面端弹保存对话框落盘（用户取消返回 ok({ saved: false })）。
    */
+  deviceTransfer?(
+    request: DeviceTransferRequest,
+  ): Promise<Result<DeviceTransferReply>>;
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>>;
   /**

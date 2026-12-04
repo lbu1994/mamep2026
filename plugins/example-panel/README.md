@@ -98,7 +98,7 @@ plugins/example-panel/
   "id": "example-panel",
   "name": "Example Panel",
   "version": "1.0.0",
-  "apiVersion": "2.1",
+  "apiVersion": "2.2",
   "description": "An example plugin that demonstrates contributing a declarative panel via the panels contribution point.",
   "author": "Mamep2026 Team",
   "platform": { "web": true, "node": false },

@@ -1,3 +1,9 @@
+import {
+  validDevicePdu,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/domain";
+import { devicePduFrame, devicePduParser } from "./device-pdu";
 /**
  * 通信会话（docs/TECH_DESIGN.md §6.7、docs/AGENTS.md §10~§13）。
  * - 单连接单队列：所有请求经 RequestScheduler 串行执行；
@@ -126,6 +132,7 @@ export interface WriteRegistersMeta {
 }
 
 interface ExchangeMeta {
+  attempts?: number;
   /** RTU table protocol captured with the request; TCP keeps its connection protocol. */
   protocol?: string;
   beforeSend?: (() => Result<void>) | undefined;
@@ -563,12 +570,14 @@ export class CommunicationSession {
     if (!this.stateMachine.transition("interrupted").ok) {
       this.stateMachine.forceState("interrupted");
     }
+    this.releaseDeviceTransfer();
   }
 
   private enterFailed(): void {
     if (!this.stateMachine.transition("failed").ok) {
       this.stateMachine.forceState("failed");
     }
+    this.releaseDeviceTransfer();
   }
 
   getState(): ConnectionState {
@@ -700,10 +709,14 @@ export class CommunicationSession {
   }
 
   async disconnect(): Promise<Result<void>> {
-    if (this.stateMachine.getState() === "disconnected") return ok(undefined);
+    if (this.stateMachine.getState() === "disconnected") {
+      this.releaseDeviceTransfer();
+      return ok(undefined);
+    }
     if (!this.stateMachine.transition("disconnecting").ok) {
       this.stateMachine.forceState("disconnecting");
     }
+    this.releaseDeviceTransfer();
 
     // 资源释放顺序（docs/AGENTS.md §11.5）：取消排队任务 -> 结束当前等待 -> 关闭传输。
     this.scheduler.cancelAll();
@@ -715,6 +728,146 @@ export class CommunicationSession {
     const closeResult = await this.options.transport.close();
     this.stateMachine.forceState("disconnected");
     return closeResult;
+  }
+
+  private deviceTransfer: {
+    pluginId: string;
+    token: string;
+    unit: number;
+    busy: boolean;
+    timer: { cancel(): void };
+    deadline: number;
+  } | null = null;
+  private transferSequence = 0;
+  private readonly transferListeners = new Set<(active: boolean) => void>();
+
+  /** Observe bus ownership without exposing the transport. */
+  onDeviceTransfer(listener: (active: boolean) => void): () => void {
+    this.transferListeners.add(listener);
+    return () => this.transferListeners.delete(listener);
+  }
+
+  /** Release queue ownership on cancellation, disconnect, revocation or idle expiry. */
+  releaseDeviceTransfer(pluginId?: string): void {
+    const current = this.deviceTransfer;
+    if (
+      current === null ||
+      (pluginId !== undefined && current.pluginId !== pluginId)
+    )
+      return;
+    current.timer.cancel();
+    this.deviceTransfer = null;
+    this.scheduler.release(current.token);
+    for (const listener of this.transferListeners) listener(false);
+  }
+
+  /** Execute bounded user-driven steps. Tokens cannot cross a connection or plugin owner. */
+  async deviceRequest(
+    request: DeviceTransferRequest,
+    authorize: () => Result<void>,
+  ): Promise<Result<DeviceTransferReply>> {
+    const allowed = authorize();
+    if (!allowed.ok) {
+      this.releaseDeviceTransfer(request.pluginId);
+      return allowed;
+    }
+    if (this.getState() !== "connected") return fail(notConnectedError());
+    if (request.action === "open") {
+      if (this.deviceTransfer !== null)
+        return fail(cancelledError("Device is already reserved."));
+      const token = `${Date.now()}-${++this.transferSequence}-${Math.random().toString(36).slice(2)}`;
+      if (!this.scheduler.reserve(token))
+        return fail(cancelledError("Device is busy."));
+      this.deviceTransfer = {
+        pluginId: request.pluginId,
+        token,
+        unit: request.unitAddress,
+        busy: false,
+        deadline: this.options.clock.now() + 15 * 60_000,
+        timer: this.options.clock.schedule(
+          () => this.releaseDeviceTransfer(request.pluginId),
+          30_000,
+        ),
+      };
+      for (const listener of this.transferListeners) listener(true);
+      return ok({ token });
+    }
+    const current = this.deviceTransfer;
+    if (
+      current === null ||
+      current.pluginId !== request.pluginId ||
+      current.token !== request.token
+    )
+      return fail(cancelledError("Transfer token is no longer valid."));
+    if (request.action === "close") {
+      this.releaseDeviceTransfer(request.pluginId);
+      return ok({});
+    }
+    if (current.busy || this.options.clock.now() >= current.deadline)
+      return fail(cancelledError("Transfer is busy or expired."));
+    const parsed = { data: request.request };
+    if (!validDevicePdu(request.request))
+      return fail(cancelledError("Invalid PDU request."));
+    current.busy = true;
+    current.timer.cancel();
+    current.timer = this.options.clock.schedule(
+      () => this.releaseDeviceTransfer(request.pluginId),
+      30_000,
+    );
+    const tcp = this.protocol === "tcp" || this.codec?.transport === "tcp";
+    const transaction = this.allocateTransactionId();
+    try {
+      const result = await this.scheduler.enqueue(
+        () =>
+          this.executeExchange<CodecDecodedResponse>(
+            () => ({
+              frame: devicePduFrame(
+                parsed.data,
+                current.unit,
+                tcp,
+                transaction,
+              ),
+              expect: {
+                protocolId: tcp ? "tcp" : "rtu",
+                kind: "read",
+                request: { slaveAddress: current.unit, addresses: [] },
+              },
+              parser: devicePduParser(
+                parsed.data,
+                current.unit,
+                tcp,
+                transaction,
+              ),
+            }),
+            {
+              attempts: 1,
+              source: "plugin",
+              pluginId: request.pluginId,
+              protocol: tcp ? "tcp" : "rtu",
+              unitAddress: current.unit,
+              functionCode: parsed.data.pdu[0] ?? 0,
+              quantity: parsed.data.pdu.length,
+              userAddress: null,
+              sentAddress: null,
+              beforeSend: () =>
+                this.deviceTransfer !== current
+                  ? fail(cancelledError("Transfer was released."))
+                  : authorize(),
+            },
+          ),
+        { priority: "plugin-background", group: current.token },
+      );
+      if (this.deviceTransfer !== current)
+        return fail(cancelledError("Transfer was released."));
+      if (!result.ok) return result;
+      if (result.value.kind === "exception")
+        return fail(modbusExceptionError(result.value.exceptionCode));
+      return result.value.kind === "read"
+        ? ok({ pdu: result.value.values })
+        : fail(cancelledError("Unexpected response."));
+    } finally {
+      current.busy = false;
+    }
   }
 
   /** Settle cancelled queued requests without cancelling another caller's work. */
@@ -1422,7 +1575,7 @@ export class CommunicationSession {
     buildAttempt: () => SessionAttempt,
     meta: ExchangeMeta,
   ): Promise<Result<TDecoded>> {
-    const maxAttempts = this.options.config.retryCount + 1;
+    const maxAttempts = meta.attempts ?? this.options.config.retryCount + 1;
     let lastResult: Result<TDecoded> | null = null;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {

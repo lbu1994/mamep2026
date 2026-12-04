@@ -1,3 +1,9 @@
+import {
+  deviceTransferRequestSchema,
+  deviceTransferReplySchema,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/plugin-api";
 import { pluginPermissionDenied } from "@mamep2026/plugin-api";
 /**
  * Electron Renderer Host（docs/TECH_DESIGN.md §5.1.6、§6.2）。
@@ -574,6 +580,28 @@ export class ElectronAppHost
   }
 
   /** 当前会话：RTU 本地路径返回内部会话；TCP 在主进程 → null。 */
+  async deviceTransfer(
+    input: DeviceTransferRequest,
+  ): Promise<Result<DeviceTransferReply>> {
+    const request = deviceTransferRequestSchema.parse(input);
+    if (
+      request.action !== "close" &&
+      !this.pluginRegistry.canUseDeviceTool(request.pluginId)
+    )
+      return fail(
+        pluginPermissionDenied("Device tool access is not authorized."),
+      );
+    if (this.activeProtocol === "tcp") {
+      const result = await this.bridge.deviceTransfer?.(request);
+      if (result === undefined)
+        return fail(pluginPermissionDenied("Device transfer is unavailable."));
+      return result.ok
+        ? ok(deviceTransferReplySchema.parse(result.value))
+        : result;
+    }
+    return this.inner.deviceTransfer(request);
+  }
+
   getSession(): CommunicationSession | null {
     return this.activeProtocol === "tcp" ? null : this.inner.getSession();
   }
@@ -863,6 +891,7 @@ export class ElectronAppHost
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     return this.bridge.saveTextFile(options);

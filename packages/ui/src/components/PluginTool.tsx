@@ -1,3 +1,4 @@
+import { DevicePluginTool } from "./DevicePluginTool";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import Alert from "antd/es/alert";
@@ -24,7 +25,7 @@ import type { AppHost } from "../host";
 import { readToolState, saveToolState } from "../plugin/tool-state";
 
 /** Host-rendered controls inherit ConfigProvider tokens; no plugin HTML is evaluated. */
-export function PluginTool({
+function CalculatorPluginTool({
   host,
   pluginId,
   tool,
@@ -524,5 +525,18 @@ export function PluginTool({
         </Form>
       </div>
     </section>
+  );
+}
+
+/** Keep existing calculation tools unchanged while dispatching device workspaces. */
+export function PluginTool(props: {
+  host: AppHost;
+  pluginId: string;
+  tool: ToolDefinition;
+}): React.ReactNode {
+  return props.tool.mode === "device" ? (
+    <DevicePluginTool {...props} />
+  ) : (
+    <CalculatorPluginTool {...props} />
   );
 }

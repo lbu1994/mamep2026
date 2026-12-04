@@ -83,6 +83,10 @@ export class ElectronSessionHost {
     this.tcp.setUnitId(unitId);
   }
 
+  getSession(): import("@mamep2026/communication").CommunicationSession | null {
+    return this.tcp.getSession();
+  }
+
   getConnectionState(): ConnectionState {
     return this.tcp.getConnectionState();
   }

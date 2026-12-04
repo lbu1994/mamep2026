@@ -1,3 +1,9 @@
+import {
+  deviceTransferRequestSchema,
+  deviceTransferReplySchema,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/plugin-api";
 import { pluginPermissionDenied } from "@mamep2026/plugin-api";
 /**
  * VSCode Webview Renderer Host（docs/TECH_DESIGN.md §5.1.6、§6.3、§22.2）。
@@ -509,6 +515,25 @@ export class VscodeAppHost
   }
 
   /** 当前会话：VSCode 会话在 Extension Host，无本地会话 → null。 */
+  async deviceTransfer(
+    input: DeviceTransferRequest,
+  ): Promise<Result<DeviceTransferReply>> {
+    const request = deviceTransferRequestSchema.parse(input);
+    if (
+      request.action !== "close" &&
+      !this.pluginRegistry.canUseDeviceTool(request.pluginId)
+    )
+      return fail(
+        pluginPermissionDenied("Device tool access is not authorized."),
+      );
+    const result = await this.bridge.deviceTransfer?.(request);
+    if (result === undefined)
+      return fail(pluginPermissionDenied("Device transfer is unavailable."));
+    return result.ok
+      ? ok(deviceTransferReplySchema.parse(result.value))
+      : result;
+  }
+
   getSession(): CommunicationSession | null {
     return null;
   }
@@ -747,6 +772,7 @@ export class VscodeAppHost
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     return this.bridge.saveTextFile(options);

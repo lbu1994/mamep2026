@@ -235,6 +235,7 @@ export interface FileHost {
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>>;
   /**
@@ -248,6 +249,9 @@ export interface FileHost {
 
 /** 插件注册、安装和宿主运行时桥。 */
 export interface PluginHost {
+  deviceTransfer?(
+    request: import("@mamep2026/domain").DeviceTransferRequest,
+  ): Promise<Result<import("@mamep2026/domain").DeviceTransferReply>>;
   /** Retry failed host execution using the saved, approved plugin content. */
   reloadHostPlugin?(pluginId: string): Promise<Result<void>>;
   readonly pluginRegistry: PluginRegistry;

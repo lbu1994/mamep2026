@@ -1,3 +1,8 @@
+import {
+  deviceTransferRequestSchema,
+  type DeviceTransferRequest,
+  type DeviceTransferReply,
+} from "@mamep2026/plugin-api";
 import { openBrowserBinaryFile } from "@mamep2026/platform-web";
 /**
  * 浏览器 Host 装配（composition root，docs/TECH_DESIGN.md §5.1.6）。
@@ -323,6 +328,9 @@ export class BrowserAppHost
         ? { syncRegistries: options.syncRegistries }
         : {}),
     });
+    this.pluginRegistry.subscribe(() =>
+      this.rtu.getSession()?.releaseDeviceTransfer(),
+    );
     this.clock = options.platform?.clock ?? {
       now: () => Date.now(),
       schedule: (cb, ms) => {
@@ -1150,12 +1158,22 @@ export class BrowserAppHost
   async saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     try {
-      const blob = new Blob([options.content], {
-        type: options.mimeType ?? "text/csv;charset=utf-8",
-      });
+      const blob = new Blob(
+        [
+          options.encoding === "base64"
+            ? Uint8Array.from(atob(options.content), (char) =>
+                char.charCodeAt(0),
+              )
+            : options.content,
+        ],
+        {
+          type: options.mimeType ?? "text/csv;charset=utf-8",
+        },
+      );
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -1229,6 +1247,25 @@ export class BrowserAppHost
   }
 
   /** 当前会话：插件通信面经统一调度器访问；未连接返回 null。 */
+  async deviceTransfer(
+    input: DeviceTransferRequest,
+  ): Promise<Result<DeviceTransferReply>> {
+    const request = deviceTransferRequestSchema.parse(input);
+    if (!this.pluginRegistry.canUseDeviceTool(request.pluginId))
+      return fail(
+        pluginPermissionDenied("Device tool access is not authorized."),
+      );
+    const session = this.rtu.getSession();
+    if (session === null)
+      return fail(pluginPermissionDenied("Connect a device before reading."));
+    const current = this.pluginRegistry.captureRegistration(request.pluginId);
+    const authorize = () =>
+      current() && this.pluginRegistry.canUseDeviceTool(request.pluginId)
+        ? ok(undefined)
+        : fail(pluginPermissionDenied("Device tool access was revoked."));
+    return session.deviceRequest(request, authorize);
+  }
+
   getSession(): CommunicationSession | null {
     return this.rtu.getSession();
   }

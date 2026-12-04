@@ -107,7 +107,7 @@ export const exampleThemeManifest: PluginManifest = {
   id: EXAMPLE_THEME_PLUGIN_ID,
   name: "Example Theme",
   version: "1.0.0",
-  apiVersion: "2.1",
+  apiVersion: "2.2",
   description:
     "An example plugin that demonstrates contributing an optional theme color preset.",
   author: "Mamep2026 Team",

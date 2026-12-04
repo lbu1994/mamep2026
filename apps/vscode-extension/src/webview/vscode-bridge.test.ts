@@ -445,6 +445,7 @@ describe("createVscodeBridge（HostMessage v2 编解码）", () => {
     expect(keys).toEqual(
       [
         "copyTextToClipboard",
+        "deviceTransfer",
         "enumerateSerialPorts",
         "getAppVersion",
         "getCapabilities",

@@ -21,6 +21,35 @@ import { pluginContributionQueryResponseSchema } from "./session-payloads";
 import { createMamepError, fail, ok } from "@mamep2026/domain";
 
 describe("host-message protocol v2", () => {
+  it("validates canonical binary save requests without changing text saves", () => {
+    const request = {
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      type: "request",
+      messageId: "binary",
+      kind: "save-text-file",
+      payload: {
+        suggestedName: "capture.bin",
+        content: "AP+A",
+        encoding: "base64",
+      },
+    };
+    expect(parseHostMessage(request).ok).toBe(true);
+    expect(
+      parseHostMessage({
+        ...request,
+        payload: { ...request.payload, content: "AB==" },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseHostMessage({
+        ...request,
+        payload: {
+          suggestedName: "capture.txt",
+          content: "Text remains UTF-8.",
+        },
+      }).ok,
+    ).toBe(true);
+  });
   it("validates host plugin snapshot events and response payloads", () => {
     const snapshot = {
       schemaVersion: 1,

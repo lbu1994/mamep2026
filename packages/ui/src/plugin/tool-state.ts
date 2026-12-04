@@ -33,6 +33,7 @@ export function readToolState(
     return { values: defaults, text: "" };
   const values = { ...defaults };
   for (const field of tool.fields) {
+    if (field.persist === false) continue;
     const value = saved.data.values[field.id];
     if (typeof value !== typeof field.initial) continue;
     if (
@@ -52,7 +53,9 @@ export function saveToolState(
   text: string,
 ): void {
   const declared = Object.fromEntries(
-    tool.fields.map((field) => [field.id, values[field.id] ?? field.initial]),
+    tool.fields
+      .filter((field) => field.persist !== false)
+      .map((field) => [field.id, values[field.id] ?? field.initial]),
   );
   const checked = stateSchema.safeParse({ version: 1, values: declared, text });
   if (

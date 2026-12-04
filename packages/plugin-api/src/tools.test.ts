@@ -6,6 +6,7 @@ import {
   decodeToolBytes,
   toolsContributionSchema,
   toolRequestSchema,
+  toolReplySchema,
   type ToolDefinition,
   type ToolReply,
 } from "./tools";
@@ -40,6 +41,66 @@ const manifest = {
   contributes: { tools: [tool] },
 };
 describe("tool contracts", () => {
+  it("validates optional file resource declarations without requiring them on older tools", () => {
+    const device = {
+      ...tool,
+      mode: "device",
+      device: { resourceField: "resource", addressField: "address" },
+      fields: [
+        {
+          id: "resource",
+          title: tool.title,
+          type: "select",
+          initial: "data",
+          options: [
+            { value: "data", title: tool.title },
+            { value: "package", title: tool.title },
+          ],
+        },
+        { id: "address", title: tool.title, type: "text", initial: "1" },
+      ],
+      input: { ...tool.input, formatField: "resource" },
+    };
+    expect(toolsContributionSchema.safeParse([device]).success).toBe(true);
+    for (const fileResources of [[], ["package"], ["data", "package"]])
+      expect(
+        toolsContributionSchema.safeParse([
+          { ...device, device: { ...device.device, fileResources } },
+        ]).success,
+      ).toBe(true);
+    for (const fileResources of [["unknown"], ["package", "package"], [true]])
+      expect(
+        toolsContributionSchema.safeParse([
+          { ...device, device: { ...device.device, fileResources } },
+        ]).success,
+      ).toBe(false);
+  });
+  it("rejects unsafe export names and malformed binary data", () => {
+    const artifact = {
+      name: "data.bin",
+      mimeType: "application/octet-stream",
+      size: 3,
+      data: "AP+A",
+    };
+    expect(toolReplySchema.safeParse({ artifact }).success).toBe(true);
+    for (const name of [
+      "../data.bin",
+      "..",
+      "dir\\data.bin",
+      "bad\u0000name",
+    ]) {
+      expect(
+        toolReplySchema.safeParse({ artifact: { ...artifact, name } }).success,
+      ).toBe(false);
+    }
+    expect(
+      toolReplySchema.safeParse({ artifact: { ...artifact, data: "AB==" } })
+        .success,
+    ).toBe(false);
+    expect(
+      toolsContributionSchema.safeParse([{ ...tool, mode: "device" }]).success,
+    ).toBe(false);
+  });
   it("rejects duplicate IDs, unknown rendering instructions and oversized messages", () => {
     expect(toolsContributionSchema.safeParse([tool]).success).toBe(true);
     expect(toolsContributionSchema.safeParse([tool, tool]).success).toBe(false);

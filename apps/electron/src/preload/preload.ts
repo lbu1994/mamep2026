@@ -1,3 +1,7 @@
+import type {
+  DeviceTransferRequest,
+  DeviceTransferReply,
+} from "@mamep2026/domain";
 import { parseHostPluginResult } from "@mamep2026/platform-api";
 /**
  * Electron Preload（docs/TECH_DESIGN.md §6.2、§22.1）。
@@ -106,14 +110,19 @@ const api: MamepHostApi = {
     return result;
   },
   /** 保存文本文件（save-text-file 通信日志 CSV 导出）：主进程弹保存对话框落盘。 */
+  deviceTransfer(request: DeviceTransferRequest) {
+    return invoke<DeviceTransferReply>("device-transfer", request);
+  },
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
     return invoke<SaveTextFileResponse>("save-text-file", {
       suggestedName: options.suggestedName,
       content: options.content,
+      ...(options.encoding !== undefined ? { encoding: options.encoding } : {}),
       ...(options.mimeType !== undefined ? { mimeType: options.mimeType } : {}),
     });
   },

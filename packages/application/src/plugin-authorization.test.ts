@@ -3,6 +3,7 @@ import { CommunicationSession } from "@mamep2026/communication";
 import { createDefaultRtuProfile, fail, ok } from "@mamep2026/domain";
 import {
   PluginRegistry,
+  PLUGIN_API_VERSION,
   pluginPermissionDenied,
   type PermissionId,
   type PluginCommunicationApi,
@@ -51,7 +52,7 @@ async function setup(
         name: "Authorized",
         description: "Authorization test",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: PLUGIN_API_VERSION,
         platform: { web: true, node: false },
         permissions,
         contributes: {},
@@ -116,7 +117,7 @@ describe("plugin communication authorization at the device boundary", () => {
         name: "Remote",
         description: "Termination test",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: PLUGIN_API_VERSION,
         platform: { web: true, node: false },
         permissions: ["communication"],
       },
@@ -181,7 +182,7 @@ describe("plugin communication authorization at the device boundary", () => {
       name: "Same ID",
       description: "Generation test",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: PLUGIN_API_VERSION,
       platform: { web: true, node: false },
     };
     registry.register(manifest, {
@@ -386,7 +387,7 @@ describe("plugin communication authorization at the device boundary", () => {
         name: "Late",
         description: "Late response test",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: PLUGIN_API_VERSION,
         platform: { web: true, node: false },
         permissions: ["communication"],
       },

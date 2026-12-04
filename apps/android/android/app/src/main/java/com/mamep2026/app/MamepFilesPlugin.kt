@@ -59,7 +59,7 @@ class MamepFilesPlugin : Plugin() {
 
     @PluginMethod
     fun saveTextFile(call: PluginCall) {
-        if (!validRequest(call, setOf("version", "suggestedName", "content", "mimeType"))) return
+        if (!validRequest(call, setOf("version", "suggestedName", "content", "mimeType", "encoding"))) return
         val name = call.getString("suggestedName")
         val content = call.getString("content")
         val mimeType = call.getString("mimeType")
@@ -68,7 +68,19 @@ class MamepFilesPlugin : Plugin() {
             return
         }
         val bytes = try {
-            TextFileIo.encode(content)
+            when (call.getString("encoding") ?: "utf8") {
+                "utf8" -> {
+                    require(mimeType in setOf("application/json", "text/csv", "text/plain")) { "Invalid text MIME type" }
+                    TextFileIo.encode(content)
+                }
+                "base64" -> {
+                    require(content.length <= 16 * 1024 * 1024) { "File exceeds the size limit" }
+                    val decoded = android.util.Base64.decode(content, android.util.Base64.NO_WRAP)
+                    require(android.util.Base64.encodeToString(decoded, android.util.Base64.NO_WRAP) == content) { "Invalid Base64 data" }
+                    decoded
+                }
+                else -> throw IllegalArgumentException("Unsupported file encoding")
+            }
         } catch (error: Exception) {
             reject(call, error)
             return

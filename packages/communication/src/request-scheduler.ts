@@ -50,6 +50,33 @@ export interface RequestSchedulerOptions {
 }
 
 export class RequestScheduler {
+  private exclusiveGroup: string | null = null;
+
+  /** Reserve this queue after the current exchange. Pending unrelated work fails visibly. */
+  reserve(group: string): boolean {
+    if (this.exclusiveGroup !== null) return false;
+    this.exclusiveGroup = group;
+    const pending = this.queue;
+    this.queue = [];
+    for (const task of pending) task.resolve(this.busy());
+    return true;
+  }
+
+  release(group: string): void {
+    if (this.exclusiveGroup === group) this.exclusiveGroup = null;
+  }
+
+  private busy(): Result<never> {
+    return fail(
+      createMamepError({
+        code: "DEVICE_BUSY",
+        category: "connection",
+        userMessageKey: "errors.internal",
+        technicalMessage: "The connection is reserved by a device tool.",
+        retryable: false,
+      }),
+    );
+  }
   private queue: Task[] = [];
   private running = false;
   private nextId = 1;
@@ -69,6 +96,8 @@ export class RequestScheduler {
     run: () => Promise<Result<T>>,
     options: EnqueueOptions,
   ): Promise<Result<T>> {
+    if (this.exclusiveGroup !== null && options.group !== this.exclusiveGroup)
+      return Promise.resolve(this.busy());
     return new Promise<Result<T>>((resolve) => {
       const task: Task = {
         id: this.nextId++,

@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, describe, it } from "node:test";
+import { buildPlugins, discoverPluginBuilds } from "./build-plugins.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PLUGINS = [
@@ -74,7 +83,7 @@ describe("plugin distribution build", () => {
       assert.equal(distribution.format, "mamep-plugin");
       assert.equal(distribution.schemaVersion, 1);
       assert.equal(distribution.manifest.id, id);
-      assert.equal(distribution.manifest.apiVersion, "2.1");
+      assert.equal(distribution.manifest.apiVersion, "2.2");
       if (executable) {
         assert.equal(typeof distribution.entrySource, "string");
         assert.ok(distribution.entrySource.length > 0);
@@ -100,4 +109,116 @@ describe("plugin distribution build", () => {
       }
     });
   }
+});
+
+/** Create disposable generic plugin sources outside the repository. */
+function fixture(context) {
+  const root = mkdtempSync(path.join(tmpdir(), "mamep plugin build "));
+  context.after(() => {
+    assert.equal(path.dirname(root), path.resolve(tmpdir()));
+    rmSync(root, { recursive: true, force: true });
+  });
+  mkdirSync(path.join(root, "plugins"));
+  const put = (relative, text) => {
+    const target = path.join(root, "plugins", relative);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, text, "utf8");
+  };
+  return { root, put };
+}
+
+describe("dynamic plugin discovery", () => {
+  it("builds newly added folders and takes the executable ID from its manifest", async (context) => {
+    const { root, put } = fixture(context);
+    put("first/manifest.json", JSON.stringify({ id: "first-theme" }));
+    await buildPlugins(root);
+    put("new local plugin/.gitignore", "*\n");
+    put(
+      "new local plugin/src/plugin.ts",
+      'export const manifest = {id: "different-plugin-id", description: "UTF-8: α"}; export function activate() {}',
+    );
+    await buildPlugins(root);
+    const distribution = JSON.parse(
+      readFileSync(
+        path.join(
+          root,
+          "plugins/new local plugin/release/different-plugin-id.json",
+        ),
+        "utf8",
+      ),
+    );
+    assert.equal(distribution.manifest.id, "different-plugin-id");
+    assert.equal(distribution.format, "mamep-plugin");
+    assert.equal(
+      distribution.integrity.digest,
+      createHash("sha256")
+        .update(distribution.entrySource, "utf8")
+        .digest("hex"),
+    );
+  });
+
+  it("prefers custom builds, preserves manifest-only outputs and skips unrelated folders", async (context) => {
+    const { root, put } = fixture(context);
+    put(
+      "custom plugin/src/build.mjs",
+      'import {mkdirSync, writeFileSync} from "node:fs"; mkdirSync("release"); writeFileSync("release/custom.txt", process.cwd());',
+    );
+    put("custom plugin/manifest.json", "invalid JSON");
+    put("custom plugin/src/plugin.ts", "invalid TypeScript");
+    put("declarative/manifest.json", JSON.stringify({ id: "theme" }));
+    put("declarative/src/plugin.ts", "invalid TypeScript");
+    put("unrelated/README.md", "No plugin entry.");
+    put("node_modules/manifest.json", "Must not be built.");
+    assert.deepEqual(
+      discoverPluginBuilds(root).map(({ kind }) => kind),
+      ["custom", "manifest", "skip"],
+    );
+    await buildPlugins(root);
+    const customDirectory = path.join(root, "plugins/custom plugin");
+    assert.equal(
+      readFileSync(path.join(customDirectory, "release/custom.txt"), "utf8"),
+      customDirectory,
+    );
+    const manifest = JSON.parse(
+      readFileSync(
+        path.join(root, "plugins/declarative/release/manifest.json"),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(manifest, {
+      format: "mamep-plugin",
+      schemaVersion: 1,
+      manifest: { id: "theme" },
+    });
+    assert.equal(
+      existsSync(path.join(root, "plugins/unrelated/release")),
+      false,
+    );
+  });
+
+  it("propagates custom build failures and stops before later plugins", async (context) => {
+    const { root, put } = fixture(context);
+    put("a-failure/src/build.mjs", "process.exit(7);");
+    put("z-later/manifest.json", JSON.stringify({ id: "later" }));
+    await assert.rejects(buildPlugins(root), (error) => error.status === 7);
+    assert.equal(existsSync(path.join(root, "plugins/z-later/release")), false);
+  });
+
+  it("rejects IDs that escape the output directory and retains the previous artifact", async (context) => {
+    const { root, put } = fixture(context);
+    put(
+      "bad/src/plugin.ts",
+      'export const manifest = {id: "../escape"}; export function activate() {}',
+    );
+    put("bad/release/previous.json", "previous output");
+    await assert.rejects(buildPlugins(root), /invalid manifest ID/);
+    assert.equal(
+      readFileSync(
+        path.join(root, "plugins/bad/release/previous.json"),
+        "utf8",
+      ),
+      "previous output",
+    );
+    assert.equal(existsSync(path.join(root, "plugins/bad/escape.json")), false);
+  });
 });

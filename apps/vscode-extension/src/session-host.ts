@@ -151,6 +151,10 @@ export class VscodeSessionHost {
     return this.activeSession.disconnect();
   }
 
+  getSession(): import("@mamep2026/communication").CommunicationSession | null {
+    return this.activeSession.getSession();
+  }
+
   getConnectionState(): ConnectionState {
     return this.activeSession.getConnectionState();
   }

@@ -23,6 +23,28 @@ function fixture() {
 }
 
 describe("Android SAF text-file host", () => {
+  it("exports binary bytes only with explicit Base64 encoding", async () => {
+    const { host, bridge } = fixture();
+    const options = {
+      suggestedName: "capture.bin",
+      content: "AP+A",
+      encoding: "base64" as const,
+      mimeType: "application/octet-stream",
+    };
+    expect(await host.saveTextFile(options)).toMatchObject({
+      ok: true,
+      value: { saved: true },
+    });
+    expect(bridge.saveTextFile).toHaveBeenCalledWith({
+      version: 1,
+      ...options,
+    });
+    expect(
+      await host.saveTextFile({ ...options, content: "%%%" }),
+    ).toMatchObject({ ok: false });
+    expect(bridge.saveTextFile).toHaveBeenCalledTimes(1);
+  });
+
   it("maps a missing native plugin to a capability error", async () => {
     const { host, bridge } = fixture();
     bridge.openTextFile.mockRejectedValueOnce({ code: "UNIMPLEMENTED" });

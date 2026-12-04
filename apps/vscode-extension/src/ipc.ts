@@ -1,3 +1,5 @@
+import { fail } from "@mamep2026/domain";
+import { authorizeStoredDeviceTool } from "@mamep2026/platform-node/device-tool-access";
 import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
 import type { VscodeWorkspaceRepository } from "./workspace-repository";
 /**
@@ -75,6 +77,7 @@ export interface VscodeSessionLike {
   /** TCP 连接（两端 TCP 接线）：profile 即连接参数，无串口句柄。 */
   connectTcp(profile: TcpConnectionProfile): Promise<Result<void>>;
   disconnect(): Promise<Result<void>>;
+  getSession?(): import("@mamep2026/communication").CommunicationSession | null;
   getConnectionState(): ConnectionState;
   setSlaveAddress(slave: number): void;
   /** TCP Unit ID 会话内动态修改（session-set-unit-id）。 */
@@ -159,6 +162,7 @@ export interface IpcDeps {
   saveTextFile(options: {
     suggestedName: string;
     content: string;
+    encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>>;
   /**
@@ -352,6 +356,28 @@ export async function handleVscodeRequest(
       return sessionVoid(message, () =>
         deps.session.setAddressTransform(message.payload),
       );
+    case "device-transfer":
+      return sessionResult(message, async () => {
+        const allowed = await authorizeStoredDeviceTool(
+          deps.pluginStore,
+          message.payload.pluginId,
+        );
+        const session = deps.session.getSession?.();
+        if (!allowed.ok) {
+          session?.releaseDeviceTransfer(message.payload.pluginId);
+          return allowed;
+        }
+        if (session == null)
+          return fail(
+            createMamepError({
+              code: "CONNECTION_NOT_CONNECTED",
+              category: "connection",
+              userMessageKey: "errors.notConnected",
+              technicalMessage: "Connect a device before reading.",
+            }),
+          );
+        return session.deviceRequest(message.payload, () => allowed);
+      });
     case "session-read-row": {
       const { row, route } = message.payload;
       return sessionResult(message, () =>
@@ -440,6 +466,9 @@ export async function handleVscodeRequest(
         deps.saveTextFile({
           suggestedName: message.payload.suggestedName,
           content: message.payload.content,
+          ...(message.payload.encoding !== undefined
+            ? { encoding: message.payload.encoding }
+            : {}),
           ...(message.payload.mimeType !== undefined
             ? { mimeType: message.payload.mimeType }
             : {}),
@@ -474,9 +503,11 @@ export async function handleVscodeRequest(
       // Read metadata and source files through the Extension Host store.
       return sessionResult(message, () => deps.pluginStore.load());
     case "plugin-store-save": {
+      deps.session.getSession?.()?.releaseDeviceTransfer();
       // Validate the full snapshot before publishing source files and metadata.
       return sessionResult(message, async () => {
         const saved = await deps.pluginStore.save(message.payload.data);
+        deps.session.getSession?.()?.releaseDeviceTransfer();
         if (saved.ok) await deps.onPluginStoreSaved?.();
         return saved;
       });

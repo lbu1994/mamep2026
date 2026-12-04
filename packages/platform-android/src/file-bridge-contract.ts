@@ -59,10 +59,30 @@ export const androidSaveTextFileParamsSchema = z
   .object({
     version,
     suggestedName: fileName,
+    encoding: z.enum(["utf8", "base64"]).optional(),
     content: text,
-    mimeType: z.enum(["application/json", "text/csv", "text/plain"]),
+    mimeType: z.enum([
+      "application/json",
+      "text/csv",
+      "text/plain",
+      "application/octet-stream",
+      "application/zip",
+      "application/wasm",
+    ]),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.encoding === "base64"
+        ? value.content.length % 4 === 0 &&
+          /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+            value.content,
+          )
+        : ["application/json", "text/csv", "text/plain"].includes(
+            value.mimeType,
+          ),
+    "Invalid file encoding or MIME type",
+  );
 export const androidOpenTextFileResultSchema = z
   .object({
     version,

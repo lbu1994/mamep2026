@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { devicePduSchema } from "./device-transfer";
 
 /** Limits apply before dispatch, allocation and persistence. */
 export const TOOL_LIMITS = Object.freeze({
@@ -26,6 +27,15 @@ export const toolDefinitionSchema = z
     version: z.literal(1),
     id: identifier,
     title,
+    mode: z.literal("device").optional(),
+    device: z
+      .object({
+        resourceField: identifier,
+        addressField: identifier,
+        fileResources: z.array(z.string().max(80)).max(100).optional(),
+      })
+      .strict()
+      .optional(),
     fields: z
       .array(
         z
@@ -34,6 +44,7 @@ export const toolDefinitionSchema = z
             title,
             type: z.enum(["text", "select", "boolean"]),
             initial: scalar,
+            persist: z.literal(false).optional(),
             options: z
               .array(z.object({ value: z.string().max(80), title }).strict())
               .max(100)
@@ -56,6 +67,33 @@ export const toolsContributionSchema = z
     if (new Set(tools.map((tool) => tool.id)).size !== tools.length)
       ctx.addIssue({ code: "custom", message: "Duplicate tool ID" });
     for (const tool of tools) {
+      if (
+        (tool.mode === "device") !== (tool.device !== undefined) ||
+        (tool.device !== undefined &&
+          (!tool.fields.some(
+            (field) =>
+              field.id === tool.device?.resourceField &&
+              field.type === "select",
+          ) ||
+            !tool.fields.some(
+              (field) =>
+                field.id === tool.device?.addressField && field.type === "text",
+            )))
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid device tool fields" });
+      if (tool.device?.fileResources !== undefined) {
+        const resources = tool.fields.find(
+          (field) => field.id === tool.device?.resourceField,
+        )?.options;
+        if (
+          new Set(tool.device.fileResources).size !==
+            tool.device.fileResources.length ||
+          tool.device.fileResources.some(
+            (value) => !resources?.some((option) => option.value === value),
+          )
+        )
+          ctx.addIssue({ code: "custom", message: "Invalid file resources" });
+      }
       if (
         new Set(tool.fields.map((field) => field.id)).size !==
           tool.fields.length ||
@@ -95,7 +133,27 @@ export const toolRequestSchema = z
     version: z.literal(1),
     toolId: identifier,
     sessionId: z.string().min(1).max(100),
-    event: z.enum(["change", "start", "chunk", "finish", "cancel"]),
+    event: z.enum([
+      "change",
+      "start",
+      "chunk",
+      "finish",
+      "cancel",
+      "receive",
+      "query",
+      "export",
+      "release",
+    ]),
+    response: z.array(z.number().int().min(0).max(255)).max(253).optional(),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .max(50 * 1024 * 1024)
+      .optional(),
+    view: z.enum(["table", "hex", "files", "text"]).optional(),
+    query: z.string().max(200).optional(),
+    selection: z.string().max(200).optional(),
     values: toolValuesSchema.optional(),
     changedField: identifier.optional(),
     source: z.enum(["text", "file"]).optional(),
@@ -108,6 +166,82 @@ export const toolRequestSchema = z
   .strict();
 export const toolReplySchema = z
   .object({
+    exchange: devicePduSchema.optional(),
+    progress: z.number().min(0).max(100).optional(),
+    complete: z.boolean().optional(),
+    notice: z.string().max(2000).optional(),
+    confirmation: z.object({ title, message: title }).strict().optional(),
+    result: z
+      .object({
+        columns: z.array(z.object({ id: identifier, title }).strict()).max(40),
+        rows: z
+          .array(z.record(z.string().max(100), z.string().max(4096)))
+          .max(100),
+        total: z.number().int().min(0).max(100000),
+        hex: z.string().max(16384).optional(),
+        text: z.string().max(32768).optional(),
+        files: z
+          .array(
+            z
+              .object({
+                id: z.string().max(200),
+                name: z.string().max(200),
+                size: z
+                  .number()
+                  .int()
+                  .min(0)
+                  .max(16 * 1024 * 1024),
+              })
+              .strict(),
+          )
+          .max(128)
+          .optional(),
+      })
+      .strict()
+      .optional(),
+    artifact: z
+      .object({
+        name: z
+          .string()
+          .min(1)
+          .max(255)
+          .refine(
+            (value) =>
+              !value.includes("/") &&
+              !value.includes("\\") &&
+              Array.from(value).every(
+                (character) =>
+                  character.charCodeAt(0) >= 32 &&
+                  character.charCodeAt(0) !== 127,
+              ),
+          )
+          .refine((value) => value !== "." && value !== ".."),
+        mimeType: z.enum([
+          "application/octet-stream",
+          "application/zip",
+          "application/wasm",
+          "text/csv",
+          "text/plain",
+        ]),
+        size: z
+          .number()
+          .int()
+          .min(0)
+          .max(8 * 1024 * 1024),
+        data: z
+          .string()
+          .max(43692)
+          .refine((value) => {
+            try {
+              decodeToolBytes(value);
+              return true;
+            } catch {
+              return false;
+            }
+          }),
+      })
+      .strict()
+      .optional(),
     values: toolValuesSchema.optional(),
     details: z.string().max(4096).optional(),
     outputs: z
