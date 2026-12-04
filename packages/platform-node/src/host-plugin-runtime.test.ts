@@ -20,6 +20,7 @@ import {
   type PluginStorePort,
   type StoredPlugin,
   type HostPluginSnapshot,
+  PLUGIN_API_VERSION,
   PLUGIN_RUNTIME_LIMITS,
 } from "@mamep2026/plugin-api";
 
@@ -89,7 +90,7 @@ export const manifest = {
   id: ${JSON.stringify(opts.pluginId)},
   name: ${JSON.stringify(opts.pluginId)},
   version: "1.0.0",
-  apiVersion: ${JSON.stringify(opts.apiVersion ?? "2.0")},
+  apiVersion: ${JSON.stringify(opts.apiVersion ?? PLUGIN_API_VERSION)},
   executionRequirements: { version: 1, requiredExecution: "same-process" },
   description: "host plugin test",
   platform: { web: true, node: true },
@@ -117,7 +118,7 @@ function storedPlugin(opts: {
       id: opts.pluginId,
       name: opts.pluginId,
       version: "1.0.0",
-      apiVersion: opts.apiVersion ?? "2.0",
+      apiVersion: opts.apiVersion ?? PLUGIN_API_VERSION,
       executionRequirements: { version: 1, requiredExecution: "same-process" },
       description: "host plugin test",
       platform: { web: true, node: true },
