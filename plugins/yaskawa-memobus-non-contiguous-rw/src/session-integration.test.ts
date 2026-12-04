@@ -39,7 +39,7 @@ function makeSession() {
     transport,
     clock,
     config: createDefaultRtuProfile(),
-    protocol: "yaskawa-memobus-67h-010dh-010eh",
+    protocol: "yaskawa-memobus-non-contiguous-rw",
     codecRegistry: registry,
   });
   return { clock, transport, session };

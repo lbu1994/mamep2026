@@ -15,8 +15,8 @@ async function openApp(page: Page): Promise<void> {
   });
   //安川插件（寄存器手册贡献方）不再随包安装——先手动安装。
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-67h-010dh-010eh",
-    pluginName: "Yaskawa MEMOBUS",
+    pluginId: "yaskawa-memobus-non-contiguous-rw",
+    pluginName: "Memobus Non-contiguous R/W",
     executionMode: "same-process",
   });
 }

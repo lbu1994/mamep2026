@@ -46,6 +46,11 @@
  * v9→v10（位级名称）：
  * - 各 row 补 bitNames=null（v9 数据仅有位注释，名称缺省为空；bitComments 原值保留）；
  * - schemaVersion 升为 10。
+ *
+ * v10→v11（安川插件 ID 改名：yaskawa-memobus-67h-010dh-010eh → yaskawa-memobus-non-contiguous-rw）：
+ * - 各 sheet.type 的插件前缀 "<旧 pluginId>:" 改写为 "<新 pluginId>:"（表类型后缀 holding-register 不变）；
+ * - 核心类型与其他插件类型原样保留；
+ * - schemaVersion 升为 11。
  */
 import {
   createMamepError,
@@ -325,6 +330,36 @@ const migrationV9ToV10: Migration = {
   },
 };
 
+/** 安川插件改名前的 pluginId（迁移输入，冻结不再变化）。 */
+const YASKAWA_MEMOBUS_LEGACY_PLUGIN_ID = "yaskawa-memobus-67h-010dh-010eh";
+const YASKAWA_MEMOBUS_PLUGIN_ID = "yaskawa-memobus-non-contiguous-rw";
+
+const migrationV10ToV11: Migration = {
+  fromVersion: 10,
+  toVersion: 11,
+  migrate(data) {
+    // 插件 ID 改名：仅改写 sheet.type 中的旧插件前缀；其余类型原样保留。
+    const legacyPrefix = `${YASKAWA_MEMOBUS_LEGACY_PLUGIN_ID}:`;
+    const sheets = Array.isArray(data.sheets)
+      ? (data.sheets as Record<string, unknown>[])
+      : [];
+    return {
+      ...data,
+      schemaVersion: 11,
+      sheets: sheets.map((sheet) => {
+        const type = sheet.type;
+        if (typeof type !== "string" || !type.startsWith(legacyPrefix)) {
+          return sheet;
+        }
+        return {
+          ...sheet,
+          type: `${YASKAWA_MEMOBUS_PLUGIN_ID}:${type.slice(legacyPrefix.length)}`,
+        };
+      }),
+    };
+  },
+};
+
 export const migrations: readonly Migration[] = [
   migrationV1ToV2,
   migrationV2ToV3,
@@ -335,6 +370,7 @@ export const migrations: readonly Migration[] = [
   migrationV7ToV8,
   migrationV8ToV9,
   migrationV9ToV10,
+  migrationV10ToV11,
 ];
 
 /** 按版本顺序应用迁移；无法迁移的数据返回结构化错误。 */

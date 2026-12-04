@@ -46,7 +46,7 @@ function slaveOf(expect: CodecExpect): number {
 }
 
 export class MemobusCodec implements ProtocolCodec {
-  readonly protocolId = "yaskawa-memobus-67h-010dh-010eh";
+  readonly protocolId = "yaskawa-memobus-non-contiguous-rw";
   readonly maxRead = MEMOBUS_MAX_READ;
   readonly maxWrite = MEMOBUS_MAX_WRITE;
 

@@ -45,7 +45,7 @@ async function approved(): Promise<StoredPlugin> {
   return { ...record, approval: await createPluginApproval(record, hash) };
 }
 
-describe("yaskawa-memobus-67h-010dh-010eh installation and lifecycle integration", () => {
+describe("yaskawa-memobus-non-contiguous-rw installation and lifecycle integration", () => {
   it("revokes every contribution on disable, restores on enable and persists uninstall", async () => {
     const store = new MemoryPluginStore();
     const fixture = createPluginTestHarness(store);

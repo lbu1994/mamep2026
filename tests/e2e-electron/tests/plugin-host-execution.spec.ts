@@ -198,7 +198,7 @@ async function closeSettings(): Promise<void> {
 }
 
 test("vendor RTU contributions and host state follow enable, disable and uninstall", async () => {
-  const id = "yaskawa-memobus-67h-010dh-010eh";
+  const id = "yaskawa-memobus-non-contiguous-rw";
   if (await page.locator(".settings-drawer.ant-drawer-open").isVisible())
     await closeSettings();
   await app.evaluate(
@@ -226,7 +226,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
     const state = manager.getByTestId(`host-plugin-state-${id}`);
     const row = manager
       .locator(".ant-listy-item")
-      .filter({ hasText: "Yaskawa MEMOBUS" });
+      .filter({ hasText: "Memobus Non-contiguous R/W" });
     await expect(state).toContainText("Host: active");
     await closeSettings();
     const table = page.getByRole("button", {

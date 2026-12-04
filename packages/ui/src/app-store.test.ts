@@ -1121,7 +1121,7 @@ describe("row insert / batch actions", () => {
     store.setSelectedRowIds([r1]);
     store.copySelectedRows(coreSheetId); // 复制到应用内剪贴板（来源=核心表）
     // 新建安川类型表并尝试粘贴：应被拒（目标表类型 != 来源表类型）。
-    store.addSheet("yaskawa-memobus-67h-010dh-010eh:holding-register");
+    store.addSheet("yaskawa-memobus-non-contiguous-rw:holding-register");
     const yaskawaSheetId = useAppStore.getState().workspace.sheets[1]?.sheetId;
     if (yaskawaSheetId === undefined) throw new Error("missing yaskawa sheet");
     const yaskawaBeforeRows =

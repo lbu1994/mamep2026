@@ -16,11 +16,11 @@ import {
 } from "@mamep2026/plugin-api";
 import { MemobusCodec } from "./memobus-codec";
 
-export const YASKAWA_MEMOBUS_PLUGIN_ID = "yaskawa-memobus-67h-010dh-010eh";
-export const YASKAWA_MEMOBUS_PROTOCOL_ID = "yaskawa-memobus-67h-010dh-010eh";
+export const YASKAWA_MEMOBUS_PLUGIN_ID = "yaskawa-memobus-non-contiguous-rw";
+export const YASKAWA_MEMOBUS_PROTOCOL_ID = "yaskawa-memobus-non-contiguous-rw";
 /** 安川表类型（sheet.type）：<pluginId>:<tableTypeId>（tableTypeId 复用核心 holding-register）。 */
 export const YASKAWA_MEMOBUS_TABLE_TYPE =
-  "yaskawa-memobus-67h-010dh-010eh:holding-register";
+  "yaskawa-memobus-non-contiguous-rw:holding-register";
 /** ROM/RAM 确定指令寄存器（安川 GA500 手册）：0900H=写入 EEPROM（ROM），0910H=仅更新 RAM；写入值 0 触发。 */
 export const YASKAWA_COMMAND_REGISTER: Readonly<Record<string, number>> = {
   "yaskawa.enter-rom": 0x0900,
@@ -29,7 +29,7 @@ export const YASKAWA_COMMAND_REGISTER: Readonly<Record<string, number>> = {
 
 export const yaskawaMemobusManifest: PluginManifest = {
   id: YASKAWA_MEMOBUS_PLUGIN_ID,
-  name: "Yaskawa MEMOBUS",
+  name: "Memobus Non-contiguous R/W",
   version: "1.0.0",
   apiVersion: PLUGIN_API_VERSION,
   executionRequirements: {
@@ -38,7 +38,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
     reason: "Registers the synchronous MEMOBUS protocol codec.",
   },
   description:
-    "Yaskawa MEMOBUS non-continuous read/write (67H 010DH/010EH) example protocol extension plugin.",
+    "Memobus Non-contiguous R/W (67H 010DH/010EH) example protocol extension plugin.",
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },

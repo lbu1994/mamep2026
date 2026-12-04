@@ -755,9 +755,9 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
 
     const serialized = serializeWorkspace(workspace);
     // 导出文件为版本化 JSON（含 schemaVersion；TECH_DESIGN §6「版本化 JSON 更适合跨端导入导出」）。
-    // 当前为 v10（行位级注释 bitComments（v9）+ 位级名称 bitNames（v10））。
+    // 当前为 v11（行位级注释 bitComments（v9）+ 位级名称 bitNames（v10）；v11 起 sheet.type 插件前缀改名）。
     const raw = JSON.parse(serialized);
-    expect(raw.schemaVersion).toBe(10);
+    expect(raw.schemaVersion).toBe(11);
 
     // 导入路径：parseWorkspace（含迁移与断链检测）后字段完整。
     const parsed = parseWorkspace(raw);

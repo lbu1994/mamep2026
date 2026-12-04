@@ -335,7 +335,7 @@ export function sheetTypeWritable(type: string): boolean {
 export interface RegisterSheet {
   sheetId: SheetId;
   name: string;
-  /** 表类型：核心 holding-register 或插件表类型（安川表 = "yaskawa-memobus-67h-010dh-010eh:holding-register"）。 */
+  /** 表类型：核心 holding-register 或插件表类型（安川表 = "yaskawa-memobus-non-contiguous-rw:holding-register"）。 */
   type: SheetType;
   order: number;
   /** 打开/关闭状态：关闭的表仍在工作区中（侧边栏保留），仅从页签栏隐藏；默认打开。 */
@@ -430,8 +430,8 @@ export interface Workspace {
   migrationHistory: MigrationRecord[];
 }
 
-/** 当前工作区 Schema 版本：v10。 */
-export const workspaceSchemaVersion = 10;
+/** 当前工作区 Schema 版本：v11（v11 起安川插件 ID 改名，sheet.type 前缀由迁移改写）。 */
+export const workspaceSchemaVersion = 11;
 
 /**
  * 工作区加载/恢复元数据：

@@ -106,8 +106,8 @@ function toV5Data(
 }
 
 describe("migrations v1→v2（写后回读配置下放到每表）", () => {
-  it("迁移链为 v1→v2→v3→v4→v5→v6→v7→v8→v9→v10 且版本连续", () => {
-    expect(migrations).toHaveLength(9);
+  it("迁移链为 v1→v2→v3→v4→v5→v6→v7→v8→v9→v10→v11 且版本连续", () => {
+    expect(migrations).toHaveLength(10);
     expect(migrations[0]?.fromVersion).toBe(1);
     expect(migrations[0]?.toVersion).toBe(2);
     expect(migrations[1]?.fromVersion).toBe(2);
@@ -126,6 +126,8 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     expect(migrations[7]?.toVersion).toBe(9);
     expect(migrations[8]?.fromVersion).toBe(9);
     expect(migrations[8]?.toVersion).toBe(10);
+    expect(migrations[9]?.fromVersion).toBe(10);
+    expect(migrations[9]?.toVersion).toBe(11);
   });
 
   it("v1 数据：把全局 readVerifySettings 迁移到各表并删除全局字段、版本升至 10（经 v2→v3→v4→v5→v6→v7→v8→v9→v10）", () => {
@@ -136,7 +138,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
     const value = migrated.value;
-    expect(value.schemaVersion).toBe(10);
+    expect(value.schemaVersion).toBe(11);
     expect("readVerifySettings" in value).toBe(false);
     const sheets = value.sheets as Array<Record<string, unknown>>;
     expect(sheets).toHaveLength(1);
@@ -160,7 +162,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     );
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.writeVerify).toEqual({
       mode: "off",
       delayMs: null,
@@ -175,7 +177,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
     const value = migrated.value;
-    expect(value.schemaVersion).toBe(10);
+    expect(value.schemaVersion).toBe(11);
     const rows =
       (value.sheets as Array<{ rows: Array<Record<string, unknown>> }>)[0]
         ?.rows ?? [];
@@ -189,7 +191,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     const parsed = parseWorkspace(toV2Data({ lastKnownRawValue: 0x04d2 }));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.rows[0]?.registerValues?.[0]?.value).toBe(
       0x04d2,
     );
@@ -202,7 +204,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     const migrated = migrateData(data, migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const rows =
       (
         migrated.value.sheets as Array<{ rows: Array<Record<string, unknown>> }>
@@ -237,7 +239,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     const parsed = parseWorkspace(toV3Data({ rangeCount: 2 }));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     const row = parsed.value.sheets[0]?.rows[0];
     expect(row?.registerCount).toBe(2);
     expect(row?.registers).toHaveLength(2);
@@ -252,7 +254,7 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     const migrated = migrateData(toV4Data(), migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const sheets = migrated.value.sheets as Array<Record<string, unknown>>;
     expect(sheets[0]?.type).toBe("holding-register");
   });
@@ -263,16 +265,72 @@ describe("migrations v1→v2（写后回读配置下放到每表）", () => {
     ) as Record<string, unknown> & { sheets: Array<Record<string, unknown>> };
     data.sheets[0] = {
       ...data.sheets[0],
-      type: "yaskawa-memobus-67h-010dh-010eh:holding-register",
+      type: "yaskawa-memobus-non-contiguous-rw:holding-register",
     };
     const migrated = migrateData(data, migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const sheets = migrated.value.sheets as Array<Record<string, unknown>>;
     expect(sheets[0]?.type).toBe(
-      "yaskawa-memobus-67h-010dh-010eh:holding-register",
+      "yaskawa-memobus-non-contiguous-rw:holding-register",
     );
+  });
+});
+
+describe("migrations v10→v11（安川插件 ID 改名）", () => {
+  const LEGACY = "yaskawa-memobus-67h-010dh-010eh:holding-register";
+  const RENAMED = "yaskawa-memobus-non-contiguous-rw:holding-register";
+
+  function v10WithTypes(types: string[]): Record<string, unknown> {
+    const data = JSON.parse(
+      serializeWorkspace(createEmptyWorkspace()),
+    ) as Record<string, unknown> & { sheets: Array<Record<string, unknown>> };
+    data.schemaVersion = 10;
+    data.sheets = types.map((type, index) => ({
+      ...data.sheets[0],
+      id: `sheet-${index}`,
+      type,
+    }));
+    return data;
+  }
+
+  it("旧插件前缀的 sheet.type 改写为新 pluginId，版本升至 11", () => {
+    const migrated = migrateData(v10WithTypes([LEGACY]), migrations);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) return;
+    expect(migrated.value.schemaVersion).toBe(11);
+    const sheets = migrated.value.sheets as Array<Record<string, unknown>>;
+    expect(sheets[0]?.type).toBe(RENAMED);
+  });
+
+  it("核心类型与其他插件类型原样保留，不误改", () => {
+    const migrated = migrateData(
+      v10WithTypes([
+        "holding-register",
+        "coil",
+        "crc-calculator:some-table",
+        LEGACY,
+      ]),
+      migrations,
+    );
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) return;
+    const sheets = migrated.value.sheets as Array<Record<string, unknown>>;
+    expect(sheets.map((sheet) => sheet.type)).toEqual([
+      "holding-register",
+      "coil",
+      "crc-calculator:some-table",
+      RENAMED,
+    ]);
+  });
+
+  it("迁移后 parseWorkspace 通过，旧 ID 不再出现在 sheet.type 中", () => {
+    const parsed = parseWorkspace(v10WithTypes([LEGACY]));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.schemaVersion).toBe(11);
+    expect(parsed.value.sheets[0]?.type).toBe(RENAMED);
   });
 });
 
@@ -282,7 +340,7 @@ describe("migrations v5→v6（表级 Address Adjust + 主题主色，ADR-042）
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
     const value = migrated.value;
-    expect(value.schemaVersion).toBe(10);
+    expect(value.schemaVersion).toBe(11);
     const sheets = value.sheets as Array<Record<string, unknown>>;
     expect(sheets[0]?.addressTransform).toEqual({
       transformId: "builtin.address-adjust",
@@ -318,7 +376,7 @@ describe("migrations v5→v6（表级 Address Adjust + 主题主色，ADR-042）
     const parsed = parseWorkspace(toV5Data({ addressAdjust: "on" }));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.addressTransform).toEqual({
       transformId: "builtin.address-adjust",
       enabled: true,
@@ -335,7 +393,7 @@ describe("migrations v6→v7（dataType 开放，ADR-043 E-3）", () => {
     const migrated = migrateData(toV5Data({ addressAdjust: "on" }), migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     // 字段原样保留（v6 数据来自 toV5Data 走 v5→v6→v7）。
     const sheets = migrated.value.sheets as Array<Record<string, unknown>>;
     expect(sheets[0]?.addressTransform).toEqual({
@@ -356,7 +414,7 @@ describe("migrations v6→v7（dataType 开放，ADR-043 E-3）", () => {
     const parsed = parseWorkspace(data);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.rows[0]?.dataType).toBe("my-plugin:speed");
   });
 });
@@ -377,7 +435,7 @@ describe("migrations v7→v8（主题色预设 ID，ADR-047）", () => {
     const migrated = migrateData(toV7Data(), migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const preferences = migrated.value.preferences as Record<string, unknown>;
     expect(preferences.themePrimary).toBeNull();
   });
@@ -386,7 +444,7 @@ describe("migrations v7→v8（主题色预设 ID，ADR-047）", () => {
     const parsed = parseWorkspace(toV7Data());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.preferences.themePrimary).toBeNull();
   });
 });
@@ -431,7 +489,7 @@ describe("migrations v8→v9（位级注释，ADR-052）", () => {
     const migrated = migrateData(toV8Data(), migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const rows =
       (
         migrated.value.sheets as Array<{ rows: Array<Record<string, unknown>> }>
@@ -460,7 +518,7 @@ describe("migrations v8→v9（位级注释，ADR-052）", () => {
     const parsed = parseWorkspace(toV8Data());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.rows[0]?.bitComments).toBeNull();
   });
 });
@@ -475,7 +533,7 @@ describe("migrations v9→v10（位级名称，ADR-052 需求追加）", () => {
     const migrated = migrateData(data, migrations);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(10);
+    expect(migrated.value.schemaVersion).toBe(11);
     const migratedRows =
       (
         migrated.value.sheets as Array<{ rows: Array<Record<string, unknown>> }>
@@ -494,7 +552,7 @@ describe("migrations v9→v10（位级名称，ADR-052 需求追加）", () => {
     const parsed = parseWorkspace(data);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.schemaVersion).toBe(10);
+    expect(parsed.value.schemaVersion).toBe(11);
     expect(parsed.value.sheets[0]?.rows[0]?.bitNames).toBeNull();
     expect(parsed.value.sheets[0]?.rows[0]?.bitComments?.[0]?.[0]).toBe(
       "carry",

@@ -35,15 +35,15 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
   });
   await expect(table).toHaveCount(0);
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-67h-010dh-010eh",
-    pluginName: "Yaskawa MEMOBUS",
+    pluginId: "yaskawa-memobus-non-contiguous-rw",
+    pluginName: "Memobus Non-contiguous R/W",
     executionMode: "same-process",
   });
   await expect(table).toBeVisible();
   const manager = await openPluginsSection(page);
   const row = manager
     .locator(".ant-listy-item")
-    .filter({ hasText: "Yaskawa MEMOBUS" });
+    .filter({ hasText: "Memobus Non-contiguous R/W" });
   await row.getByRole("switch").click();
   await expect(row.getByRole("switch")).toHaveAttribute(
     "aria-checked",

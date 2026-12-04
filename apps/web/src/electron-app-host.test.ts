@@ -103,10 +103,10 @@ function createFakeBridge(): {
         backgroundLifecycle: false,
         keepAwake: false,
         hardwareBack: false,
-        protocolExtensions: ["yaskawa-memobus-67h-010dh-010eh"],
+        protocolExtensions: ["yaskawa-memobus-non-contiguous-rw"],
         tableTypes: [
           "holding-register",
-          "yaskawa-memobus-67h-010dh-010eh:holding-register",
+          "yaskawa-memobus-non-contiguous-rw:holding-register",
         ],
       },
     })),

@@ -43,7 +43,7 @@ export interface RtuConnectInput {
   slaveAddress: number;
   /** 端口显示标签（UI 通信属性展示用；mock 模式由调用方传入 "Mock Device"）。 */
   portLabel: string | null;
-  /** 会话协议：缺省 rtu；安川表 = "yaskawa-memobus-67h-010dh-010eh"（codec 会话）。 */
+  /** 会话协议：缺省 rtu；安川表 = "yaskawa-memobus-non-contiguous-rw"（codec 会话）。 */
   protocol?: string;
   /** codec 注册表（protocol 为 codecId 时必填）：会话按 codecId 解析 codec。 */
   codecRegistry?: CodecRegistry;

@@ -46,11 +46,11 @@ describe("androidCapabilities（如实声明，docs/AGENTS.md §8.4）", () => {
     );
     // 插件提供的协议扩展（如安川）不再写死进基础能力值。
     expect(androidCapabilities.protocolExtensions).not.toContain(
-      "yaskawa-memobus-67h-010dh-010eh",
+      "yaskawa-memobus-non-contiguous-rw",
     );
     expect(androidCapabilities.tableTypes).toContain("holding-register");
     expect(androidCapabilities.tableTypes).not.toContain(
-      "yaskawa-memobus-67h-010dh-010eh:holding-register",
+      "yaskawa-memobus-non-contiguous-rw:holding-register",
     );
   });
 

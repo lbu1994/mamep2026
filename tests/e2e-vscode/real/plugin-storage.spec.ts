@@ -630,10 +630,10 @@ function unapproved(id: string, name: string, source: string): Plugin {
 storageTest(
   "vendor host failure, retry and lifecycle reach the production Webview",
   async ({ run }, info) => {
-    const id = "yaskawa-memobus-67h-010dh-010eh";
+    const id = "yaskawa-memobus-non-contiguous-rw";
     const artifact = path.join(ROOT, "plugins", id, "release");
     const marker = path.join(run.directory, "vendor-ready");
-    const record = unapproved(id, "Yaskawa MEMOBUS", "");
+    const record = unapproved(id, "Memobus Non-contiguous R/W", "");
     const distribution = JSON.parse(
       await readFile(path.join(artifact, `${id}.json`), "utf8"),
     );

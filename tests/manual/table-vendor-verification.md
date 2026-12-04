@@ -51,4 +51,4 @@ pnpm --filter @mamep2026/e2e-android exec playwright test tests/plugin-runtime.s
 | AV-02 | 同文件新增 `source replacement and activation failure`：安装源码版本 1，禁用后取消版本 2 安装，再明确批准版本 2；reload | 取消保留旧源码和禁用状态；确认后版本 2 激活标记生效且贡献只有一份；reload 仍执行版本 2；独立 Custom Function Code 插件贡献保持。此流程使用已有“禁用后重新安装”接口，不假定支持热替换启用中的插件。 |
 | AV-03 | AV-02 中批准版本 3，让实际 codec 注册后在 activate 抛出指定错误；随后安装健康版本 4；最后提交顶层 import 抛错的版本 5   | 版本 3 显示错误、被禁用并撤销贡献，其他插件仍可用；版本 4 重新批准后恢复；版本 5 预览失败，不显示安装批准框、不替换版本 4。保留失败/恢复存储附件，结束卸载两个测试插件。                           |
 
-[MEMOBUS 向量测试](../../plugins/yaskawa-memobus-67h-010dh-010eh/src/memobus-codec.test.ts)可用于核对协议参考。MEMOBUS 仅支持 RTU，不增加 TCP 验收。
+[MEMOBUS 向量测试](../../plugins/yaskawa-memobus-non-contiguous-rw/src/memobus-codec.test.ts)可用于核对协议参考。MEMOBUS 仅支持 RTU，不增加 TCP 验收。

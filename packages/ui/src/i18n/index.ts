@@ -386,7 +386,7 @@ export const en = {
     toolbarActionPlaceholder: "This plugin action is not available yet.",
     // 安川插件：表类型标题（侧边栏分组头/新建表类型名）与协议标题。
     yaskawaTableTypeTitle: "Read/write via 67H 010DH/010EH",
-    yaskawaMemobusTitle: "Yaskawa MEMOBUS (67H 010DH/010EH)",
+    yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
     yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
     // 自定义功能码示例插件。
     customFunctionTitle: "Custom FC 65H/66H (example plugin)",
@@ -1084,7 +1084,7 @@ export const zh: TranslationResources = {
     settingsPlaceholder: "插件设置内容将由插件运行时提供。",
     toolbarActionPlaceholder: "此插件动作暂不可用。", // 安川插件：表类型标题与协议标题。
     yaskawaTableTypeTitle: "用 67H 010DH/010EH 读写寄存器",
-    yaskawaMemobusTitle: "安川 MEMOBUS（67H 010DH/010EH）",
+    yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
     yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     // 自定义功能码示例插件。
     customFunctionTitle: "自定义 65H/66H（示例插件）",

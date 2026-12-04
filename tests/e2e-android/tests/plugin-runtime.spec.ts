@@ -43,7 +43,7 @@ const THEME_PLUGIN = "example-theme";
 
 /** Wrap the real vendor module without changing its codec or wire format. */
 function vendorRevision(revision: number, failActivation = false): string {
-  const id = "yaskawa-memobus-67h-010dh-010eh";
+  const id = "yaskawa-memobus-non-contiguous-rw";
   const source: string = JSON.parse(
     readFileSync(pluginArtifact(id, `${id}.json`), "utf8"),
   ).entrySource;
@@ -415,8 +415,8 @@ test("same-process 可执行插件贡献在真机生效（表列表出现插件�
 
 test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contributions", async () => {
   const page = session.page;
-  const id = "yaskawa-memobus-67h-010dh-010eh";
-  const name = "Yaskawa MEMOBUS";
+  const id = "yaskawa-memobus-non-contiguous-rw";
+  const name = "Memobus Non-contiguous R/W";
   const contribution = page
     .locator(".sheet-sidebar__group-title")
     // 表列表分组来自 tableType.titleKey，而不是插件显示名。
@@ -469,8 +469,8 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
 test("vendor MEMOBUS source replacement and activation failure preserve other plugins", async () => {
   const info = test.info();
   const page = session.page;
-  const id = "yaskawa-memobus-67h-010dh-010eh";
-  const name = "Yaskawa MEMOBUS";
+  const id = "yaskawa-memobus-non-contiguous-rw";
+  const name = "Memobus Non-contiguous R/W";
   const vendorGroup = page
     .locator(".sheet-sidebar__group-title")
     .filter({ hasText: "Read/write via 67H 010DH/010EH" });

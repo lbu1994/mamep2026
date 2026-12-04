@@ -29,8 +29,8 @@ const PLUGINS = [
     executable: true,
   },
   {
-    directory: "yaskawa-memobus-67h-010dh-010eh",
-    id: "yaskawa-memobus-67h-010dh-010eh",
+    directory: "yaskawa-memobus-non-contiguous-rw",
+    id: "yaskawa-memobus-non-contiguous-rw",
     executable: true,
   },
   { directory: "example-panel", id: "example-panel", executable: false },

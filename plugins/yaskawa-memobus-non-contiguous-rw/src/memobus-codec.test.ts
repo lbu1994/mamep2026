@@ -14,7 +14,7 @@ function hex(hexString: string): Uint8Array {
 
 function readExpect(addresses: number[]): CodecExpect {
   return {
-    protocolId: "yaskawa-memobus-67h-010dh-010eh",
+    protocolId: "yaskawa-memobus-non-contiguous-rw",
     kind: "read",
     request: { slaveAddress: 1, addresses },
   };
@@ -24,7 +24,7 @@ function writeExpect(
   entries: Array<{ address: number; value: number }>,
 ): CodecExpect {
   return {
-    protocolId: "yaskawa-memobus-67h-010dh-010eh",
+    protocolId: "yaskawa-memobus-non-contiguous-rw",
     kind: "write",
     request: { slaveAddress: 1, entries },
   };

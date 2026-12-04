@@ -337,7 +337,7 @@ MEMOBUS 仅支持 RTU。TCP 正向链路使用显式声明 `transport: "tcp"` �
 在仓库根执行：
 
 ```powershell
-pnpm --filter @mamep2026/yaskawa-memobus-67h-010dh-010eh test
+pnpm --filter @mamep2026/yaskawa-memobus-non-contiguous-rw test
 pnpm --filter @mamep2026/platform-node exec vitest run src/host-plugin-runtime.test.ts src/plugin-local-runtime.test.ts
 pnpm --filter @mamep2026/vscode-extension exec vitest run src/session-host.test.ts src/ipc.test.ts
 pnpm build:plugins

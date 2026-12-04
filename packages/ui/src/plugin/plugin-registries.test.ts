@@ -41,37 +41,37 @@ describe("protocolForSheetType", () => {
   it("插件表类型 → 查 tableType 贡献的 protocolId", () => {
     const contributions: readonly Contribution<TableTypeContribution>[] = [
       {
-        pluginId: "yaskawa-memobus-67h-010dh-010eh",
+        pluginId: "yaskawa-memobus-non-contiguous-rw",
         payload: {
           id: "holding-register",
-          protocolId: "yaskawa-memobus-67h-010dh-010eh",
+          protocolId: "yaskawa-memobus-non-contiguous-rw",
           titleKey: "plugins.yaskawaTableTypeTitle",
         },
       },
     ];
     expect(
       protocolForSheetType(
-        "yaskawa-memobus-67h-010dh-010eh:holding-register",
+        "yaskawa-memobus-non-contiguous-rw:holding-register",
         contributions,
-        ["yaskawa-memobus-67h-010dh-010eh"],
+        ["yaskawa-memobus-non-contiguous-rw"],
       ),
-    ).toBe("yaskawa-memobus-67h-010dh-010eh");
+    ).toBe("yaskawa-memobus-non-contiguous-rw");
   });
 
   it("插件表类型协议不在能力矩阵内 → 回退 rtu", () => {
     const contributions: readonly Contribution<TableTypeContribution>[] = [
       {
-        pluginId: "yaskawa-memobus-67h-010dh-010eh",
+        pluginId: "yaskawa-memobus-non-contiguous-rw",
         payload: {
           id: "holding-register",
-          protocolId: "yaskawa-memobus-67h-010dh-010eh",
+          protocolId: "yaskawa-memobus-non-contiguous-rw",
           titleKey: "plugins.yaskawaTableTypeTitle",
         },
       },
     ];
     expect(
       protocolForSheetType(
-        "yaskawa-memobus-67h-010dh-010eh:holding-register",
+        "yaskawa-memobus-non-contiguous-rw:holding-register",
         contributions,
         [],
       ),

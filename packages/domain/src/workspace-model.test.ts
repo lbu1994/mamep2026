@@ -24,9 +24,9 @@ describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 
     const sheet = createRegisterSheet(
       "Yaskawa",
       0,
-      "yaskawa-memobus-67h-010dh-010eh:holding-register",
+      "yaskawa-memobus-non-contiguous-rw:holding-register",
     );
-    expect(sheet.type).toBe("yaskawa-memobus-67h-010dh-010eh:holding-register");
+    expect(sheet.type).toBe("yaskawa-memobus-non-contiguous-rw:holding-register");
   });
 
   it("新建表默认生成 defaultRowCount 个空行", () => {
