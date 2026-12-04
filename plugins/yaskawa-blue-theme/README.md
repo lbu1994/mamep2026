@@ -1,6 +1,6 @@
 # yaskawa-blue-theme 插件：安川蓝主题色
 
-> 当前推荐交付 `pnpm build:plugins` 生成的 `release/plugins/yaskawa-blue-theme/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
+> 当前推荐交付 `pnpm build:plugins` 生成的 `plugins/yaskawa-blue-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
 
 本插件把**安川品牌蓝（`#005BB6`）**注册为一个可选主题色预设，用户在 **Settings → 主题色** 下拉框中选择后，软件主色/链接色随之切换。
 

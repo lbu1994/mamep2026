@@ -37,8 +37,9 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const PLUGIN_ID = "builtin-address-adjust";
 const PLUGIN_ENTRY_PATH = path.resolve(
   REPO_ROOT,
-  "release/plugins",
-  PLUGIN_ID,
+  "plugins",
+  "address-adjust",
+  "release",
   `${PLUGIN_ID}.json`,
 );
 
@@ -207,7 +208,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
         filePaths: [sourcePath],
       });
     },
-    path.join(REPO_ROOT, "release/plugins", id, `${id}.json`),
+    path.join(REPO_ROOT, "plugins", id, "release", `${id}.json`),
   );
   try {
     const manager = await openPluginsSection();

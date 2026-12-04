@@ -7,7 +7,7 @@
  * - 卸载后贡献回收 → 底部面板的「Plugins」页签消失；
  * - 全程无 console 错误。
  *
- * 注意：跑前需 `pnpm build:plugins`（产物 `release/plugins/example-panel/manifest.json`）；
+ * Run `pnpm build:plugins` first (`plugins/example-panel/release/manifest.json`).
  * `pnpm test:e2e:web` / `test:e2e:vscode` 已自动先构建。
  * 标题解析优先级（插件自带 `title` → 英文 → 应用 i18n `titleKey`）由单测覆盖
  * （`packages/ui/src/plugin/plugin-title.test.ts`、`plugin-contributions.test.tsx`），

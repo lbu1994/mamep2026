@@ -1,6 +1,6 @@
 # example-panel 插件：如何通过插件贡献一个面板
 
-> 当前推荐交付 `pnpm build:plugins` 生成的 `release/plugins/example-panel/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
+> 当前推荐交付 `pnpm build:plugins` 生成的 `plugins/example-panel/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
 
 本插件是「通过插件注册**声明式面板**」的**最小示例**。它向 `panels` 贡献点注册一个面板，
 安装后应用**底部面板**会出现 **「Plugins」页签**，页签内显示该面板的标题与占位内容。
@@ -98,7 +98,7 @@ plugins/example-panel/
   "id": "example-panel",
   "name": "Example Panel",
   "version": "1.0.0",
-  "apiVersion": "2.0",
+  "apiVersion": "2.1",
   "description": "An example plugin that demonstrates contributing a declarative panel via the panels contribution point.",
   "author": "Mamep2026 Team",
   "platform": { "web": true, "node": false },
@@ -124,7 +124,7 @@ plugins/example-panel/
 1. `pnpm dev` 启动网页端（http://localhost:5173）。
 2. 打开 **Settings → Plugins** 页签。
 3. 点 **Install Plugin** → 选择本包 `manifest.json`（或 `pnpm build:plugins` 产物
-   `release/plugins/example-panel/manifest.json`）。
+   `plugins/example-panel/release/manifest.json`）。
 4. 在安全确认弹窗中确认（来源/版本/权限/平台）。
 5. 关闭 Settings：**底部面板**出现 **「Plugins」页签**，内容为标题「Example Panel / 示例面板」+ 占位说明。
 6. 在 Settings → Plugins 里禁用或卸载插件：底部面板的「Plugins」页签**随之消失**（贡献回收）。

@@ -1,12 +1,12 @@
 /**
- * 手动安装插件的 e2e 助手。
+ * Helpers for manual plugin installation in E2E tests.
  *
- * 插件不再随应用一次性安装：e2e 用例需要先经 Settings → Plugins → Install Plugin 安装
- * `pnpm build:plugins` 产出的插件文件（`release/plugins/<pluginId>/`），
- * 需要贡献同步能力（codec / dataType / addressTransform）的插件必须在安装确认框中选择
- * 插件声明要求的同进程执行——隔离线程无法提供同步纯函数。
+ * Install `pnpm build:plugins` output from `plugins/<directory>/release/`
+ * through Settings > Plugins > Install Plugin. Plugins that contribute
+ * synchronous codecs, data types or address transforms require approval
+ * for same-process execution in the installation dialog.
  *
- * 注意：运行这些用例前需先执行 `pnpm build:plugins`（产物在 `release/` 下，已 gitignore）。
+ * Run `pnpm build:plugins` first; each plugin's `release/` is gitignored.
  */
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
@@ -14,9 +14,11 @@ import { expect, type Page } from "@playwright/test";
 /** 仓库根目录（本文件位于 tests/e2e-web/tests/helpers/，上跳四级）。 */
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
-/** 插件产物路径（`pnpm build:plugins` 输出，见 scripts/build-plugins.mjs）。 */
+/** Resolve build output by source directory while preserving the plugin ID. */
 export function pluginArtifact(pluginId: string, fileName: string): string {
-  return path.resolve(REPO_ROOT, "release/plugins", pluginId, fileName);
+  const directory =
+    pluginId === "builtin-address-adjust" ? "address-adjust" : pluginId;
+  return path.resolve(REPO_ROOT, "plugins", directory, "release", fileName);
 }
 
 /** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块定位器。 */
@@ -93,7 +95,7 @@ export async function installPluginFile(
   await closeSettings(page);
 }
 
-/** 安装可执行插件产物（`release/plugins/<pluginId>/<pluginId>.json`）。 */
+/** Install `plugins/<directory>/release/<pluginId>.json`. */
 export async function installExecutablePlugin(
   page: Page,
   options: {

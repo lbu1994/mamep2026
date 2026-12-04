@@ -3,7 +3,7 @@
 ## 开发与构建
 
 在仓库根安装工作区依赖后执行 `pnpm build:plugins`，安装
-`release/plugins/crc-calculator/crc-calculator.json`。包使用现有版本化 JSON 格式及
+`plugins/crc-calculator/release/crc-calculator.json`。包使用现有版本化 JSON 格式及
 源码 SHA-256，不修改主程序启动代码来自动安装插件。
 
 插件使用 `tools` 贡献点和 `handleToolRequest`。界面只描述字段和输出，不导入 React，

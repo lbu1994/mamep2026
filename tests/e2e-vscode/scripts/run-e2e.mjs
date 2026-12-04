@@ -44,9 +44,9 @@ process.env.MAMEP_FAKE_DIALOG_SAVE_PATH = path.join(
 // 根 test:e2e:vscode 已自动执行）。测试宿主与扩展宿主为同一进程外的两个世界，用例不猜路径。
 const PLUGIN_DIR = path.join(
   ROOT,
-  "release",
   "plugins",
-  "builtin-address-adjust",
+  "address-adjust",
+  "release",
 );
 process.env.MAMEP_PLUGIN_ENTRY_PATH = path.join(
   PLUGIN_DIR,

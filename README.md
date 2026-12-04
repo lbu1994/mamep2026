@@ -21,7 +21,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `apps/vscode-extension/`：VSCode 扩展与 Extension Host，通过 Webview 加载共享界面并提供宿主侧通信能力。
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
 - `packages/`：共享领域与基础设施包，包括寄存器模型、Modbus 协议、数据转换、通信会话、工作区、日志、插件 API、平台适配、共享 UI、主题和测试工具。
-- `plugins/`：手动安装的扩展，包括地址调整、自定义功能码、安川协议、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `release/plugins/`。
+- `plugins/`：手动安装的扩展，包括地址调整、自定义功能码、安川协议、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
 - `config/`：真实设备和自动化联调使用的连接参数。
 - `scripts/`：开发、构建、打包、图标、测试编排和 RTU/TCP 模拟从站工具。
 - `tests/`：验收测试，以及 Web、Electron、VSCode、Android 的端到端测试。
@@ -40,7 +40,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `pnpm build:vscode`：构建 VSCode Webview 和 Extension Host。
 - `pnpm build:android`：同步 Android 工程并构建调试 APK。
 - `pnpm build:android:release`：构建发布 APK 和 AAB；未配置签名材料时生成未签名 APK。
-- `pnpm build:plugins`：构建可安装的外部插件到 `release/plugins/`。
+- `pnpm build:plugins`：构建可安装的外部插件到 `plugins/<pluginDirectory>/release/`。
 - `pnpm preview`：本地预览浏览器构建产物。
 
 ### 测试与检查

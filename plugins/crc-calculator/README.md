@@ -19,7 +19,7 @@ pnpm build:plugins
 ```
 
 在 Settings → Plugins 中手动安装
-`release/plugins/crc-calculator/crc-calculator.json`。确认 UI 贡献和文件读取权限。
+`plugins/crc-calculator/release/crc-calculator.json`。确认 UI 贡献和文件读取权限。
 插件使用隔离 Worker，不连接设备、不访问网络。
 
 ## 快速开始

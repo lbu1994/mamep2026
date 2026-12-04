@@ -631,7 +631,7 @@ storageTest(
   "vendor host failure, retry and lifecycle reach the production Webview",
   async ({ run }, info) => {
     const id = "yaskawa-memobus-67h-010dh-010eh";
-    const artifact = path.join(ROOT, "release/plugins", id);
+    const artifact = path.join(ROOT, "plugins", id, "release");
     const marker = path.join(run.directory, "vendor-ready");
     const record = unapproved(id, "Yaskawa MEMOBUS", "");
     const distribution = JSON.parse(

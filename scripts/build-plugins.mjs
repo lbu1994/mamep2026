@@ -6,7 +6,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_ROOT = path.resolve(ROOT, "release/plugins");
 
 /** Bundle executable sources and wrap their manifests and integrity metadata. */
 const EXECUTABLE_PLUGINS = [
@@ -29,7 +28,7 @@ const MANIFEST_ONLY_PLUGINS = [
 ];
 
 async function buildExecutablePlugin({ dir, pluginId }) {
-  const outDir = path.join(OUT_ROOT, pluginId);
+  const outDir = path.resolve(ROOT, "plugins", dir, "release");
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const bundleFile = path.join(outDir, `${pluginId}.json`);
@@ -83,7 +82,7 @@ async function buildExecutablePlugin({ dir, pluginId }) {
 }
 
 function buildManifestOnlyPlugin({ dir, pluginId }) {
-  const outDir = path.join(OUT_ROOT, pluginId);
+  const outDir = path.resolve(ROOT, "plugins", dir, "release");
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const target = path.join(outDir, "manifest.json");
@@ -98,11 +97,10 @@ function buildManifestOnlyPlugin({ dir, pluginId }) {
   console.log(`[build:plugins] ${pluginId}: ${path.relative(ROOT, target)}`);
 }
 
-mkdirSync(OUT_ROOT, { recursive: true });
 for (const plugin of EXECUTABLE_PLUGINS) {
   await buildExecutablePlugin(plugin);
 }
 for (const plugin of MANIFEST_ONLY_PLUGINS) {
   buildManifestOnlyPlugin(plugin);
 }
-console.log(`[build:plugins] done -> ${path.relative(ROOT, OUT_ROOT)}`);
+console.log("[build:plugins] done -> plugins/<directory>/release/");

@@ -74,8 +74,9 @@ function asciiStringRegion(): {
 }
 const CUSTOM_FC_ENTRY_PATH = path.resolve(
   REPO_ROOT,
-  "release/plugins",
+  "plugins",
   CUSTOM_FC_PLUGIN_ID,
+  "release",
   `${CUSTOM_FC_PLUGIN_ID}.json`,
 );
 /** 侧边栏分组标题（插件 tableType 贡献的 i18n 文案，aria-label = 组标题）。 */

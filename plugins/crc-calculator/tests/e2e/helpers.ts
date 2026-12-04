@@ -3,7 +3,7 @@ import path from "node:path";
 export type ToolPage = Page | Frame;
 export const artifact = path.resolve(
   import.meta.dirname,
-  "../../../../release/plugins/crc-calculator/crc-calculator.json",
+  "../../release/crc-calculator.json",
 );
 
 export async function waitForBrowserSave(page: ToolPage): Promise<void> {
