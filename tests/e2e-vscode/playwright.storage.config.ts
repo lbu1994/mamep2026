@@ -5,6 +5,14 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: path.join(__dirname, "real"),
   testMatch: "plugin-storage.spec.ts",
+  projects: [
+    { name: "application" },
+    {
+      name: "crc-calculator",
+      testDir: "../../plugins/crc-calculator/tests/e2e/vscode",
+      testMatch: "*.spec.ts",
+    },
+  ],
   timeout: 300_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

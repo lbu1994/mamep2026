@@ -722,6 +722,10 @@ export class AndroidAppHost
   }
 
   // ---- 插件运行时桥（Android 无宿主侧插件执行面 → 沿用浏览器能力错误语义）----
+  openBinaryFile(signal: AbortSignal, droppedFile?: File) {
+    return this.inner.openBinaryFile(signal, droppedFile);
+  }
+
   pluginRuntimeLoad(payload: PluginRuntimeLoadPayload): Promise<Result<null>> {
     return this.inner.pluginRuntimeLoad(payload);
   }

@@ -1,0 +1,223 @@
+import { expect, test } from "@playwright/test";
+import {
+  install,
+  openCalculator,
+  checkCalculation,
+  openSettings,
+  closeSettings,
+  waitForBrowserSave,
+} from "../helpers";
+
+test("installed calculator keeps one tab, calculates, validates and restores input", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(
+    `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
+  );
+  await expect(page.locator(".ant-layout-header")).toContainText("Online");
+  await install(page);
+  await checkCalculation(page);
+  await page.getByRole("button", { name: "New Table", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "CRC Calculator", exact: true }),
+  ).toHaveAttribute("aria-selected", "false");
+  await openCalculator(page);
+  await expect(page.getByRole("tab", { name: "CRC Calculator" })).toHaveCount(
+    1,
+  );
+  await page.getByLabel("Input data", { exact: true }).fill("0");
+  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "CRC Calculator", exact: true })
+      .getByRole("alert"),
+  ).toContainText("complete byte pairs");
+  await checkCalculation(page);
+  await waitForBrowserSave(page);
+  await page.reload();
+  await openCalculator(page);
+  await expect(page.getByLabel("Input data", { exact: true })).toHaveValue(
+    "31 32 33 34 35 36 37 38 39",
+  );
+  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
+  await openSettings(page);
+  await page
+    .locator(".settings-drawer")
+    .getByRole("tab", { name: "Plugins" })
+    .click();
+  const row = page
+    .getByTestId("plugin-manager")
+    .locator(".ant-listy-item")
+    .filter({ hasText: "CRC Calculator" });
+  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
+  const confirm = page
+    .locator(".ant-modal-container")
+    .filter({ hasText: "Uninstall this plugin?" });
+  await confirm.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await closeSettings(page);
+  await expect(page.getByRole("tab", { name: "CRC Calculator" })).toHaveCount(
+    0,
+  );
+  expect(errors).toEqual([]);
+});
+
+test("binary file input preserves bytes and supports cancellation", async ({
+  page,
+}) => {
+  await page.goto(
+    `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
+  );
+  await expect(page.locator(".ant-layout-header")).toContainText("Online");
+  await install(page);
+  await openCalculator(page);
+  await page.getByLabel("Input format", { exact: true }).click();
+  await page.getByTitle("File", { exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose file" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "bytes.bin",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from([0, 255, 128, 1]),
+  });
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  // Independent Modbus CRC reference for 00 FF 80 01.
+  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("1490");
+  const largeChooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose file" }).click();
+  await (
+    await largeChooser
+  ).setFiles({
+    name: "large.bin",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.alloc(4 * 1024 * 1024, 0x55),
+  });
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Cancel", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
+});
+
+test("custom parameters and theme tokens work in a narrow layout", async ({
+  page,
+}, testInfo) => {
+  await page.goto(
+    `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
+  );
+  await expect(page.locator(".ant-layout-header")).toContainText("Online");
+  await install(page);
+  await checkCalculation(page);
+  await page.getByLabel("Algorithm", { exact: true }).click();
+  await page.getByLabel("Algorithm", { exact: true }).fill("Custom");
+  await page.getByTitle("Custom", { exact: true }).click();
+  await page.getByLabel("INIT (HEX)", { exact: true }).fill("0000");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  // MODBUS with zero INIT is CRC-16/ARC.
+  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
+  const inputPanel = page.getByRole("region", { name: "Input", exact: true });
+  const parameters = page.getByRole("region", {
+    name: "Parameters",
+    exact: true,
+  });
+  const results = page.getByRole("region", { name: "Results", exact: true });
+  const inputBounds = await inputPanel.boundingBox();
+  const parameterBounds = await parameters.boundingBox();
+  const resultBounds = await results.boundingBox();
+  if (!inputBounds || !parameterBounds || !resultBounds)
+    throw new Error("Tool sections are missing.");
+  expect(parameterBounds.x).toBeGreaterThan(inputBounds.x + inputBounds.width);
+  expect(resultBounds.x).toBe(inputBounds.x);
+  const fontSize = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).fontSize),
+      );
+  expect(await fontSize(".plugin-tool__output--primary input")).toBeGreaterThan(
+    await fontSize(
+      ".plugin-tool__output:not(.plugin-tool__output--primary) input >> nth=0",
+    ),
+  );
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await results.getByRole("button", { name: "Copy HEX", exact: true }).click();
+  await expect(
+    results.getByRole("button", { name: "Copied HEX", exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "BB3D",
+  );
+  await page.screenshot({ path: testInfo.outputPath("calculator-light.png") });
+  const region = page.getByRole("region", {
+    name: "CRC Calculator",
+    exact: true,
+  });
+  const light = await region.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await openSettings(page);
+  await page
+    .locator(".settings-drawer")
+    .getByRole("tab", { name: "General", exact: true })
+    .click();
+  await page
+    .locator(".settings-drawer .ant-segmented-item-label")
+    .filter({ hasText: "Dark" })
+    .first()
+    .click();
+  await closeSettings(page);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-mamep-theme",
+    "dark",
+  );
+  await expect
+    .poll(() =>
+      region.evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .not.toBe(light);
+  await page.locator(".sheet-sidebar__collapse").click();
+  await expect
+    .poll(() =>
+      page
+        .locator(".sheet-sidebar__tools")
+        .evaluate((element) => element.getBoundingClientRect().width),
+    )
+    .toBeLessThanOrEqual(36);
+  await page.locator(".sheet-sidebar__collapse").click();
+  await page.screenshot({ path: testInfo.outputPath("calculator-dark.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(region).toBeVisible();
+  expect(
+    await region.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  await expect
+    .poll(async () => {
+      const input = await inputPanel.boundingBox();
+      const params = await parameters.boundingBox();
+      return (
+        input !== null && params !== null && params.y >= input.y + input.height
+      );
+    })
+    .toBe(true);
+  // The shared shell remounts the tool at its mobile breakpoint.
+  await expect(page.getByLabel("INIT (HEX)", { exact: true })).toHaveValue(
+    "0000",
+  );
+  await expect(page.getByLabel("Input data", { exact: true })).toHaveValue(
+    "31 32 33 34 35 36 37 38 39",
+  );
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await results.scrollIntoViewIfNeeded();
+  await expect(results.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
+  await page.screenshot({
+    path: testInfo.outputPath("calculator-dark-mobile.png"),
+  });
+});

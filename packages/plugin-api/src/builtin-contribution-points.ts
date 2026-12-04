@@ -8,6 +8,7 @@
  * 在随插件 runtime 提供。
  */
 import { z } from "zod";
+import { toolsContributionSchema } from "./tools";
 import type { ContributionPointId } from "./contributions";
 
 /** 插件自带翻译的显示名（方案 A）：`en-US` 必填 / `zh-CN` 可选。
@@ -132,6 +133,7 @@ export interface BuiltinContributionPoint {
 
 export const BUILTIN_CONTRIBUTION_POINTS: readonly BuiltinContributionPoint[] =
   [
+    { id: "tools", schema: toolsContributionSchema },
     { id: "panels", schema: PANELS_CONTRIBUTION_SCHEMA },
     { id: "toolbarAction", schema: TOOLBAR_ACTION_CONTRIBUTION_SCHEMA },
     { id: "tableType", schema: TABLE_TYPE_CONTRIBUTION_SCHEMA },

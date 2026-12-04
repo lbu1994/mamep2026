@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "playwright test --project=functional",
+    "test": "playwright test --project=functional --project=crc-calculator",
     "test:timing": "playwright test --project=timing --workers=1",
     "test:perf:production": "playwright test -c playwright.production-perf.config.ts",
     "test:real": "pnpm -w build:serial-picker-agent && playwright test -c playwright.real.config.ts",

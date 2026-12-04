@@ -44,6 +44,7 @@ const TIMING_SENSITIVE_SPEC =
 
 // 浏览器端 E2E：使用系统 Edge（channel: msedge），不下载 Chromium。
 const edgeExecutable = resolveEdgeExecutable();
+const port = Number(process.env.MAMEP_E2E_PORT ?? 5173);
 export default defineConfig({
   testDir: "./tests",
   timeout: 60_000,
@@ -52,6 +53,10 @@ export default defineConfig({
   workers: 4,
   reporter: [["list"]],
   projects: [
+    {
+      name: "crc-calculator",
+      testDir: "../../plugins/crc-calculator/tests/e2e/web",
+    },
     { name: "functional", testIgnore: TIMING_SENSITIVE_SPEC },
     { name: "timing", testMatch: TIMING_SENSITIVE_SPEC },
   ],
@@ -65,9 +70,8 @@ export default defineConfig({
   webServer: {
     // 使用 e2e 生产构建 + vite preview：避免 dev 冷启动与按需转换；测试门控（mock 传输等）
     // 由 --mode e2e 保留。每次运行重新构建，不复用可能过期的预览进程。
-    command:
-      "pnpm --filter @mamep2026/web build:e2e && pnpm --dir ../../apps/web exec vite preview --outDir dist-e2e --port 5173 --strictPort",
-    url: "http://localhost:5173",
+    command: `pnpm --filter @mamep2026/web build:e2e && pnpm --dir ../../apps/web exec vite preview --outDir dist-e2e --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: false,
     timeout: 300_000,
   },

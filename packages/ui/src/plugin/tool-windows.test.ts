@@ -1,0 +1,56 @@
+import { beforeEach, expect, it } from "vitest";
+import { createEmptyWorkspace } from "@mamep2026/domain";
+import type { ToolDefinition } from "@mamep2026/plugin-api";
+import { useAppStore } from "../app-store";
+import { useToolWindows, toolWindowKey } from "./tool-windows";
+import { readToolState, saveToolState, removeToolState } from "./tool-state";
+const tool: ToolDefinition = {
+  version: 1,
+  id: "echo",
+  title: { "en-US": "Echo" },
+  fields: [
+    {
+      id: "format",
+      title: { "en-US": "Format" },
+      type: "text",
+      initial: "text",
+    },
+  ],
+  input: {
+    title: { "en-US": "Input" },
+    formatField: "format",
+    fileValue: "file",
+  },
+  outputs: [],
+};
+beforeEach(() => {
+  useToolWindows.setState({ active: null, open: [] });
+  useAppStore.setState({ workspace: createEmptyWorkspace() });
+});
+it("keeps one tool window and removes withdrawn contributions", () => {
+  const key = toolWindowKey("example", "echo");
+  useToolWindows.getState().activate(key);
+  useToolWindows.getState().activate(key);
+  expect(useToolWindows.getState().open).toEqual([key]);
+  useToolWindows.getState().activate(null);
+  expect(useToolWindows.getState().open).toEqual([key]);
+  useToolWindows.getState().retain([]);
+  expect(useToolWindows.getState().open).toEqual([]);
+  expect(useToolWindows.getState().active).toBeNull();
+});
+it("round-trips only the namespaced form state through a workspace reload", () => {
+  saveToolState("example", tool, { format: "file" }, "saved text");
+  const workspace = JSON.parse(
+    JSON.stringify(useAppStore.getState().workspace),
+  );
+  useAppStore.setState({ workspace });
+  expect(readToolState("example", tool)).toEqual({
+    values: { format: "file" },
+    text: "saved text",
+  });
+  removeToolState("example");
+  expect(readToolState("example", tool)).toEqual({
+    values: { format: "text" },
+    text: "",
+  });
+});

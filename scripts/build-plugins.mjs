@@ -10,6 +10,7 @@ const OUT_ROOT = path.resolve(ROOT, "release/plugins");
 
 /** Bundle executable sources and wrap their manifests and integrity metadata. */
 const EXECUTABLE_PLUGINS = [
+  { dir: "crc-calculator", pluginId: "crc-calculator" },
   { dir: "address-adjust", pluginId: "builtin-address-adjust" },
   { dir: "custom-function-code", pluginId: "custom-function-code" },
   {

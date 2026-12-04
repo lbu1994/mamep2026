@@ -1,5 +1,9 @@
 # Mamep2026 开发环境与测试指南
 
+CRC Calculator 的安装、定向测试和四端运行入口见
+[插件开发指南](../plugins/crc-calculator/docs/DEVELOPMENT.md)。其代码、文档及全部业务测试位于
+`plugins/crc-calculator/`；主程序只提供通用 `tools` 贡献、主题控件、二进制文件适配和隔离消息。
+
 > 本文件收录常用命令、环境排障与测试基础设施说明。
 > 开发流程、强制约束与代理完成标准以根 `AGENTS.md` 为准。
 

@@ -1,3 +1,7 @@
+import type { ToolDefinition } from "@mamep2026/plugin-api";
+import { useToolWindows, toolWindowKey } from "./plugin/tool-windows";
+import { removeToolState } from "./plugin/tool-state";
+import { ToolOutlined } from "@ant-design/icons";
 import {
   lazy,
   Suspense,
@@ -109,6 +113,11 @@ import {
  * `ConnectionSettingsModal` 在宿主与工作区就绪后自动打开；插件恢复尚未完成时，
  * 连接动作会被门控。它为首次打开单独懒加载，且不能与其它懒组件共用 Suspense。
  */
+const PluginTool = lazy(() =>
+  import("./components/PluginTool").then((module) => ({
+    default: module.PluginTool,
+  })),
+);
 const ConnectionSettingsModal = lazy(() =>
   loadConnectionSettingsModalModule().then((m) => ({
     default: m.ConnectionSettingsModal,
@@ -222,10 +231,72 @@ function MamepAppContent({
   showPerformanceSettings = false,
   requestPerformanceSettings,
 }: MamepAppProps = {}): React.ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const host = useAppStore((s) => s.host);
   // Host 装配状态（启动骨架）：宿主实现按运行时平台动态加载期间显示占位。
   const hostStatus = useAppStore((s) => s.hostStatus);
+  const toolContributions = usePluginContributions<ToolDefinition[]>(
+    host,
+    "tools",
+  );
+  const toolWindows = useToolWindows();
+  const toolWorkspaceId = useAppStore((state) => state.workspace.workspaceId);
+  const availableTools = toolContributions.flatMap(({ pluginId, payload }) =>
+    payload.map((tool) => ({
+      pluginId,
+      tool,
+      key: toolWindowKey(pluginId, tool.id),
+    })),
+  );
+  const toolKeys = JSON.stringify(availableTools.map((item) => item.key));
+  useEffect(() => {
+    useToolWindows.getState().retain(JSON.parse(toolKeys) as string[]);
+  }, [toolKeys]);
+  useEffect(
+    () =>
+      host?.pluginRegistry.subscribe((event) => {
+        if (event.type === "unregistered") removeToolState(event.pluginId);
+        if (
+          event.type === "unregistered" ||
+          (event.type === "enabled-changed" && !event.enabled) ||
+          (event.type === "lifecycle-changed" && event.state === "failed")
+        ) {
+          const windows = useToolWindows.getState();
+          for (const key of windows.open) {
+            if (key.startsWith(toolWindowKey(event.pluginId, "")))
+              windows.close(key);
+          }
+        }
+      }),
+    [host],
+  );
+  const activeTool =
+    toolWindows.active !== null &&
+    availableTools.some((item) => item.key === toolWindows.active)
+      ? toolWindows.active
+      : null;
+  const toolTitle = (tool: ToolDefinition) =>
+    i18n.language.startsWith("zh")
+      ? (tool.title["zh-CN"] ?? tool.title["en-US"])
+      : tool.title["en-US"];
+  const toolItems = availableTools
+    .filter((item) => toolWindows.open.includes(item.key))
+    .map((item) => ({
+      key: item.key,
+      label: toolTitle(item.tool),
+      children:
+        host === null ? null : (
+          <Suspense fallback={null}>
+            <PluginTool
+              key={`${toolWorkspaceId}:${item.key}`}
+              host={host}
+              pluginId={item.pluginId}
+              tool={item.tool}
+            />
+          </Suspense>
+        ),
+    }));
+
   // 通信日志/属性/插件面板属于非关键启动工作，等主壳与表格完成首帧后再挂载。
   const stagedHeaderActionsReady = useAfterFirstPaint(hostStatus === "ready");
   const headerActionsReady = !deferStartupContent || stagedHeaderActionsReady;
@@ -850,7 +921,10 @@ function MamepAppContent({
   ): NonNullable<MenuProps["items"]> =>
     buildSheetMenuItems(t, sheetId, index, sheetMeta.length, {
       onRename: (id) => handleRenameSheet(id, source),
-      onDuplicate: duplicateSheet,
+      onDuplicate: (id) => {
+        toolWindows.activate(null);
+        duplicateSheet(id);
+      },
       onCloseOthers: handleCloseOthers,
       onCloseToRight: handleCloseToRight,
       onMoveUp: (id) => moveSheetTo(id, index - 1),
@@ -972,6 +1046,7 @@ function MamepAppContent({
                 icon={<PlusOutlined />}
                 onClick={(event) => {
                   event.stopPropagation();
+                  toolWindows.activate(null);
                   addSheet(
                     group.sheetType,
                     t(group.titleKey, { lng: "en-US" }),
@@ -1213,7 +1288,9 @@ function MamepAppContent({
                       inlineCollapsed={sidebarCollapsed}
                       selectable
                       selectedKeys={
-                        currentSheet !== undefined ? [currentSheet.sheetId] : []
+                        activeTool === null && currentSheet !== undefined
+                          ? [currentSheet.sheetId]
+                          : []
                       }
                       {...(sidebarCollapsed
                         ? {}
@@ -1226,6 +1303,7 @@ function MamepAppContent({
                         const target = domEvent.target as HTMLElement;
                         if (target.closest(".ant-dropdown") !== null) return;
                         // 已关闭的表：先重新打开再激活；已打开的表：仅切换。
+                        toolWindows.activate(null);
                         openSheet(key as SheetId);
                       }}
                       onDragStart={(event) => {
@@ -1261,6 +1339,24 @@ function MamepAppContent({
                       items={sidebarMenuItems}
                     />
                   </div>
+                  {availableTools.length > 0 && (
+                    <Menu
+                      mode="inline"
+                      inlineCollapsed={sidebarCollapsed}
+                      className="sheet-sidebar__tools sheet-sidebar__list sheet-sidebar__menu"
+                      selectedKeys={activeTool === null ? [] : [activeTool]}
+                      items={availableTools.map((item) => ({
+                        key: item.key,
+                        icon: <ToolOutlined />,
+                        label: toolTitle(item.tool),
+                        title: toolTitle(item.tool),
+                      }))}
+                      onClick={({ key }) => {
+                        toolWindows.activate(key);
+                        setMobileSidebarOpen(false);
+                      }}
+                    />
+                  )}
                   <div className="sheet-sidebar__footer">
                     {t(
                       host?.platform === "electron"
@@ -1314,97 +1410,113 @@ function MamepAppContent({
                   >
                     <Splitter.Panel>
                       <div className="register-table-wrap">
-                        {currentSheet !== undefined && workspaceContentReady ? (
+                        {(currentSheet !== undefined || toolItems.length > 0) &&
+                        workspaceContentReady ? (
                           <Tabs
                             type="editable-card"
                             size="small"
                             className="register-table-tabs"
                             hideAdd
-                            activeKey={currentSheet.sheetId}
-                            onChange={(key) => setActiveSheetId(key as SheetId)}
+                            activeKey={
+                              activeTool ?? currentSheet?.sheetId ?? ""
+                            }
+                            onChange={(key) => {
+                              if (key.startsWith("tool:"))
+                                toolWindows.activate(key);
+                              else {
+                                toolWindows.activate(null);
+                                setActiveSheetId(key as SheetId);
+                              }
+                            }}
                             onEdit={(targetKey) => {
                               // 页签「×」= 非破坏性关闭（表仍保留在侧边栏，可从侧边栏重新打开）。
                               // hideAdd 后不存在 add 动作，此处仅处理 remove。
                               if (typeof targetKey === "string") {
-                                closeSheet(targetKey as SheetId);
+                                if (targetKey.startsWith("tool:"))
+                                  toolWindows.close(targetKey);
+                                else closeSheet(targetKey as SheetId);
                               }
                             }}
-                            items={sheetMeta
-                              .map((sheet, index) => ({ sheet, index }))
-                              .filter(({ sheet }) => sheet.open)
-                              .map(({ sheet, index }) => ({
-                                key: sheet.sheetId,
-                                label: (
-                                  <Dropdown
-                                    trigger={["contextMenu"]}
-                                    menu={{
-                                      items: sheetMenu(
-                                        sheet.sheetId,
-                                        index,
-                                        "tab",
-                                      ),
-                                    }}
-                                  >
-                                    {tabRenamingSheetId === sheet.sheetId ? (
-                                      <SheetNameEditor
-                                        className="sheet-tab__input"
-                                        name={sheet.name}
-                                        autoFocus
-                                        onCommit={(name) => {
-                                          renameSheet(sheet.sheetId, name);
-                                          setTabRenamingSheetId(null);
-                                        }}
-                                        onCancel={() =>
-                                          setTabRenamingSheetId(null)
-                                        }
-                                      />
-                                    ) : (
-                                      <span
-                                        className="sheet-tab__label"
-                                        onDoubleClick={() =>
-                                          startTabRename(sheet.sheetId)
-                                        }
-                                      >
-                                        {sheet.name}
-                                      </span>
-                                    )}
-                                  </Dropdown>
-                                ),
-                                children: (
-                                  <>
-                                    {registerTableContentReady ? (
-                                      <Suspense
-                                        fallback={
-                                          <div
-                                            className="register-table-startup"
-                                            role="status"
-                                            aria-label={t("app.loading")}
-                                          >
-                                            <Typography.Text type="secondary">
-                                              {t("app.loading")}
-                                            </Typography.Text>
-                                          </div>
-                                        }
-                                      >
-                                        <RegisterTable
-                                          sheetId={sheet.sheetId}
-                                          deferBody={deferStartupContent}
+                            items={[
+                              ...sheetMeta
+                                .map((sheet, index) => ({ sheet, index }))
+                                .filter(({ sheet }) => sheet.open)
+                                .map(({ sheet, index }) => ({
+                                  key: sheet.sheetId,
+                                  label: (
+                                    <Dropdown
+                                      trigger={["contextMenu"]}
+                                      menu={{
+                                        items: sheetMenu(
+                                          sheet.sheetId,
+                                          index,
+                                          "tab",
+                                        ),
+                                      }}
+                                    >
+                                      {tabRenamingSheetId === sheet.sheetId ? (
+                                        <SheetNameEditor
+                                          className="sheet-tab__input"
+                                          name={sheet.name}
+                                          autoFocus
+                                          onCommit={(name) => {
+                                            renameSheet(sheet.sheetId, name);
+                                            setTabRenamingSheetId(null);
+                                          }}
+                                          onCancel={() =>
+                                            setTabRenamingSheetId(null)
+                                          }
                                         />
-                                      </Suspense>
-                                    ) : (
-                                      <div
-                                        className="register-table-startup"
-                                        role="status"
-                                        aria-label={t("app.loading")}
-                                      >
-                                        <Typography.Text type="secondary">
-                                          {t("app.loading")}
-                                        </Typography.Text>
-                                      </div>
-                                    )}
-                                  </>
-                                ),
-                              }))}
+                                      ) : (
+                                        <span
+                                          className="sheet-tab__label"
+                                          onDoubleClick={() =>
+                                            startTabRename(sheet.sheetId)
+                                          }
+                                        >
+                                          {sheet.name}
+                                        </span>
+                                      )}
+                                    </Dropdown>
+                                  ),
+                                  children: (
+                                    <>
+                                      {registerTableContentReady &&
+                                      activeTool === null ? (
+                                        <Suspense
+                                          fallback={
+                                            <div
+                                              className="register-table-startup"
+                                              role="status"
+                                              aria-label={t("app.loading")}
+                                            >
+                                              <Typography.Text type="secondary">
+                                                {t("app.loading")}
+                                              </Typography.Text>
+                                            </div>
+                                          }
+                                        >
+                                          <RegisterTable
+                                            sheetId={sheet.sheetId}
+                                            deferBody={deferStartupContent}
+                                          />
+                                        </Suspense>
+                                      ) : (
+                                        <div
+                                          className="register-table-startup"
+                                          role="status"
+                                          aria-label={t("app.loading")}
+                                        >
+                                          <Typography.Text type="secondary">
+                                            {t("app.loading")}
+                                          </Typography.Text>
+                                        </div>
+                                      )}
+                                    </>
+                                  ),
+                                })),
+                              ...toolItems,
+                            ]}
                           />
                         ) : currentSheet === undefined ? (
                           <div className="register-table-empty">
@@ -1500,13 +1612,16 @@ function MamepAppContent({
                   mode="inline"
                   selectable
                   selectedKeys={
-                    currentSheet !== undefined ? [currentSheet.sheetId] : []
+                    activeTool === null && currentSheet !== undefined
+                      ? [currentSheet.sheetId]
+                      : []
                   }
                   openKeys={sheetGroupOpenKeys}
                   onOpenChange={handleGroupOpenChange}
                   onClick={({ key, domEvent }) => {
                     const target = domEvent.target as HTMLElement;
                     if (target.closest(".ant-dropdown") !== null) return;
+                    toolWindows.activate(null);
                     openSheet(key as SheetId);
                     // 选中表后自动收起抽屉（移动端没有常驻侧栏，避免遮挡表格）。
                     setMobileSidebarOpen(false);
@@ -1514,6 +1629,23 @@ function MamepAppContent({
                   items={sidebarMenuItems}
                 />
               </div>
+              {availableTools.length > 0 && (
+                <Menu
+                  mode="inline"
+                  className="sheet-sidebar__tools sheet-sidebar__list sheet-sidebar__menu"
+                  selectedKeys={activeTool === null ? [] : [activeTool]}
+                  items={availableTools.map((item) => ({
+                    key: item.key,
+                    icon: <ToolOutlined />,
+                    label: toolTitle(item.tool),
+                    title: toolTitle(item.tool),
+                  }))}
+                  onClick={({ key }) => {
+                    toolWindows.activate(key);
+                    setMobileSidebarOpen(false);
+                  }}
+                />
+              )}
               <div className="sheet-sidebar__footer">
                 {t(
                   host?.platform === "electron"

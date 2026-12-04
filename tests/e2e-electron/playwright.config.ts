@@ -4,6 +4,13 @@ import { defineConfig } from "@playwright/test";
 // 不需要 dev server；pretest 已先执行 build:electron。
 export default defineConfig({
   testDir: "./tests",
+  projects: [
+    { name: "application" },
+    {
+      name: "crc-calculator",
+      testDir: "../../plugins/crc-calculator/tests/e2e/electron",
+    },
+  ],
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,

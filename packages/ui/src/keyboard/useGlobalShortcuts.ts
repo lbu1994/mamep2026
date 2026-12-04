@@ -1,3 +1,4 @@
+import { useToolWindows } from "../plugin/tool-windows";
 /**
  * App 级全局快捷键 hook（PRD §8.3 P1）。
  * 窗口级 keydown 监听只绑定一次，经 ref 读取最新动作映射（keydownRef 模式，
@@ -27,6 +28,16 @@ export function useGlobalShortcuts(actions: GlobalShortcutActions): void {
       const current = actionsRef.current;
       for (const def of APP_SHORTCUTS) {
         if (matchesShortcut(event, def.combo)) {
+          const tools = useToolWindows.getState();
+          if (
+            tools.active !== null &&
+            ["prevSheet", "nextSheet", "closeSheet"].includes(def.id)
+          ) {
+            event.preventDefault();
+            if (def.id === "closeSheet") tools.close(tools.active);
+            return;
+          }
+          if (def.id === "newSheet") useToolWindows.getState().activate(null);
           const action = current[def.id as AppShortcutId];
           if (action !== undefined) {
             event.preventDefault();

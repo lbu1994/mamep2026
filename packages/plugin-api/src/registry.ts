@@ -9,11 +9,22 @@
  */
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import {
+  toolRequestSchema,
+  toolReplySchema,
+  toolsContributionSchema,
+  type ToolRequest,
+  type ToolReply,
+} from "./tools";
+import {
   hasCommunicationPermission,
   pluginPermissionDenied,
   type PluginAuthorization,
 } from "./authorization";
-import { PLUGIN_RUNTIME_LIMITS, withPluginDeadline } from "./runtime-limits";
+import {
+  PLUGIN_RUNTIME_LIMITS,
+  withPluginDeadline,
+  isPluginMessageWithinBudget,
+} from "./runtime-limits";
 import type { PluginIntegrity } from "./plugin-package";
 import type { PluginApproval } from "./plugin-approval";
 import {
@@ -436,6 +447,62 @@ export class PluginRegistry {
   getRuntime(pluginId: string): PluginRuntime | undefined {
     return this.plugins.get(pluginId)?.runtime;
   }
+  /** Check current approval rather than trusting a manifest permission string. */
+  canUseToolFiles(pluginId: string): boolean {
+    const plugin = this.plugins.get(pluginId);
+    return (
+      plugin?.enabled === true &&
+      plugin.lifecycleState === "active" &&
+      plugin.grantedPermissions.includes("file-read")
+    );
+  }
+
+  /** A request belongs to one active registration; replaced instances cannot return values. */
+  async invokeTool(pluginId: string, request: ToolRequest): Promise<ToolReply> {
+    const plugin = this.plugins.get(pluginId);
+    const generation = plugin?.generation;
+    await plugin?.activation;
+    const runtime = plugin?.remoteRuntime ?? plugin?.runtime;
+    if (!isPluginMessageWithinBudget(request))
+      throw new Error("Tool request exceeds the message budget.");
+    const parsed = toolRequestSchema.safeParse(request);
+    const tools = toolsContributionSchema.safeParse(
+      plugin?.manifest.contributes.tools,
+    );
+    if (
+      !parsed.success ||
+      !tools.success ||
+      !tools.data.some((tool) => tool.id === request.toolId) ||
+      !plugin?.enabled ||
+      plugin.lifecycleState !== "active" ||
+      !plugin.grantedPermissions.includes("ui-contribution") ||
+      runtime?.handleToolRequest === undefined
+    )
+      throw new Error("Tool is unavailable or not authorized.");
+    if (request.source === "file" && !this.canUseToolFiles(pluginId))
+      throw new Error("File access is not authorized.");
+    if (
+      this.plugins.get(pluginId) !== plugin ||
+      plugin.generation !== generation
+    )
+      throw new Error("Tool request was revoked.");
+    const reply = await withPluginDeadline(
+      () => runtime.handleToolRequest?.(parsed.data),
+      PLUGIN_RUNTIME_LIMITS.requestTimeoutMs,
+      "tool request",
+    );
+    if (
+      this.plugins.get(pluginId) !== plugin ||
+      plugin.generation !== generation ||
+      !plugin.enabled
+    )
+      throw new Error("Tool request was revoked.");
+    if (!isPluginMessageWithinBudget(reply))
+      throw new Error("Tool response exceeds the message budget.");
+    const checked = toolReplySchema.safeParse(reply);
+    if (!checked.success) throw new Error("Invalid tool response.");
+    return checked.data;
+  }
   /**
    * 插件是否可处理工具栏动作（插件外部化）：runtime 声明了 handler 且已注册。
    */
@@ -820,7 +887,7 @@ export class PluginRegistry {
       communication: this.createAccess(pluginId, false).api,
       registries: this.registriesFor(pluginId, plugin),
     };
-    withPluginDeadline(
+    plugin.activation = withPluginDeadline(
       () => plugin.remoteRuntime?.activate(ctx),
       PLUGIN_RUNTIME_LIMITS.activateTimeoutMs,
       "activation",

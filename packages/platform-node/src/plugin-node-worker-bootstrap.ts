@@ -9,6 +9,7 @@ var port = parentPort;
 var manifestValue = null;
 var activateFn = null;
 var deactivateFn = null;
+var toolFn = null;
 var nextId = 1;
 var pendingMap = Object.create(null);
 
@@ -38,6 +39,7 @@ function init(entrySource) {
         throw new Error("plugin entry must export a manifest");
       }
       manifestValue = mod.manifest;
+      toolFn = typeof mod.handleToolRequest === "function" ? mod.handleToolRequest : null;
       activateFn = typeof mod.activate === "function" ? mod.activate : null;
       deactivateFn = typeof mod.deactivate === "function" ? mod.deactivate : null;
       port.postMessage({ version: 1, type: "ready", manifest: manifestValue });
@@ -68,6 +70,17 @@ function runDeactivate() {
 
 port.on("message", function (msg) {
   if (!msg || typeof msg.type !== "string") return;
+  if (msg.type === "tool-request" && msg.version === 1) {
+    Promise.resolve().then(function () {
+      if (!toolFn) throw new Error("Tool controller is unavailable.");
+      return toolFn(msg.request);
+    }).then(function (reply) {
+      port.postMessage({ version: 1, type: "tool-response", id: msg.id, reply: reply });
+    }).catch(function (error) {
+      port.postMessage({ version: 1, type: "tool-response", id: msg.id, reply: { error: String(error && error.message || error).slice(0, 1000) } });
+    });
+    return;
+  }
   if (msg.type === "ping") { port.postMessage({ version: 1, type: "pong", id: msg.id }); return; }
   if (msg.type === "init") { void init(msg.entrySource); return; }
   if (msg.type === "activate") { void runActivate(msg.pluginId); return; }

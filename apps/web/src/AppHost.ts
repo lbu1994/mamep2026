@@ -1,3 +1,4 @@
+import { openBrowserBinaryFile } from "@mamep2026/platform-web";
 /**
  * 浏览器 Host 装配（composition root，docs/TECH_DESIGN.md §5.1.6）。
  * 组装：会话生命周期、轮询/全表读取/Trace 协调器、日志与自动保存。
@@ -1198,6 +1199,10 @@ export class BrowserAppHost
 
   // ---- 插件运行时桥：浏览器无宿主桥，如实返回能力错误；
   // 契约与穷尽守卫先行，运行时语义补齐。----
+
+  openBinaryFile(signal: AbortSignal, droppedFile?: File) {
+    return openBrowserBinaryFile(signal, droppedFile);
+  }
 
   pluginRuntimeLoad(_payload: PluginRuntimeLoadPayload): Promise<Result<null>> {
     return Promise.resolve(fail(pluginRuntimeUnavailableError()));

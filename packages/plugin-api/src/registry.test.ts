@@ -6,7 +6,7 @@ import {
   type ContributionPoint,
 } from "./contributions";
 import { PANELS_CONTRIBUTION_SCHEMA } from "./builtin-contribution-points";
-import type { PluginManifest } from "./manifest";
+import { PLUGIN_API_VERSION, type PluginManifest } from "./manifest";
 import type { PluginRemoteRuntime } from "./lifecycle";
 
 function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
@@ -14,7 +14,7 @@ function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
     id: "example-panel",
     name: "Example Panel",
     version: "1.0.0",
-    apiVersion: "2.0",
+    apiVersion: PLUGIN_API_VERSION,
     description: "A built-in example plugin",
     requiredCapabilities: [],
     platform: { web: true, node: false },

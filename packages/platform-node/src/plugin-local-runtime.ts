@@ -56,6 +56,7 @@ export async function loadNodePluginEntry(
     }
     const deactivate = module.deactivate;
     const handleToolbarAction = module.handleToolbarAction;
+    const handleToolRequest = module.handleToolRequest;
     // 结构化收窄：只保留已知执行面（不把任意导出带出加载边界）。
     return ok({
       manifest: module.manifest,
@@ -64,6 +65,15 @@ export async function loadNodePluginEntry(
         ? {
             deactivate: (
               deactivate as NonNullable<PluginLocalEntry["deactivate"]>
+            ).bind(module),
+          }
+        : {}),
+      ...(typeof handleToolRequest === "function"
+        ? {
+            handleToolRequest: (
+              handleToolRequest as NonNullable<
+                PluginLocalEntry["handleToolRequest"]
+              >
             ).bind(module),
           }
         : {}),

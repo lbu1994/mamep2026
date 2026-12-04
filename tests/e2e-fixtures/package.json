@@ -6,7 +6,8 @@
   "exports": {
     "./polling-lifecycle": "./src/polling-lifecycle.ts",
     "./storage-attack": "./src/storage-attack.ts",
-    "./storage-helpers": "./src/storage-helpers.ts"
+    "./storage-helpers": "./src/storage-helpers.ts",
+    "./desktop-app": "./src/desktop-app.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@mamep2026/typescript-config": "workspace:*",
     "@playwright/test": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "electron": "^43.4.0"
   }
 }

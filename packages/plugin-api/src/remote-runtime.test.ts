@@ -313,3 +313,53 @@ describe("bounded plugin generation", () => {
     ).toBe(true);
   });
 });
+
+describe("tool RPC lifecycle", () => {
+  it("routes replies by ID and rejects pending work on disposal", async () => {
+    const f = fixture();
+    await f.runtime.load();
+    await f.activate();
+    const pending = f.runtime.handleToolRequest({
+      version: 1,
+      toolId: "echo",
+      sessionId: "a",
+      event: "change",
+    });
+    f.emit({
+      type: "tool-response",
+      id: 1,
+      reply: { outputs: { result: "ok" } },
+    });
+    expect(await pending).toEqual({ outputs: { result: "ok" } });
+    const cancelled = f.runtime.handleToolRequest({
+      version: 1,
+      toolId: "echo",
+      sessionId: "b",
+      event: "change",
+    });
+    const rejected = expect(cancelled).rejects.toThrow(/released/);
+    await f.runtime.dispose();
+    await rejected;
+    f.emit({
+      type: "tool-response",
+      id: 2,
+      reply: { outputs: { result: "late" } },
+    });
+    expect(f.terminate).toHaveBeenCalledOnce();
+  });
+  it("terminates a tool request that exceeds its deadline", async () => {
+    const f = fixture();
+    await f.runtime.load();
+    await f.activate();
+    const pending = f.runtime.handleToolRequest({
+      version: 1,
+      toolId: "echo",
+      sessionId: "a",
+      event: "finish",
+    });
+    const rejected = expect(pending).rejects.toThrow(/released/);
+    await vi.advanceTimersByTimeAsync(limits.requestTimeoutMs + 1);
+    await rejected;
+    expect(f.terminate).toHaveBeenCalledOnce();
+  });
+});

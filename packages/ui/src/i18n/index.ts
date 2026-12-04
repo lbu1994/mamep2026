@@ -2,6 +2,30 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 
 export const en = {
+  tools: {
+    description: "Set the parameters, enter your data and calculate.",
+    inputSection: "Input",
+    parameters: "Parameters",
+    results: "Results",
+    textLimit: "Up to 1 MiB",
+    fileLimit: "Up to 50 MiB",
+    dropFile: "Drop a file here",
+    awaitingInput: "Not calculated",
+    resultReady: "Calculated",
+    calculating: "Calculating…",
+    resultHint: "Your results will appear here after calculation.",
+    copied: "Copied",
+    calculate: "Calculate",
+    cancel: "Cancel",
+    clear: "Clear",
+    copy: "Copy",
+    chooseFile: "Choose file",
+    fileHint: "Choose or drop a file (up to 50 MiB).",
+    selectFile: "Choose a file first.",
+    fileUnavailable: "File access is unavailable or not authorized.",
+    textTooLarge: "Text exceeds 1 MiB. Use a file instead.",
+    copyFailed: "Could not copy. Select the result and copy it manually.",
+  },
   app: {
     title: "Mamep2026",
     /** 启动骨架文案：Host 按运行时平台动态加载期间显示。 */
@@ -198,7 +222,8 @@ export const en = {
     typeRegisterCounts: "Allowed register counts: {{counts}}",
     float: "Floating point",
     unixTimestamp: "Unix timestamp",
-    unixTimestampHint: "UTC; 2 registers: unsigned seconds; 4 registers: unsigned milliseconds",
+    unixTimestampHint:
+      "UTC; 2 registers: unsigned seconds; 4 registers: unsigned milliseconds",
     readOnlyTable:
       "This table is read-only (discrete inputs / input registers)",
     // 核心表类型标题（侧边栏分组/新建表）： 起明确读/写属性、
@@ -699,6 +724,30 @@ export const en = {
 export type TranslationResources = typeof en;
 
 export const zh: TranslationResources = {
+  tools: {
+    description: "设置参数，输入数据，即可计算。",
+    inputSection: "输入",
+    parameters: "参数",
+    results: "计算结果",
+    textLimit: "最大 1 MiB",
+    fileLimit: "最大 50 MiB",
+    dropFile: "将文件拖到这里",
+    awaitingInput: "尚未计算",
+    resultReady: "已计算",
+    calculating: "计算中…",
+    resultHint: "点击计算后，结果会显示在这里。",
+    copied: "已复制",
+    calculate: "计算",
+    cancel: "取消",
+    clear: "清空",
+    copy: "复制",
+    chooseFile: "选择文件",
+    fileHint: "选择或拖入文件（最大 50 MiB）。",
+    selectFile: "请先选择文件。",
+    fileUnavailable: "文件读取不可用或尚未授权。",
+    textTooLarge: "文本超过 1 MiB，请改用文件。",
+    copyFailed: "复制失败，请选中结果手动复制。",
+  },
   app: { title: "Mamep2026", loading: "正在启动…" },
   topbar: {
     connectionSettings: "连接设置",

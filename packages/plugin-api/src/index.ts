@@ -17,3 +17,4 @@ export * from "./plugin-approval";
 export * from "./runtime-limits";
 export * from "./remote-runtime";
 export * from "./host-plugin-state";
+export * from "./tools";

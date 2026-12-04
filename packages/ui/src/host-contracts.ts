@@ -223,6 +223,11 @@ export interface ClipboardHost {
 
 /** 平台文件交换。 */
 export interface FileHost {
+  /** User-driven binary picker; cancellation returns null. Dropped files require the same size checks. */
+  openBinaryFile?(
+    signal: AbortSignal,
+    droppedFile?: File,
+  ): Promise<import("@mamep2026/platform-api").BinaryFileSource | null>;
   /**
    * 保存文本文件（通信日志 CSV 导出）：
    * 浏览器触发 Blob 下载；桌面端弹保存对话框落盘（用户取消返回 ok({ saved: false })）。

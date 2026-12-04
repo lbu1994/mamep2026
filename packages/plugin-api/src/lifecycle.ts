@@ -10,6 +10,7 @@ import type { PluginCommunicationApi } from "./plugin-communication-api";
 import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
 import type { DataTypeRegistry } from "./data-type";
+import type { ToolRequest, ToolReply } from "./tools";
 
 export type PluginLifecycleState =
   | "registered" // 已注册、无 runtime（纯清单贡献）
@@ -19,6 +20,8 @@ export type PluginLifecycleState =
 
 /** 内置/预装同进程插件运行时（最小执行面；第三方代码隔离见 PluginRemoteRuntime）。 */
 export interface PluginRuntime {
+  /** Process bounded, user-driven tool events without access to UI state. */
+  handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   activate(ctx: PluginContext): void | Promise<void>;
   deactivate?(): void | Promise<void>;
   /** 释放运行时资源（可选；远程运行时关闭隔离线程用）。 */
@@ -41,6 +44,8 @@ export interface PluginRuntime {
  * activate 在隔离线程执行插件 activate；唯一外部通道为 PluginCommunicationApi 代理桥。
  */
 export interface PluginRemoteRuntime {
+  /** Dispatch one validated tool request to the active isolated runtime. */
+  handleToolRequest?(request: ToolRequest): Promise<ToolReply>;
   /** Notify the host before a crashed or disposed runtime can leave queued work behind. */
   setInvalidationHandler?(handler: (error?: Error) => void): void;
   /** 在隔离线程加载 entry 并提取 manifest（单文件 JS 的 manifest 在 entry 内）。 */
@@ -59,6 +64,8 @@ export interface PluginRemoteRuntime {
  * 加载器由平台侧提供（platform-web `loadWebPluginEntry` / platform-node `loadNodePluginEntry`）。
  */
 export interface PluginLocalEntry {
+  /** Optional tool controller; the host owns form rendering and file selection. */
+  handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   /** 插件清单（未校验；由 PluginRegistry.register 走 pluginManifestSchema）。 */
   manifest: unknown;
   activate(ctx: PluginContext): void | Promise<void>;
@@ -180,6 +187,12 @@ export const PLUGIN_HOOK_FAILED = "PLUGIN_HOOK_FAILED";
 export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
   return {
     activate: (ctx) => entry.activate(ctx),
+    ...(entry.handleToolRequest !== undefined
+      ? {
+          handleToolRequest: (request: ToolRequest) =>
+            entry.handleToolRequest?.(request) ?? {},
+        }
+      : {}),
     ...(entry.deactivate !== undefined
       ? { deactivate: () => entry.deactivate?.() }
       : {}),

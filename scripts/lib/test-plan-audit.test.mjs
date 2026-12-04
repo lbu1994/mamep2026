@@ -73,6 +73,40 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
     if (!plugin.isDirectory()) continue;
     const base = `plugins/${plugin.name}`;
     const manifest = JSON.parse(await read(`${base}/package.json`));
+    if (plugin.name === "crc-calculator") {
+      assert.equal(
+        manifest.scripts.test,
+        "vitest run --config vitest.config.ts",
+      );
+      const config = await read(`${base}/vitest.config.ts`);
+      assert.match(config, /tests\/unit/);
+      assert.match(config, /tests\/integration/);
+      assert.doesNotMatch(config, /tests\/e2e/);
+      for (const platform of ["web", "electron", "vscode", "android"]) {
+        assert.ok(manifest.scripts[`test:e2e:${platform}`]);
+        assert.ok(
+          (await readdir(path.join(ROOT, base, "tests/e2e", platform))).some(
+            (file) => file.endsWith(".spec.ts"),
+          ),
+        );
+        const runner =
+          platform === "vscode"
+            ? "playwright.storage.config.ts"
+            : "playwright.config.ts";
+        assert.ok(
+          (await read(`tests/e2e-${platform}/${runner}`)).includes(
+            `plugins/crc-calculator/tests/e2e/${platform}`,
+          ),
+        );
+      }
+      assert.ok(
+        (await readdir(path.join(ROOT, base, "tests/integration"))).includes(
+          "controller.test.ts",
+        ),
+      );
+      continue;
+    }
+
     assert.equal(
       manifest.scripts.test,
       "vitest run --config ../vitest.config.ts",

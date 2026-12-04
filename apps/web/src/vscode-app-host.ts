@@ -762,6 +762,10 @@ export class VscodeAppHost
 
   // ---- 插件运行时桥：Extension Host 返回能力错误，委托桥契约就位 ----
 
+  openBinaryFile(signal: AbortSignal, droppedFile?: File) {
+    return this.inner.openBinaryFile(signal, droppedFile);
+  }
+
   pluginRuntimeLoad(payload: PluginRuntimeLoadPayload): Promise<Result<null>> {
     return this.bridge.pluginRuntimeLoad(payload);
   }

@@ -15,5 +15,8 @@
     "@playwright/test": "catalog:",
     "serialport": "^13.0.0",
     "typescript": "catalog:"
+  },
+  "exports": {
+    "./app": "./helpers/app.ts"
   }
 }

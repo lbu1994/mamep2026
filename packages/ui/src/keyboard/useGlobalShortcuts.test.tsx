@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
 import { useAppStore } from "../app-store";
+import { useToolWindows } from "../plugin/tool-windows";
 import {
   useGlobalShortcuts,
   type GlobalShortcutActions,
@@ -30,6 +31,7 @@ function fireAppKey(
 }
 
 beforeEach(() => {
+  useToolWindows.setState({ open: [], active: null });
   useAppStore.setState({
     connectionModalOpen: false,
     settingsModalOpen: false,
@@ -41,6 +43,21 @@ beforeEach(() => {
 });
 
 describe("useGlobalShortcuts", () => {
+  it("closes the active tool without closing a register sheet or browser tab", () => {
+    const closeSheet = vi.fn();
+    useToolWindows.getState().activate("tool:example:echo");
+    render(<Harness actions={{ closeSheet }} />);
+    const event = new KeyboardEvent("keydown", {
+      key: "w",
+      ctrlKey: true,
+      altKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(useToolWindows.getState().open).toEqual([]);
+    expect(closeSheet).not.toHaveBeenCalled();
+  });
   it("命中注册表组合时调用对应动作（Ctrl+, → openSettings）", () => {
     const openSettings = vi.fn();
     render(<Harness actions={{ openSettings }} />);

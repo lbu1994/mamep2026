@@ -2,6 +2,7 @@ import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import { pluginPermissionDenied } from "./authorization";
 import type { PluginRemoteRuntime } from "./lifecycle";
 import type { PluginManifest } from "./manifest";
+import { toolRequestSchema, type ToolRequest, type ToolReply } from "./tools";
 import type { PluginCommunicationApi } from "./plugin-communication-api";
 import {
   pluginWorkerEventSchema,
@@ -54,6 +55,41 @@ export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
   private heartbeatId = 0;
   private messageWindow = 0;
   private messageCount = 0;
+  private toolId = 0;
+  private readonly toolRequests = new Map<
+    number,
+    {
+      resolve(reply: ToolReply): void;
+      reject(error: Error): void;
+      cancel(): void;
+    }
+  >();
+
+  /** Bound each request and reject all waiters when this generation is revoked. */
+  handleToolRequest(request: ToolRequest): Promise<ToolReply> {
+    if (
+      this.phase !== "active" ||
+      this.toolRequests.size >= limits.maxPendingRequests ||
+      !isPluginMessageWithinBudget(request)
+    )
+      return Promise.reject(new Error("Tool runtime is unavailable or busy."));
+    const parsed = toolRequestSchema.safeParse(request);
+    if (!parsed.success)
+      return Promise.reject(new Error("Invalid tool request."));
+    const id = ++this.toolId;
+    return new Promise((resolve, reject) => {
+      const timer = this.clock.schedule(
+        () => this.crash(new Error("Tool request timed out.")),
+        limits.requestTimeoutMs,
+      );
+      this.toolRequests.set(id, {
+        resolve,
+        reject,
+        cancel: () => timer.cancel(),
+      });
+      this.send({ version: 1, type: "tool-request", id, request: parsed.data });
+    });
+  }
 
   private readonly source: string;
   private readonly clock: PluginRuntimeClock;
@@ -266,6 +302,14 @@ export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
       return;
     }
     const event = parsed.data;
+    if (event.type === "tool-response") {
+      const pending = this.toolRequests.get(event.id);
+      if (this.phase !== "active" || pending === undefined) return;
+      pending.cancel();
+      this.toolRequests.delete(event.id);
+      pending.resolve(event.reply);
+      return;
+    }
     if (event.type === "communication-request") {
       if (this.phase !== "stopping") void this.request(event);
       return;
@@ -353,6 +397,11 @@ export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
   }
 
   private clearTasks(): void {
+    for (const pending of this.toolRequests.values()) {
+      pending.cancel();
+      pending.reject(new Error("Tool runtime was released."));
+    }
+    this.toolRequests.clear();
     if (this.heartbeat !== null) this.heartbeat.cancel();
     if (this.heartbeatDeadline !== null) this.heartbeatDeadline.cancel();
     this.heartbeat = null;
