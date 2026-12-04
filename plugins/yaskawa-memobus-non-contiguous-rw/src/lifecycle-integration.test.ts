@@ -112,7 +112,7 @@ describe("yaskawa-memobus-non-contiguous-rw installation and lifecycle integrati
       if (change === "source") changed.entrySource += "\n// Changed source\n";
       if (change === "disabled") changed.enabled = false;
       const store = new MemoryPluginStore({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [changed],
       });
       const runtime = createHostPluginRuntime({ store });
@@ -133,7 +133,7 @@ describe("yaskawa-memobus-non-contiguous-rw installation and lifecycle integrati
             ),
         ).toBe(true);
         expect(
-          (await store.save({ schemaVersion: 7, plugins: [record] })).ok,
+          (await store.save({ schemaVersion: 0, plugins: [record] })).ok,
         ).toBe(true);
         await runtime.sync();
         expect(runtime.getSnapshot().plugins[0]).toMatchObject({
@@ -148,7 +148,7 @@ describe("yaskawa-memobus-non-contiguous-rw installation and lifecycle integrati
             pluginId: manifest.id,
             stage: "active",
           });
-          await store.save({ schemaVersion: 7, plugins: [] });
+          await store.save({ schemaVersion: 0, plugins: [] });
           await restored.sync();
           expect(restored.getSnapshot().plugins).toEqual([]);
         } finally {

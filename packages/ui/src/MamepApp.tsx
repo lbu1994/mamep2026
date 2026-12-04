@@ -340,7 +340,7 @@ function MamepAppContent({
   useEffect(() => {
     if (bottomPanelReady) markUiStartup("bottom-panel-ready");
   }, [bottomPanelReady]);
-  // 交互 chunk 在首帧和关键表格挂载之后才逐项预取。用户悬停/聚焦入口时会更早
+  // 用户开始操作后，在空闲时段逐项预取交互模块。用户悬停/聚焦入口时会更早
   // 触发同一 import promise；两处不会重复下载，也不会把预取放进首屏关键路径。
   useEffect(() => {
     if (!headerActionsReady) return;
@@ -700,8 +700,8 @@ function MamepAppContent({
   // 屏幕常亮（KeepAwake）：只要存在持续轮询或追踪就保持屏幕不休眠。
   // 先经能力矩阵门控，再调用生命周期桥；值变化时才调用（幂等）。
   const hasContinuousWork = useAppStore((s) =>
-    s.workspace.sheets.some((sheet) =>
-      sheet.rows.some((row) => row.pollingEnabled || row.traceEnabled),
+    s.traceWindowOrder.length > 0 || s.workspace.sheets.some((sheet) =>
+      sheet.rows.some((row) => row.pollingEnabled),
     ),
   );
   useEffect(() => {

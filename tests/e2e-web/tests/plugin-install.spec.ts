@@ -19,7 +19,7 @@ const manifest = {
   id: "e2e-installed",
   name: "E2E Installed",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "Installed via the plugin install e2e.",
   author: "E2E Team",
   platform: { web: true, node: false },
@@ -92,7 +92,7 @@ test("安装成功：文件选择 → 安全确认 → 确认后注册并显示 
   const modal = await openPluginManager(page);
 
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickManifestFile(page, "plugin.json", JSON.stringify(manifest));
+  await pickManifestFile(page, "plugin.json", JSON.stringify({ format: "mamep-plugin", schemaVersion: 0, manifest }));
 
   // 安全确认展示来源/版本/权限/平台（§6.10.4）。
   const confirm = await confirmModal(page);
@@ -143,7 +143,7 @@ test("取消安全确认：不注册", async ({ page }) => {
   await openApp(page);
   const modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickManifestFile(page, "plugin.json", JSON.stringify(manifest));
+  await pickManifestFile(page, "plugin.json", JSON.stringify({ format: "mamep-plugin", schemaVersion: 0, manifest }));
 
   const confirm = await confirmModal(page);
   await confirm.getByRole("button", { name: "Cancel" }).click();
@@ -163,7 +163,7 @@ test("重启持久化：安装 + 启停状态 reload 后仍在", async ({ page }
   await openApp(page);
   let modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickManifestFile(page, "plugin.json", JSON.stringify(manifest));
+  await pickManifestFile(page, "plugin.json", JSON.stringify({ format: "mamep-plugin", schemaVersion: 0, manifest }));
   const confirm = await confirmModal(page);
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();
@@ -214,7 +214,7 @@ test("卸载：确认后从列表移除并提示成功", async ({ page }) => {
 
   // 安装一个插件。
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickManifestFile(page, "plugin.json", JSON.stringify(manifest));
+  await pickManifestFile(page, "plugin.json", JSON.stringify({ format: "mamep-plugin", schemaVersion: 0, manifest }));
   let confirm = await confirmModal(page);
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();

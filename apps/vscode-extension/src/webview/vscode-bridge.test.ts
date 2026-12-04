@@ -24,15 +24,14 @@ function createHarness() {
 }
 
 describe("createVscodeBridge（HostMessage v2 编解码）", () => {
-  it("sends raw legacy snapshots through the workspace-load request", async () => {
+  it("loads the host workspace with an empty request", async () => {
     const { posted, bridge, dispatch } = createHarness();
-    const legacy = { main: "{broken", backup: "{}" };
-    const promise = bridge.workspaceLoad(legacy);
+    const promise = bridge.workspaceLoad();
     const request = posted[0] as Record<string, unknown>;
     expect(request).toMatchObject({
       kind: "workspace-load",
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
-      payload: { legacy },
+      payload: {},
     });
     dispatch({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
@@ -346,18 +345,18 @@ describe("createVscodeBridge（HostMessage v2 编解码）", () => {
       messageId: envelope.messageId,
       kind: "plugin-store-load",
       ok: true,
-      payload: { schemaVersion: 7, plugins: [] },
+      payload: { schemaVersion: 0, plugins: [] },
     });
     const result = await promise;
     expect(result).toEqual({
       ok: true,
-      value: { schemaVersion: 7, plugins: [] },
+      value: { schemaVersion: 0, plugins: [] },
     });
   });
 
   it("pluginStoreSave 携带 data payload 并映射 ok（2026-08-30）", async () => {
     const { posted, bridge, dispatch } = createHarness();
-    const data = { schemaVersion: 7 as const, plugins: [] };
+    const data = { schemaVersion: 0 as const, plugins: [] };
     const promise = bridge.pluginStoreSave(data);
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({

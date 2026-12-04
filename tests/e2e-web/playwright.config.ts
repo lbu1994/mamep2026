@@ -50,7 +50,7 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: true,
   // 8 核开发机上留出余量给 Edge 与 Vite 预览服务；timing 项目由 test:timing 以 --workers=1 覆盖。
-  workers: 4,
+  workers: Number(process.env.MAMEP_E2E_WEB_WORKERS ?? 4),
   reporter: [["list"]],
   projects: [
     {

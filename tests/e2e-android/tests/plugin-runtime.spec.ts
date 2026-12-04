@@ -28,7 +28,7 @@ import {
 } from "../helpers/app";
 import { expectNoConsoleErrors } from "../console-guard";
 import { pluginArtifact, readPluginStore } from "../helpers/plugins";
-import { STORAGE_ATTACK_ENTRY } from "@mamep2026/e2e-fixtures/storage-attack";
+import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import {
   applicationStorageContent,
   copyWorkspaceToBackup,
@@ -41,13 +41,22 @@ const CUSTOM_FC_PLUGIN = "custom-function-code";
 /** 纯清单插件（无执行面，仅贡献主题色）。 */
 const THEME_PLUGIN = "example-theme";
 
+function executablePackage(manifest: object, entrySource: string): string {
+  return JSON.stringify(executableFixture(manifest, entrySource));
+}
+
 /** Wrap the real vendor module without changing its codec or wire format. */
-function vendorRevision(revision: number, failActivation = false): string {
+function vendorRevision(
+  revision: number,
+  failActivation = false,
+  failImport = false,
+): string {
   const id = "yaskawa-memobus-non-contiguous-rw";
-  const source: string = JSON.parse(
+  const originalPackage = JSON.parse(
     readFileSync(pluginArtifact(id, `${id}.json`), "utf8"),
-  ).entrySource;
-  return `
+  );
+  const source: string = originalPackage.entrySource;
+  const entrySource = `
 const url = URL.createObjectURL(new Blob([${JSON.stringify(source)}], { type: "text/javascript" }));
 let original;
 try { original = await import(url); } finally { URL.revokeObjectURL(url); }
@@ -59,21 +68,28 @@ export function activate(ctx) {
 export function deactivate() { delete document.documentElement.dataset.vendorRevision; }
 export const handleToolbarAction = original.handleToolbarAction;
 `;
+  return executablePackage(
+    { ...originalPackage.manifest, version: `1.0.${revision}` },
+    failImport
+      ? 'throw new Error("MEMOBUS import regression");\n' + entrySource
+      : entrySource,
+  );
 }
 /** 最小可执行插件：无同步贡献，Manifest 未声明执行需求，因此默认隔离执行。 */
-const ISOLATED_PLUGIN_ENTRY = `
-export const manifest = {
+const isolatedManifest = {
   id: "isolated-reload-regression",
   name: "Isolated reload regression",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "Verifies isolated executable plugin restoration",
   platform: { web: true, node: true },
   permissions: [],
   contributes: {},
 };
-export function activate() {}
-`;
+const ISOLATED_PLUGIN_ENTRY = executablePackage(
+  isolatedManifest,
+  `export const manifest = ${JSON.stringify(isolatedManifest)}; export function activate() {}`,
+);
 
 let session: AppSession;
 
@@ -180,7 +196,7 @@ async function installPluginByFile(options: {
     mimeType: string;
     buffer: Buffer;
   };
-  /** `.mjs` 可执行插件：是否预期插件声明同进程执行需求。 */
+  /** 可执行 JSON 插件包：是否预期插件声明同进程执行需求。 */
   sameProcess?: boolean;
 }): Promise<void> {
   const page = session.page;
@@ -317,7 +333,7 @@ test("安装入口可用（pluginInstall: upload）：隐藏文件输入与 Inst
   // 隐藏文件输入**仅**在 `pluginInstall === "upload"` 时渲染 → 其存在即能力证据。
   const input = page.locator('input[data-testid="plugin-manifest-file-input"]');
   await expect(input).toBeAttached();
-  await expect(input).toHaveAttribute("accept", ".json,.mjs,.js");
+  await expect(input).toHaveAttribute("accept", ".json,application/json");
   await expect(
     section.getByRole("button", { name: "Install Plugin" }),
   ).toBeVisible();
@@ -345,13 +361,13 @@ test("纯清单插件安装闭环（.json）：安全确认 → Installed → �
   await closeSettings();
 });
 
-test("可执行插件安装闭环（.mjs，隔离执行）：安全确认 → Installed → 存储带执行面", async () => {
+test("可执行插件安装闭环（JSON 包，隔离执行）：安全确认 → Installed → 存储带执行面", async () => {
   const section = await openPluginsSection();
 
   await installPluginByFile({
     source: {
-      name: "isolated-reload-regression.mjs",
-      mimeType: "text/javascript",
+      name: "isolated-reload-regression.json",
+      mimeType: "application/json",
       buffer: Buffer.from(ISOLATED_PLUGIN_ENTRY),
     },
   });
@@ -479,8 +495,8 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await installPluginByFile({
       sameProcess: true,
       source: {
-        name: `vendor-${revision}.mjs`,
-        mimeType: "text/javascript",
+        name: `vendor-${revision}.json`,
+        mimeType: "application/json",
         buffer: Buffer.from(vendorRevision(revision, fail)),
       },
     });
@@ -522,8 +538,8 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await openPluginsSection();
     const previous = await storedPlugin(id);
     await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-      name: "vendor-2.mjs",
-      mimeType: "text/javascript",
+      name: "vendor-2.json",
+      mimeType: "application/json",
       buffer: Buffer.from(vendorRevision(2)),
     });
     const dialog = page
@@ -578,18 +594,20 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await openPluginsSection();
     const retained = await storedPlugin(id);
     await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-      name: "vendor-import-failure.mjs",
-      mimeType: "text/javascript",
-      buffer: Buffer.from(
-        'throw new Error("MEMOBUS import regression");\n' + vendorRevision(5),
-      ),
+      name: "vendor-import-failure.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(vendorRevision(5, false, true)),
     });
+    const importDialog = page
+      .locator(".ant-modal-container")
+      .filter({ hasText: "Install this plugin?" });
+    await expect(importDialog).toBeVisible();
+    await importDialog
+      .getByRole("button", {
+        name: "Authorize same-process execution and install",
+      })
+      .click();
     await expect(page.locator(".ant-message-error").last()).toBeVisible();
-    await expect(
-      page
-        .locator(".ant-modal-container")
-        .filter({ hasText: "Install this plugin?" }),
-    ).toHaveCount(0);
     expect(await storedPlugin(id)).toEqual(retained);
     await expect(page.locator("html")).toHaveAttribute(
       "data-vendor-revision",
@@ -624,9 +642,9 @@ test("isolated plugin cannot access workspace, backup or consent, including afte
     await copyWorkspaceToBackup(page);
     const before = await readApplicationStorage(page);
     await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-      name: "storage-isolation.mjs",
-      mimeType: "text/javascript",
-      buffer: Buffer.from(STORAGE_ATTACK_ENTRY),
+      name: "storage-isolation.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(executableFixture(probeManifest, probeSource))),
     });
     const dialog = page
       .locator(".ant-modal-container")
@@ -722,7 +740,7 @@ for (const change of ["source", "approval"] as const) {
       await installPluginByFile({
         source: {
           name: `${id}.json`,
-          mimeType: "text/javascript",
+          mimeType: "application/json",
           buffer: Buffer.from(ISOLATED_PLUGIN_ENTRY),
         },
       });
@@ -762,8 +780,8 @@ for (const change of ["source", "approval"] as const) {
       expect((await storedPlugin(id))?.entrySource).toBe(
         change === "source"
           ? 'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
-              ISOLATED_PLUGIN_ENTRY
-          : ISOLATED_PLUGIN_ENTRY,
+              JSON.parse(ISOLATED_PLUGIN_ENTRY).entrySource
+          : JSON.parse(ISOLATED_PLUGIN_ENTRY).entrySource,
       );
       await info.attach("restore-evidence", {
         body: Buffer.from(JSON.stringify({ change, before, after }, null, 2)),

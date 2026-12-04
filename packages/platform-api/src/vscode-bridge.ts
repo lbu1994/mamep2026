@@ -250,11 +250,7 @@ export function createVscodeBridge(
     // Workspace storage and recovery use the host state or its selected shared file.
     workspaceRecovery: (action: "restore" | "export") =>
       postRequest<WorkspaceLoadResponse>("workspace-recovery", { action }),
-    workspaceLoad: (legacy?: { main: string | null; backup: string | null }) =>
-      postRequest<WorkspaceLoadResponse>(
-        "workspace-load",
-        legacy === undefined ? {} : { legacy },
-      ),
+    workspaceLoad: () => postRequest<WorkspaceLoadResponse>("workspace-load", {}),
     workspaceSave: (content: string) =>
       postRequest<null>("workspace-save", { content }),
     workspaceClear: () => postRequest<null>("workspace-clear", {}),

@@ -104,7 +104,6 @@ function registerRow(
     addressValue: addressValue === null ? null : { value: addressValue },
     dataType,
     pollingEnabled: false,
-    traceEnabled: false,
     cellText,
     registerCount,
     registerValues: null,
@@ -890,7 +889,7 @@ async function runPluginHostLoop(): Promise<void> {
   // 1. 安装同进程可执行插件（渲染端 plugin-store-save 的等价载荷）。
   const saved = await rpcEnvelope("plugin-store-save", {
     data: {
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [
         {
           manifest: normalizedManifest,
@@ -949,7 +948,7 @@ async function runPluginHostLoop(): Promise<void> {
 
     // 6. 卸载（空插件存储）→ 宿主注册表清空：即使表级配置仍开启也不再调整（无残留）。
     const cleared = await rpcEnvelope("plugin-store-save", {
-      data: { schemaVersion: 7, plugins: [] },
+      data: { schemaVersion: 0, plugins: [] },
     });
     assert.strictEqual(
       cleared.type,
@@ -979,7 +978,7 @@ async function runPluginHostLoop(): Promise<void> {
   } finally {
     // 兜底清理：确保插件存储为空（避免影响后续/重复运行）。
     await rpcEnvelope("plugin-store-save", {
-      data: { schemaVersion: 7, plugins: [] },
+      data: { schemaVersion: 0, plugins: [] },
     });
   }
 }

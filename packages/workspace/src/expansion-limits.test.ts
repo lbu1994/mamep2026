@@ -8,7 +8,6 @@ import {
   validateWorkspaceExpansion,
   workspaceSchemaVersion,
 } from "@mamep2026/domain";
-import { migrateData, migrations } from "./migrations";
 import {
   parseWorkspaceData,
   serializeWorkspaceSnapshot,
@@ -65,71 +64,55 @@ describe("SEC-06 workspace expansion limits", () => {
     [],
     Number.MAX_SAFE_INTEGER,
     MAX_ROW_REGISTER_COUNT + 1,
-  ])("rejects invalid count %s in migration and current Schema", (count) => {
-    expect(parseWorkspaceData(fixture([count], 3)).ok).toBe(false);
-    expect(parseWorkspaceData(fixture([count])).ok).toBe(false);
-    expect(workspaceSchema.safeParse(fixture([count])).success).toBe(false);
-  });
+  ])(
+    "rejects invalid count %s in historical and current workspaces",
+    (count) => {
+      expect(parseWorkspaceData(fixture([count], 3)).ok).toBe(false);
+      expect(parseWorkspaceData(fixture([count])).ok).toBe(false);
+      expect(workspaceSchema.safeParse(fixture([count])).success).toBe(false);
+    },
+  );
 
   it("rejects JSON exponent overflow without coercing it", () => {
-    const text = JSON.stringify(fixture([12345], 3)).replace(
+    const text = JSON.stringify(fixture([12345])).replace(
       '"registerCount":12345',
       '"registerCount":1e400',
     );
     expect(parseWorkspaceData(JSON.parse(text)).ok).toBe(false);
   });
 
-  it("preserves omitted-count defaults and legacy single-register migration", () => {
-    for (const version of [1, 2, 3, workspaceSchemaVersion]) {
-      const parsed = parseWorkspaceData(fixture([undefined], version));
-      expect(parsed.ok).toBe(true);
-      if (!parsed.ok) throw new Error(parsed.error.technicalMessage);
-      expect(parsed.value.sheets[0]?.rows[0]?.registerCount).toBe(1);
-    }
-  });
-
-  it("accepts a full address range and preserves v3 metadata inheritance", () => {
-    const input = fixture([MAX_ROW_REGISTER_COUNT], 3);
-    const before = structuredClone(input);
-    const parsed = parseWorkspaceData(input);
+  it("preserves the optional register count default", () => {
+    const parsed = parseWorkspaceData(fixture([undefined]));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) throw new Error(parsed.error.technicalMessage);
-    expect(parsed.value.sheets[0]?.rows[0]?.registers).toHaveLength(
-      MAX_ROW_REGISTER_COUNT,
-    );
-    expect(parsed.value.sheets[0]?.rows[0]?.registers?.at(-1)).toEqual({
-      name: "",
-      comment: "",
-      dataType: "hex",
-    });
+    expect(parsed.value.sheets[0]?.rows[0]?.registerCount).toBe(1);
+  });
+
+  it("accepts the full address range in the current format", () => {
+    const input = fixture([MAX_ROW_REGISTER_COUNT]);
+    const before = structuredClone(input);
+    expect(parseWorkspaceData(input).ok).toBe(true);
     expect(input).toEqual(before);
   });
 
-  it.each([3, workspaceSchemaVersion])(
-    "enforces the exact whole-workspace budget at version %s",
-    (version) => {
-      // Two parents plus their register children exactly fill the budget.
-      const input = fixture(
-        [50_000, MAX_WORKSPACE_EXPANDED_ROWS - 50_000 - 2],
-        version,
-      );
-      expect(parseWorkspaceData(input).ok).toBe(true);
-      const second = input.sheets[0]?.rows[1];
-      if (second === undefined) throw new Error("missing row");
-      second.registerCount = 49_999;
-      const before = structuredClone(input);
-      const allocate = vi.spyOn(Array, "from");
-      try {
-        expect(migrateData(input, migrations).ok).toBe(false);
-        expect(allocate).not.toHaveBeenCalled();
-      } finally {
-        allocate.mockRestore();
-      }
+  it("enforces the exact whole-workspace budget", () => {
+    // Two parents plus their register children exactly fill the budget.
+    const input = fixture([50_000, MAX_WORKSPACE_EXPANDED_ROWS - 50_000 - 2]);
+    expect(parseWorkspaceData(input).ok).toBe(true);
+    const second = input.sheets[0]?.rows[1];
+    if (second === undefined) throw new Error("missing row");
+    second.registerCount = 49_999;
+    const before = structuredClone(input);
+    const allocate = vi.spyOn(Array, "from");
+    try {
       expect(parseWorkspaceData(input).ok).toBe(false);
-      expect(workspaceSchema.safeParse(input).success).toBe(false);
-      expect(input).toEqual(before);
-    },
-  );
+      expect(allocate).not.toHaveBeenCalled();
+    } finally {
+      allocate.mockRestore();
+    }
+    expect(workspaceSchema.safeParse(input).success).toBe(false);
+    expect(input).toEqual(before);
+  });
 
   it("sums separate sheets, including closed and plugin sheets", () => {
     const first = fixture([50_000]);
@@ -139,7 +122,7 @@ describe("SEC-06 workspace expansion limits", () => {
     expect(parseWorkspaceData(first).ok).toBe(false);
   });
 
-  it("counts binary details using the post-migration type", () => {
+  it("rejects old versions before expanding rows with binary details", () => {
     const input = fixture([6_000], 3);
     const row = input.sheets[0]?.rows[0];
     if (row === undefined) throw new Error("missing row");
@@ -149,7 +132,7 @@ describe("SEC-06 workspace expansion limits", () => {
       comment: "",
       dataType: "hex",
     }));
-    // Current format has HEX children, but v3 replaces them with binary children.
+    // The same data fits the expansion budget with explicit v0 child types.
     expect(
       workspaceSchema.safeParse({
         ...input,

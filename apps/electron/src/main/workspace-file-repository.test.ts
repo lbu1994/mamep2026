@@ -1,7 +1,7 @@
 /**
  * WorkspaceFileRepository 单测（docs/TECH_DESIGN.md §19.4）。
  * 注入临时目录（os.tmpdir + mkdtemp），覆盖：roundtrip、原子替换与 .bak 轮转、损坏恢复
- * （归档及确认）、双坏保护、无文件空工作区、clear、v1→v4 迁移、错误映射（category persistence）。
+ * （归档及确认）、双坏保护、无文件空工作区、clear、历史版本拒绝、错误映射（category persistence）。
  */
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -51,6 +51,18 @@ afterEach(async () => {
 });
 
 describe("WorkspaceFileRepository", () => {
+  it("rejects exporting or rotating an obsolete primary over a valid backup", async () => {
+    const { repo, dir } = await makeRepo();
+    const current = serializeWorkspace(createEmptyWorkspace());
+    const historical = JSON.stringify({ ...JSON.parse(current), schemaVersion: 11 });
+    await writeFile(path.join(dir, MAIN_FILE), historical);
+    await writeFile(path.join(dir, BACKUP_FILE), current);
+    expect((await repo.export()).ok).toBe(false);
+    expect((await repo.createBackup()).ok).toBe(false);
+    expect(await readFile(path.join(dir, MAIN_FILE), "utf8")).toBe(historical);
+    expect(await readFile(path.join(dir, BACKUP_FILE), "utf8")).toBe(current);
+  });
+
   it("首次 load（无文件）返回空工作区", async () => {
     const { repo } = await makeRepo();
     const result = await repo.load();
@@ -196,31 +208,27 @@ describe("WorkspaceFileRepository", () => {
     expect((await repo.recover()).ok).toBe(true);
   });
 
-  it("v1 数据经 parseWorkspace 迁移到当前 schemaVersion（v1→v8）", async () => {
-    const { repo, dir } = await makeRepo();
-    // 由 v4 空工作区降级构造 v1（含全局 readVerifySettings、无 per-sheet writeVerify）。
-    const v4 = JSON.parse(serializeWorkspace(createEmptyWorkspace())) as Record<
-      string,
-      unknown
-    >;
-    const v1 = {
-      ...v4,
-      schemaVersion: 1,
-      readVerifySettings: { mode: "off", delayMs: null },
-    };
-    await writeFile(path.join(dir, MAIN_FILE), JSON.stringify(v1), "utf8");
-    const loaded = await repo.load();
-    expect(loaded.ok).toBe(true);
-    if (loaded.ok) {
-      expect(loaded.value.schemaVersion).toBe(workspaceSchemaVersion);
-      expect(loaded.value.sheets[0]?.name).toBe("HOLDING REGISTERS Sheet 1");
-      // 全局 readVerifySettings 已迁移删除（v1→v2）。
-      expect(
-        (loaded.value as unknown as { readVerifySettings?: unknown })
-          .readVerifySettings,
-      ).toBeUndefined();
-    }
-  });
+  it.each(["0.20.0", "1.0.0-rc.1", "1.0.0", "1.1.0"])(
+    "handles old data at %s",
+    async (version) => {
+      const { dir } = await makeRepo();
+      const repo = new WorkspaceFileRepository(dir, version);
+      const source = JSON.stringify({ schemaVersion: 11, name: "old" });
+      for (const file of [MAIN_FILE, BACKUP_FILE])
+        await writeFile(path.join(dir, file), source);
+      expect((await repo.load()).ok).toBe(true);
+      for (const file of [MAIN_FILE, BACKUP_FILE]) {
+        if (version === "0.20.0" || version === "1.0.0-rc.1") {
+          await expect(readFile(path.join(dir, file))).rejects.toMatchObject({
+            code: "ENOENT",
+          });
+        } else {
+          expect(await readFile(path.join(dir, file), "utf8")).toBe(source);
+          expect(repo.getRecoveryInfo()?.archiveId).toBeTruthy();
+        }
+      }
+    },
+  );
 
   it("clear 删除主文件与备份", async () => {
     const { repo, dir } = await makeRepo();

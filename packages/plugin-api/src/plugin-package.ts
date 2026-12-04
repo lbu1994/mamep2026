@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
-import { pluginManifestSchema } from "./manifest";
+import { PLUGIN_API_VERSION, pluginManifestSchema } from "./manifest";
 import type { PluginContentHasher } from "./plugin-approval";
 import { assertPluginSourceBudget } from "./runtime-limits";
 
@@ -18,8 +18,10 @@ export type PluginIntegrity = z.infer<typeof pluginIntegritySchema>;
 export const pluginPackageSchema = z
   .object({
     format: z.literal("mamep-plugin"),
-    schemaVersion: z.literal(1),
-    manifest: pluginManifestSchema,
+    schemaVersion: z.literal(0),
+    manifest: pluginManifestSchema.extend({
+      apiVersion: z.literal(PLUGIN_API_VERSION),
+    }),
     entrySource: z.string().optional(),
     integrity: pluginIntegritySchema.optional(),
   })
@@ -35,26 +37,11 @@ export const pluginPackageSchema = z
   });
 export type PluginPackage = z.infer<typeof pluginPackageSchema>;
 
-/** Parse JSON without executing it. Bare manifests remain a legacy input. */
+/** Parse JSON without executing it. Only versioned packages are accepted. */
 export function parsePluginJson(text: string): Result<PluginPackage> {
   try {
     const data: unknown = JSON.parse(text);
-    // Package-only fields must never be silently discarded as manifest fields.
-    const isPackage =
-      typeof data === "object" &&
-      data !== null &&
-      ["format", "schemaVersion", "manifest", "entrySource", "integrity"].some(
-        (key) => key in data,
-      );
-    const parsed = pluginPackageSchema.safeParse(
-      isPackage
-        ? data
-        : {
-            format: "mamep-plugin",
-            schemaVersion: 1,
-            manifest: data,
-          },
-    );
+    const parsed = pluginPackageSchema.safeParse(data);
     if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
     if (parsed.data.entrySource !== undefined)
       assertPluginSourceBudget(parsed.data.entrySource);
@@ -64,7 +51,7 @@ export function parsePluginJson(text: string): Result<PluginPackage> {
   }
 }
 
-/** Create metadata only for freshly built or explicitly confirmed legacy source. */
+/** Create metadata only for the UTF-8 source embedded in a distribution package. */
 export async function createPluginIntegrity(
   source: string,
   hash: PluginContentHasher,

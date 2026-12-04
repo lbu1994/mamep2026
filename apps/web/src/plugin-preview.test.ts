@@ -18,7 +18,7 @@ const manifest = pluginManifestSchema.parse({
   name: "Preview attack",
   description: "Preview lifecycle regression",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   platform: { web: true, node: false },
   permissions: ["communication", "device-write"],
 });
@@ -73,10 +73,6 @@ vi.mock("@mamep2026/platform-web", async (importOriginal) => {
     await importOriginal<typeof import("@mamep2026/platform-web")>();
   return {
     ...original,
-    createWebPluginPreviewRuntime: (source: string) =>
-      original.createWebPluginPreviewRuntime(source, {
-        workerFactory: factory,
-      }),
     createWebPluginRemoteRuntime: (
       source: string,
       api: Parameters<typeof original.createWebPluginRemoteRuntime>[1],
@@ -103,6 +99,18 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
+
+const pluginPackage = JSON.stringify({
+  format: "mamep-plugin",
+  schemaVersion: 0,
+  manifest,
+  entrySource: "export {};",
+  integrity: {
+    algorithm: "SHA-256",
+    encoding: "utf-8",
+    digest: "a".repeat(64),
+  },
+});
 
 function fixture() {
   const host = new BrowserAppHost({
@@ -140,87 +148,30 @@ function expectReleased(worker: (typeof state.workers)[number]): void {
 describe("preview isolation through the real message bridge", () => {
   it("releases an installation Worker still loading when the Host is disposed", async () => {
     const { host } = fixture();
-    expect(
-      (await host.previewPluginEntry("pending install", "isolated")).ok,
-    ).toBe(true);
+    expect((await host.previewPluginEntry(pluginPackage, "isolated")).ok).toBe(
+      true,
+    );
     state.ready = false;
-    const installation = host.installPluginEntry("pending install", "isolated");
-    await vi.waitFor(() => expect(state.workers).toHaveLength(2));
+    const installation = host.installPluginEntry(pluginPackage, "isolated");
+    await vi.waitFor(() => expect(state.workers).toHaveLength(1));
     await host.dispose();
     expect((await installation).ok).toBe(false);
     for (const worker of state.workers) expectReleased(worker);
     expect(host.pluginRegistry.list()).toEqual([]);
   });
 
-  it.each([true, false])(
-    "rejects top-level requests, releases repeated previews and never resumes after connection (connected=%s)",
-    async (connected) => {
-      const { host, logs } = fixture();
-      try {
-        if (connected)
-          expect((await host.connect(createDefaultRtuProfile(), null)).ok).toBe(
-            true,
-          );
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const controller = new AbortController();
-          expect(
-            (
-              await host.previewPluginEntry(
-                "attack",
-                "isolated",
-                controller.signal,
-              )
-            ).ok,
-          ).toBe(true);
-          controller.abort();
-          expect((await host.installPluginEntry("attack", "isolated")).ok).toBe(
-            false,
-          );
-          for (const worker of state.workers) expectReleased(worker);
-        }
-        if (!connected)
-          expect((await host.connect(createDefaultRtuProfile(), null)).ok).toBe(
-            true,
-          );
-        for (const worker of state.workers) {
-          request(worker, "read", 3);
-          request(worker, "write", 4);
-        }
-        expect(logs).toEqual([]);
-        expect(host.pluginRegistry.list()).toEqual([]);
-        expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3);
-      } finally {
-        await host.dispose();
-      }
-    },
-  );
-
-  it.each(["cancel", "host", "timeout"] as const)(
-    "releases a worker with no ready reply on %s",
-    async (action) => {
-      vi.useFakeTimers();
-      const { host } = fixture();
-      try {
-        state.ready = false;
-        const controller = new AbortController();
-        const pending = host.previewPluginEntry(
-          "never ready",
-          "isolated",
-          controller.signal,
-        );
-        if (action === "cancel") controller.abort();
-        if (action === "host") await host.dispose();
-        if (action === "timeout") await vi.advanceTimersByTimeAsync(10000);
-        expect((await pending).ok).toBe(false);
-        for (const worker of state.workers) expectReleased(worker);
-        expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
-        expect(vi.getTimerCount()).toBe(0);
-      } finally {
-        await host.dispose();
-        vi.useRealTimers();
-      }
-    },
-  );
+  it("rejects standalone source before allocating a Worker or dispatching requests", async () => {
+    const { host, logs } = fixture();
+    try {
+      expect((await host.previewPluginEntry("export {}", "isolated")).ok).toBe(
+        false,
+      );
+      expect(state.workers).toHaveLength(0);
+      expect(logs).toHaveLength(0);
+    } finally {
+      await host.dispose();
+    }
+  });
 
   it("reloads confirmed source and permits reads only from the newly bound runtime", async () => {
     const { host, logs } = fixture();
@@ -228,17 +179,15 @@ describe("preview isolation through the real message bridge", () => {
       expect((await host.connect(createDefaultRtuProfile(), null)).ok).toBe(
         true,
       );
-      expect((await host.previewPluginEntry("source", "isolated")).ok).toBe(
-        true,
-      );
-      expect((await host.installPluginEntry("source", "isolated")).ok).toBe(
-        true,
-      );
-      expect(state.workers).toHaveLength(2);
-      const [preview, installed] = state.workers;
-      if (preview === undefined || installed === undefined)
-        throw new Error("Missing runtime");
-      expectReleased(preview);
+      expect(
+        (await host.previewPluginEntry(pluginPackage, "isolated")).ok,
+      ).toBe(true);
+      expect(
+        (await host.installPluginEntry(pluginPackage, "isolated")).ok,
+      ).toBe(true);
+      expect(state.workers).toHaveLength(1);
+      const [installed] = state.workers;
+      if (installed === undefined) throw new Error("Missing installed runtime");
       expect(installed.terminated).toBe(false);
       expect(installed.sent).toContainEqual({
         type: "activate",

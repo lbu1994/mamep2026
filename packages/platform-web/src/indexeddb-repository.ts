@@ -8,7 +8,12 @@ import type {
   WorkspaceRecoveryInfo,
 } from "@mamep2026/domain";
 import { createEmptyWorkspace, createMamepError } from "@mamep2026/domain";
-import { fail, ok } from "@mamep2026/domain";
+import {
+  discardLegacyStorage,
+  isLegacyWorkspace,
+  fail,
+  ok,
+} from "@mamep2026/domain";
 import { recoveryPreview } from "@mamep2026/workspace";
 import type { WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import { openDB } from "idb";
@@ -20,6 +25,7 @@ import {
 
 export interface KeyValueStore {
   get(key: string): Promise<unknown>;
+  getAndDiscardLegacyWorkspace?(key: string): Promise<unknown>;
   put(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<void>;
 }
@@ -34,6 +40,14 @@ export function createIdbKeyValueStore(dbName = "mamep2026"): KeyValueStore {
   return {
     async get(key) {
       return (await dbPromise).get("kv", key);
+    },
+    async getAndDiscardLegacyWorkspace(key) {
+      const tx = (await dbPromise).transaction("kv", "readwrite");
+      const value: unknown = await tx.store.get(key);
+      const legacy = isLegacyWorkspace(value);
+      if (legacy) await tx.store.delete(key);
+      await tx.done;
+      return legacy ? undefined : value;
     },
     async put(key, value) {
       await (await dbPromise).put("kv", value, key);
@@ -96,7 +110,10 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
   /** 最近一次 `load()` 的恢复元数据。 */
   private recoveryInfo: WorkspaceRecoveryInfo | null = null;
 
-  constructor(store: KeyValueStore) {
+  private readonly discardLegacy: boolean;
+
+  constructor(store: KeyValueStore, version?: string) {
+    this.discardLegacy = discardLegacyStorage(version);
     this.store = store;
   }
 
@@ -104,6 +121,68 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
   private originalExport: string | null = null;
   private candidate: { raw: unknown; workspace: Workspace } | null = null;
   private archiveKey: string | null = null;
+
+  private async archiveRecord(
+    key: string,
+    raw: unknown,
+    capturedAt: number,
+    original: boolean,
+  ): Promise<string> {
+    const sourceText = originalText(raw);
+    const exported = JSON.stringify(
+      {
+        version: 1,
+        source: key,
+        capturedAt,
+        encoding: "json-value",
+        missing: raw === undefined,
+        data: raw ?? null,
+      },
+      null,
+      2,
+    );
+    if (original) this.originalExport = exported;
+    const bytes = new TextEncoder().encode(sourceText);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const id = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const archiveKey = original
+      ? `workspace-recovery-${id}`
+      : `workspace-recovery-backup-${id}`;
+    if ((await this.store.get(archiveKey)) === undefined)
+      await this.store.put(archiveKey, {
+        version: 1,
+        source: key,
+        capturedAt,
+        encoding: "json-value",
+        missing: raw === undefined,
+        data: raw ?? null,
+      });
+    const archive: unknown = await this.store.get(archiveKey);
+    if (
+      typeof archive !== "object" ||
+      archive === null ||
+      !("data" in archive) ||
+      originalText(
+        "missing" in archive && archive.missing === true
+          ? undefined
+          : archive.data,
+      ) !== originalText(raw)
+    )
+      throw new Error("Recovery archive does not match the original");
+    return archiveKey;
+  }
+
+  private async readWorkspaceRecord(key: string): Promise<unknown> {
+    if (!this.discardLegacy) return this.store.get(key);
+    if (this.store.getAndDiscardLegacyWorkspace)
+      return this.store.getAndDiscardLegacyWorkspace(key);
+    const value = await this.store.get(key);
+    if (!isLegacyWorkspace(value)) return value;
+    await this.store.delete(key);
+    return undefined;
+  }
 
   async load(): Promise<Result<Workspace>> {
     this.candidate = null;
@@ -118,12 +197,17 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
       errorCode: "PERSISTENCE_LOADING",
     };
     try {
-      const raw = await this.store.get(MAIN_KEY);
+      const [raw, backupRaw] = await Promise.all([
+        this.readWorkspaceRecord(MAIN_KEY),
+        this.readWorkspaceRecord(BACKUP_KEY),
+      ]);
+      if (!this.discardLegacy && isLegacyWorkspace(backupRaw))
+        await this.archiveRecord(BACKUP_KEY, backupRaw, Date.now(), false);
       const parsed =
         raw === undefined ? null : await parseWorkspaceOffMainThread(raw);
       if (
         parsed?.ok ||
-        (raw === undefined && (await this.store.get(BACKUP_KEY)) === undefined)
+        (raw === undefined && backupRaw === undefined)
       ) {
         this.recoveryInfo = {
           recovered: false,
@@ -147,49 +231,14 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
             : "PERSISTENCE_MAIN_MISSING",
       };
       // Keep the stored value unchanged. IndexedDB records are objects, not file bytes.
-      const sourceText = originalText(raw);
-      this.originalExport = JSON.stringify(
-        {
-          version: 1,
-          source: MAIN_KEY,
-          capturedAt: this.recoveryInfo.recoveredAt,
-          encoding: "json-value",
-          missing: raw === undefined,
-          data: raw ?? null,
-        },
-        null,
-        2,
+      const archiveKey = await this.archiveRecord(
+        MAIN_KEY,
+        raw,
+        this.recoveryInfo.recoveredAt,
+        true,
       );
-      const bytes = new TextEncoder().encode(sourceText);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const id = Array.from(new Uint8Array(digest), (byte) =>
-        byte.toString(16).padStart(2, "0"),
-      ).join("");
-      const archiveKey = `workspace-recovery-${id}`;
-      if ((await this.store.get(archiveKey)) === undefined)
-        await this.store.put(archiveKey, {
-          version: 1,
-          source: MAIN_KEY,
-          capturedAt: this.recoveryInfo.recoveredAt,
-          encoding: "json-value",
-          missing: raw === undefined,
-          data: this.original ?? null,
-        });
-      const archive: unknown = await this.store.get(archiveKey);
-      if (
-        typeof archive !== "object" ||
-        archive === null ||
-        !("data" in archive) ||
-        originalText(
-          "missing" in archive && archive.missing === true
-            ? undefined
-            : archive.data,
-        ) !== originalText(this.original)
-      )
-        throw new Error("Recovery archive does not match the original");
       this.archiveKey = archiveKey;
       this.recoveryInfo.archiveId = archiveKey;
-      const backupRaw = await this.store.get(BACKUP_KEY);
       if (backupRaw !== undefined) {
         const backup = await parseWorkspaceOffMainThread(backupRaw);
         if (backup.ok) {
@@ -410,6 +459,8 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
     try {
       const previous = await this.store.get(MAIN_KEY);
       if (previous !== undefined) {
+        const parsed = await parseWorkspaceOffMainThread(previous);
+        if (!parsed.ok) return parsed;
         await this.store.put(BACKUP_KEY, previous);
       }
       return ok(undefined);

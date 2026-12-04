@@ -17,7 +17,7 @@ function setup() {
       id: "vendor",
       name: "Vendor",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "State fixture",
       platform: { web: true, node: true },
       permissions: [],

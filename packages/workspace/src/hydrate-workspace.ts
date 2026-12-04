@@ -1,7 +1,7 @@
 /**
- * 把已通过迁移/Schema 校验的普通数据重建为领域对象。
+ * 把已通过 v0 Schema 校验的普通数据重建为领域对象。
  *
- * 该模块刻意不导入 Zod 或迁移实现，供主线程接收 Worker 校验结果后做低成本的
+ * 该模块刻意不导入 Zod，供主线程接收 Worker 校验结果后做低成本的
  * 值对象重建。
  */
 import {
@@ -40,7 +40,6 @@ export function hydrateWorkspaceData(data: WorkspaceData): Workspace {
         ...row,
         // Ignore selections saved by older versions when restoring a workspace.
         pollingEnabled: false,
-        traceEnabled: false,
         rowId: row.rowId as RowId,
         addressValue: addressResult === null ? null : addressResult.value,
         registerValues,

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * Electron 宿主侧插件执行面 e2e。
  *
@@ -5,11 +6,11 @@
  * - 经 Settings → Plugins → Install Plugin 安装 `pnpm build:plugins` 产出的可执行插件
  *   （address-adjust，manifest 经主进程 open-text-file 读取；对话框由 electronApp.evaluate 桩替换）；
  * - 确认框中显式授权「同进程执行」（Same process）→ 渲染端 `plugin-store-save` → 主进程
- *   `plugins.json` 原子落盘（断言文件内容含 executionMode/entrySource）；
+ *   `plugins-v0.json` 原子落盘（断言文件内容含 executionMode/entrySource）；
  * - 主进程侧插件执行面随之同步（`onPluginStoreSaved` → HostPluginRuntime.sync）：插件被主进程加载
  *   并注册同步能力（变换/ codec 由 platform-node 单测覆盖加载与注册细节）；
- * - 关闭 → 同 userData 重启 → 插件仍在（渲染端从同一份 plugins.json hydrate；主进程启动即 sync）；
- * - 卸载 → plugins.json 清空（宿主执行面随之注销）；
+ * - 关闭 → 同 userData 重启 → 插件仍在（渲染端从同一份 plugins-v0.json hydrate；主进程启动即 sync）；
+ * - 卸载 → plugins-v0.json 清空（宿主执行面随之注销）；
  * - 全程无 console 错误。
  *
  * RTU sessions run in Renderer. The separate tcp-plugin-routing.spec.ts covers
@@ -27,7 +28,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expectNoConsoleErrors } from "../no-console-guard";
-import { STORAGE_ATTACK_ENTRY } from "@mamep2026/e2e-fixtures/storage-attack";
+import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import { applicationStorageContent } from "@mamep2026/e2e-fixtures/storage-helpers";
 
 const require = createRequire(import.meta.url);
@@ -51,21 +52,42 @@ const consoleErrors: string[] = [];
 test("reports host-only activation failure and recovers through the production bridge", async () => {
   if (await page.locator(".settings-drawer.ant-drawer-open").isVisible())
     await closeSettings();
-  const entryPath = path.join(userDataDir, "host-result-fixture.mjs");
-  await writeFile(
-    entryPath,
-    `
-export const manifest = {
-  id: "host-result-fixture", name: "Host result fixture", version: "1.0.0", apiVersion: "2.0",
-  description: "Host result regression", platform: { web: true, node: true }, permissions: [], contributes: {},
-  executionRequirements: { version: 1, requiredExecution: "same-process", reason: "Host result regression" },
-};
+  const entryPath = path.join(userDataDir, "host-result-fixture.json");
+  const manifest = {
+    id: "host-result-fixture",
+    name: "Host result fixture",
+    version: "1.0.0",
+    apiVersion: "0.0",
+    description: "Host result regression",
+    platform: { web: true, node: true },
+    permissions: [],
+    contributes: {},
+    executionRequirements: {
+      version: 1,
+      requiredExecution: "same-process",
+      reason: "Host result regression",
+    },
+  };
+  const entrySource = `export const manifest = ${JSON.stringify(manifest)};
 export async function activate() {
   if (typeof process !== "undefined" && process.versions?.node && !globalThis.__hostResultRecovered) {
     throw new Error("Host result fixture unavailable");
   }
 }
-`,
+`;
+  await writeFile(
+    entryPath,
+    JSON.stringify({
+      format: "mamep-plugin",
+      schemaVersion: 0,
+      manifest,
+      entrySource,
+      integrity: {
+        algorithm: "SHA-256",
+        encoding: "utf-8",
+        digest: createHash("sha256").update(entrySource).digest("hex"),
+      },
+    }),
     "utf8",
   );
   await app.evaluate(async ({ dialog }, sourcePath) => {
@@ -89,7 +111,10 @@ export async function activate() {
   const state = section.getByTestId("host-plugin-state-host-result-fixture");
   await expect(state).toContainText("Host: failed");
   await expect(state).toContainText("Host result fixture unavailable");
-  const before = await readFile(path.join(userDataDir, "plugins.json"), "utf8");
+  const before = await readFile(
+    path.join(userDataDir, "plugins-v0.json"),
+    "utf8",
+  );
   await app.evaluate(() => {
     Reflect.set(globalThis, "__hostResultRecovered", true);
   });
@@ -98,9 +123,9 @@ export async function activate() {
     .click();
   await expect(state).toContainText("Host: active");
   await expect(state).not.toContainText("Host result fixture unavailable");
-  expect(await readFile(path.join(userDataDir, "plugins.json"), "utf8")).toBe(
-    before,
-  );
+  expect(
+    await readFile(path.join(userDataDir, "plugins-v0.json"), "utf8"),
+  ).toBe(before);
   const row = section
     .locator(".ant-listy-item")
     .filter({ hasText: "Host result fixture" });
@@ -122,6 +147,8 @@ export async function activate() {
   await closeSettings();
 });
 
+let probePasses = 0;
+
 async function launch(userDataDirPath: string): Promise<void> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -136,9 +163,10 @@ async function launch(userDataDirPath: string): Promise<void> {
   });
   page = await app.firstWindow();
   page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.text() === "Read-only storage probe passed") probePasses++;
+    if (msg.type() === "error") consoleErrors.push(`${test.info().title}: ${msg.text()} (${JSON.stringify(msg.location())})`);
   });
-  page.on("pageerror", (err) => consoleErrors.push(String(err)));
+  page.on("pageerror", (err) => consoleErrors.push(err.stack || err.message));
   // 关闭启动弹出的 Connection Settings（本 spec 不连接设备），避免遮罩拦截点击。
   await page.waitForSelector(".ant-modal-container:visible", {
     timeout: 15000,
@@ -264,7 +292,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
   }
 });
 
-test("安装同进程可执行插件 → 主进程 plugins.json 落盘（含 executionMode/entrySource）", async () => {
+test("安装同进程可执行插件 → 主进程 plugins-v0.json 落盘（含 executionMode/entrySource）", async () => {
   const section = await openPluginsSection();
   await section.getByRole("button", { name: "Install Plugin" }).click();
 
@@ -290,12 +318,15 @@ test("安装同进程可执行插件 → 主进程 plugins.json 落盘（含 exe
   await expect(section).toContainText("Address Adjust", { timeout: 10000 });
   await closeSettings();
 
-  // 主进程 plugins.json 原子落盘：插件记录含 entrySource + executionMode。
+  // 主进程 plugins-v0.json 原子落盘：插件记录含 entrySource + executionMode。
   await expect
     .poll(
       async () => {
         try {
-          return await readFile(path.join(userDataDir, "plugins.json"), "utf8");
+          return await readFile(
+            path.join(userDataDir, "plugins-v0.json"),
+            "utf8",
+          );
         } catch {
           return "";
         }
@@ -304,7 +335,7 @@ test("安装同进程可执行插件 → 主进程 plugins.json 落盘（含 exe
     )
     .toContain(PLUGIN_ID);
   const stored = JSON.parse(
-    await readFile(path.join(userDataDir, "plugins.json"), "utf8"),
+    await readFile(path.join(userDataDir, "plugins-v0.json"), "utf8"),
   ) as {
     schemaVersion: number;
     plugins: Array<{
@@ -313,14 +344,14 @@ test("安装同进程可执行插件 → 主进程 plugins.json 落盘（含 exe
       entrySource?: string;
     }>;
   };
-  expect(stored.schemaVersion).toBe(7);
+  expect(stored.schemaVersion).toBe(0);
   expect(stored.plugins).toHaveLength(1);
   expect(stored.plugins[0]?.executionMode).toBe("same-process");
   expect(stored.plugins[0]?.enabled).toBe(true);
   expect(stored.plugins[0]?.entrySource ?? "").toContain("activate");
 });
 
-test("重启（同 userData）→ 插件仍在（主进程按 plugins.json 重建宿主执行面）", async () => {
+test("重启（同 userData）→ 插件仍在（主进程按 plugins-v0.json 重建宿主执行面）", async () => {
   await app.close();
   await launch(userDataDir);
   const section = await openPluginsSection();
@@ -328,7 +359,7 @@ test("重启（同 userData）→ 插件仍在（主进程按 plugins.json 重�
   await closeSettings();
 });
 
-test("卸载 → plugins.json 清空（宿主侧插件随之注销）", async () => {
+test("卸载 → plugins-v0.json 清空（宿主侧插件随之注销）", async () => {
   const section = await openPluginsSection();
   // 每行卸载按钮（i18n：Uninstall）。
   await section
@@ -349,7 +380,7 @@ test("卸载 → plugins.json 清空（宿主侧插件随之注销）", async ()
       async () => {
         try {
           const data = JSON.parse(
-            await readFile(path.join(userDataDir, "plugins.json"), "utf8"),
+            await readFile(path.join(userDataDir, "plugins-v0.json"), "utf8"),
           ) as { plugins: unknown[] };
           return data.plugins.length;
         } catch {
@@ -362,8 +393,8 @@ test("卸载 → plugins.json 清空（宿主侧插件随之注销）", async ()
 });
 
 test("isolated plugin cannot access storage or the preload bridge; file tampering cannot authorize restart", async () => {
-  const entryPath = path.join(userDataDir, "storage-isolation.mjs");
-  await writeFile(entryPath, STORAGE_ATTACK_ENTRY, "utf8");
+  const entryPath = path.join(userDataDir, "storage-isolation.json");
+  await writeFile(entryPath, JSON.stringify(executableFixture(probeManifest, probeSource)), "utf8");
   await app.evaluate(async ({ dialog }, selectedPath) => {
     (dialog as unknown as { showOpenDialog: unknown }).showOpenDialog =
       async () => ({ canceled: false, filePaths: [selectedPath] });
@@ -397,11 +428,12 @@ test("isolated plugin cannot access storage or the preload bridge; file tamperin
     "sandbox",
     "allow-scripts",
   );
-  const pluginsPath = path.join(userDataDir, "plugins.json");
+  const pluginsPath = path.join(userDataDir, "plugins-v0.json");
   await expect
     .poll(async () => readFile(pluginsPath, "utf8"))
     .toContain("storage-isolation-regression");
   const installed = await readFile(pluginsPath, "utf8");
+  await expect.poll(() => probePasses).toBe(1);
   await app.close();
   await launch(userDataDir);
   const reopened = await openPluginsSection();
@@ -411,6 +443,7 @@ test("isolated plugin cannot access storage or the preload bridge; file tamperin
       .filter({ hasText: "Storage isolation regression" })
       .getByRole("switch"),
   ).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => probePasses).toBe(2);
   expect(await readFile(pluginsPath, "utf8")).toBe(installed);
   expect(
     applicationStorageContent({

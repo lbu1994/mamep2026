@@ -46,7 +46,7 @@ export async function readPluginStore(page: Page): Promise<unknown> {
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("kv", "readonly");
-        const get = tx.objectStore("kv").get("plugins");
+        const get = tx.objectStore("kv").get("plugins-v0");
         get.onsuccess = () => resolve(get.result ?? null);
         get.onerror = () => resolve(null);
       };

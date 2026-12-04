@@ -1935,7 +1935,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         ...row,
         rowId: newRowId(),
         pollingEnabled: false,
-        traceEnabled: false,
       }));
       const sheets = [...state.workspace.sheets];
       sheets.splice(sourceIndex + 1, 0, copy);
@@ -2180,27 +2179,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       return {
         traceFocusRequest,
         traceWindowOrder,
-        workspace: {
-          ...state.workspace,
-          sheets: state.workspace.sheets.map((sheet) =>
-            sheet.rows.some((candidate) => candidate.rowId === rowId)
-              ? {
-                  ...sheet,
-                  updatedAt: Date.now(),
-                  rows: sheet.rows.map((candidate) =>
-                    candidate.rowId === rowId
-                      ? {
-                          ...candidate,
-                          traceEnabled: true,
-                          updatedAt: Date.now(),
-                        }
-                      : candidate,
-                  ),
-                }
-              : sheet,
-          ),
-          updatedAt: Date.now(),
-        },
         traceWindows: {
           ...state.traceWindows,
           [rowId]: {
@@ -2234,31 +2212,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const traceWindowOrder = state.traceWindowOrder.filter(
         (key) => key !== rowId,
       );
-      // Clear the compatibility flag when its runtime window closes.
-      let found = false;
-      const sheets = state.workspace.sheets.map((sheet) => {
-        let changed = false;
-        const rows = sheet.rows.map((row) => {
-          if (row.rowId !== rowId) return row;
-          found = true;
-          changed = true;
-          return { ...row, traceEnabled: false, updatedAt: Date.now() };
-        });
-        return changed ? { ...sheet, rows, updatedAt: Date.now() } : sheet;
-      });
-      if (!found) {
-        return { traceWindows: windows, traceWindowOrder, traceFocusRequest };
-      }
-      return {
-        traceWindows: windows,
-        traceWindowOrder,
-        traceFocusRequest,
-        workspace: {
-          ...state.workspace,
-          sheets,
-          updatedAt: Date.now(),
-        },
-      };
+      return { traceWindows: windows, traceWindowOrder, traceFocusRequest };
     }),
   bindTrace: (rowId) => {
     const state = get();

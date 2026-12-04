@@ -34,7 +34,7 @@ export const UNDO_LIMIT_DEFAULT = 100;
 
 /**
  * 行编辑字段：撤销/重做只回退这些字段。
- * cellText / registerValues（读值与 Data 文本）、order（行号）、traceEnabled（运行时追踪开关）、
+ * cellText / registerValues（读值与 Data 文本）、order（行号）、
  * createdAt / updatedAt（时间戳）等运行时字段不回退。
  */
 export interface RowEditFields {
@@ -76,7 +76,7 @@ export function extractRowEditFields(row: RegisterRow): RowEditFields {
 }
 
 /**
- * 把编辑字段应用到现有行：保留运行时字段（cellText/registerValues/order/traceEnabled 等）。
+ * 把编辑字段应用到现有行：保留运行时字段（cellText/registerValues/order 等）。
  * 范围长度变化后旧读值不再对齐时清空 registerValues（与 commitAddress 语义一致）。
  */
 export function applyRowEditFields(

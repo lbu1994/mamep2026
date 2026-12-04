@@ -20,7 +20,7 @@ test("production VSCode reviews the package, calculates and restores after resta
         pluginStoreSave(value: unknown): Promise<{ ok: boolean }>;
       };
       return host.pluginStoreSave({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [
           {
             manifest: data.manifest,

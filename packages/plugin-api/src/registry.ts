@@ -276,7 +276,7 @@ export class PluginRegistry {
       );
     }
 
-    // 兼容性三级判定：forbidden 阻断；loadable-warning 记录警告不阻断。
+    // 注册前校验当前插件 API。
     const compat: CompatibilityResult = checkCompatibility(manifest.apiVersion);
     if (compat.verdict === "forbidden") {
       this.loadErrors.push({
@@ -285,13 +285,6 @@ export class PluginRegistry {
         message: compat.reason ?? "incompatible plugin apiVersion",
       });
       return fail(incompatibleError(manifest.id, compat.reason ?? "unknown"));
-    }
-    if (compat.verdict === "loadable-warning" && compat.reason) {
-      this.loadErrors.push({
-        pluginId: manifest.id,
-        errorCode: "PLUGIN_VERSION_WARNING",
-        message: compat.reason,
-      });
     }
 
     // 权限防御（manifest schema 已枚举校验，此处显式校验未知权限拒绝路径）。

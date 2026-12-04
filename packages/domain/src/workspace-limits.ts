@@ -35,12 +35,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Count tree rows without creating children. Reject the entire input on failure.
- * sourceVersion is supplied only before migration: v1/v2 rows become single
- * registers, and v3 range metadata is replaced with the parent data type.
  */
 export function validateRowExpansion(
   rows: Iterable<unknown>,
-  sourceVersion?: number,
 ): Result<void> {
   let expandedRows = 0;
   let rowIndex = 0;
@@ -53,17 +50,14 @@ export function validateRowExpansion(
         `row ${rowIndex}: registerCount must be an integer from 1 to ${MAX_ROW_REGISTER_COUNT}`,
       );
     }
-    const count =
-      sourceVersion !== undefined && sourceVersion < 3 ? 1 : storedCount;
+    const count = storedCount;
     expandedRows += 1 + (count > 1 ? count : 0);
     if (expandedRows > MAX_WORKSPACE_EXPANDED_ROWS) {
       return invalidExpansion(
         `workspace expansion exceeds ${MAX_WORKSPACE_EXPANDED_ROWS} rows`,
       );
     }
-    // Migration v3 replaces metadata; count the type that will reach the UI.
-    const metadata =
-      sourceVersion !== undefined && sourceVersion <= 3 ? null : row.registers;
+    const metadata = row.registers;
     for (let registerIndex = 0; registerIndex < count; registerIndex += 1) {
       const child =
         count > 1 && Array.isArray(metadata) ? metadata[registerIndex] : null;
@@ -85,7 +79,6 @@ export function validateRowExpansion(
 /** Check every sheet, including closed sheets, before migration or Schema cloning. */
 export function validateWorkspaceExpansion(
   input: unknown,
-  sourceVersion?: number,
 ): Result<void> {
   if (!isRecord(input) || !Array.isArray(input.sheets)) {
     return invalidExpansion("workspace sheets must be an array");
@@ -102,5 +95,5 @@ export function validateWorkspaceExpansion(
       if (isRecord(sheet) && Array.isArray(sheet.rows)) yield* sheet.rows;
     }
   }
-  return validateRowExpansion(rows(), sourceVersion);
+  return validateRowExpansion(rows());
 }

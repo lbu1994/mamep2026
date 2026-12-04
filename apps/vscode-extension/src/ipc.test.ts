@@ -112,9 +112,8 @@ function makeDeps(overrides: Partial<IpcDeps> = {}): IpcDeps {
 describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
   it("forwards legacy records, recovery actions and conflict errors", async () => {
     const deps = makeDeps();
-    const legacy = { main: "{broken", backup: null };
-    await handleVscodeInvoke(request("workspace-load", { legacy }), deps);
-    expect(deps.workspace.load).toHaveBeenCalledWith(legacy);
+    await handleVscodeInvoke(request("workspace-load", {}), deps);
+    expect(deps.workspace.load).toHaveBeenCalledWith();
     await handleVscodeInvoke(
       request("workspace-recovery", { action: "restore" }),
       deps,
@@ -397,7 +396,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     expect(pluginStore.load).toHaveBeenCalled();
     if (result.type === "response") {
       expect(result.payload).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [],
       });
     }
@@ -429,20 +428,35 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     }
   });
 
+  it("拒绝插件消息和错误版本时不会调用模拟仓储", async () => {
+    const deps = makeDeps();
+    const messages = [
+      { type: "plugin-store-save", version: 1 },
+      request("plugin-store-save", { data: { schemaVersion: 7, plugins: [] } }),
+    ];
+    for (const message of messages) {
+      const result = await handleVscodeInvoke(message, deps);
+      expect(result.type).toBe("error");
+    }
+    expect(deps.pluginStore?.save).not.toHaveBeenCalled();
+    expect(deps.workspace.save).not.toHaveBeenCalled();
+    expect(deps.workspace.createBackup).not.toHaveBeenCalled();
+  });
+
   it("plugin-store-save 转发载荷给扩展宿主持久化", async () => {
     const pluginStore = {
       load: vi.fn(async () => ok(createEmptyPluginStoreData())),
       save: vi.fn(async () => ok(undefined)),
     };
     const data = {
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [
         {
           manifest: {
             id: "installed-a",
             name: "Installed A",
             version: "1.0.0",
-            apiVersion: "2.0",
+            apiVersion: "0.0",
             description: "A user-installed plugin",
             requiredCapabilities: [],
             platform: { web: true, node: false },
@@ -469,7 +483,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     const onPluginStoreSaved = vi.fn();
     const result = await handleVscodeInvoke(
       request("plugin-store-save", {
-        data: { schemaVersion: 7, plugins: [] },
+        data: { schemaVersion: 0, plugins: [] },
       }),
       makeDeps({ pluginStore, onPluginStoreSaved }),
     );
@@ -494,7 +508,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     const onPluginStoreSaved = vi.fn();
     const result = await handleVscodeInvoke(
       request("plugin-store-save", {
-        data: { schemaVersion: 7, plugins: [] },
+        data: { schemaVersion: 0, plugins: [] },
       }),
       makeDeps({ pluginStore, onPluginStoreSaved }),
     );
@@ -602,7 +616,6 @@ describe("RTU 会话 kind（VSCode 接线，2026-08-23）", () => {
     addressValue: { value: 0x1000 },
     dataType: "hex",
     pollingEnabled: false,
-    traceEnabled: false,
     cellText: "",
     registerValues: null,
     createdAt: 0,
@@ -997,7 +1010,7 @@ describe("host plugin synchronization", () => {
     const onPluginStoreSaved = vi.fn(() => gate);
     let done = false;
     const response = handleVscodeInvoke(
-      request("plugin-store-save", { data: { schemaVersion: 7, plugins: [] } }),
+      request("plugin-store-save", { data: { schemaVersion: 0, plugins: [] } }),
       makeDeps({ onPluginStoreSaved }),
     ).then((result) => {
       done = true;

@@ -6,6 +6,7 @@
  * - webview bridge：src/webview/vscode-bridge.ts → dist/media/vscode-bridge.js
  *   （browser IIFE，随共享 UI 静态资源一起打包进扩展，Webview 生产模式经 asWebviewUri 加载）。
  */
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,7 @@ const DIST = path.resolve(ROOT, "apps/vscode-extension/dist");
 export async function buildExtensionBundle() {
   await build({
     entryPoints: [path.join(SRC, "extension.ts")],
+    define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version) },
     outfile: path.join(DIST, "extension.js"),
     bundle: true,
     platform: "node",

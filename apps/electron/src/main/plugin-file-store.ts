@@ -1,26 +1,26 @@
 /**
  * Electron 主进程插件文件仓储。
- * 实现 PluginStorePort：应用数据目录（app.getPath("userData")）下 plugins.json
- * （schemaVersion 1，结构对齐 plugin-api PluginStoreData）。原子保存 + 单份 .bak 轮转 +
+ * 实现 PluginStorePort：应用数据目录（app.getPath("userData")）下 plugins-v0.json
+ * （schemaVersion 0，结构对齐 plugin-api PluginStoreData）。原子保存 + 单份 .bak 轮转 +
  * 损坏从备份恢复自愈，与 WorkspaceFileRepository同一模式；主文件缺失 = 首次
  * 启动返回空存储。路径与权限由主进程控制，Renderer 不直接触碰文件系统；跨边界经
  * HostMessage v2 plugin-store-load / plugin-store-save（载荷为结构化插件存储数据）。
  */
-import { createMamepError } from "@mamep2026/domain";
+import { discardLegacyStorage, createMamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
 import type { PluginStoreData, PluginStorePort } from "@mamep2026/plugin-api";
 import {
   createEmptyPluginStoreData,
-  migratePluginStoreData,
+  parsePluginStoreData,
   pluginStoreDataSchema,
 } from "@mamep2026/plugin-api";
 import { access, open, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
-const MAIN_FILE = "plugins.json";
-const BACKUP_FILE = "plugins.json.bak";
-const TEMP_FILE = "plugins.json.tmp";
+const MAIN_FILE = "plugins-v0.json";
+const BACKUP_FILE = "plugins-v0.json.bak";
+const TEMP_FILE = "plugins-v0.json.tmp";
 
 function pluginStoreError(
   code: string,
@@ -50,41 +50,42 @@ async function fileExists(filePath: string): Promise<boolean> {
 export class PluginFileStore implements PluginStorePort {
   private readonly dir: string;
 
-  constructor(dir: string) {
+  private readonly discardLegacy: boolean;
+
+  constructor(dir: string, version?: string) {
+    this.discardLegacy = discardLegacyStorage(version);
     this.dir = dir;
   }
 
   async load(): Promise<Result<PluginStoreData>> {
-    const mainPath = path.join(this.dir, MAIN_FILE);
-    const backupPath = path.join(this.dir, BACKUP_FILE);
     try {
-      let raw: string;
-      try {
-        raw = await readFile(mainPath, "utf8");
-      } catch (cause) {
-        // 无主文件 = 首次启动：返回空存储（与浏览器 IndexedDB 一致）。
-        if (isNodeError(cause) && cause.code === "ENOENT") {
-          return ok(createEmptyPluginStoreData());
+      if (this.discardLegacy) {
+        for (const name of [
+          "plugins.json.bak",
+          "plugins.json",
+          "plugins.json.tmp",
+        ]) {
+          await rm(path.join(this.dir, name), { force: true });
         }
-        throw cause;
       }
-      const parsed = this.parseStored(raw);
+      const [primary, backup] = await Promise.all([
+        this.readStored(MAIN_FILE),
+        this.readStored(BACKUP_FILE),
+      ]);
+      for (const record of [primary, backup]) {
+        if (
+          record &&
+          !record.result.ok &&
+          record.result.error.code === "PLUGIN_STORE_VERSION_UNSUPPORTED"
+        )
+          return record.result;
+      }
+      if (!primary) return ok(createEmptyPluginStoreData());
+      const parsed = primary.result;
       if (parsed.ok) return parsed;
-
-      // 损坏恢复：尝试读取备份。
-      let backupRaw: string | undefined;
-      try {
-        backupRaw = await readFile(backupPath, "utf8");
-      } catch {
-        backupRaw = undefined;
-      }
-      if (backupRaw !== undefined) {
-        const backupParsed = this.parseStored(backupRaw);
-        if (backupParsed.ok) {
-          // 自愈：把备份内容写回主文件（尽力而为，失败不影响本次返回）。
-          await this.writeAtomic(backupRaw).catch(() => undefined);
-          return backupParsed;
-        }
+      if (backup?.result.ok) {
+        await this.writeAtomic(backup.raw).catch(() => undefined);
+        return backup.result;
       }
       // 主文件与备份皆不可用：返回主文件解析错误，UI 走既有错误提示路径。
       return parsed;
@@ -96,6 +97,16 @@ export class PluginFileStore implements PluginStorePort {
           cause,
         ),
       );
+    }
+  }
+
+  private async readStored(name: string) {
+    try {
+      const raw = await readFile(path.join(this.dir, name), "utf8");
+      return { raw, result: this.parseStored(raw) };
+    } catch (cause) {
+      if (isNodeError(cause) && cause.code === "ENOENT") return undefined;
+      throw cause;
     }
   }
 
@@ -115,7 +126,18 @@ export class PluginFileStore implements PluginStorePort {
         }),
       );
     }
-    const parsed = migratePluginStoreData(data);
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      (!("schemaVersion" in data) || data.schemaVersion !== 0)
+    )
+      return fail(
+        pluginStoreError(
+          "PLUGIN_STORE_VERSION_UNSUPPORTED",
+          "Unsupported plugin store version",
+        ),
+      );
+    const parsed = parsePluginStoreData(data);
     return parsed.ok ? parsed : fail(parsed.error);
   }
 
@@ -134,6 +156,15 @@ export class PluginFileStore implements PluginStorePort {
             technicalMessage: `plugin store data is invalid: ${validated.error.message}`,
           }),
         );
+      }
+      for (const name of [MAIN_FILE, BACKUP_FILE]) {
+        const previous = await this.readStored(name);
+        if (
+          previous &&
+          !previous.result.ok &&
+          previous.result.error.code === "PLUGIN_STORE_VERSION_UNSUPPORTED"
+        )
+          return previous.result;
       }
       await this.writeAtomic(JSON.stringify(validated.data));
       return ok(undefined);

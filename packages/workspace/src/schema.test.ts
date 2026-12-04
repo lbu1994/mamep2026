@@ -294,7 +294,6 @@ describe("session-only TM and WP selections", () => {
     for (const sheet of workspace.sheets) {
       for (const [rowIndex, row] of sheet.rows.entries()) {
         row.pollingEnabled = rowIndex % 2 === 0;
-        row.traceEnabled = rowIndex % 3 === 0;
       }
     }
     const before = structuredClone(workspace);
@@ -305,7 +304,6 @@ describe("session-only TM and WP selections", () => {
     for (const sheet of expected.sheets) {
       for (const row of sheet.rows) {
         row.pollingEnabled = false;
-        row.traceEnabled = false;
       }
     }
     expect(snapshot.value.data).toEqual(expected);
@@ -326,7 +324,6 @@ describe("session-only TM and WP selections", () => {
       for (const sheet of legacy.sheets) {
         for (const row of sheet.rows) {
           row.pollingEnabled = true;
-          row.traceEnabled = true;
         }
       }
       const before = structuredClone(legacy);
@@ -377,7 +374,6 @@ describe("workspace schema round-trip", () => {
         registerCount: 1,
         dataType: "unsigned-0.1",
         pollingEnabled: true,
-        traceEnabled: true,
         cellText: "12.3",
         registerValues: [{ value: 123 }] as never,
         registers: null,
@@ -396,7 +392,7 @@ describe("workspace schema round-trip", () => {
     expect(row?.name).toBe("Speed Ref");
     expect(row?.comment).toBe("unit: rpm");
     expect(row?.pollingEnabled).toBe(false);
-    expect(row?.traceEnabled).toBe(false);
+    expect(row).not.toHaveProperty("traceEnabled");
     expect(row?.addressValue?.value).toBe(1);
     expect(row?.registerValues?.[0]?.value).toBe(123);
     expect(row?.cellText).toBe("12.3");
@@ -434,7 +430,6 @@ describe("workspace schema round-trip", () => {
         registerCount: 2,
         dataType: "hex",
         pollingEnabled: false,
-        traceEnabled: false,
         cellText: "12 34",
         registerValues: [{ value: 0x12 }, { value: 0x34 }] as never,
         registers: [
@@ -705,7 +700,6 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
           registerCount: 1,
           dataType: "unsigned-0.1",
           pollingEnabled: true,
-          traceEnabled: false,
           cellText: "123",
           registerValues: [{ value: 1230 }] as never,
           registers: null,
@@ -724,7 +718,6 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
           registerCount: 2,
           dataType: "hex",
           pollingEnabled: false,
-          traceEnabled: true,
           cellText: "12 34",
           registerValues: [{ value: 0x12 }, { value: 0x34 }] as never,
           registers: [
@@ -755,11 +748,10 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
 
     const serialized = serializeWorkspace(workspace);
     // 导出文件为版本化 JSON（含 schemaVersion；TECH_DESIGN §6「版本化 JSON 更适合跨端导入导出」）。
-    // 当前为 v11（行位级注释 bitComments（v9）+ 位级名称 bitNames（v10）；v11 起 sheet.type 插件前缀改名）。
     const raw = JSON.parse(serialized);
-    expect(raw.schemaVersion).toBe(11);
+    expect(raw.schemaVersion).toBe(0);
 
-    // 导入路径：parseWorkspace（含迁移与断链检测）后字段完整。
+    // 导入路径：parseWorkspace 校验后字段完整。
     const parsed = parseWorkspace(raw);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -786,7 +778,7 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
     expect(range).toMatchObject({
       registerCount: 2,
       dataType: "hex",
-      traceEnabled: false,
+
       cellText: "12 34",
     });
     expect(range?.registers).toEqual([

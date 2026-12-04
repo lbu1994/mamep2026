@@ -1,7 +1,6 @@
 /** Web adapter for one bounded Worker generation in an opaque-origin iframe. */
 import {
   BoundedPluginRemoteRuntime,
-  createUnavailableCommunicationApi,
   type PluginCommunicationApi,
   type PluginRemoteRuntime,
 } from "@mamep2026/plugin-api";
@@ -74,20 +73,4 @@ export function createWebPluginRemoteRuntime(
     communicationApiFactory,
     options,
   );
-}
-
-/** Preview has no activation, device API, or application storage access. */
-export function createWebPluginPreviewRuntime(
-  entrySource: string,
-  options: { workerFactory?: PluginWorkerFactory } = {},
-): Pick<PluginRemoteRuntime, "load" | "dispose"> {
-  const runtime = new WebPluginRemoteRuntime(
-    entrySource,
-    createUnavailableCommunicationApi,
-    options,
-  );
-  return {
-    load: () => runtime.load(),
-    dispose: () => runtime.dispose(),
-  };
 }

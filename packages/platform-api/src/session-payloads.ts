@@ -166,7 +166,6 @@ export const registerRowPayloadSchema = z.object({
   registerCount: z.number().int().min(1).default(1),
   dataType: dataTypeEnumSchema,
   pollingEnabled: z.boolean(),
-  traceEnabled: z.boolean(),
   cellText: z.string(),
   /** 各寄存器原始值（替代 lastKnownRawValue）：null=未读 */
   registerValues: z.array(z.number().int().min(0).max(65535)).nullable(),
@@ -453,7 +452,7 @@ export const pluginManifestPayloadSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   version: z.string().min(1),
-  apiVersion: z.string().min(1),
+  apiVersion: z.string().refine((version): boolean => version === "0.0", "Unsupported plugin API version"),
   description: z.string(),
   author: z.string().optional(),
   license: z.string().optional(),
@@ -522,7 +521,7 @@ export const storedPluginPayloadSchema = z.object({
 export type StoredPluginPayload = z.infer<typeof storedPluginPayloadSchema>;
 
 export const pluginStoreDataPayloadSchema = z.object({
-  schemaVersion: z.literal(7),
+  schemaVersion: z.literal(0),
   plugins: z.array(storedPluginPayloadSchema),
 });
 export type PluginStoreDataPayload = z.infer<

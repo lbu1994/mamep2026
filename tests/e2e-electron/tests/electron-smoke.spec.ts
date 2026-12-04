@@ -149,7 +149,7 @@ test("Renderer 安全边界：无 Node 权限、桥仅白名单方法", async ()
       "saveTextFile",
       // 工作区导入（open-text-file）：主进程打开对话框读取。
       "openTextFile",
-      // 插件存储桥：主进程 userData plugins.json 持久化。
+      // 插件存储桥：主进程 userData plugins-v0.json 持久化。
       "pluginStoreLoad",
       "pluginStoreSave",
       // 设备工具受控传输（device-transfer）：与 preload.test.ts 白名单保持一致。

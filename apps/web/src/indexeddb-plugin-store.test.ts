@@ -12,7 +12,7 @@ const manifest = {
   id: "installed-a",
   name: "Installed A",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "A user-installed plugin",
   requiredCapabilities: [],
   platform: { web: true, node: false },
@@ -21,7 +21,7 @@ const manifest = {
 };
 
 function storeData(): PluginStoreData {
-  return { schemaVersion: 7, plugins: [{ manifest, enabled: true }] };
+  return { schemaVersion: 0, plugins: [{ manifest, enabled: true }] };
 }
 
 function makeKv(initial?: unknown): {
@@ -32,12 +32,12 @@ function makeKv(initial?: unknown): {
   return {
     kv: {
       get: async (key: string) =>
-        key === "plugins" ? stored.value : undefined,
+        key === "plugins-v0" ? stored.value : undefined,
       put: async (key: string, value: unknown) => {
-        if (key === "plugins") stored.value = value;
+        if (key === "plugins-v0") stored.value = value;
       },
-      delete: async () => {
-        stored.value = undefined;
+      delete: async (key) => {
+        if (key === "plugins-v0") stored.value = undefined;
       },
     },
     stored,
@@ -45,6 +45,38 @@ function makeKv(initial?: unknown): {
 }
 
 describe("IndexedDBPluginStore", () => {
+  it.each(["0.20.0", "1.0.0"])(
+    "handles v1–v7 at version %s across restarts",
+    async (version) => {
+      for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
+        const old = { schemaVersion, plugins: [{ entrySource: "old" }] };
+        const records = new Map<string, unknown>([["plugins", old]]);
+        const kv: KeyValueStore = {
+          get: async (key) => records.get(key),
+          put: async (key, value) => {
+            records.set(key, value);
+          },
+          delete: async (key) => {
+            records.delete(key);
+          },
+        };
+        const store = new IndexedDBPluginStore(kv, version);
+        expect(await store.load()).toEqual({
+          ok: true,
+          value: { schemaVersion: 0, plugins: [] },
+        });
+        expect((await store.save(storeData())).ok).toBe(true);
+        expect(await new IndexedDBPluginStore(kv, version).load()).toEqual({
+          ok: true,
+          value: storeData(),
+        });
+        expect(records.get("plugins")).toEqual(
+          version === "1.0.0" ? old : undefined,
+        );
+      }
+    },
+  );
+
   it("首次 load（无 key）返回空插件存储", async () => {
     const { kv } = makeKv(undefined);
     const store = new IndexedDBPluginStore(kv);
@@ -52,7 +84,7 @@ describe("IndexedDBPluginStore", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [],
       });
     }

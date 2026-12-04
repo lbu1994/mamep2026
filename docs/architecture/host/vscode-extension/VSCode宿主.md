@@ -20,7 +20,7 @@
 ### Webview RPC 与生命周期
 
 工作区持久化由 Extension Host 的 `VscodeWorkspaceRepository` 提供，使用 VSCode 状态
-及用户选定共享文件两个后端。Webview 仅在首次迁移时只读旧 IndexedDB；之后的保存、备份、
+及用户选定共享文件两个后端。Webview 启动和重启均不访问旧 IndexedDB。加载、保存、备份、
 恢复均经 `workspace-*` 消息。存储分工、冲突和恢复见
 [VSCode 平台适配](../../adapters/platform-vscode/VSCode适配.md)。
 
@@ -105,11 +105,11 @@ Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记
 **Base behavior**：`entrySource` 随完整插件记录写入 `globalState`，大型插件增加扩展状态体积。
 
 **Current behavior**：[GlobalStatePluginStore](../../../../apps/vscode-extension/src/plugin-store.ts)
-在 `globalState` 的 `mamep2026.plugins` 键保存 `storageVersion: 1` 文件索引。
-索引保留 `schemaVersion: 7`、Manifest、启用状态、执行模式、完整性摘要和批准记录；
+在 `globalState` 的 `mamep2026.plugins.v0` 键保存 `storageVersion: 1` 文件索引。
+索引保留 `schemaVersion: 0`、Manifest、启用状态、执行模式、完整性摘要和批准记录；
 可执行插件以 `entryFile` 替代 `entrySource`。源码写入
-`globalStorageUri/plugin-sources/<SHA-256>.mjs`，摘要取原始源码的 UTF-8 字节。
-纯清单插件没有源码文件。共享 `PluginStorePort` 和 IPC 仍传递完整 v7 数据，不暴露文件路径操作。
+`globalStorageUri/plugin-sources-v0/<SHA-256>.mjs`，摘要取原始源码的 UTF-8 字节。
+纯清单插件没有源码文件。共享 `PluginStorePort` 和 IPC 仍传递完整 v0 数据，不暴露文件路径操作。
 
 保存依次执行：
 
@@ -122,8 +122,7 @@ Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记
    `PLUGIN_STORE_CLEANUP_FAILED`，索引中的 `obsoleteFiles` 保留待清理引用，后续加载或保存重试。
    清理成功后压缩该列表；清理记录更新失败也报告该警告，不改变已经提交的插件集合。
 
-加载与保存共用实例内队列。无索引时返回空存储；旧内联记录先沿现有 v1～v7 规则迁移，
-再按上述顺序写入文件与索引，成功前保留原记录。未知索引版本、内联源码混入文件索引、
+加载与保存共用实例内队列。无索引时返回空存储。低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。未知索引版本、内联源码混入文件索引、
 非法文件引用或非法清理引用返回 `PLUGIN_STORE_SCHEMA_INVALID`。文件名只接受 64 位小写
 十六进制摘要和 `.mjs` 后缀，拒绝绝对路径、URL 和目录跳转。加载校验文件内容与文件名摘要，
 缺失、不可读或摘要不符返回 `PLUGIN_STORE_READ_FAILED`，不改为空插件列表。

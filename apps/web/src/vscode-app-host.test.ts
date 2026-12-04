@@ -131,7 +131,7 @@ function createFakeBridge(): {
     pluginStoreLoad: vi.fn(
       async (): Promise<Result<PluginStoreDataResponse>> => ({
         ok: true,
-        value: { schemaVersion: 7, plugins: [] },
+        value: { schemaVersion: 0, plugins: [] },
       }),
     ),
     pluginStoreSave: vi.fn(async (): Promise<Result<null>> => ({
@@ -910,7 +910,7 @@ describe("host plugin state bridge", () => {
         id: "bridge-vendor",
         name: "Bridge vendor",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: "0.0",
         description: "Bridge regression",
         platform: { web: true, node: true },
         permissions: [],

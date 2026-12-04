@@ -13,7 +13,7 @@ const manifest = pluginManifestSchema.parse({
   id: "package-test",
   name: "Package",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "",
   platform: { web: true, node: true },
 });
@@ -27,7 +27,7 @@ describe("plugin JSON distribution", () => {
     const parsed = parsePluginJson(
       JSON.stringify({
         format: "mamep-plugin",
-        schemaVersion: 1,
+        schemaVersion: 0,
         manifest,
         entrySource: source,
         integrity,
@@ -63,8 +63,7 @@ describe("plugin JSON distribution", () => {
 
   it("accepts manifest-only packages and legacy bare manifests without code fields", () => {
     for (const data of [
-      manifest,
-      { format: "mamep-plugin", schemaVersion: 1, manifest },
+      { format: "mamep-plugin", schemaVersion: 0, manifest },
     ]) {
       const parsed = parsePluginJson(JSON.stringify(data));
       expect(parsed.ok && parsed.value.manifest).toEqual(manifest);
@@ -76,12 +75,16 @@ describe("plugin JSON distribution", () => {
     const integrity = await createPluginIntegrity(source, hash);
     const pack = {
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest,
       entrySource: source,
       integrity,
     };
     for (const data of [
+      manifest,
+      { ...pack, schemaVersion: 1 },
+      { ...pack, manifest: { ...manifest, apiVersion: "2.2" } },
+      { ...pack, manifest: { ...manifest, apiVersion: "0.1" } },
       { ...pack, schemaVersion: 2 },
       { ...pack, format: "other" },
       { ...pack, entrySource: undefined },

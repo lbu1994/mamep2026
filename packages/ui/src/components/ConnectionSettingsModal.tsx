@@ -1,16 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Alert from "antd/es/alert";
 import Badge from "antd/es/badge";
 import Button from "antd/es/button";
 import ConfigProvider from "antd/es/config-provider";
-import Col from "antd/es/col";
 import Divider from "antd/es/divider";
 import Flex from "antd/es/flex";
 import Input from "antd/es/input";
 import InputNumber from "antd/es/input-number";
 import Modal from "antd/es/modal";
-import Row from "antd/es/row";
 import Segmented from "antd/es/segmented";
 import Select from "antd/es/select";
 import Switch from "antd/es/switch";
@@ -74,6 +72,12 @@ const STATE_BADGE_STATUS: Record<
 };
 
 /** 表单字段容器：连接设置在懒加载 chunk 内使用原生布局，避免把 antd Form/校验器带入共享包。 */
+const fieldGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  columnGap: 16,
+};
+
 function ConnectionField({
   label,
   hint,
@@ -118,7 +122,13 @@ export function ConnectionSettingsModal(): React.ReactNode {
   const setOpen = useAppStore((s) => s.setConnectionModalOpen);
   const setConnectionSettings = useAppStore((s) => s.setConnectionSettings);
   const host = useAppStore((s) => s.host);
-  const workspace = useAppStore((s) => s.workspace);
+  const storedProfile = useAppStore((s) => s.workspace.connectionProfiles[0]);
+  const activeSheetType = useAppStore(
+    (s) =>
+      s.workspace.sheets.find(
+        (sheet) => sheet.sheetId === s.workspace.activeSheetId,
+      )?.type ?? "holding-register",
+  );
   const connectionState = useAppStore((s) => s.connectionState);
   // 会话内已选串口 / 端口 ID / 连接错误（Header Connect 直连：提升到 store 供 Header 判定/回退展示）。
   const selectedHandle = useAppStore((s) => s.selectedSerialHandle);
@@ -136,28 +146,39 @@ export function ConnectionSettingsModal(): React.ReactNode {
   const [enumerating, setEnumerating] = useState(false);
 
   // 持久化的首个 profile（RTU 或 TCP）：作为对应协议表单的基础值。
-  const storedProfile = workspace.connectionProfiles[0];
-  const profile =
-    storedProfile !== undefined && storedProfile.protocol === "rtu"
-      ? storedProfile
-      : createDefaultRtuProfile();
-  const tcpBase: TcpConnectionProfile =
-    storedProfile !== undefined && storedProfile.protocol === "tcp"
-      ? storedProfile
-      : createDefaultTcpProfile();
+  const profile = useMemo(
+    () =>
+      storedProfile !== undefined && storedProfile.protocol === "rtu"
+        ? storedProfile
+        : createDefaultRtuProfile(),
+    [storedProfile],
+  );
+  const tcpBase = useMemo(
+    () =>
+      storedProfile !== undefined && storedProfile.protocol === "tcp"
+        ? storedProfile
+        : createDefaultTcpProfile(),
+    [storedProfile],
+  );
   const supportsTcp = host?.capabilities.modbusTcp ?? false;
   const supportsRtu = host?.capabilities.modbusRtu ?? true;
   // Preserve stored values even when the current platform cannot use them.
   const defaultProfile = storedProfile ?? (supportsRtu ? profile : tcpBase);
+  const defaultValues = useMemo(
+    () => profileToValues(defaultProfile),
+    [defaultProfile],
+  );
+  // The initial open already has these values through useForm. Subsequent opens reset edits.
+  const initialOpenDefaults = useRef(open ? defaultValues : null);
   const { control, handleSubmit, reset, getValues } =
     useForm<ConnectionSettingsValues>({
       resolver: zodResolver(settingsSchema),
-      defaultValues: profileToValues(defaultProfile),
+      defaultValues,
     });
   const values = useWatch({ control });
   const protocol = values.protocol ?? defaultProfile.protocol;
   const serialSupport = serialParameterSupport[host?.platform ?? "browser"];
-  const currentValues = { ...profileToValues(defaultProfile), ...values };
+  const currentValues = { ...defaultValues, ...values };
   const supportError =
     host == null
       ? null
@@ -183,9 +204,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
     host,
     "tableType",
   );
-  const activeSheetType =
-    workspace.sheets.find((sheet) => sheet.sheetId === workspace.activeSheetId)
-      ?.type ?? "holding-register";
   const sheetProtocol = protocolForSheetType(
     activeSheetType,
     tableTypeContributions,
@@ -293,7 +311,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
       styles={{
         body: {
           maxHeight: "calc(100dvh - 240px)",
-          // Clip Row gutter margins without adding a horizontal scrollbar.
           overflowX: "hidden",
           overflowY: "auto",
         },
@@ -306,7 +323,9 @@ export function ConnectionSettingsModal(): React.ReactNode {
           // 手势（点击下拉框/刷新按钮）中调用，否则抛 SecurityError（刷不出串口）。
           // 注意：此处不清 connectError——Header 直连失败会先写 error 再打开弹窗，
           // 清空会丢失回退展示；错误在关闭时清（下次正常打开时已是干净态）。
-          reset(profileToValues(defaultProfile));
+          if (initialOpenDefaults.current !== defaultValues)
+            reset(defaultValues);
+          initialOpenDefaults.current = null;
         } else {
           // 关闭（手动取消 / Connect 成功后自动关闭）时持久化连接设置（串口选择除外）。
           const values = getValues();
@@ -415,8 +434,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
               >
                 {t("connection.groupCommunication")}
               </Divider>
-              <Row gutter={16}>
-                <Col span={12}>
+              <div style={fieldGrid}>
+                <div>
                   <ConnectionField label={t("connection.port")}>
                     {isMock ? (
                       <Tag>{t("connection.portMock")}</Tag>
@@ -525,8 +544,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="stopBits"
                     control={control}
@@ -626,8 +645,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-              </Row>
+                </div>
+              </div>
               <Divider
                 titlePlacement="left"
                 plain
@@ -635,8 +654,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
               >
                 {t("connection.groupOption")}
               </Divider>
-              <Row gutter={16}>
-                <Col span={12}>
+              <div style={fieldGrid}>
+                <div>
                   <Controller
                     name="rtuTimeout"
                     control={control}
@@ -659,8 +678,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="retry"
                     control={control}
@@ -676,8 +695,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-              </Row>
+                </div>
+              </div>
             </section>
           </ConfigProvider>
         ) : null}
@@ -693,8 +712,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
               >
                 {t("connection.groupTcp")}
               </Divider>
-              <Row gutter={16}>
-                <Col span={24}>
+              <div style={fieldGrid}>
+                <div style={{ gridColumn: "1 / -1" }}>
                   <Controller
                     name="host"
                     control={control}
@@ -709,8 +728,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="port"
                     control={control}
@@ -727,8 +746,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="unitId"
                     control={control}
@@ -748,8 +767,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="tcpTimeout"
                     control={control}
@@ -766,8 +785,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={12}>
+                </div>
+                <div>
                   <Controller
                     name="retry"
                     control={control}
@@ -783,8 +802,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-                <Col span={24}>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
                   <Controller
                     name="autoReconnect"
                     control={control}
@@ -801,8 +820,8 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       </ConnectionField>
                     )}
                   />
-                </Col>
-              </Row>
+                </div>
+              </div>
             </section>
           </ConfigProvider>
         ) : null}

@@ -25,7 +25,6 @@ function makeRow(
   if (addr.ok) row.addressValue = addr.value;
   row.dataType = dataType;
   row.pollingEnabled = false;
-  row.traceEnabled = false;
   row.cellText = "";
   return row;
 }

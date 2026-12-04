@@ -38,7 +38,7 @@ export async function readApplicationStorage(
           const transaction = database.transaction("kv", "readonly");
           const values: Record<string, unknown> = {};
           for (const key of ["workspace", "workspace-backup", "plugins"]) {
-            const read = transaction.objectStore("kv").get(key);
+            const read = transaction.objectStore("kv").get(key === "plugins" ? "plugins-v0" : key);
             read.onsuccess = () => {
               values[key] = read.result ?? null;
             };
@@ -103,7 +103,7 @@ export async function tamperStoredPlugin(
           const database = request.result;
           const transaction = database.transaction("kv", "readwrite");
           const store = transaction.objectStore("kv");
-          const read = store.get("plugins");
+          const read = store.get("plugins-v0");
           read.onsuccess = () => {
             const data = read.result as {
               plugins: Array<{
@@ -124,7 +124,7 @@ export async function tamperStoredPlugin(
                 'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
                 plugin.entrySource;
             else delete plugin.approval;
-            store.put(data, "plugins");
+            store.put(data, "plugins-v0");
           };
           transaction.oncomplete = () => {
             database.close();

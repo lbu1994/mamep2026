@@ -12,7 +12,6 @@ import {
 } from "@mamep2026/plugin-api";
 import {
   createWebPluginRemoteRuntime,
-  createWebPluginPreviewRuntime,
   loadWebPluginEntry,
 } from "@mamep2026/platform-web";
 import { BrowserAppHost } from "./AppHost";
@@ -36,7 +35,6 @@ vi.mock("@mamep2026/platform-web", async (importOriginal) => {
   return {
     ...original,
     createWebPluginRemoteRuntime: vi.fn(),
-    createWebPluginPreviewRuntime: vi.fn(),
     loadWebPluginEntry: vi.fn(),
     hashPluginContent: hash,
   };
@@ -47,7 +45,7 @@ const manifest = pluginManifestSchema.parse({
   name: "Consent",
   description: "Test consent",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   platform: { web: true, node: false },
   permissions: ["communication", "device-write"],
 });
@@ -68,15 +66,24 @@ beforeEach(() => {
     return runtime;
   };
   vi.mocked(createWebPluginRemoteRuntime).mockImplementation(createRuntime);
-  vi.mocked(createWebPluginPreviewRuntime).mockImplementation(createRuntime);
   vi.mocked(loadWebPluginEntry).mockResolvedValue(
     ok({ manifest, activate: () => {} }),
   );
 });
 
+async function packageText(entrySource: string) {
+  return JSON.stringify({
+    format: "mamep-plugin",
+    schemaVersion: 0,
+    manifest,
+    entrySource,
+    integrity: await createPluginIntegrity(entrySource, hash),
+  });
+}
+
 function fixture(plugins: StoredPlugin[] = []) {
   const store = {
-    load: vi.fn(async () => ok<PluginStoreData>({ schemaVersion: 7, plugins })),
+    load: vi.fn(async () => ok<PluginStoreData>({ schemaVersion: 0, plugins })),
     save: vi.fn(async (_data: PluginStoreData) => ok(undefined)),
   };
   const host = new BrowserAppHost({
@@ -93,7 +100,7 @@ describe("host consent and runtime lifecycle", () => {
   it("revokes JSON preview consent on cancellation or replacement", async () => {
     const text = JSON.stringify({
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest,
       entrySource: "original",
       integrity: await createPluginIntegrity("original", hash),
@@ -109,13 +116,14 @@ describe("host consent and runtime lifecycle", () => {
       controller.abort();
       expect((await cancelled).ok).toBe(false);
       expect((await host.installPluginEntry(text, "isolated")).ok).toBe(false);
+      const replacement = await packageText("replacement");
       const stale = host.previewPluginEntry(text, "isolated");
-      const current = host.previewPluginEntry("replacement", "isolated");
+      const current = host.previewPluginEntry(replacement, "isolated");
       expect((await stale).ok).toBe(false);
       expect((await current).ok).toBe(true);
-      expect(
-        (await host.installPluginEntry("replacement", "isolated")).ok,
-      ).toBe(true);
+      expect((await host.installPluginEntry(replacement, "isolated")).ok).toBe(
+        true,
+      );
       expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe(
         "replacement",
       );
@@ -127,7 +135,7 @@ describe("host consent and runtime lifecycle", () => {
   it("rejects an exported manifest that differs from the JSON confirmation before activation", async () => {
     const text = JSON.stringify({
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest,
       entrySource: "source",
       integrity: await createPluginIntegrity("source", hash),
@@ -156,7 +164,7 @@ describe("host consent and runtime lifecycle", () => {
     const integrity = await createPluginIntegrity(entrySource, hash);
     const text = JSON.stringify({
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest,
       entrySource,
       integrity,
@@ -164,7 +172,6 @@ describe("host consent and runtime lifecycle", () => {
     const { host } = fixture();
     try {
       expect((await host.previewPluginEntry(text, "isolated")).ok).toBe(true);
-      expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
       expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
       expect((await host.installPluginEntry(text, "isolated")).ok).toBe(true);
       expect(vi.mocked(createWebPluginRemoteRuntime).mock.calls[0]?.[0]).toBe(
@@ -184,15 +191,20 @@ describe("host consent and runtime lifecycle", () => {
     const integrity = await createPluginIntegrity(entrySource, hash);
     const { host } = fixture();
     try {
-      await host.previewPluginEntry(entrySource, "isolated");
-      expect((await host.installPluginEntry(entrySource, "isolated")).ok).toBe(
-        true,
-      );
+      await host.previewPluginEntry(await packageText(entrySource), "isolated");
+      expect(
+        (
+          await host.installPluginEntry(
+            await packageText(entrySource),
+            "isolated",
+          )
+        ).ok,
+      ).toBe(true);
       const saved = host.pluginRegistry.snapshot();
       vi.clearAllMocks();
       const text = JSON.stringify({
         format: "mamep-plugin",
-        schemaVersion: 1,
+        schemaVersion: 0,
         manifest,
         entrySource: "changed",
         integrity,
@@ -201,7 +213,6 @@ describe("host consent and runtime lifecycle", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error.code).toBe("PLUGIN_PACKAGE_INVALID");
       expect((await host.installPluginEntry(text, "isolated")).ok).toBe(false);
-      expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
       expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
       expect(loadWebPluginEntry).not.toHaveBeenCalled();
       expect(host.pluginRegistry.snapshot()).toEqual(saved);
@@ -255,10 +266,11 @@ describe("host consent and runtime lifecycle", () => {
           requested === "isolated" ? "same-process" : "isolated",
       };
       const { host } = fixture();
-      await host.previewPluginEntry("source", "isolated");
-      expect((await host.installPluginEntry("source", requested)).ok).toBe(
-        false,
-      );
+      await host.previewPluginEntry(await packageText("source"), "isolated");
+      expect(
+        (await host.installPluginEntry(await packageText("source"), requested))
+          .ok,
+      ).toBe(false);
       expect(loadWebPluginEntry).not.toHaveBeenCalled();
       expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
       await host.dispose();
@@ -272,14 +284,24 @@ describe("host consent and runtime lifecycle", () => {
       reason: "Registers a codec.",
     };
     const { host } = fixture();
-    expect((await host.installPluginEntry("source", "same-process")).ok).toBe(
-      false,
-    );
-    await host.previewPluginEntry("source", "isolated");
+    expect(
+      (
+        await host.installPluginEntry(
+          await packageText("source"),
+          "same-process",
+        )
+      ).ok,
+    ).toBe(false);
+    await host.previewPluginEntry(await packageText("source"), "isolated");
     expect(loadWebPluginEntry).not.toHaveBeenCalled();
-    expect((await host.installPluginEntry("source", "same-process")).ok).toBe(
-      true,
-    );
+    expect(
+      (
+        await host.installPluginEntry(
+          await packageText("source"),
+          "same-process",
+        )
+      ).ok,
+    ).toBe(true);
     expect(loadWebPluginEntry).toHaveBeenCalledExactlyOnceWith("source");
     expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
       manifest: { executionRequirements: manifest.executionRequirements },
@@ -322,7 +344,6 @@ describe("host consent and runtime lifecycle", () => {
         );
         expect(loadWebPluginEntry).not.toHaveBeenCalled();
         expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
-        expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
         expect(activate).not.toHaveBeenCalled();
         expect(runtimes).toHaveLength(0);
 
@@ -364,7 +385,6 @@ describe("host consent and runtime lifecycle", () => {
           ]);
           expect(loadWebPluginEntry).toHaveBeenCalledTimes(imports);
           expect(createWebPluginRemoteRuntime).toHaveBeenCalledTimes(creations);
-          expect(createWebPluginPreviewRuntime).not.toHaveBeenCalled();
           expect(
             restarted.host.pluginRegistry.getRuntime(manifest.id),
           ).toBeUndefined();
@@ -377,90 +397,42 @@ describe("host consent and runtime lifecycle", () => {
     },
   );
 
-  it.each(["cancel", "host", "replace"] as const)(
-    "releases a pending preview immediately on %s and rejects its late manifest",
-    async (action) => {
+  it("revokes a completed preview on cancel and reloads only newly confirmed source", async () => {
+    const { host } = fixture();
+    const controller = new AbortController();
+    await host.previewPluginEntry(
+      await packageText("source"),
+      "isolated",
+      controller.signal,
+    );
+    controller.abort();
+    expect(
+      (await host.installPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(false);
+    expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+    await host.previewPluginEntry(await packageText("source"), "isolated");
+    expect(
+      (await host.installPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(true);
+    expect(createWebPluginRemoteRuntime).toHaveBeenCalledOnce();
+    expect(runtimes).toHaveLength(1);
+    await host.dispose();
+  });
+
+  it.each(["source", "export const manifest = {};", JSON.stringify(manifest)])(
+    "rejects unwrapped input before runtime creation",
+    async (input) => {
       const { host } = fixture();
-      const controller = new AbortController();
-      let resolveLoad:
-        ((value: ReturnType<typeof ok<typeof manifest>>) => void) | undefined;
-      const dispose = vi.fn(async () => {});
-      vi.mocked(createWebPluginPreviewRuntime).mockReturnValueOnce({
-        load: () =>
-          new Promise((resolve) => {
-            resolveLoad = resolve;
-          }),
-        dispose,
-      });
-      const pending = host.previewPluginEntry(
-        "old",
-        "isolated",
-        controller.signal,
-      );
-      if (action === "cancel") controller.abort();
-      if (action === "host") await host.dispose();
-      if (action === "replace")
-        await host.previewPluginEntry("new", "isolated");
-      expect(dispose).toHaveBeenCalledOnce();
-      resolveLoad?.(ok(manifest));
-      expect((await pending).ok).toBe(false);
-      expect(dispose).toHaveBeenCalledOnce();
-      if (action === "replace") {
-        expect((await host.installPluginEntry("new", "isolated")).ok).toBe(
-          true,
-        );
-      } else {
-        expect((await host.installPluginEntry("old", "isolated")).ok).toBe(
-          false,
-        );
-      }
+      expect((await host.previewPluginEntry(input, "isolated")).ok).toBe(false);
+      expect((await host.installPluginEntry(input, "isolated")).ok).toBe(false);
+      expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+      expect(loadWebPluginEntry).not.toHaveBeenCalled();
       await host.dispose();
     },
   );
 
-  it("revokes a completed preview on cancel and reloads only newly confirmed source", async () => {
-    const { host } = fixture();
-    const controller = new AbortController();
-    await host.previewPluginEntry("source", "isolated", controller.signal);
-    controller.abort();
-    expect((await host.installPluginEntry("source", "isolated")).ok).toBe(
-      false,
-    );
-    expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
-    await host.previewPluginEntry("source", "isolated");
-    expect((await host.installPluginEntry("source", "isolated")).ok).toBe(true);
-    expect(createWebPluginRemoteRuntime).toHaveBeenCalledOnce();
-    expect(runtimes[0]?.dispose).toHaveBeenCalledOnce();
-    expect(runtimes[1]?.dispose).toHaveBeenCalledOnce();
-    await host.dispose();
-  });
-
-  it("releases the preview when load throws or manifest validation fails", async () => {
-    const { host } = fixture();
-    const dispose = vi.fn(async () => {});
-    vi.mocked(createWebPluginPreviewRuntime).mockReturnValueOnce({
-      load: async () => {
-        throw new Error("load failed");
-      },
-      dispose,
-    });
-    await expect(host.previewPluginEntry("throws", "isolated")).rejects.toThrow(
-      "load failed",
-    );
-    expect(dispose).toHaveBeenCalledOnce();
-    vi.mocked(createWebPluginPreviewRuntime).mockReturnValueOnce({
-      load: async () => ok({ ...manifest, id: "" }),
-      dispose,
-    });
-    expect((await host.previewPluginEntry("invalid", "isolated")).ok).toBe(
-      false,
-    );
-    expect(dispose).toHaveBeenCalledTimes(2);
-    expect((await host.installPluginEntry("invalid", "isolated")).ok).toBe(
-      false,
-    );
-    await host.dispose();
-  });
   it.each(["mode", "manifest", "permissions", "missing"] as const)(
     "rejects %s tampering on restart and explicit enable before executing source",
     async (change) => {
@@ -531,8 +503,11 @@ describe("host consent and runtime lifecycle", () => {
     await loading;
     host.pluginRegistry.unregister(manifest.id);
     delete manifest.executionRequirements;
-    await host.previewPluginEntry("source", "isolated");
-    expect((await host.installPluginEntry("source", "isolated")).ok).toBe(true);
+    await host.previewPluginEntry(await packageText("source"), "isolated");
+    expect(
+      (await host.installPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(true);
     release?.(ok({ manifest, activate: () => {} }));
     expect((await enable).ok).toBe(false);
     expect(host.pluginRegistry.snapshot().plugins[0]?.executionMode).toBe(
@@ -548,15 +523,19 @@ describe("host consent and runtime lifecycle", () => {
       requiredExecution: "same-process",
     };
     const { host } = fixture();
-    await host.previewPluginEntry("source", "same-process");
-    const install = host.installPluginEntry("source", "same-process");
+    await host.previewPluginEntry(await packageText("source"), "same-process");
+    const install = host.installPluginEntry(
+      await packageText("source"),
+      "same-process",
+    );
     await host.dispose();
     expect((await install).ok).toBe(false);
     expect(loadWebPluginEntry).not.toHaveBeenCalled();
     const runtimeCount = runtimes.length;
-    expect((await host.previewPluginEntry("source", "isolated")).ok).toBe(
-      false,
-    );
+    expect(
+      (await host.previewPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(false);
     expect(runtimes).toHaveLength(runtimeCount);
   });
 
@@ -605,21 +584,29 @@ describe("host consent and runtime lifecycle", () => {
 
   it("disposes preview immediately and requires matching preview before installation", async () => {
     const { host } = fixture();
-    expect((await host.installPluginEntry("source", "isolated")).ok).toBe(
-      false,
-    );
+    expect(
+      (await host.installPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(false);
     expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
-    expect((await host.previewPluginEntry("source", "same-process")).ok).toBe(
-      true,
-    );
+    expect(
+      (
+        await host.previewPluginEntry(
+          await packageText("source"),
+          "same-process",
+        )
+      ).ok,
+    ).toBe(true);
     expect(loadWebPluginEntry).not.toHaveBeenCalled();
-    expect(runtimes[0]?.dispose).toHaveBeenCalledOnce();
-    expect(runtimes[0]?.activate).not.toHaveBeenCalled();
+    expect(runtimes).toHaveLength(0);
     expect(
       (await host.installPluginEntry("different source", "isolated")).ok,
     ).toBe(false);
-    await host.previewPluginEntry("source", "isolated");
-    expect((await host.installPluginEntry("source", "isolated")).ok).toBe(true);
+    await host.previewPluginEntry(await packageText("source"), "isolated");
+    expect(
+      (await host.installPluginEntry(await packageText("source"), "isolated"))
+        .ok,
+    ).toBe(true);
     expect(
       host.pluginRegistry.snapshot().plugins[0]?.approval?.permissions,
     ).toEqual(["communication", "device-write"]);
@@ -712,7 +699,7 @@ describe("host consent and runtime lifecycle", () => {
     );
     const start = host.startPlugins();
     await host.dispose();
-    release?.(ok({ schemaVersion: 7, plugins: [{ manifest, enabled: true }] }));
+    release?.(ok({ schemaVersion: 0, plugins: [{ manifest, enabled: true }] }));
     await start;
     expect(host.pluginRegistry.list()).toEqual([]);
     expect(store.save).not.toHaveBeenCalled();

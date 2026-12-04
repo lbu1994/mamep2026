@@ -3,7 +3,7 @@ export const manifest = {
   id: "tcp-routing-fixture",
   name: "TCP routing fixture",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "TCP codec and address mapping regression",
   platform: { web: true, node: true },
   permissions: [],

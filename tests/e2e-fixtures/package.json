@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./polling-lifecycle": "./src/polling-lifecycle.ts",
-    "./storage-attack": "./src/storage-attack.ts",
+    "./storage-probe": "./src/storage-probe.ts",
     "./storage-helpers": "./src/storage-helpers.ts",
     "./desktop-app": "./src/desktop-app.ts"
   },

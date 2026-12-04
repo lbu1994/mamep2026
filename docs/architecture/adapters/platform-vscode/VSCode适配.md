@@ -4,7 +4,7 @@
 
 **Base behavior**：`VscodeAppHost` 使用 Webview IndexedDB，Extension Host 拒绝工作区仓储请求。
 
-**Current behavior**：[Webview 仓储](../../../../apps/web/src/vscode-workspace-repository.ts)
+**Current behavior**：[Webview 仓储](../../../../apps/web/src/file-workspace-repository.ts)
 通过现有 HostMessage v2 调用
 [宿主仓储](../../../../apps/vscode-extension/src/workspace-repository.ts)。
 打开文件夹或 `.code-workspace` 时使用 `workspaceState`；空窗口使用 `globalState`。
@@ -22,7 +22,7 @@
 | VSCode 状态 | `activeSheetId`、`activeConnectionProfileId`、`connectionProfiles`、`pollingSettings`、`panelLayout`、`preferences`、`pluginStates`、按 `sheetId` 保存的列宽与列顺序 |
 
 共享文件结构为 `{ storageVersion: 1, workspace: { ...共享字段 } }`。
-`workspace.schemaVersion` 继续使用现有领域版本号，迁移链的启用条件见[持久化兼容与迁移门槛](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)；该文件不等同于 Settings 中完整工作区导入导出的交换文件。
+`workspace.schemaVersion` 固定为数字 `0`，旧数据的处置规则见[持久化兼容与迁移门槛](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)；该文件不等同于 Settings 中完整工作区导入导出的交换文件。
 宿主读取后补入本地字段，并执行完整工作区校验。其他机器没有列布局时使用默认布局；
 原活动表不存在时选择第一个打开的表。共享文件中的本地字段不能覆盖 VSCode 状态，
 也不能提供插件授权。恢复行的 WP 选择和 Trace 窗口标记仍由既有工作区加载规则清空。
@@ -42,18 +42,9 @@
 未受信任的 VSCode 工作区不能绑定或读取共享文件；状态仓储仍可使用。
 恢复和切换存储均不连接设备、不启动轮询、不发送写请求。
 
-### 1.3 旧 IndexedDB 迁移
+### 1.3 启动时读取宿主工作区
 
-> **历史迁移**：本节描述 1.0.0 之前已实现的旧 IndexedDB 迁移，不作为新增迁移的依据。
-
-宿主状态键不存在时，`workspace-load` 返回 `migrationRequired: true`。
-Webview 只读取得 `mamep2026/kv` 中 `workspace`、`workspace-backup` 的原始记录，
-以 JSON 文本通过同一请求的 `legacy` 字段提交。宿主确认目标仍不存在后执行校验和迁移。
-有效主记录使用当前 Schema 保存；坏主记录和备份原文进入确认恢复流程。
-两个旧键均不存在时才建立默认工作区。IndexedDB 读取失败或宿主保存失败时返回错误，
-不把失败解释为空工作区；未完成加载前宿主拒绝保存。
-目标已存在时忽略旧快照，不覆盖新数据；显式重置后保留状态键，避免再次导入旧副本。
-迁移不删除或改写旧 IndexedDB 数据。
+Webview 通过无参数的 `workspace-load` 读取宿主。首次启动没有主数据和备份时新建 v0 工作区。启动和重启均不访问旧 IndexedDB。低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。
 
 ### 1.4 保存、冲突与失败
 

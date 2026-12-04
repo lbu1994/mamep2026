@@ -10,11 +10,11 @@ describe("compatibility（ADR-039：apiVersion 三级判定）", () => {
     expect(checkCompatibility(PLUGIN_API_VERSION).verdict).toBe("loadable");
   });
 
-  it("同 major 不同 minor → loadable-warning（带原因）", () => {
+  it("同 major 不同 minor → forbidden（带原因）", () => {
     // 与宿主同 major、minor 不同（版本号无关写法，避免随 PLUGIN_API_VERSION 升级失效）。
     const major = PLUGIN_API_VERSION.split(".")[0] ?? "1";
     const result = checkCompatibility(`${major}.99`);
-    expect(result.verdict).toBe("loadable-warning");
+    expect(result.verdict).toBe("forbidden");
     expect(result.reason).toBeTruthy();
   });
 

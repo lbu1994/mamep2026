@@ -28,12 +28,6 @@ export async function changeWorkspaceStorage(
     await ui.show(loaded.error.technicalMessage);
     return;
   }
-  if (loaded.value.migrationRequired) {
-    await ui.show(
-      "Open the Mamep2026 panel once to migrate its previous workspace, then close it and run this command again.",
-    );
-    return;
-  }
   if (loaded.value.recoveryInfo?.pending) {
     await ui.show(
       "Open the Mamep2026 panel and resolve workspace recovery before switching storage.",

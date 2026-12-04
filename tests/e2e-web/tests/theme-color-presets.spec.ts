@@ -18,7 +18,7 @@ const INDIGO = "#4f46e5";
 /** example-theme 手动安装清单工件路径（自 tests/e2e-web/tests/ 上跳三级到仓库根）。 */
 const EXAMPLE_THEME_MANIFEST = path.resolve(
   import.meta.dirname,
-  "../../../plugins/example-theme/manifest.json",
+  "../../../plugins/example-theme/release/manifest.json",
 );
 
 async function openApp(page: Page): Promise<string[]> {

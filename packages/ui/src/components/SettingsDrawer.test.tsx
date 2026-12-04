@@ -176,8 +176,7 @@ describe("SettingsDrawer workspace reset", () => {
           (row) =>
             row.name === "" &&
             row.cellText === "" &&
-            !row.pollingEnabled &&
-            !row.traceEnabled,
+            !row.pollingEnabled,
         ),
       ).toBe(true);
     }
@@ -273,7 +272,7 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
       id: "example-panel",
       name: "Example Panel",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "A built-in UI-safe example plugin.",
       author: "Mamep2026 Team",
       platform: { web: true, node: false },
@@ -296,7 +295,7 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
       id: "with-settings",
       name: "With Settings",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "Contributes a settings section.",
       platform: { web: true, node: false },
       permissions: ["ui-contribution"],

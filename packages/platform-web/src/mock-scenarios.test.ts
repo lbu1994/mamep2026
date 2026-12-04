@@ -171,7 +171,7 @@ describe("createMockScenarioRows 默认表预填", () => {
       expect(String(address)).toBe(row.addressDraft);
       expect(RegisterAddress.create(address as number).ok).toBe(true);
       expect(row.pollingEnabled).toBe(false);
-      expect(row.traceEnabled).toBe(false);
+      expect(row).not.toHaveProperty("traceEnabled");
     }
   });
 

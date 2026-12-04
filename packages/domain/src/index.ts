@@ -10,5 +10,6 @@ export * from "./result";
 export * from "./slave-address";
 export * from "./tcp-profile";
 export * from "./workspace-model";
+export * from "./persistence-version";
 export * from "./workspace-limits";
 export * from "./device-transfer";

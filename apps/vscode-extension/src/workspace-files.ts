@@ -9,6 +9,7 @@ export interface WorkspaceFiles {
     expected: string | null,
     content: string | null,
     backup?: string | null,
+    expectedBackup?: string | null,
   ): Promise<void>;
 }
 
@@ -63,12 +64,13 @@ async function replace(path: string, bytes: string): Promise<void> {
 
 export const workspaceFiles: WorkspaceFiles = {
   read,
-  async commit(path, expected, content, backup) {
+  async commit(path, expected, content, backup, expectedBackup) {
     // Serialize cooperating windows. A stale lock is reported, never removed automatically.
     const lockPath = `${path}.mamep-lock`;
     const lock = await fs.open(lockPath, "wx");
     try {
       if ((await read(path)) !== expected) throw new WorkspaceConflict();
+      if (expectedBackup !== undefined && (await read(`${path}.bak`)) !== expectedBackup) throw new WorkspaceConflict();
       if (backup !== undefined && backup !== null)
         await replace(`${path}.bak`, backup);
       // Check again after backup I/O to catch external editors that ignore our lock.

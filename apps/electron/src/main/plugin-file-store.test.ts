@@ -17,14 +17,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PluginFileStore } from "./plugin-file-store";
 
-const MAIN_FILE = "plugins.json";
-const BACKUP_FILE = "plugins.json.bak";
+const MAIN_FILE = "plugins-v0.json";
+const BACKUP_FILE = "plugins-v0.json.bak";
 
 const manifest: PluginManifest = {
   id: "installed-a",
   name: "Installed A",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "A user-installed plugin",
   requiredCapabilities: [],
   platform: { web: true, node: false },
@@ -34,7 +34,7 @@ const manifest: PluginManifest = {
 
 function storeData(name: string): PluginStoreData {
   return {
-    schemaVersion: 7,
+    schemaVersion: 0,
     plugins: [{ manifest: { ...manifest, id: name, name }, enabled: true }],
   };
 }
@@ -104,6 +104,59 @@ describe("PluginFileStore", () => {
       ),
     ).toBe(false);
   });
+
+  it.each(["0.20.0", "1.0.0"])(
+    "handles historical bytes at %s",
+    async (version) => {
+      const { dir } = await makeRepo();
+      for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
+        const source = JSON.stringify(
+          { schemaVersion, plugins: [{ entrySource: "old" }] },
+          null,
+          2,
+        );
+        const files = ["plugins.json", "plugins.json.bak"].map((name) =>
+          path.join(dir, name),
+        );
+        for (const file of files) await writeFile(file, source);
+        const repo = new PluginFileStore(dir, version);
+        expect((await repo.load()).ok).toBe(true);
+        const data = storeData("current");
+        expect((await repo.save(data)).ok).toBe(true);
+        expect(await new PluginFileStore(dir, version).load()).toEqual({
+          ok: true,
+          value: data,
+        });
+        for (const file of files)
+          expect(await readIfExists(file)).toBe(
+            version === "1.0.0" ? source : null,
+          );
+      }
+    },
+  );
+
+  it.each([MAIN_FILE, BACKUP_FILE])(
+    "keeps unsupported records in the v0 namespace intact: %s",
+    async (file) => {
+      const { dir, repo } = await makeRepo();
+      const data = storeData("current");
+      await repo.save(data);
+      await repo.save(data);
+      const original = '{ "schemaVersion": 7, "plugins": [] }';
+      await writeFile(path.join(dir, file), original);
+      for (const result of [await repo.load(), await repo.save(data)]) {
+        expect(result).toMatchObject({
+          ok: false,
+          error: { code: "PLUGIN_STORE_VERSION_UNSUPPORTED" },
+        });
+      }
+      for (const name of [MAIN_FILE, BACKUP_FILE]) {
+        expect(await readFile(path.join(dir, name), "utf8")).toBe(
+          name === file ? original : JSON.stringify(data),
+        );
+      }
+    },
+  );
 
   it("首次 load（无文件）返回空插件存储", async () => {
     const { repo } = await makeRepo();

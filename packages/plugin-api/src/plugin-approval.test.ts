@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createPluginApproval, matchesPluginApproval } from "./plugin-approval";
 import { pluginManifestSchema } from "./manifest";
-import { migratePluginStoreData, type StoredPlugin } from "./plugin-store";
+import { parsePluginStoreData, type StoredPlugin } from "./plugin-store";
 
 const contents = new Map<string, string>();
 const hash = async (content: string) => {
@@ -16,7 +16,7 @@ const manifest = pluginManifestSchema.parse({
   name: "Consent",
   description: "Consent test",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   platform: { web: true, node: true },
   permissions: ["communication"],
 });
@@ -75,14 +75,11 @@ describe("content-bound plugin consent", () => {
   });
 
   it("migrates v4 without deleting source or treating old permission declarations as consent", () => {
-    const migrated = migratePluginStoreData({
+    const result = parsePluginStoreData({
       schemaVersion: 4,
       plugins: [record],
     });
-    expect(migrated).toEqual({
-      ok: true,
-      value: { schemaVersion: 7, plugins: [{ ...record, enabled: false }] },
-    });
+    expect(result).toMatchObject({ ok: false, error: { code: "PLUGIN_STORE_SCHEMA_INVALID" } });
   });
 
   it("round-trips approval in v7 and rejects future schema versions", async () => {
@@ -91,10 +88,10 @@ describe("content-bound plugin consent", () => {
       approval: await createPluginApproval(record, hash),
     };
     expect(
-      migratePluginStoreData({ schemaVersion: 7, plugins: [approved] }),
-    ).toEqual({ ok: true, value: { schemaVersion: 7, plugins: [approved] } });
+      parsePluginStoreData({ schemaVersion: 0, plugins: [approved] }),
+    ).toEqual({ ok: true, value: { schemaVersion: 0, plugins: [approved] } });
     expect(
-      migratePluginStoreData({ schemaVersion: 99, plugins: [approved] }).ok,
+      parsePluginStoreData({ schemaVersion: 99, plugins: [approved] }).ok,
     ).toBe(false);
   });
 });

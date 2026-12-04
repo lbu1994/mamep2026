@@ -76,7 +76,6 @@ interface StoredRow {
   registerCount: number;
   dataType: string;
   pollingEnabled: boolean;
-  traceEnabled: boolean;
   cellText: string;
   registerValues: number[] | null;
   registers: Array<{
@@ -146,7 +145,6 @@ function buildRows(prefix: string, count: number): StoredRow[] {
     registerCount: 1,
     dataType: "hex",
     pollingEnabled: false,
-    traceEnabled: false,
     cellText: rowData(index),
     registerValues: [index],
     registers: null,

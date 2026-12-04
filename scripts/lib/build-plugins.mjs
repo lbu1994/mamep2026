@@ -46,6 +46,9 @@ function pluginIdOf(manifest, directory) {
   ) {
     throw new Error(`[build:plugins] ${directory}: invalid manifest ID`);
   }
+  if (manifest.apiVersion !== "0.0") {
+    throw new Error(`[build:plugins] ${directory}: expected plugin API 0.0`);
+  }
   return id;
 }
 
@@ -93,7 +96,7 @@ export async function buildPlugins(root) {
       pluginIdOf(manifest, directory);
       writePackage(root, directory, "manifest.json", {
         format: "mamep-plugin",
-        schemaVersion: 1,
+        schemaVersion: 0,
         manifest,
       });
       continue;
@@ -119,7 +122,7 @@ export async function buildPlugins(root) {
     }
     writePackage(root, directory, `${pluginId}.json`, {
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest: module.manifest,
       entrySource,
       integrity: {

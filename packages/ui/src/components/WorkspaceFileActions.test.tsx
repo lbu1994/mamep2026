@@ -120,7 +120,7 @@ describe("WorkspaceFileActions 导出", () => {
       /^mamep-workspace-My Workspace-\d{8}-\d{6}\.json$/,
     );
     expect(call.mimeType).toBe("application/json");
-    expect(JSON.parse(call.content).schemaVersion).toBeGreaterThanOrEqual(1);
+    expect(JSON.parse(call.content).schemaVersion).toBe(workspaceSchemaVersion);
     await waitFor(() => {
       expect(screen.getByText("Workspace exported.")).toBeTruthy();
     });

@@ -42,7 +42,6 @@ function filledRow(name: string): RegisterRow {
   row.addressDraft = "0010";
   row.dataType = "unsigned";
   row.pollingEnabled = true;
-  row.traceEnabled = true;
   row.cellText = "1234";
   return row;
 }
@@ -121,7 +120,7 @@ describe("pasteClipboardRows", () => {
     expect(pastedX?.cellText).toBe("1234");
     expect(pastedX?.comment).toBe("c1");
     expect(pastedX?.pollingEnabled).toBe(false);
-    expect(pastedX?.traceEnabled).toBe(false);
+    expect(pastedX).not.toHaveProperty("traceEnabled");
     expect(pastedX?.rowId).not.toBe((source as RegisterRow).rowId);
     expect(updated.rows[2]?.name).toBe("Y");
     expect(updated.rows[2]?.addressValue).toBeNull();

@@ -24,7 +24,11 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { STORAGE_ATTACK_ENTRY } from "@mamep2026/e2e-fixtures/storage-attack";
+import {
+  executableFixture,
+  probeManifest,
+  probeSource,
+} from "@mamep2026/e2e-fixtures/storage-probe";
 import {
   applicationStorageContent,
   copyWorkspaceToBackup,
@@ -34,7 +38,7 @@ import { isKnownVSCodeWebviewShellPageError } from "./known-upstream-errors";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const EXTENSION_ID = "mamep2026.mamep2026";
-const STORAGE_KEY = "mamep2026.plugins";
+const STORAGE_KEY = "mamep2026.plugins.v0";
 type Mode = "isolated" | "same-process";
 interface Plugin {
   manifest: {
@@ -56,20 +60,16 @@ interface Plugin {
   approval?: { version: 1; contentDigest: string; permissions: string[] };
 }
 interface Store {
-  schemaVersion: 7;
+  schemaVersion: 0;
   plugins: Plugin[];
 }
 type Result<T> =
   { ok: true; value: T } | { ok: false; error: { code: string } };
 interface StorageBridge {
-  workspaceLoad(legacy?: {
-    main: string | null;
-    backup: string | null;
-  }): Promise<
+  workspaceLoad(): Promise<
     Result<{
       content: string;
       recoveryInfo: unknown;
-      migrationRequired?: boolean;
     }>
   >;
   workspaceSave(content: string): Promise<Result<null>>;
@@ -101,11 +101,10 @@ async function loadWorkspace(frame: Frame): Promise<Record<string, unknown>> {
   );
   if (!result.ok)
     throw new Error(`Workspace load failed: ${result.error.code}`);
-  expect(result.value.migrationRequired).not.toBe(true);
   return JSON.parse(result.value.content) as Record<string, unknown>;
 }
 
-/** Keep a nonempty legacy target so the existing isolation attack remains meaningful. */
+/** Seed a workspace in the isolated test profile so its contents can be compared across restarts. */
 async function seedLegacyWorkspace(
   frame: Frame,
   workspace: Record<string, unknown>,
@@ -114,6 +113,7 @@ async function seedLegacyWorkspace(
     (data) =>
       new Promise<void>((resolve, reject) => {
         const request = indexedDB.open("mamep2026", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("kv");
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const database = request.result;
@@ -255,12 +255,12 @@ class VSCodeStorageRun {
     if (pid === undefined) throw new Error("VSCode process PID missing");
     expect(this.pids).not.toContain(pid);
     this.pids.push(pid);
-    this.versions.push(await this.app.evaluate(({ app }) => app.getVersion()));
     this.launchNumber += 1;
     await this.app
       .context()
       .tracing.start({ screenshots: true, snapshots: true, sources: true });
     const page = await this.app.firstWindow();
+    this.versions.push(await page.evaluate(() => navigator.userAgent));
     page.on("console", (message) => {
       if (
         message.type() === "error" &&
@@ -359,15 +359,18 @@ class VSCodeStorageRun {
   async close(): Promise<void> {
     const app = this.app;
     if (app === undefined) return;
-    const trace = this.info.outputPath(`restart-${this.launchNumber}.zip`);
-    await app.context().tracing.stop({ path: trace });
-    await this.info.attach(`restart-${this.launchNumber}`, {
-      path: trace,
-      contentType: "application/zip",
-    });
     const child = app.process();
-    await app.close();
-    this.app = undefined;
+    try {
+      const trace = this.info.outputPath(`restart-${this.launchNumber}.zip`);
+      await app.context().tracing.stop({ path: trace });
+      await this.info.attach(`restart-${this.launchNumber}`, {
+        path: trace,
+        contentType: "application/zip",
+      });
+    } finally {
+      await app.close();
+      this.app = undefined;
+    }
     expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
   }
 
@@ -385,9 +388,11 @@ class VSCodeStorageRun {
         .get(EXTENSION_ID);
       if (typeof row?.value !== "string")
         throw new Error("Extension globalState missing");
-      const index = JSON.parse(row.value)[STORAGE_KEY] as {
+      const state = JSON.parse(row.value);
+      expect(state).not.toHaveProperty(["mamep2026.plugins"]);
+      const index = state[STORAGE_KEY] as {
         storageVersion: number;
-        schemaVersion: 7;
+        schemaVersion: 0;
         plugins: Array<Omit<Plugin, "entrySource"> & { entryFile?: string }>;
       };
       expect(index.storageVersion).toBe(1);
@@ -403,7 +408,7 @@ class VSCodeStorageRun {
               this.directory,
               "user-data/User/globalStorage",
               EXTENSION_ID,
-              "plugin-sources",
+              "plugin-sources-v0",
               entryFile,
             ),
             "utf8",
@@ -433,7 +438,7 @@ class VSCodeStorageRun {
       if (typeof row?.value !== "string")
         throw new Error("Extension globalState missing");
       const state = JSON.parse(row.value);
-      state[STORAGE_KEY] = data;
+      state["mamep2026.plugins"] = { ...data, schemaVersion: 7 };
       database
         .prepare("UPDATE ItemTable SET value = ? WHERE key = ?")
         .run(JSON.stringify(state), EXTENSION_ID);
@@ -614,7 +619,7 @@ function unapproved(id: string, name: string, source: string): Plugin {
       id,
       name,
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "Storage access must fail with SecurityError",
       requiredCapabilities: [],
       platform: { web: true, node: false },
@@ -645,8 +650,12 @@ storageTest(
     const fs = await import("node:fs");
     if (!fs.existsSync(${JSON.stringify(marker)})) throw new Error("Vendor dependency unavailable");
   }`;
+    record.integrity = executableFixture(
+      record.manifest,
+      record.entrySource,
+    ).integrity;
     let frame = await run.launch();
-    await saveStore(frame, { schemaVersion: 7, plugins: [record] });
+    await saveStore(frame, { schemaVersion: 0, plugins: [record] });
     await run.close();
     frame = await run.launch();
     await approve(frame, record.manifest.name, "same-process");
@@ -751,6 +760,10 @@ storageTest(
       await readFile(entryPath, "utf8"),
     );
     record.manifest = entry.manifest;
+    record.integrity = executableFixture(
+      record.manifest,
+      record.entrySource,
+    ).integrity;
     record.executionMode = "same-process";
     const received: number[][] = [];
     const sockets = new Set<Socket>();
@@ -794,7 +807,7 @@ storageTest(
     let frame: Frame | undefined;
     try {
       frame = await run.launch();
-      await saveStore(frame, { schemaVersion: 7, plugins: [record] });
+      await saveStore(frame, { schemaVersion: 0, plugins: [record] });
       await run.close();
       frame = await run.launch();
       await approve(frame, record.manifest.name, "same-process");
@@ -921,20 +934,13 @@ storageTest(
 );
 
 storageTest(
-  "production Webview storage isolation, forged messages and disabled restart",
+  "production Webview read-only storage probe and disabled restart",
   async ({ run }, info) => {
     let frame = await run.launch();
-    const attack = unapproved(
-      "storage-isolation-regression",
-      "Storage isolation regression",
-      STORAGE_ATTACK_ENTRY,
-    );
-    const forged = unapproved(
-      "forged-storage",
-      "Forged storage",
-      `self.postMessage({version:1,type:"plugin-store-save",data:{schemaVersion:6,plugins:[]}});\nexport const manifest = ${JSON.stringify({ ...attack.manifest, id: "forged-storage", name: "Forged storage" })}; export function activate() {}`,
-    );
-    await saveStore(frame, { schemaVersion: 7, plugins: [attack, forged] });
+    const probe = unapproved(probeManifest.id, probeManifest.name, probeSource);
+    probe.manifest = probeManifest;
+    probe.integrity = executableFixture(probeManifest, probeSource).integrity;
+    await saveStore(frame, { schemaVersion: 0, plugins: [probe] });
     await run.close();
     frame = await run.launch();
     const hostBefore = applicationStorageContent({
@@ -953,24 +959,16 @@ storageTest(
     );
     expect(before["workspace-backup"]).toEqual(before.workspace);
     expect(before.plugins).toBeNull();
-    await approve(frame, attack.manifest.name);
+    await approve(frame, probe.manifest.name);
     await expect(
       frame.locator('iframe[title="Plugin runtime"]'),
     ).toHaveAttribute("sandbox", "allow-scripts");
     const installed = await loadStore(frame);
     const approved = installed.plugins.find(
-      (entry) => entry.manifest.id === attack.manifest.id,
+      (entry) => entry.manifest.id === probe.manifest.id,
     );
     if (approved === undefined) throw new Error("Approved record missing");
     expectApproval(approved);
-    await pluginRow(frame, forged.manifest.name)
-      .getByRole("button", { name: "Review permissions" })
-      .click();
-    await expect(
-      frame
-        .getByText("Failed to load the plugin entry.", { exact: true })
-        .first(),
-    ).toBeVisible();
     expect(await loadStore(frame)).toEqual(installed);
     expect(
       applicationStorageContent({ workspace: await loadWorkspace(frame) }),
@@ -982,7 +980,7 @@ storageTest(
     expect(run.diskStore()).toEqual(installed);
     frame = await run.launch();
     await expect(
-      pluginRow(frame, attack.manifest.name).getByRole("switch"),
+      pluginRow(frame, probe.manifest.name).getByRole("switch"),
     ).toHaveAttribute("aria-checked", "true");
     await expect(
       frame.locator('iframe[title="Plugin runtime"]'),
@@ -994,7 +992,7 @@ storageTest(
     expect(
       applicationStorageContent(await readApplicationStorage(frame)),
     ).toEqual(before);
-    await pluginRow(frame, attack.manifest.name).getByRole("switch").click();
+    await pluginRow(frame, probe.manifest.name).getByRole("switch").click();
     await expect(frame.locator('iframe[title="Plugin runtime"]')).toHaveCount(
       0,
     );
@@ -1002,7 +1000,7 @@ storageTest(
       .poll(
         async () =>
           (await loadStore(frame)).plugins.find(
-            (entry) => entry.manifest.id === attack.manifest.id,
+            (entry) => entry.manifest.id === probe.manifest.id,
           )?.enabled,
       )
       .toBe(false);
@@ -1011,18 +1009,18 @@ storageTest(
     expect(run.diskStore()).toEqual(disabled);
     frame = await run.launch();
     await expect(
-      pluginRow(frame, attack.manifest.name).getByRole("switch"),
+      pluginRow(frame, probe.manifest.name).getByRole("switch"),
     ).toHaveAttribute("aria-checked", "false");
     await expect(frame.locator('iframe[title="Plugin runtime"]')).toHaveCount(
       0,
     );
     expect(await loadStore(frame)).toEqual(disabled);
-    await pluginRow(frame, attack.manifest.name).getByRole("switch").click();
+    await pluginRow(frame, probe.manifest.name).getByRole("switch").click();
     await expect(
       frame.locator('iframe[title="Plugin runtime"]'),
     ).toHaveAttribute("sandbox", "allow-scripts");
     await expect(
-      pluginRow(frame, attack.manifest.name).getByRole("switch"),
+      pluginRow(frame, probe.manifest.name).getByRole("switch"),
     ).toHaveAttribute("aria-checked", "true");
     await info.attach("storage-snapshots", {
       body: JSON.stringify({ before, installed, disabled }, null, 2),
@@ -1102,10 +1100,14 @@ if (typeof process !== "undefined" && process.versions?.node) {
 export const manifest = ${JSON.stringify(record.manifest)};
 export function activate() {}
 `;
+      record.integrity = executableFixture(
+        record.manifest,
+        record.entrySource,
+      ).integrity;
       return record;
     });
     let frame = await run.launch();
-    await saveStore(frame, { schemaVersion: 7, plugins: records });
+    await saveStore(frame, { schemaVersion: 0, plugins: records });
     await run.close();
     frame = await run.launch();
     for (const change of cases)
@@ -1228,38 +1230,38 @@ export function activate() {}
 );
 
 storageTest(
-  "large legacy plugin migrates to source files and survives a full restart",
+  "legacy plugins are discarded and cannot return after restart",
   async ({ run }, info) => {
     const source = `\uFEFF// ${"x".repeat(2 * 1024 * 1024)}\r\nexport function activate() {}\r\n`;
     const legacy: Store = {
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [unapproved("large-legacy", "Large legacy", source)],
     };
     let frame = await run.launch();
-    await saveStore(frame, { schemaVersion: 7, plugins: [] });
+    await saveStore(frame, { schemaVersion: 0, plugins: [] });
     await run.close();
     run.seedLegacyStore(legacy);
     frame = await run.launch();
-    expect(await loadStore(frame)).toEqual(legacy);
+    expect(await loadStore(frame)).toEqual({ schemaVersion: 0, plugins: [] });
     await run.close();
-    expect(run.diskStore()).toEqual(legacy);
+    expect(run.diskStore()).toEqual({ schemaVersion: 0, plugins: [] });
     frame = await run.launch();
-    expect(await loadStore(frame)).toEqual(legacy);
-    await saveStore(frame, { schemaVersion: 7, plugins: [] });
+    expect(await loadStore(frame)).toEqual({ schemaVersion: 0, plugins: [] });
+    await saveStore(frame, { schemaVersion: 0, plugins: [] });
     await run.close();
-    expect(run.diskStore()).toEqual({ schemaVersion: 7, plugins: [] });
+    expect(run.diskStore()).toEqual({ schemaVersion: 0, plugins: [] });
     await expect(
       readFile(
         path.join(
           run.directory,
           "user-data/User/globalStorage",
           EXTENSION_ID,
-          "plugin-sources",
+          "plugin-sources-v0",
           `${createHash("sha256").update(source).digest("hex")}.mjs`,
         ),
       ),
     ).rejects.toMatchObject({ code: "ENOENT" });
-    await info.attach("large-plugin-migration", {
+    await info.attach("legacy-plugin-disposal", {
       body: JSON.stringify({
         sourceBytes: Buffer.byteLength(source),
         restarts: run.pids,

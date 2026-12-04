@@ -58,32 +58,60 @@ async function fixture(files: WorkspaceFiles = workspaceFiles) {
   const file = join(directory, "shared.json");
   const state = new State();
   const repository = new VscodeWorkspaceRepository(state, files);
-  value(await repository.load({ main: snapshot(), backup: null }));
+  value(await repository.load());
+  value(await repository.save(snapshot()));
   return { directory, file, state, repository };
 }
 
 describe("VSCode workspace storage", () => {
-  it("requests migration only for an absent target and keeps existing host data", async () => {
+  it("initializes absent host state and reuses it on restart", async () => {
     const state = new State();
-    const repository = new VscodeWorkspaceRepository(state);
-    expect(value(await repository.load()).migrationRequired).toBe(true);
-    expect((await repository.save(snapshot())).ok).toBe(false);
-    expect(state.values.size).toBe(0);
-    const original = snapshot("legacy");
-    expect(
-      JSON.parse(
-        value(await repository.load({ main: original, backup: null })).content,
-      ).name,
-    ).toBe("legacy");
-    expect(
-      JSON.parse(
-        value(
-          await repository.load({ main: snapshot("ignored"), backup: null }),
-        ).content,
-      ).name,
-    ).toBe("legacy");
-    expect(value(await repository.load()).migrationRequired).toBeUndefined();
+    const initial = value(await new VscodeWorkspaceRepository(state).load());
+    expect(JSON.parse(initial.content).schemaVersion).toBe(0);
+    expect(value(await new VscodeWorkspaceRepository(state).load())).toEqual(
+      initial,
+    );
   });
+
+  it.each(["0.20.0", "1.0.0"])(
+    "handles historical host state at %s",
+    async (version) => {
+      for (const validBackup of [true, false]) {
+        const state = new State();
+        const source = JSON.stringify({
+          schemaVersion: 11,
+          notes: "historical",
+        });
+        const backup = validBackup ? snapshot("valid") : source;
+        state.values.set(WORKSPACE_STATE_KEY, {
+          storageVersion: 1,
+          main: source,
+          backup,
+          file: null,
+          local: null,
+        });
+        const repo = new VscodeWorkspaceRepository(
+          state,
+          undefined,
+          undefined,
+          undefined,
+          version,
+        );
+        const loaded = value(await repo.load());
+        expect(state.get(WORKSPACE_STATE_KEY)).toMatchObject({
+          main: version === "1.0.0" ? source : null,
+          backup: validBackup || version === "1.0.0" ? backup : null,
+        });
+        expect(loaded.recoveryInfo?.preview?.schemaVersion).toBe(
+          validBackup ? 0 : undefined,
+        );
+        if (validBackup)
+          expect(
+            JSON.parse(value(await repo.recover("restore")).content).name,
+          ).toBe("valid");
+      }
+    },
+  );
 
   it("persists state, backup and reset across repository restarts", async () => {
     const { state, repository } = await fixture();
@@ -101,6 +129,27 @@ describe("VSCode workspace storage", () => {
       "updated",
     );
     expect(state.get<{ backup: null }>(WORKSPACE_STATE_KEY)?.backup).toBeNull();
+  });
+
+  it.each(["0.20.0", "1.0.0"])("handles old data in a bound shared file at %s", async version => {
+    const { repository, state, file } = await fixture();
+    value(await repository.bind(file, true));
+    const shared = JSON.parse(await readFile(file, "utf8"));
+    shared.workspace.schemaVersion = 11;
+    const old = JSON.stringify(shared);
+    await writeFile(file, old);
+    await writeFile(file + ".bak", old);
+    const restarted = new VscodeWorkspaceRepository(state, undefined, undefined, undefined, version);
+    const result = value(await restarted.load());
+    if (version === "0.20.0") {
+      expect(JSON.parse(await readFile(file, "utf8")).workspace.schemaVersion).toBe(0);
+      await expect(readFile(file + ".bak")).rejects.toMatchObject({ code: "ENOENT" });
+    } else {
+      expect(result.recoveryInfo?.pending).toBe(true);
+      expect(await readFile(file, "utf8")).toBe(old);
+      expect(await readFile(file + ".bak", "utf8")).toBe(old);
+      expect(JSON.parse(value(await restarted.recover("export")).content).data).toBe(encodeText(old));
+    }
   });
 
   it("keeps layouts, connection profiles, preferences and plugin state out of shared files", async () => {
@@ -135,9 +184,8 @@ describe("VSCode workspace storage", () => {
     const otherWorkspace = JSON.parse(snapshot("other"));
     otherWorkspace.panelLayout.sidebarWidth = 555;
     otherWorkspace.preferences.language = "en-US";
-    value(
-      await other.load({ main: JSON.stringify(otherWorkspace), backup: null }),
-    );
+    value(await other.load());
+    value(await other.save(JSON.stringify(otherWorkspace)));
     value(await other.bind(file, false));
     const combined = JSON.parse(value(await other.load()).content);
     expect(combined.name).toBe("local workspace");
@@ -248,12 +296,14 @@ describe("VSCode workspace storage", () => {
   it("archives corrupt legacy data and requires confirmation before restoring its backup", async () => {
     const state = new State();
     const repository = new VscodeWorkspaceRepository(state);
-    const loaded = value(
-      await repository.load({
-        main: "broken legacy",
-        backup: snapshot("backup"),
-      }),
-    );
+    state.values.set(WORKSPACE_STATE_KEY, {
+      storageVersion: 1,
+      main: "broken legacy",
+      backup: snapshot("backup"),
+      file: null,
+      local: null,
+    });
+    const loaded = value(await repository.load());
     expect(loaded.recoveryInfo).toMatchObject({
       pending: true,
       preview: { name: "backup" },

@@ -13,7 +13,12 @@ import type {
   Workspace,
   WorkspaceRecoveryInfo,
 } from "@mamep2026/domain";
-import { fail, ok } from "@mamep2026/domain";
+import {
+  discardLegacyStorage,
+  isLegacyWorkspaceText,
+  fail,
+  ok,
+} from "@mamep2026/domain";
 import type { WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import {
   parseWorkspace,
@@ -76,7 +81,10 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
   /** 最近一次 `load()` 的恢复元数据。 */
   private recoveryInfo: WorkspaceRecoveryInfo | null = null;
 
-  constructor(dir: string) {
+  private readonly discardLegacy: boolean;
+
+  constructor(dir: string, version?: string) {
+    this.discardLegacy = discardLegacyStorage(version);
     this.dir = dir;
   }
 
@@ -84,6 +92,58 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
   private originalExport: string | null = null;
   private candidate: { raw: Buffer; workspace: Workspace } | null = null;
   private archivePath: string | null = null;
+
+  private async archiveRecord(
+    file: string,
+    raw: Buffer | null,
+    capturedAt: number,
+    original: boolean,
+  ): Promise<string> {
+    const archive = JSON.stringify(
+      {
+        version: 1,
+        source: file,
+        capturedAt,
+        encoding: "base64",
+        data: raw?.toString("base64") ?? null,
+      },
+      null,
+      2,
+    );
+    if (original) this.originalExport = archive;
+    const digest = createHash("sha256")
+      .update(raw === null ? "missing:" : "present:")
+      .update(raw ?? "")
+      .digest("hex");
+    const archiveDir = path.join(this.dir, "workspace-recovery");
+    await mkdir(archiveDir, { recursive: true });
+    const archivePath = path.join(
+      archiveDir,
+      original ? `${digest}.json` : `backup-${digest}.json`,
+    );
+    try {
+      const handle = await open(archivePath, "wx", 0o444);
+      try {
+        await handle.writeFile(archive, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (cause) {
+      if (!isNodeError(cause) || cause.code !== "EEXIST") throw cause;
+    }
+    // Reopening an existing archive must never accept an incomplete prior write.
+    const archived: unknown = JSON.parse(await readFile(archivePath, "utf8"));
+    if (
+      typeof archived !== "object" ||
+      archived === null ||
+      !("data" in archived) ||
+      archived.data !== (raw?.toString("base64") ?? null)
+    ) {
+      throw new Error("The recovery archive does not match the original bytes");
+    }
+    return archivePath;
+  }
 
   async load(): Promise<Result<Workspace>> {
     const mainPath = path.join(this.dir, MAIN_FILE);
@@ -105,6 +165,24 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
         raw = await readFile(mainPath);
       } catch (cause) {
         if (!isNodeError(cause) || cause.code !== "ENOENT") throw cause;
+      }
+      let backup: Buffer | null = null;
+      try {
+        backup = await readFile(backupPath);
+      } catch (cause) {
+        if (!isNodeError(cause) || cause.code !== "ENOENT") throw cause;
+      }
+      if (backup !== null && isLegacyWorkspaceText(backup.toString("utf8"))) {
+        if (this.discardLegacy) await rm(backupPath);
+        else await this.archiveRecord(backupPath, backup, Date.now(), false);
+      }
+      if (
+        this.discardLegacy &&
+        raw !== null &&
+        isLegacyWorkspaceText(raw.toString("utf8"))
+      ) {
+        await rm(mainPath);
+        raw = null;
       }
       const parsed =
         raw === null ? null : this.parseStored(raw.toString("utf8"));
@@ -132,48 +210,12 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
             ? parsed.error.code
             : "PERSISTENCE_MAIN_MISSING",
       };
-      const archive = JSON.stringify(
-        {
-          version: 1,
-          source: mainPath,
-          capturedAt: this.recoveryInfo.recoveredAt,
-          encoding: "base64",
-          data: raw?.toString("base64") ?? null,
-        },
-        null,
-        2,
+      const archivePath = await this.archiveRecord(
+        mainPath,
+        raw,
+        this.recoveryInfo.recoveredAt,
+        true,
       );
-      this.originalExport = archive;
-      const digest = createHash("sha256")
-        .update(raw === null ? "missing:" : "present:")
-        .update(raw ?? "")
-        .digest("hex");
-      const archiveDir = path.join(this.dir, "workspace-recovery");
-      await mkdir(archiveDir, { recursive: true });
-      const archivePath = path.join(archiveDir, `${digest}.json`);
-      try {
-        const handle = await open(archivePath, "wx", 0o444);
-        try {
-          await handle.writeFile(archive, "utf8");
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-      } catch (cause) {
-        if (!isNodeError(cause) || cause.code !== "EEXIST") throw cause;
-      }
-      // Reopening an existing archive must never accept an incomplete prior write.
-      const archived: unknown = JSON.parse(await readFile(archivePath, "utf8"));
-      if (
-        typeof archived !== "object" ||
-        archived === null ||
-        !("data" in archived) ||
-        archived.data !== (raw?.toString("base64") ?? null)
-      ) {
-        throw new Error(
-          "The recovery archive does not match the original bytes",
-        );
-      }
       this.archivePath = archivePath;
       this.recoveryInfo.archiveId = path.basename(archivePath);
       try {
@@ -372,7 +414,8 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
     try {
       const mainPath = path.join(this.dir, MAIN_FILE);
       try {
-        return ok(await readFile(mainPath, "utf8"));
+        const parsed = this.parseStored(await readFile(mainPath, "utf8"));
+        return parsed.ok ? ok(serializeWorkspace(parsed.value)) : parsed;
       } catch (cause) {
         if (isNodeError(cause) && cause.code === "ENOENT") {
           return ok(serializeWorkspace(createEmptyWorkspace()));
@@ -396,7 +439,7 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
     try {
       const parsed = this.parseStored(serialized);
       if (!parsed.ok) return parsed;
-      await this.writeAtomic(serialized);
+      await this.writeAtomic(serializeWorkspace(parsed.value));
       return ok(undefined);
     } catch (cause) {
       return fail(
@@ -416,6 +459,8 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
       const mainPath = path.join(this.dir, MAIN_FILE);
       const backupPath = path.join(this.dir, BACKUP_FILE);
       if (await fileExists(mainPath)) {
+        const parsed = this.parseStored(await readFile(mainPath, "utf8"));
+        if (!parsed.ok) return parsed;
         await rm(backupPath, { force: true });
         await rename(mainPath, backupPath);
       }

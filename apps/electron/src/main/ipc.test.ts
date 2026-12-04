@@ -390,7 +390,6 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
           addressValue: { value: 1 },
           dataType: "hex",
           pollingEnabled: false,
-          traceEnabled: false,
           cellText: "",
           registerValues: null,
           createdAt: 0,
@@ -423,7 +422,6 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
           addressValue: { value: 0x1000 },
           dataType: "hex",
           pollingEnabled: false,
-          traceEnabled: false,
           cellText: "04D2",
           registerValues: null,
           createdAt: 0,
@@ -713,7 +711,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     id: "installed-a",
     name: "Installed A",
     version: "1.0.0",
-    apiVersion: "2.0",
+    apiVersion: "0.0",
     description: "A user-installed plugin",
     platform: { web: true, node: false },
     permissions: ["ui-contribution"],
@@ -737,7 +735,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     expect(pluginStore.load).toHaveBeenCalled();
     if (result.type === "response") {
       expect(result.payload).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [],
       });
     }
@@ -772,7 +770,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
   it("plugin-store-save 转发载荷给主进程插件存储", async () => {
     const pluginStore = makePluginStore();
     const data = {
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [{ manifest: manifestPayload, enabled: true }],
     };
     const result = await handleRequest(
@@ -788,7 +786,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     const onPluginStoreSaved = vi.fn();
     const result = await handleRequest(
       request("plugin-store-save", {
-        data: { schemaVersion: 7, plugins: [] },
+        data: { schemaVersion: 0, plugins: [] },
       }),
       makeDeps({ pluginStore, onPluginStoreSaved }),
     );
@@ -813,7 +811,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     const onPluginStoreSaved = vi.fn();
     const result = await handleRequest(
       request("plugin-store-save", {
-        data: { schemaVersion: 7, plugins: [] },
+        data: { schemaVersion: 0, plugins: [] },
       }),
       makeDeps({ pluginStore, onPluginStoreSaved }),
     );
@@ -837,7 +835,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     };
     const result = await handleRequest(
       request("plugin-store-save", {
-        data: { schemaVersion: 7, plugins: [] },
+        data: { schemaVersion: 0, plugins: [] },
       }),
       makeDeps({ pluginStore }),
     );
@@ -928,7 +926,7 @@ describe("host plugin synchronization", () => {
     const onPluginStoreSaved = vi.fn(() => gate);
     let done = false;
     const response = handleRequest(
-      request("plugin-store-save", { data: { schemaVersion: 7, plugins: [] } }),
+      request("plugin-store-save", { data: { schemaVersion: 0, plugins: [] } }),
       makeDeps({ onPluginStoreSaved }),
     ).then((result) => {
       done = true;

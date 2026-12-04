@@ -228,6 +228,7 @@ test("legacy Scale layout is ignored during restore and column dragging", async 
   await expect.poll(() => columnHeaders(page)).toEqual(expected);
   await waitForAutosave(page);
   await page.reload();
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => columnHeaders(page)).toEqual(expected);
 });
 

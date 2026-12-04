@@ -47,7 +47,7 @@ export class FileWorkspaceRepository implements WorkspaceRepositoryPort {
   async load(): Promise<Result<Workspace>> {
     const result = await this.bridge.workspaceLoad();
     if (!result.ok) return result;
-    // 主进程 load 恒返回序列化 JSON 字符串；JSON.parse、迁移、Schema 校验和重建
+    // 主进程 load 恒返回序列化 JSON 字符串；JSON.parse、v0 Schema 校验和重建
     // 全部经 Worker，主线程不反序列化 1000 行快照。
     const checked = workspaceLoadResponseSchema.safeParse(result.value);
     if (!checked.success)
@@ -139,18 +139,16 @@ export class FileWorkspaceRepository implements WorkspaceRepositoryPort {
 
   /** 导出当前持久化工作区（主进程文件当前内容，§19.1）。 */
   async export(): Promise<Result<string>> {
-    const result = await this.bridge.workspaceLoad();
-    if (!result.ok) return result;
-    return ok(result.value.content);
+    const workspace = await this.load();
+    if (!workspace.ok) return workspace;
+    const snapshot = await serializeWorkspaceOffMainThread(workspace.value);
+    return snapshot.ok ? ok(snapshot.value.serialized) : snapshot;
   }
 
   /** 导入工作区数据（parse + 校验后经主进程原子落盘，§19.1）。 */
   async import(serialized: string): Promise<Result<void>> {
     const parsed = await parseWorkspaceTextOffMainThread(serialized);
-    if (!parsed.ok) return parsed;
-    const result = await this.bridge.workspaceSave(serialized);
-    if (!result.ok) return result;
-    return ok(undefined);
+    return parsed.ok ? this.save(parsed.value) : parsed;
   }
 
   /** 创建主进程工作区文件备份（§19.1）。 */

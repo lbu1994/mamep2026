@@ -93,14 +93,14 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
     /ant-dropdown-menu-item-disabled/,
   );
   await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
 
   // Duplicate：副本插入源表之后并激活，标题栏跟随。
   await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
     button: "right",
   });
-  await page
-    .getByRole("menuitem", { name: "Duplicate" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await menu.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(menu).toHaveCount(0);
   await expect(page.locator(".ant-layout-sider")).toContainText(
     "HOLDING REGISTERS Sheet 1 Copy",
   );
@@ -115,9 +115,8 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
     button: "right",
   });
-  await page
-    .getByRole("menuitem", { name: "Move Down" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await menu.getByRole("menuitem", { name: "Move Down" }).click();
+  await expect(menu).toHaveCount(0);
   const names = page.locator(
     ".ant-layout-sider li.sheet-item .sheet-item__name",
   );
@@ -128,9 +127,7 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   await sidebarItem(page, "HOLDING REGISTERS Sheet 2").click({
     button: "right",
   });
-  await page
-    .getByRole("menuitem", { name: "Delete" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await menu.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.locator(".ant-modal-container:visible");
   await expect(confirm).toContainText("Delete table");
   await confirm

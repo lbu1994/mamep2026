@@ -15,7 +15,7 @@ export const manifest = {
   id: "test-entry",
   name: "Test Entry",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "test",
   platform: { web: true, node: true },
   permissions: [],

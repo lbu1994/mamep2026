@@ -62,7 +62,6 @@ function prepare(rowCount = 3) {
       registerCount: isRange ? 2 : 1,
       cellText: isRange ? "1234 ABCD" : "0001",
       pollingEnabled: true,
-      traceEnabled: true,
       registerValues: (isRange ? [0x1234, 0xabcd] : [1]).map((value) => {
         const raw = RawRegisterValue.create(value);
         if (!raw.ok) throw new Error("Invalid test register value");
@@ -215,7 +214,7 @@ describe("cross-table clipboard sources", () => {
       for (const row of pasted) {
         expect(row.dataType).toBe("hex");
         expect(row.pollingEnabled).toBe(false);
-        expect(row.traceEnabled).toBe(false);
+        expect(row).not.toHaveProperty("traceEnabled");
         expect(row.registerValues).toBeNull();
       }
       expect(useAppStore.getState().messages.at(-1)?.messageKey).toBe(

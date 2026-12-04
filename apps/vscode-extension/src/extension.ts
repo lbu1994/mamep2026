@@ -59,6 +59,8 @@ import { buildWebviewCsp } from "./webview/prod-csp";
 import { withHostThemeAttribute } from "./webview/host-theme";
 
 /** 当前主面板（单实例：重复命令 reveal）。 */
+declare const __APP_VERSION__: string;
+
 let panel: vscode.WebviewPanel | undefined;
 /** 面板级订阅：dispose 时统一释放。 */
 let panelDisposables: vscode.Disposable[] = [];
@@ -299,9 +301,10 @@ export function activate(context: vscode.ExtensionContext): void {
   // Load enabled same-process plugins through the shared store and HostPluginRuntime.
   // globalState holds metadata; globalStorageUri holds source files.
   // The runtime supplies codec and address-transform contributions to host sessions.
+  const appVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined;
   const pluginStore = new GlobalStatePluginStore(
     context.globalState,
-    context.globalStorageUri.fsPath,
+    context.globalStorageUri.fsPath, undefined, undefined, appVersion,
   );
   const hostPlugins = createHostPluginRuntime({
     store: pluginStore,
@@ -327,6 +330,7 @@ export function activate(context: vscode.ExtensionContext): void {
     (message) => {
       void vscode.window.showWarningMessage(message);
     },
+    appVersion,
   );
 
   const activeDeps = createDeps(

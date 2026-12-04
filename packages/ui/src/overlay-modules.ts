@@ -1,7 +1,7 @@
 /**
  * 模态框/抽屉的统一按需模块入口。
  *
- * React.lazy 与空闲预取共享同一份 import promise，避免重复请求；预取只在首帧后
+ * React.lazy 与空闲预取共享同一份 import promise，避免重复请求；预取只在首次交互后
  * 的空闲时段启动，不进入入口 modulepreload。
  */
 
@@ -90,8 +90,16 @@ export function prefetchOverlayModulesAfterIdle(
       .finally(scheduleNext);
   };
 
-  scheduleNext();
+  // 用户开始操作后才预取其他入口，避免空闲首屏为尚未使用的弹窗下载代码。
+  const interaction = new AbortController();
+  const start = () => {
+    interaction.abort();
+    scheduleNext();
+  };
+  window.addEventListener("pointerdown", start, { passive: true, signal: interaction.signal });
+  window.addEventListener("keydown", start, { signal: interaction.signal });
   return () => {
+    interaction.abort();
     cancelled = true;
     if (idleHandle !== null) scope.cancelIdleCallback?.(idleHandle);
     if (timer !== null) clearTimeout(timer);

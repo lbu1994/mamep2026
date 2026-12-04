@@ -838,7 +838,7 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
         id: "tcp-offset",
         name: "TCP offset",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: "0.0",
         description: "TCP mapping fixture",
         platform: { web: true, node: true },
         permissions: [],
@@ -913,7 +913,7 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
         id: "builtin-address-adjust",
         name: "Address Adjust",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: "0.0",
         description: "Built-in table-level Address Adjust.",
         platform: { web: true, node: true },
         permissions: [],
@@ -1822,6 +1822,21 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
     expect(useAppStore.getState().selectedRowIds).toEqual([rowIdAt(2)]);
     fireKeyOn(table!, "ArrowUp");
     expect(useAppStore.getState().selectedRowIds).toEqual([rowIdAt(1)]);
+  });
+
+  it("额外的 tm 列宽不改变当前列的数量和宽度", () => {
+    useAppStore.setState({ host: makeHost() });
+    const widths = () =>
+      Array.from(document.querySelectorAll("colgroup col"), (col) =>
+        col.getAttribute("style"),
+      );
+    const original = render(<RegisterTable sheetId={sheetId()} />);
+    const expected = widths();
+    expect(expected.length).toBeGreaterThan(0);
+    original.unmount();
+    useAppStore.getState().setSheetColumnWidths(sheetId(), { tm: 999 });
+    render(<RegisterTable sheetId={sheetId()} />);
+    expect(widths()).toEqual(expected);
   });
 
   it("Ctrl+Alt+R 恢复列布局（清列宽与列序）", () => {

@@ -83,12 +83,14 @@ const currentConnectionState: ConnectionState = "disconnected";
 /** 主进程侧 TCP 会话宿主（Electron TCP 走主进程，惰性装配）。 */
 let electronSessionHost: ElectronSessionHost | null = null;
 
+declare const __APP_VERSION__: string;
+
 /** 主进程侧工作区文件仓储（惰性装配；userData 目录版本化 JSON）。 */
 let workspaceRepository: WorkspaceFileRepository | null = null;
 
 function ensureWorkspaceRepository(): WorkspaceFileRepository {
   if (workspaceRepository === null) {
-    workspaceRepository = new WorkspaceFileRepository(app.getPath("userData"));
+    workspaceRepository = new WorkspaceFileRepository(app.getPath("userData"), __APP_VERSION__);
   }
   return workspaceRepository;
 }
@@ -98,7 +100,7 @@ let pluginStore: PluginFileStore | null = null;
 
 function ensurePluginStore(): PluginFileStore {
   if (pluginStore === null) {
-    pluginStore = new PluginFileStore(app.getPath("userData"));
+    pluginStore = new PluginFileStore(app.getPath("userData"), __APP_VERSION__);
   }
   return pluginStore;
 }

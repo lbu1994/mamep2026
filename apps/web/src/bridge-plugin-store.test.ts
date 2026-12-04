@@ -14,7 +14,7 @@ const manifest = {
   id: "installed-a",
   name: "Installed A",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "A user-installed plugin",
   requiredCapabilities: [],
   platform: { web: true, node: false },
@@ -23,7 +23,7 @@ const manifest = {
 };
 
 const emptyStore: PluginStoreDataResponse = {
-  schemaVersion: 7,
+  schemaVersion: 0,
   plugins: [],
 };
 
@@ -60,7 +60,7 @@ describe("BridgePluginStore", () => {
     const bridge = makeBridge();
     const store = new BridgePluginStore(bridge);
     const data = {
-      schemaVersion: 7 as const,
+      schemaVersion: 0 as const,
       plugins: [{ manifest, enabled: true }],
     };
     const result = await store.save(data);

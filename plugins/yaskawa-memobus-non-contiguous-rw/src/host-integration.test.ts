@@ -77,7 +77,7 @@ function approved(entrySource = source): StoredPlugin {
 }
 
 function setup(record = approved()) {
-  let data: PluginStoreData = { schemaVersion: 7, plugins: [record] };
+  let data: PluginStoreData = { schemaVersion: 0, plugins: [record] };
   const store: PluginStorePort = {
     load: async () => ok(data),
     save: async (next) => {
@@ -152,7 +152,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       expect(tableIds()).toEqual([protocol]);
 
       await fixture.store.save({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [{ ...record, enabled: false }],
       });
       await fixture.runtime.sync();
@@ -169,7 +169,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       expect(renderer.unregister(protocol).ok).toBe(true);
       register(replacement);
       expect(tableIds()).toEqual([]);
-      await fixture.store.save({ schemaVersion: 7, plugins: [replacement] });
+      await fixture.store.save({ schemaVersion: 0, plugins: [replacement] });
       await fixture.runtime.sync();
       renderer.applyHostSnapshot(fixture.runtime.getSnapshot());
       expect(tableIds()).toEqual([protocol]);
@@ -211,7 +211,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
             ? approved(source + "\n// Replacement generation\n")
             : { ...record, enabled: false };
         await store.save({
-          schemaVersion: 7,
+          schemaVersion: 0,
           plugins: change === "uninstall" ? [] : [changed],
         });
         await runtime.sync();
@@ -249,7 +249,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
         expect(transport.sentFrames).toHaveLength(1);
         await session.disconnect();
 
-        await store.save({ schemaVersion: 7, plugins: [record] });
+        await store.save({ schemaVersion: 0, plugins: [record] });
         await runtime.sync();
         expect(oldLease?.isCurrent()).toBe(false);
         const fresh = fixture.session();
@@ -282,21 +282,21 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       const brokenSource =
         source + '\nthrow new Error("Vendor module unavailable");';
       await store.save({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [{ ...approved(), entrySource: brokenSource }],
       });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]?.stage).toBe("failed");
       expect(old?.isCurrent()).toBe(false);
       expect(codecs.list()).toEqual(fixture.coreIds);
-      await store.save({ schemaVersion: 7, plugins: [approved(brokenSource)] });
+      await store.save({ schemaVersion: 0, plugins: [approved(brokenSource)] });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]).toMatchObject({
         stage: "failed",
         contributions: { protocolIds: [] },
       });
       expect(codecs.list()).toEqual(fixture.coreIds);
-      await store.save({ schemaVersion: 7, plugins: [approved()] });
+      await store.save({ schemaVersion: 0, plugins: [approved()] });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]?.stage).toBe("active");
       expect(codecs.list()).toEqual([...fixture.coreIds, protocol]);

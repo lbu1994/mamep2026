@@ -1,7 +1,6 @@
 /**
- * 插件 Manifest v2（docs/architecture/ports/plugin-api/插件契约.md §3；基线 docs/TECH_DESIGN.md §6.11、
- * docs/AGENTS.md §24）。
- * - `apiVersion`：插件 API 版本（compatibility 判定依据，语义化 major.minor）；
+ * 插件清单见 docs/architecture/ports/plugin-api/插件契约.md §3。
+ * - `apiVersion`：插件 API 版本，安装与注册时要求精确匹配；
  * - `entry`：可执行入口模块路径，由隔离运行时加载；
  * - `requiredCapabilities`：平台能力要求（如 ["modbus-rtu"]）；
  * - `contributions`：`Record<ContributionPointId, unknown>`，key = 贡献点
@@ -12,11 +11,11 @@ import { z } from "zod";
 import { PERMISSION_IDS } from "./permissions";
 
 /**
- * 当前插件 API 版本（Manifest v2）。破坏性契约变更时递增 major。
+ * 主程序 1.0.0 正式发布前，插件 API 固定为 0.0。
  * 插件由用户手动安装；插件上下文提供同步贡献面 `ctx.registries`
- * （codec/dataType/addressTransform 注册）。major 不兼容时禁止加载。
+ * （codec/dataType/addressTransform 注册）。
  */
-export const PLUGIN_API_VERSION = "2.2" as const;
+export const PLUGIN_API_VERSION = "0.0" as const;
 
 /** Versioned execution requirements describe the runtime; they never grant consent. */
 export const pluginExecutionRequirementsSchema = z
@@ -53,7 +52,7 @@ export const pluginManifestSchema = z.object({
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 
-/** Legacy manifests without requirements use isolation and cannot request escalation. */
+/** Isolation is the default when the manifest omits execution requirements. */
 export function getRequiredPluginExecution(
   manifest: PluginManifest,
 ): "isolated" | "same-process" {

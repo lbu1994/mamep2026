@@ -14,7 +14,6 @@ import {
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
 import { z } from "zod";
-import { migrateData, migrations } from "./migrations";
 import { hydrateWorkspaceData } from "./hydrate-workspace";
 
 /**
@@ -30,7 +29,7 @@ const rowSchema = z.object({
   comment: z.string(),
   addressDraft: z.string(),
   addressValue: z.number().int().min(0).max(65535).nullable(),
-  /** 覆盖的连续寄存器数：默认 1（单寄存器）；老数据缺省补默认，由 v2→v3 迁移补齐 */
+  /** 覆盖的连续寄存器数：默认 1（单寄存器） */
   registerCount: z
     .number()
     .finite()
@@ -40,7 +39,6 @@ const rowSchema = z.object({
     .default(1),
   dataType: dataTypeSchema,
   pollingEnabled: z.boolean(),
-  traceEnabled: z.boolean(),
   cellText: z.string(),
   /** 各寄存器原始值（替代 lastKnownRawValue）：null=未读 */
   registerValues: z.array(z.number().int().min(0).max(65535)).nullable(),
@@ -67,7 +65,7 @@ const sheetSchema = z.object({
   sheetId: z.string(),
   name: z.string(),
   /** 表类型：核心 "holding-register" / "coil" / "discrete-input" / "input-register"，
-   * 或插件类型 "<pluginId>:<tableTypeId>"；老数据由迁移补齐。 */
+   * 或插件类型 "<pluginId>:<tableTypeId>"。 */
   type: z
     .union([
       z.literal("holding-register"),
@@ -100,16 +98,15 @@ const sheetSchema = z.object({
     .int()
     .min(0)
     .max(255)
-    .default(
-      1,
-    ) /** 写后回读配置（每表独立，随工作区持久化）；老数据由 v1→v2 迁移补齐，缺省再补默认关闭 */,
+    .default(1),
+  /** 每表独立保存写后回读配置。 */
   writeVerify: z
     .object({
       mode: z.enum(["off", "immediate", "delayed"]),
       delayMs: z.number().nullable(),
     })
     .default({ mode: "off", delayMs: null }),
-  /** 表级地址变换配置（每表独立，随工作区持久化）；老数据由 v5→v6 迁移补齐，缺省再补 null */
+  /** 表级地址变换配置（每表独立，随工作区持久化）；缺省为 null */
   addressTransform: z
     .object({
       transformId: z.string().min(1),
@@ -184,7 +181,7 @@ const pluginStateSchema = z.object({
 });
 
 const workspaceObjectSchema = z.object({
-  schemaVersion: z.number().int(),
+  schemaVersion: z.literal(workspaceSchemaVersion),
   workspaceId: z.string(),
   name: z.string(),
   createdAt: z.number(),
@@ -236,6 +233,18 @@ const workspaceObjectSchema = z.object({
 export const workspaceSchema = z
   .unknown()
   .superRefine((input, context) => {
+    if (
+      typeof input !== "object" ||
+      input === null ||
+      !("schemaVersion" in input) ||
+      input.schemaVersion !== workspaceSchemaVersion
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Unsupported workspace schema version",
+      });
+      return;
+    }
     const expansion = validateWorkspaceExpansion(input);
     if (!expansion.ok) {
       context.addIssue({ code: "custom", message: expansion.error.technicalMessage });
@@ -271,9 +280,8 @@ function workspaceDataFromWorkspace(workspace: Workspace): WorkspaceData {
       ...sheet,
       rows: sheet.rows.map((row) => ({
         ...row,
-        // Keep the stored shape compatible without saving session selections.
+        // Polling is a session-only selection.
         pollingEnabled: false,
-        traceEnabled: false,
         addressValue: row.addressValue?.value ?? null,
         registerValues: row.registerValues?.map((value) => value.value) ?? null,
       })),
@@ -310,16 +318,9 @@ export function serializeWorkspace(workspace: Workspace): string {
   return serialized.value.serialized;
 }
 
-/** 执行迁移和 Schema 校验，返回可结构化克隆的持久化数据。 */
+/** 执行当前版本和 Schema 校验，返回可结构化克隆的持久化数据。 */
 export function parseWorkspaceData(input: unknown): Result<WorkspaceData> {
-  // 迁移框架（docs/AGENTS.md §19.6）：先按版本链迁移再校验。v1→v2：
-  // 写后回读配置从 workspace 全局 readVerifySettings 迁移到各 sheet.writeVerify。
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return fail(schemaInvalidError("workspace data must be an object"));
-  }
-  const migrated = migrateData(input as Record<string, unknown>, migrations);
-  if (!migrated.ok) return migrated;
-  const validated = workspaceSchema.safeParse(migrated.value);
+  const validated = workspaceSchema.safeParse(input);
   if (!validated.success) {
     return fail(schemaInvalidError(validated.error.message));
   }

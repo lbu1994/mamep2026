@@ -323,7 +323,7 @@ export const workspaceRecoveryInfoSchema = z.object({
       sheets: z.number().int().nonnegative(),
       rows: z.number().int().nonnegative(),
       connections: z.number().int().nonnegative(),
-      schemaVersion: z.number().int().positive(),
+      schemaVersion: z.number().int().nonnegative(),
     })
     .optional(),
   recovered: z.boolean(),
@@ -344,8 +344,6 @@ export type WorkspaceRecoveryInfoPayload = z.infer<
 export const workspaceLoadResponseSchema = z.object({
   content: z.string(),
   recoveryInfo: workspaceRecoveryInfoSchema.nullable(),
-  /** VSCode requests a read-only legacy IndexedDB snapshot only when its target is absent. */
-  migrationRequired: z.boolean().optional(),
 });
 export type WorkspaceLoadResponse = z.infer<typeof workspaceLoadResponseSchema>;
 
@@ -562,17 +560,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
     ...requestBase,
     kind: z.literal("workspace-load"),
     // Electron 文件持久化：主进程文件仓储 load，返回序列化 JSON 字符串。
-    payload: z
-      .object({
-        legacy: z
-          .object({
-            main: z.string().nullable(),
-            backup: z.string().nullable(),
-          })
-          .strict()
-          .optional(),
-      })
-      .strict(),
+    payload: z.object({}).strict(),
   }),
   z.object({
     ...requestBase,
@@ -952,11 +940,7 @@ export interface VscodeHostApi extends Omit<
   "platform" | "getDebugState"
 > {
   readonly platform: "vscode";
-  /** Migrate legacy data only into an absent host target; no path is accepted. */
-  workspaceLoad(legacy?: {
-    main: string | null;
-    backup: string | null;
-  }): Promise<Result<WorkspaceLoadResponse>>;
+  workspaceLoad(): Promise<Result<WorkspaceLoadResponse>>;
   /** 查询当前颜色主题（get-color-theme request kind）。 */
   getColorTheme(): Promise<Result<ColorThemeKind>>;
   /** 开发/测试探针：扩展宿主内部状态（生产构建返回 fail）。 */

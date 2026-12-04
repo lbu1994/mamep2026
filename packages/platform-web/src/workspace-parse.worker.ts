@@ -1,7 +1,7 @@
 /**
  * 工作区恢复、导入和保存 Worker。
  *
- * - 恢复/导入：JSON.parse、迁移、Schema 校验和值对象重建都在 Worker 完成；
+ * - 恢复/导入：JSON.parse、Schema 校验和值对象重建都在 Worker 完成；
  * - 保存：从完整领域快照生成 WorkspaceData，再执行与同步路径相同的 Schema 校验；
  * - 主线程只接收结构化克隆结果，不接触 Transport、Store 或平台 API。
  */

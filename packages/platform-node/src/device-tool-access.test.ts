@@ -16,7 +16,7 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
       name: "Fixture",
       description: "Fixture",
       version: "1.0.0",
-      apiVersion: "2.2",
+      apiVersion: "0.0",
       platform: { web: true, node: false },
       permissions: ["ui-contribution", "communication", "device-write"],
     }),
@@ -25,7 +25,7 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
     executionMode: "isolated",
   };
   const store: PluginStorePort = {
-    load: async () => ok({ schemaVersion: 7, plugins: [record] }),
+    load: async () => ok({ schemaVersion: 0, plugins: [record] }),
     save: async () => ok(undefined),
   };
   expect(

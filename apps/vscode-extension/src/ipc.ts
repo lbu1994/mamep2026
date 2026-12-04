@@ -489,7 +489,7 @@ export async function handleVscodeRequest(
       );
     case "workspace-load":
       return sessionResult(message, () =>
-        deps.workspace.load(message.payload.legacy),
+        deps.workspace.load(),
       );
     case "workspace-save":
       return sessionResult(message, () =>

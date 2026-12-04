@@ -21,7 +21,7 @@ const INDIGO = "#4f46e5";
 /** example-theme 手动安装清单（自 tests/e2e-web/tests/ 上跳三级到仓库根）。 */
 const EXAMPLE_THEME_MANIFEST = path.resolve(
   import.meta.dirname,
-  "../../../plugins/example-theme/manifest.json",
+  "../../../plugins/example-theme/release/manifest.json",
 );
 
 /** 首帧记录（记录器写入 `window.__mamepThemeBoot`）。 */

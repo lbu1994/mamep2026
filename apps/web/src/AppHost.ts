@@ -35,7 +35,6 @@ import { RtuSessionHost } from "@mamep2026/application";
 import { createPluginCommunicationApi } from "@mamep2026/application";
 import {
   createWebPluginRemoteRuntime,
-  createWebPluginPreviewRuntime,
   loadWebPluginEntry,
   hashPluginContent,
 } from "@mamep2026/platform-web";
@@ -75,7 +74,6 @@ import {
   PluginRegistry,
   pluginManifestSchema,
   parsePluginJson,
-  createPluginIntegrity,
   verifyPluginIntegrity,
   pluginPackageError,
   getRequiredPluginExecution,
@@ -273,8 +271,8 @@ export class BrowserAppHost
 
   private pluginPreview: {
     source: string;
-    entrySource?: string;
-    integrity?: PluginIntegrity;
+    entrySource: string;
+    integrity: PluginIntegrity;
     manifest: PluginManifest;
     signal?: AbortSignal;
   } | null = null;
@@ -434,7 +432,7 @@ export class BrowserAppHost
     this.pluginPersistence?.start();
   }
 
-  /** Verify JSON without execution; preview legacy source only in isolation. */
+  /** Verify the JSON package and its source digest before asking for consent. */
   async previewPluginEntry(
     entrySource: string,
     executionMode: PluginExecutionMode,
@@ -448,10 +446,10 @@ export class BrowserAppHost
       return fail(pluginPermissionDenied("preview cancelled"));
     const request = new AbortController();
     this.pendingPluginPreview = request;
-    if (entrySource.trimStart().startsWith("{")) {
+    try {
       const parsed = parsePluginJson(entrySource);
       if (!parsed.ok) return parsed;
-      if (parsed.value.entrySource === undefined)
+      if (parsed.value.entrySource === undefined || parsed.value.integrity === undefined)
         return fail(
           pluginPackageError("executable package requires entrySource"),
         );
@@ -465,45 +463,13 @@ export class BrowserAppHost
       this.pluginPreview = {
         source: entrySource,
         entrySource: parsed.value.entrySource,
-        ...(parsed.value.integrity !== undefined
-          ? { integrity: parsed.value.integrity }
-          : {}),
+        integrity: parsed.value.integrity,
         manifest: parsed.value.manifest,
         ...(signal !== undefined ? { signal } : {}),
       };
-      if (this.pendingPluginPreview === request)
-        this.pendingPluginPreview = null;
       return ok(structuredClone(parsed.value.manifest));
-    }
-    const runtime = createWebPluginPreviewRuntime(entrySource);
-    let disposal: Promise<void> | undefined;
-    const dispose = () => (disposal ??= runtime.dispose());
-    const cancel = () => request.abort();
-    const release = () => {
-      void dispose();
-    };
-    signal?.addEventListener("abort", cancel, { once: true });
-    request.signal.addEventListener("abort", release, { once: true });
-    try {
-      const loaded = await runtime.load();
-      if (this.hostDisposed || request.signal.aborted)
-        return fail(pluginPermissionDenied("preview cancelled"));
-      if (!loaded.ok) return loaded;
-      const parsed = pluginManifestSchema.safeParse(loaded.value);
-      if (!parsed.success)
-        return fail(pluginManifestInvalidError(parsed.error.message));
-      this.pluginPreview = {
-        source: entrySource,
-        manifest: parsed.data,
-        ...(signal !== undefined ? { signal } : {}),
-      };
-      return ok(structuredClone(parsed.data));
     } finally {
-      signal?.removeEventListener("abort", cancel);
-      request.signal.removeEventListener("abort", release);
-      await dispose();
-      if (this.pendingPluginPreview === request)
-        this.pendingPluginPreview = null;
+      if (this.pendingPluginPreview === request) this.pendingPluginPreview = null;
     }
   }
 
@@ -531,15 +497,7 @@ export class BrowserAppHost
         ),
       );
     }
-    const entrySource = preview.entrySource ?? source;
-    let integrity: PluginIntegrity;
-    try {
-      integrity =
-        preview.integrity ??
-        (await createPluginIntegrity(entrySource, hashPluginContent));
-    } catch (error) {
-      return fail(pluginPackageError(String(error)));
-    }
+    const { entrySource, integrity } = preview;
     const verified = await verifyPluginIntegrity(
       { entrySource, integrity },
       hashPluginContent,

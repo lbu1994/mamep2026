@@ -194,7 +194,10 @@ describe("平台生命周期能力门控", () => {
     setKeepScreenOn.mockClear();
     act(() => useAppStore.getState().openTraceWindow(row.rowId));
     expect(setKeepScreenOn).not.toHaveBeenCalled();
+    act(() => useAppStore.getState().setPollingEnabled(row.rowId, true));
     act(() => useAppStore.getState().closeTraceWindow(row.rowId));
+    expect(setKeepScreenOn).not.toHaveBeenCalled();
+    act(() => useAppStore.getState().setPollingEnabled(row.rowId, false));
     await waitFor(() =>
       expect(setKeepScreenOn).toHaveBeenLastCalledWith(false),
     );

@@ -38,7 +38,7 @@ class MemoryPluginStore implements PluginStorePort {
   }
 
   setPlugins(plugins: StoredPlugin[]): void {
-    this.data = { schemaVersion: 7, plugins };
+    this.data = { schemaVersion: 0, plugins };
   }
 
   async load(): Promise<Result<PluginStoreData>> {
@@ -514,7 +514,7 @@ describe("HostPluginRuntime（ADR-055）", () => {
           id: "gamma",
           name: "gamma",
           version: "1.0.0",
-          apiVersion: "2.0",
+          apiVersion: "0.0",
           description: "manifest only",
           platform: { web: true, node: true },
           requiredCapabilities: [],
@@ -785,7 +785,7 @@ describe("HostPluginRuntime（ADR-055）", () => {
     const syncing = runtime.sync();
     runtime.dispose();
     complete(
-      ok({ schemaVersion: 7, plugins: [storedPlugin({ pluginId: "late" })] }),
+      ok({ schemaVersion: 0, plugins: [storedPlugin({ pluginId: "late" })] }),
     );
     await syncing;
     await runtime.sync();

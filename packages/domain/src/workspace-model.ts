@@ -192,8 +192,6 @@ export interface RegisterRow {
   dataType: DataType;
   /** WP polling selection for the current app session; restored as false. */
   pollingEnabled: boolean;
-  /** Compatibility flag for an open Trace window, independent of WP; restored as false. */
-  traceEnabled: boolean;
   /** Data 单元格单一当前值（§15.1） */
   cellText: string;
   /** 各寄存器原始值（单一事实源，替代 lastKnownRawValue）：null=未读；长度=registerCount */
@@ -411,7 +409,7 @@ export interface MigrationRecord {
 }
 
 export interface Workspace {
-  schemaVersion: number;
+  schemaVersion: typeof workspaceSchemaVersion;
   workspaceId: WorkspaceId;
   name: string;
   createdAt: number;
@@ -430,8 +428,8 @@ export interface Workspace {
   migrationHistory: MigrationRecord[];
 }
 
-/** 当前工作区 Schema 版本：v11（v11 起安川插件 ID 改名，sheet.type 前缀由迁移改写）。 */
-export const workspaceSchemaVersion = 11;
+/** 主程序正式发布 1.0.0 前，工作区格式固定为 v0。 */
+export const workspaceSchemaVersion = 0;
 
 /**
  * 工作区加载/恢复元数据：
@@ -545,7 +543,6 @@ export function createEmptyRow(
     registerCount: 1,
     dataType: coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
     pollingEnabled: false,
-    traceEnabled: false,
     cellText: "",
     registerValues: null,
     registers: null,

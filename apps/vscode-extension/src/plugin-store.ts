@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import {
   createMamepError,
+  discardLegacyStorage,
   fail,
   ok,
   type MamepError,
@@ -11,7 +12,6 @@ import {
 } from "@mamep2026/domain";
 import {
   createEmptyPluginStoreData,
-  migratePluginStoreData,
   pluginStoreDataSchema,
   storedPluginSchema,
   type PluginStoreData,
@@ -44,7 +44,7 @@ const sourceFiles: PluginSourceFiles = {
   rename: (from, to) => fs.rename(from, to),
   remove: (path) => fs.unlink(path),
 };
-const STORE_KEY = "mamep2026.plugins";
+const STORE_KEY = "mamep2026.plugins.v0";
 const STORAGE_VERSION = 1;
 const MAX_PENDING_PLUGIN_SAVES = 32;
 const SOURCE_FILE = /^[a-f0-9]{64}\.mjs$/;
@@ -121,6 +121,8 @@ export class GlobalStatePluginStore implements PluginStorePort {
   private pendingSaveCount = 0;
   private recoveryRequired = false;
   private readonly directory: string;
+  private readonly oldDirectory: string;
+  private readonly discardLegacy: boolean;
   private readonly memento: KeyValueMemento;
   private readonly files: PluginSourceFiles;
   private readonly onIssue: (issue: MamepError) => void;
@@ -130,14 +132,17 @@ export class GlobalStatePluginStore implements PluginStorePort {
     globalStoragePath: string,
     files: PluginSourceFiles = sourceFiles,
     onIssue: (issue: MamepError) => void = (issue) => console.warn(issue),
+    version?: string,
   ) {
-    this.directory = join(globalStoragePath, "plugin-sources");
+    this.discardLegacy = discardLegacyStorage(version);
+    this.oldDirectory = join(globalStoragePath, "plugin-sources");
+    this.directory = join(globalStoragePath, "plugin-sources-v0");
     this.memento = memento;
     this.files = files;
     this.onIssue = onIssue;
   }
 
-  /** Serialize migration reads with saves so an older migration cannot replace a save. */
+  /** Serialize reads and writes to keep the index consistent with its sources. */
   load(): Promise<Result<PluginStoreData>> {
     const read = this.pendingWrite.then(
       async (): Promise<Result<PluginStoreData>> => {
@@ -146,14 +151,20 @@ export class GlobalStatePluginStore implements PluginStorePort {
             throw new Error(
               "Plugin index restoration failed; retry save or restart the Extension Host",
             );
+          if (this.discardLegacy) {
+            await this.removeHistoricalSources();
+            if (this.memento.get("mamep2026.plugins") !== undefined)
+              await this.memento.update("mamep2026.plugins", undefined);
+          }
           const raw = this.memento.get<unknown>(STORE_KEY);
           if (raw === undefined) return ok(createEmptyPluginStoreData());
-          if (!isFileIndex(raw)) {
-            const migrated = migratePluginStoreData(raw);
-            if (!migrated.ok) return migrated;
-            const saved = await this.writeSnapshot(migrated.value);
-            return saved.ok ? migrated : saved;
-          }
+          if (!isFileIndex(raw))
+            return fail(
+              storeError(
+                "PLUGIN_STORE_SCHEMA_INVALID",
+                "Expected a versioned plugin file index",
+              ),
+            );
           const parsed = parseIndex(raw);
           if (!parsed.ok) return parsed;
           const plugins: StoredPlugin[] = [];
@@ -223,8 +234,12 @@ export class GlobalStatePluginStore implements PluginStorePort {
           ),
         ];
       } else if (previous !== undefined) {
-        const legacy = migratePluginStoreData(previous);
-        if (!legacy.ok) return legacy;
+        return fail(
+          storeError(
+            "PLUGIN_STORE_SCHEMA_INVALID",
+            "Invalid previous plugin file index",
+          ),
+        );
       }
       const plugins: FilePlugin[] = [];
       for (const { entrySource, ...metadata } of data.plugins) {
@@ -271,6 +286,21 @@ export class GlobalStatePluginStore implements PluginStorePort {
       // A rejected Memento update can still change its cache. Retain all published
       // sources so both the previous disk index and that cache remain readable.
       return fail(storeError("PLUGIN_STORE_WRITE_FAILED", cause));
+    }
+  }
+
+  /** Only remove source and staging files owned by the historical plugin store. */
+  private async removeHistoricalSources(): Promise<void> {
+    try {
+      const info = await fs.lstat(this.oldDirectory);
+      if (!info.isDirectory() || info.isSymbolicLink()) return;
+      for (const file of await fs.readdir(this.oldDirectory, { withFileTypes: true })) {
+        if (file.isFile() && (SOURCE_FILE.test(file.name) || /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$/.test(file.name))) {
+          await fs.rm(join(this.oldDirectory, file.name), { force: true });
+        }
+      }
+    } catch (cause) {
+      if (!isMissing(cause)) throw cause;
     }
   }
 

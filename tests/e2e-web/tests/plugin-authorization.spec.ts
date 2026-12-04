@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Worker } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { STORAGE_ATTACK_ENTRY } from "@mamep2026/e2e-fixtures/storage-attack";
+import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import {
   applicationStorageContent,
   copyWorkspaceToBackup,
@@ -19,7 +19,7 @@ for (const mode of ["isolated", "same-process"] as const) {
       name: "JSON package",
       description: "Integrity regression",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       platform: { web: true, node: false },
       permissions: [],
       executionRequirements: { version: 1, requiredExecution: mode },
@@ -32,7 +32,7 @@ for (const mode of ["isolated", "same-process"] as const) {
     };
     const pack = {
       format: "mamep-plugin",
-      schemaVersion: 1,
+      schemaVersion: 0,
       manifest,
       entrySource,
       integrity,
@@ -76,7 +76,7 @@ for (const mode of ["isolated", "same-process"] as const) {
     await expect
       .poll(async () => (await readApplicationStorage(page)).plugins)
       .toMatchObject({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [
           { entrySource, integrity, enabled: true, approval: { version: 1 } },
         ],
@@ -165,44 +165,21 @@ async function openPlugins(page: Page, baseURL?: string) {
   await expect(page.getByTestId("plugin-manager")).toBeVisible();
 }
 
-const ENTRY = `
-let storageBlocked = false;
-try { indexedDB.open("mamep2026"); } catch { storageBlocked = true; }
-if (!storageBlocked) throw new Error("Application storage was accessible");
-const denied = await new Promise(resolve => {
-  function receive(event) {
-    if (event.data.type !== "communication-response" || event.data.id !== 987) return;
-    self.removeEventListener("message", receive);
-    resolve(event.data.result);
-  }
-  self.addEventListener("message", receive);
-  self.postMessage({ version: 1, type: "communication-request", id: 987, op: "write",
-    payload: { pluginId: "another-plugin", req: { address: 0, values: [1] } } });
-});
-if (denied.ok || denied.error.code !== "PLUGIN_PERMISSION_DENIED") throw new Error("Preview communication was allowed");
-export const manifest = { id: "sandbox-consent", name: "Sandbox verified", version: "1.0.0", apiVersion: "2.0",
-  description: "Storage and preview communication are blocked", platform: { web: true, node: false }, permissions: [], contributes: {} };
-export async function activate(ctx) {
-  const read = await ctx.communication.readRegisters({address: 0, quantity: 1});
-  const write = await ctx.communication.writeRegisters({address: 0, values: [1]});
-  if (read.ok || write.ok || read.error.code !== "PLUGIN_PERMISSION_DENIED" || write.error.code !== "PLUGIN_PERMISSION_DENIED") {
-    throw new Error("Unapproved communication was allowed");
-  }
-}
-`;
-
-async function preview(page: Page, source = ENTRY, name = "Sandbox verified") {
+async function previewJson(page: Page, manifest: { name: string }, entrySource: string) {
+  const text = JSON.stringify(executableFixture(manifest, entrySource));
   await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-    name: "consent.mjs",
-    mimeType: "text/javascript",
-    buffer: Buffer.from(source),
+    name: "fixture.json", mimeType: "application/json", buffer: Buffer.from(text),
   });
-  const dialog = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(dialog).toContainText(name);
+  const dialog = page.locator(".ant-modal-container").filter({ hasText: "Install this plugin?" });
+  await expect(dialog).toContainText(manifest.name);
   return dialog;
 }
+
+const lifecycleManifest = {
+  id: "sandbox-consent", name: "Sandbox verified", version: "1.0.0", apiVersion: "0.0",
+  description: "Lifecycle fixture", platform: { web: true, node: false }, permissions: [], contributes: {},
+};
+const lifecycleSource = `export const manifest = ${JSON.stringify(lifecycleManifest)}; export function activate() {}`;
 
 for (const failure of [
   "stop-hang",
@@ -226,20 +203,34 @@ for (const failure of [
       liveWorkers.add(worker);
       worker.on("close", () => liveWorkers.delete(worker));
     });
-    const source = `
-      export const manifest = { id: "sec05", name: "Lifecycle budgets", description: "SEC-05 regression",
-        version: "1.0.0", apiVersion: "2.0", platform: { web: true, node: false }, permissions: [], contributes: {} };
+    const manifest = { ...lifecycleManifest, id: "sec05", name: "Lifecycle budgets" };
+    // Inject timing and delivery faults from the driver. The plugin itself only exercises lifecycle hooks.
+    if (failure === "heartbeat-hang" || failure === "message-flood") {
+      await page.evaluate((fault) => {
+        const original = MessagePort.prototype.postMessage;
+        MessagePort.prototype.postMessage = function (packet, options?: Transferable[] | StructuredSerializeOptions) {
+          if (packet?.kind === "message" && packet.data?.type === "ping") {
+            if (fault === "heartbeat-hang") return;
+            for (let i = 0; i < 140; i++) {
+              this.dispatchEvent(new MessageEvent("message", {
+                data: { kind: "message", data: { version: 1, type: "pong", id: packet.data.id } },
+              }));
+            }
+            return;
+          }
+          return Reflect.apply(original, this, [packet, options]);
+        };
+      }, failure);
+    }
+    const source = `export const manifest = ${JSON.stringify(manifest)};
       export function activate() {
         ${failure === "activation-hang" ? "return new Promise(() => {});" : ""}
-        ${failure === "heartbeat-hang" ? "setTimeout(() => { while (true) {} }, 0);" : ""}
-        ${failure === "message-flood" ? "setTimeout(() => { for (let id = 0; id < 140; id++) self.postMessage({ version: 1, type: 'pong', id }); }, 0);" : ""}
       }
       export function deactivate() {
         ${failure === "stop-hang" ? "return new Promise(() => {});" : ""}
         ${failure === "stop-throw" ? "throw new Error('SEC-05 stop rejected');" : ""}
-      }
-    `;
-    const dialog = await preview(page, source, "Lifecycle budgets");
+      }`;
+    const dialog = await previewJson(page, manifest, source);
     await expect.poll(() => liveWorkers.size).toBe(0);
     await dialog
       .getByRole("button", {
@@ -287,16 +278,17 @@ for (const mode of ["same-process", "isolated"] as const) {
       if (message.type() === "error") errors.push(message.text());
     });
     page.on("pageerror", (error) => errors.push(error.message));
+    const manifest = { id: "disabled-restore", name: "Disabled restore", version: "1.0.0",
+      apiVersion: "0.0", description: "Disabled restore regression", executionRequirements: { version: 1, requiredExecution: mode },
+      platform: { web: true, node: false }, permissions: [], contributes: {} };
     const source = `
 console.log("SEC-04:entry");
-export const manifest = { id: "disabled-restore", name: "Disabled restore", version: "1.0.0",
-  apiVersion: "2.0", description: "Disabled restore regression", executionRequirements: { version: 1, requiredExecution: "${mode}" }, platform: { web: true, node: false },
-  permissions: [], contributes: {} };
+export const manifest = ${JSON.stringify(manifest)};
 export function activate() { console.log("SEC-04:activate"); }
 export function deactivate() { console.log("SEC-04:deactivate"); }
 `;
     await openPlugins(page, baseURL);
-    const dialog = await preview(page, source, "Disabled restore");
+    const dialog = await previewJson(page, manifest, source);
     if (mode === "same-process")
       await expect(
         dialog.getByRole("button", {
@@ -375,7 +367,7 @@ export function deactivate() { console.log("SEC-04:deactivate"); }
   });
 }
 
-test("sandbox blocks application storage and preview communication, and cancellation releases the runtime", async ({
+test("preview and cancellation create no Worker or iframe", async ({
   page,
   baseURL,
 }) => {
@@ -395,7 +387,7 @@ test("sandbox blocks application storage and preview communication, and cancella
   });
   const baseline = await page.locator('iframe[title="Plugin runtime"]').count();
   for (let attempt = 0; attempt < 2; attempt++) {
-    const dialog = await preview(page);
+    const dialog = await previewJson(page, lifecycleManifest, lifecycleSource);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(
       baseline,
     );
@@ -406,53 +398,37 @@ test("sandbox blocks application storage and preview communication, and cancella
     );
     await expect.poll(() => liveWorkers.size).toBe(0);
   }
-  expect(workerCount).toBe(2);
+  expect(workerCount).toBe(0);
   expect(errors).toEqual([]);
 });
 
-test("closing settings releases a preview still evaluating top-level code", async ({
-  page,
-  baseURL,
-}) => {
+test("rejects a standalone module without evaluating its top-level code", async ({ page, baseURL }) => {
   await openPlugins(page, baseURL);
-  const workerStarted = page.waitForEvent("worker");
   await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-    name: "pending-preview.mjs",
-    mimeType: "text/javascript",
-    buffer: Buffer.from("await new Promise(() => {});" + ENTRY),
+    name: "unsupported.mjs", mimeType: "text/javascript",
+    buffer: Buffer.from("document.documentElement.dataset.legacyPreview = 'executed';"),
   });
-  const worker = await workerStarted;
-  const workerClosed = worker.waitForEvent("close");
-  await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
-  await page
-    .locator(".settings-drawer")
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
-  await workerClosed;
+  await expect(page.getByRole("alert").getByText(/plugin package or source integrity/i)).toBeVisible();
+  await expect(page.locator(".ant-modal-container").filter({ hasText: "Install this plugin?" })).toHaveCount(0);
   await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
-  await expect(
-    page.getByText("Install this plugin?", { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText("Failed to load the plugin entry.", { exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-legacy-preview");
 });
 
-test("opaque origin protects workspace, backup and consent even through a nested Worker", async ({
+test("isolated read-only probe cannot open a database or see the host bridge on install and restart", async ({
   page,
   baseURL,
 }) => {
+  let passed = 0;
+  page.on("console", (message) => {
+    if (message.text() === "Read-only storage probe passed") passed++;
+  });
   await openPlugins(page, baseURL);
   await expect
     .poll(async () => (await readApplicationStorage(page)).workspace)
     .not.toBeNull();
   await copyWorkspaceToBackup(page);
   const before = await readApplicationStorage(page);
-  const dialog = await preview(
-    page,
-    STORAGE_ATTACK_ENTRY,
-    "Storage isolation regression",
-  );
+  const dialog = await previewJson(page, probeManifest, probeSource);
   expect(await readApplicationStorage(page)).toEqual(before);
   await dialog
     .getByRole("button", {
@@ -469,12 +445,14 @@ test("opaque origin protects workspace, backup and consent even through a nested
   await expect
     .poll(async () => (await readApplicationStorage(page)).plugins)
     .not.toBeNull();
+  await expect.poll(() => passed).toBe(1);
   const installed = await readApplicationStorage(page);
   expect(installed.workspace).toEqual(before.workspace);
   expect(installed["workspace-backup"]).toEqual(before["workspace-backup"]);
   await openPlugins(page, baseURL);
   await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
+  await expect.poll(() => passed).toBe(2);
   expect(applicationStorageContent(await readApplicationStorage(page))).toEqual(
     applicationStorageContent(installed),
   );
@@ -486,17 +464,12 @@ for (const change of ["source", "mode", "approval"] as const) {
     baseURL,
   }) => {
     await openPlugins(page, baseURL);
-    // Preview runs in isolation. This entry can run legitimately in either mode.
-    const source =
-      ENTRY.slice(
-        ENTRY.indexOf("export const manifest"),
-        ENTRY.indexOf("export async function activate"),
-      ).replace(
-        "apiVersion:",
-        `executionRequirements: { version: 1, requiredExecution: "${change === "mode" ? "isolated" : "same-process"}" }, apiVersion:`,
-      ) +
-      'export function activate() { if (typeof document !== "undefined") document.documentElement.dataset.approvedPlugin = "executed"; }';
-    const dialog = await preview(page, source);
+    const manifest = { ...lifecycleManifest, executionRequirements: {
+      version: 1, requiredExecution: change === "mode" ? "isolated" : "same-process",
+    } };
+    const source = `export const manifest = ${JSON.stringify(manifest)};
+      export function activate() { if (typeof document !== "undefined") document.documentElement.dataset.approvedPlugin = "executed"; }`;
+    const dialog = await previewJson(page, manifest, source);
     if (change !== "mode")
       await expect(
         dialog.getByRole("button", {
@@ -554,40 +527,12 @@ for (const change of ["source", "mode", "approval"] as const) {
   });
 }
 
-test("forged plugin-store-save message cannot reach persistence", async ({
-  page,
-  baseURL,
-}) => {
-  await openPlugins(page, baseURL);
-  await expect
-    .poll(async () => (await readApplicationStorage(page)).workspace)
-    .not.toBeNull();
-  const before = await readApplicationStorage(page);
-  await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-    name: "forged-storage-message.mjs",
-    mimeType: "text/javascript",
-    buffer: Buffer.from(
-      `self.postMessage({version: 1, type: "plugin-store-save", data: {schemaVersion: 7, plugins: []}});` +
-        ENTRY.slice(
-          ENTRY.indexOf("export const manifest"),
-          ENTRY.indexOf("export async function activate"),
-        ) +
-        "export function activate() {}",
-    ),
-  });
-  await expect(
-    page.getByText("Failed to load the plugin entry.", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
-  expect(await readApplicationStorage(page)).toEqual(before);
-});
-
 test("approved isolated plugin restores, disables and re-enables through a fresh runtime", async ({
   page,
   baseURL,
 }) => {
   await openPlugins(page, baseURL);
-  const dialog = await preview(page);
+  const dialog = await previewJson(page, lifecycleManifest, lifecycleSource);
   await dialog
     .getByRole("button", {
       name: "Install",

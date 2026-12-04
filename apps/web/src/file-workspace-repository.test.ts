@@ -117,18 +117,18 @@ describe("FileWorkspaceRepository", () => {
     expect(bridge.workspaceClear).toHaveBeenCalledTimes(1);
   });
 
-  it("export 返回桥 workspaceLoad 的 content（§19.1）", async () => {
-    const { bridge } = makeBridge({
-      workspaceLoad: vi.fn(async () => ({
-        ok: true as const,
-        value: { content: "fixed-content", recoveryInfo: null },
-      })),
-    });
-    const repo = new FileWorkspaceRepository(bridge);
-    const exported = await repo.export();
-    expect(exported.ok).toBe(true);
-    if (exported.ok) {
-      expect(exported.value).toBe("fixed-content");
+  it("export validates host content before returning a v0 workspace", async () => {
+    const current = serializeWorkspace(createEmptyWorkspace());
+    for (const content of [current, '{"schemaVersion":11}', "invalid"]) {
+      const { bridge } = makeBridge({
+        workspaceLoad: vi.fn(async () => ({
+          ok: true as const,
+          value: { content, recoveryInfo: null },
+        })),
+      });
+      const exported = await new FileWorkspaceRepository(bridge).export();
+      if (content === current) expect(exported).toEqual({ ok: true, value: current });
+      else expect(exported.ok).toBe(false);
     }
   });
 

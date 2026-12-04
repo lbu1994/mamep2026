@@ -11,7 +11,7 @@ function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
     id: "installed-a",
     name: "Installed A",
     version: "1.0.0",
-    apiVersion: "2.0",
+    apiVersion: "0.0",
     description: "A user-installed plugin",
     requiredCapabilities: [],
     platform: { web: true, node: false },
@@ -106,7 +106,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
   it("start 不自行加载/hydrate（ADR-054：加载与注册由装配方承担）", () => {
     const registry = new PluginRegistry();
     const { store } = makeStore({
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [{ manifest: manifest(), enabled: false }],
     });
     const coordinator = new PluginPersistenceCoordinator(registry, store);
@@ -215,7 +215,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     );
     await coordinator.flush();
     const last = saves[saves.length - 1];
-    expect(last?.schemaVersion).toBe(7);
+    expect(last?.schemaVersion).toBe(0);
     expect(last?.plugins[0]?.executionMode).toBe("same-process");
   });
 });

@@ -327,7 +327,7 @@ describe("preload 白名单桥", () => {
       messageId: "m",
       kind: "plugin-store-load",
       ok: true,
-      payload: { schemaVersion: 7, plugins: [] },
+      payload: { schemaVersion: 0, plugins: [] },
     });
     const result = await bridge.pluginStoreLoad();
     expect(invoke).toHaveBeenCalledWith(
@@ -339,7 +339,7 @@ describe("preload 白名单桥", () => {
     );
     expect(result).toEqual({
       ok: true,
-      value: { schemaVersion: 7, plugins: [] },
+      value: { schemaVersion: 0, plugins: [] },
     });
   });
 
@@ -352,7 +352,7 @@ describe("preload 白名单桥", () => {
       ok: true,
       payload: null,
     });
-    const data = { schemaVersion: 7 as const, plugins: [] };
+    const data = { schemaVersion: 0 as const, plugins: [] };
     const result = await bridge.pluginStoreSave(data);
     expect(invoke).toHaveBeenCalledWith(
       MAMEP_IPC_INVOKE_CHANNEL,

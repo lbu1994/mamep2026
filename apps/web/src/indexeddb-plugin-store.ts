@@ -1,22 +1,22 @@
 /**
  * 浏览器插件存储。
  * 实现 PluginStorePort：IndexedDB KV（createIdbKeyValueStore，与工作区仓储同一
- * 键值库，独立 key "plugins"）。存储语义与主进程 plugins.json / VSCode globalState
- * 一致：schemaVersion 1 + installed 插件清单 + 启用状态；load/save 均经
+ * 键值库，独立 key "plugins-v0"）。存储语义与主进程 plugins-v0.json / VSCode globalState
+ * 一致：schemaVersion 0 + installed 插件清单 + 启用状态；load/save 均经
  * pluginStoreDataSchema 校验，损坏数据返回结构化错误（category plugin）。
  */
 import { createMamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
-import { fail, ok } from "@mamep2026/domain";
+import { discardLegacyStorage, fail, ok } from "@mamep2026/domain";
 import type { PluginStoreData, PluginStorePort } from "@mamep2026/plugin-api";
 import {
   createEmptyPluginStoreData,
-  migratePluginStoreData,
+  parsePluginStoreData,
   pluginStoreDataSchema,
 } from "@mamep2026/plugin-api";
 import type { KeyValueStore } from "@mamep2026/platform-web";
 
-const PLUGINS_KEY = "plugins";
+const PLUGINS_KEY = "plugins-v0";
 
 function pluginStoreError(
   code: string,
@@ -37,16 +37,19 @@ function pluginStoreError(
 export class IndexedDBPluginStore implements PluginStorePort {
   private readonly store: KeyValueStore;
 
-  constructor(store: KeyValueStore) {
+  private readonly discardLegacy: boolean;
+
+  constructor(store: KeyValueStore, version?: string) {
+    this.discardLegacy = discardLegacyStorage(version);
     this.store = store;
   }
 
   async load(): Promise<Result<PluginStoreData>> {
     try {
+      if (this.discardLegacy) await this.store.delete("plugins");
       const raw = await this.store.get(PLUGINS_KEY);
       if (raw === undefined) return ok(createEmptyPluginStoreData());
-      // v1 → v2 迁移：老版本已装插件平滑升级；损坏数据返回结构化错误。
-      return migratePluginStoreData(raw);
+      return parsePluginStoreData(raw);
     } catch (cause) {
       return fail(
         pluginStoreError(
@@ -72,6 +75,11 @@ export class IndexedDBPluginStore implements PluginStorePort {
             technicalMessage: `plugin store data is invalid: ${validated.error.message}`,
           }),
         );
+      }
+      const previous = await this.store.get(PLUGINS_KEY);
+      if (previous !== undefined) {
+        const checked = parsePluginStoreData(previous);
+        if (!checked.ok) return checked;
       }
       await this.store.put(PLUGINS_KEY, validated.data);
       return ok(undefined);

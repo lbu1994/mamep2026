@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createEmptyWorkspace, ok } from "@mamep2026/domain";
-import { serializeWorkspace } from "@mamep2026/workspace";
+import { ok } from "@mamep2026/domain";
 import { changeWorkspaceStorage } from "./workspace-commands";
 import { VscodeWorkspaceRepository } from "./workspace-repository";
 
@@ -12,10 +11,7 @@ async function fixture() {
       values.set(key, value);
     },
   });
-  await repository.load({
-    main: serializeWorkspace(createEmptyWorkspace()),
-    backup: null,
-  });
+  await repository.load();
   const bind = vi.spyOn(repository, "bind").mockResolvedValue(ok(null));
   const detach = vi.spyOn(repository, "detach").mockResolvedValue(ok(null));
   const ui = {

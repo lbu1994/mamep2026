@@ -13,7 +13,7 @@ const manifest = pluginManifestSchema.parse({
   name: "Bounded",
   description: "Lifecycle regression",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   platform: { web: true, node: false },
   permissions: ["communication"],
   contributes: {},

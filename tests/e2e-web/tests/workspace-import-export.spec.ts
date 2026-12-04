@@ -115,7 +115,7 @@ test("导出触发浏览器下载：文件名与版本化 JSON 内容", async ({
     name: string;
     sheets: Array<{ rows: Array<{ name: string }> }>;
   };
-  expect(data.schemaVersion).toBeGreaterThanOrEqual(1);
+  expect(data.schemaVersion).toBe(0);
   expect(data.name).toBe("Workspace");
   expect(data.sheets[0]?.rows[0]?.name).toBe("ExportedName");
 });

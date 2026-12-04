@@ -116,7 +116,7 @@ describe("address-adjust installation and lifecycle integration", () => {
       if (change === "source") changed.entrySource += "\n// Changed source\n";
       if (change === "disabled") changed.enabled = false;
       const store = new MemoryPluginStore({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [changed],
       });
       const runtime = createHostPluginRuntime({ store });
@@ -137,7 +137,7 @@ describe("address-adjust installation and lifecycle integration", () => {
             ),
         ).toBe(true);
         expect(
-          (await store.save({ schemaVersion: 7, plugins: [record] })).ok,
+          (await store.save({ schemaVersion: 0, plugins: [record] })).ok,
         ).toBe(true);
         await runtime.sync();
         expect(runtime.getSnapshot().plugins[0]).toMatchObject({
@@ -152,7 +152,7 @@ describe("address-adjust installation and lifecycle integration", () => {
             pluginId: manifest.id,
             stage: "active",
           });
-          await store.save({ schemaVersion: 7, plugins: [] });
+          await store.save({ schemaVersion: 0, plugins: [] });
           await restored.sync();
           expect(restored.getSnapshot().plugins).toEqual([]);
         } finally {

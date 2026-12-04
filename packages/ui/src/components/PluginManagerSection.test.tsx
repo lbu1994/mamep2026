@@ -91,7 +91,7 @@ const manifestJson: PluginManifest = {
   id: "installed-a",
   name: "Installed A",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "A user-installed plugin.",
   author: "Someone",
   platform: { web: true, node: false },
@@ -162,12 +162,12 @@ async function pickManifestFile(text: string): Promise<void> {
 /** 触发隐藏文件选择并读取单文件 JS 插件，等待安全确认框出现。 */
 async function pickPluginSourceFile(
   text: string,
-  name = "plugin.mjs",
+  name = "plugin.json",
 ): Promise<void> {
   const input = screen.getByTestId(
     "plugin-manifest-file-input",
   ) as HTMLInputElement;
-  const file = new File([text], name, { type: "text/javascript" });
+  const file = new File([text], name, { type: "application/json" });
   fireEvent.change(input, { target: { files: [file] } });
   await waitFor(() => {
     expect(screen.getAllByText("Install this plugin?").length).toBeGreaterThan(
@@ -218,7 +218,7 @@ describe("PluginManagerSection", () => {
     async (pluginInstall) => {
       const text = JSON.stringify({
         format: "mamep-plugin",
-        schemaVersion: 1,
+        schemaVersion: 0,
         manifest: manifestJson,
         entrySource: "export function activate() {}",
         integrity: {
@@ -281,7 +281,7 @@ describe("PluginManagerSection", () => {
     await pickManifestFile(
       JSON.stringify({
         format: "mamep-plugin",
-        schemaVersion: 1,
+        schemaVersion: 0,
         manifest: manifestJson,
       }),
     );
@@ -297,7 +297,7 @@ describe("PluginManagerSection", () => {
       id: "example-panel",
       name: "Example Panel",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "A built-in UI-safe example plugin.",
       author: "Mamep2026 Team",
       platform: { web: true, node: false },
@@ -321,7 +321,7 @@ describe("PluginManagerSection", () => {
       id: "minimal",
       name: "Minimal",
       version: "0.1.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "No author, no permissions.",
       platform: { web: true, node: false },
       permissions: [],
@@ -344,7 +344,7 @@ describe("PluginManagerSection", () => {
       id: "builtin-x",
       name: "Builtin Plugin",
       version: "1.0.0",
-      apiVersion: "2.0",
+      apiVersion: "0.0",
       description: "Builtin.",
       platform: { web: true, node: false },
       permissions: [],
@@ -355,7 +355,7 @@ describe("PluginManagerSection", () => {
         id: "installed-x",
         name: "User Plugin",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: "0.0",
         description: "Installed.",
         platform: { web: true, node: false },
         permissions: [],
@@ -386,13 +386,12 @@ describe("PluginManagerSection", () => {
       ).toBeTruthy();
     });
 
-    it("browser (upload): 文件选择仅按扩展名过滤（ADR-056：规避 ROM 的 MIME 过滤）", () => {
+    it("browser (upload): 文件选择器仅列出 JSON 包", () => {
       setHostWithPlugin(new PluginRegistry());
       renderSection();
 
       const input = screen.getByTestId("plugin-manifest-file-input");
-      // MIME 列表会让部分 ROM 的文件选择器把 .mjs 判为 octet-stream 而不可选。
-      expect(input.getAttribute("accept")).toBe(".json,.mjs,.js");
+      expect(input.getAttribute("accept")).toBe(".json,application/json");
     });
 
     it("browser (upload): file pick → security confirm → confirm registers installed plugin", async () => {
@@ -401,7 +400,13 @@ describe("PluginManagerSection", () => {
       renderSection();
 
       fireEvent.click(screen.getByRole("button", { name: /Install Plugin/i }));
-      await pickManifestFile(JSON.stringify(manifestJson));
+      await pickManifestFile(
+        JSON.stringify({
+          format: "mamep-plugin",
+          schemaVersion: 0,
+          manifest: manifestJson,
+        }),
+      );
 
       // 安全确认展示来源/版本/权限/平台（§6.10.4）。
       expect(
@@ -422,6 +427,55 @@ describe("PluginManagerSection", () => {
         expect(screen.getByText("Plugin installed.")).toBeTruthy();
       });
     });
+
+    const currentPackage = {
+      format: "mamep-plugin",
+      schemaVersion: 0,
+      manifest: manifestJson,
+    };
+    it.each([
+      ["bare.json", JSON.stringify(manifestJson)],
+      ["old.json", JSON.stringify({ ...currentPackage, schemaVersion: 1 })],
+      [
+        "legacy-api.json",
+        JSON.stringify({
+          ...currentPackage,
+          manifest: { ...manifestJson, apiVersion: "2.2" },
+        }),
+      ],
+      [
+        "future-api.json",
+        JSON.stringify({
+          ...currentPackage,
+          manifest: { ...manifestJson, apiVersion: "0.1" },
+        }),
+      ],
+      ["standalone.js", "export function activate() {}"],
+      ["standalone.mjs", "export function activate() {}"],
+    ])(
+      "rejects %s before preview, registration or install",
+      async (name, source) => {
+        const registry = new PluginRegistry();
+        const previewPluginEntry = vi.fn();
+        const installPluginEntry = vi.fn();
+        setHostWithPlugin(registry, {
+          capabilities: { ...browserCaps, executablePlugins: true },
+          previewPluginEntry,
+          installPluginEntry,
+        });
+        renderSection();
+        fireEvent.change(screen.getByTestId("plugin-manifest-file-input"), {
+          target: { files: [new File([source], name)] },
+        });
+        await screen.findByText(
+          "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+        );
+        expect(screen.queryByText("Install this plugin?")).toBeNull();
+        expect(previewPluginEntry).not.toHaveBeenCalled();
+        expect(installPluginEntry).not.toHaveBeenCalled();
+        expect(registry.list()).toHaveLength(0);
+      },
+    );
 
     it("browser (upload): invalid JSON shows an error and does not register", async () => {
       const registry = new PluginRegistry();
@@ -495,8 +549,12 @@ describe("PluginManagerSection", () => {
             new File(
               [
                 JSON.stringify({
-                  ...manifestJson,
-                  platform: { web: false, node: true },
+                  format: "mamep-plugin",
+                  schemaVersion: 0,
+                  manifest: {
+                    ...manifestJson,
+                    platform: { web: false, node: true },
+                  },
                 }),
               ],
               "node-only.json",
@@ -520,7 +578,13 @@ describe("PluginManagerSection", () => {
       renderSection();
 
       fireEvent.click(screen.getByRole("button", { name: /Install Plugin/i }));
-      await pickManifestFile(JSON.stringify(manifestJson));
+      await pickManifestFile(
+        JSON.stringify({
+          format: "mamep-plugin",
+          schemaVersion: 0,
+          manifest: manifestJson,
+        }),
+      );
       // 点击确认框的取消按钮（.ant-btn-default）。
       const cancel = document.querySelector(".ant-modal .ant-btn-default");
       expect(cancel).not.toBeNull();
@@ -535,7 +599,13 @@ describe("PluginManagerSection", () => {
       const openTextFile = vi.fn(
         async (): Promise<Result<OpenTextFileResponse>> => ({
           ok: true,
-          value: { content: JSON.stringify(manifestJson) },
+          value: {
+            content: JSON.stringify({
+              format: "mamep-plugin",
+              schemaVersion: 0,
+              manifest: manifestJson,
+            }),
+          },
         }),
       );
       setHostWithPlugin(registry, {
@@ -625,7 +695,7 @@ describe("PluginManagerSection", () => {
         id: "builtin-x",
         name: "Builtin Plugin",
         version: "1.0.0",
-        apiVersion: "2.0",
+        apiVersion: "0.0",
         description: "Builtin.",
         platform: { web: true, node: false },
         permissions: [],
@@ -636,7 +706,7 @@ describe("PluginManagerSection", () => {
           id: "installed-x",
           name: "User Plugin",
           version: "1.0.0",
-          apiVersion: "2.0",
+          apiVersion: "0.0",
           description: "Installed.",
           platform: { web: true, node: false },
           permissions: [],
@@ -668,7 +738,7 @@ describe("PluginManagerSection", () => {
           id: "installed-x",
           name: "User Plugin",
           version: "1.0.0",
-          apiVersion: "2.0",
+          apiVersion: "0.0",
           description: "Installed.",
           platform: { web: true, node: false },
           permissions: [],
@@ -701,7 +771,7 @@ describe("PluginManagerSection", () => {
           id: "installed-x",
           name: "User Plugin",
           version: "1.0.0",
-          apiVersion: "2.0",
+          apiVersion: "0.0",
           description: "Installed.",
           platform: { web: true, node: false },
           permissions: [],
@@ -722,10 +792,19 @@ describe("PluginManagerSection", () => {
     });
   });
 
-  describe("单文件 JS 可执行插件安装（ADR-054：预览 + 执行模式授权 + 安装）", () => {
+  describe("可执行 JSON 包安装（ADR-054：预览 + 执行模式授权 + 安装）", () => {
     const executableCaps = { ...browserCaps, executablePlugins: true } as const;
-    const entrySource =
-      "export const manifest = {...};\nexport function activate(ctx) {}";
+    const entrySource = JSON.stringify({
+      format: "mamep-plugin",
+      schemaVersion: 0,
+      manifest: manifestJson,
+      entrySource: "export {};",
+      integrity: {
+        algorithm: "SHA-256",
+        encoding: "utf-8",
+        digest: "a".repeat(64),
+      },
+    });
 
     it.each(["isolated", "same-process"] as const)(
       "aborts %s consent when the user cancels the confirmation",
@@ -780,8 +859,8 @@ describe("PluginManagerSection", () => {
         fireEvent.change(screen.getByTestId("plugin-manifest-file-input"), {
           target: {
             files: [
-              new File([entrySource], "plugin.mjs", {
-                type: "text/javascript",
+              new File([entrySource], "plugin.json", {
+                type: "application/json",
               }),
             ],
           },
@@ -946,7 +1025,9 @@ describe("PluginManagerSection", () => {
       fireEvent.change(input, {
         target: {
           files: [
-            new File([entrySource], "plugin.mjs", { type: "text/javascript" }),
+            new File([entrySource], "plugin.json", {
+              type: "application/json",
+            }),
           ],
         },
       });
@@ -975,7 +1056,9 @@ describe("PluginManagerSection", () => {
       fireEvent.change(input, {
         target: {
           files: [
-            new File([entrySource], "plugin.mjs", { type: "text/javascript" }),
+            new File([entrySource], "plugin.json", {
+              type: "application/json",
+            }),
           ],
         },
       });

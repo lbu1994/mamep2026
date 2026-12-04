@@ -2,7 +2,7 @@
  * 工作区恢复、导入与保存的 Worker 客户端。
  *
  * Worker 按请求串行复用：工作区操作本身由应用层串行化，复用可避免每次恢复/保存都
- * 重新加载 Zod、迁移链和领域工厂。取消活动请求会终止当前 Worker，后续请求使用新
+ * 重新加载 Zod 和领域工厂。取消活动请求会终止当前 Worker，后续请求使用新
  * Worker；取消排队请求只移除该请求。
  */
 import type { Result, Workspace } from "@mamep2026/domain";
@@ -318,7 +318,7 @@ export async function parseWorkspaceOffMainThread(
   return parseOffMainThread(input, options, "object");
 }
 
-/** 导入原始 JSON 文本：JSON.parse、迁移和 Schema 校验全部在 Worker 中执行。 */
+/** 导入原始 JSON 文本：JSON.parse 和 Schema 校验全部在 Worker 中执行。 */
 export async function parseWorkspaceTextOffMainThread(
   text: string,
   options: WorkspaceParseOptions = {},

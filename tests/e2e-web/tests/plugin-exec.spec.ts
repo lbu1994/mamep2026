@@ -1,7 +1,8 @@
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 /**
- * 可执行插件（单文件 JS）e2e（mockTransport=1，浏览器端）。
+ * 可执行 JSON 插件包e2e（mockTransport=1，浏览器端）。
  * 覆盖：
- * - 安装单文件 JS 插件：真实 Web Worker 加载 entry → 提取 manifest → 安全确认
+ * - 安装 JSON 插件包：校验源码摘要 → 读取清单 → 安全确认
  *   （含「Isolated worker」运行位置）→ 注册并激活（隔离线程执行 activate）；
  * - 重启持久化：entrySource 经 IndexedDB 落盘，reload 后恢复并重新激活；
  * - 卸载：确认后移除 + reload 不再出现；
@@ -14,18 +15,18 @@ import { waitForAutosave } from "./helpers/autosave";
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
 /** 自包含单文件 JS 插件（ESM：manifest + activate）。 */
-const ENTRY_OK = `
-export const manifest = {
+const ENTRY_OK_MANIFEST = {
   id: "e2e-exec",
   name: "E2E Exec",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "Runs in an isolated worker.",
   author: "E2E Team",
   platform: { web: true, node: false },
   permissions: ["communication"],
   contributes: {},
 };
+const ENTRY_OK_SOURCE = `export const manifest = ${JSON.stringify(ENTRY_OK_MANIFEST)};
 export async function activate(ctx) {
   try {
     await ctx.communication.readRegisters({ address: 0, quantity: 1 });
@@ -35,24 +36,26 @@ export async function activate(ctx) {
 }
 export function deactivate() {}
 `;
+const ENTRY_OK = JSON.stringify(executableFixture(ENTRY_OK_MANIFEST, ENTRY_OK_SOURCE));
 
 /** activate 抛错的插件（错误隔离：插件 failed，核心不崩溃）。 */
-const ENTRY_THROW = `
-export const manifest = {
+const ENTRY_THROW_MANIFEST = {
   id: "e2e-throw",
   name: "E2E Throw",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "Throws during activate.",
   author: "E2E Team",
   platform: { web: true, node: false },
   permissions: [],
   contributes: {},
 };
+const ENTRY_THROW_SOURCE = `export const manifest = ${JSON.stringify(ENTRY_THROW_MANIFEST)};
 export function activate() {
   throw new Error("activate boom");
 }
 `;
+const ENTRY_THROW = JSON.stringify(executableFixture(ENTRY_THROW_MANIFEST, ENTRY_THROW_SOURCE));
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -91,12 +94,12 @@ async function pickPluginSource(
   await expect(input).toBeAttached();
   await input.setInputFiles({
     name,
-    mimeType: "text/javascript",
+    mimeType: "application/json",
     buffer: Buffer.from(content, "utf8"),
   });
 }
 
-test("安装单文件 JS 插件：隔离线程加载 manifest → 确认（Isolated worker）→ 注册激活", async ({
+test("安装可执行 JSON 插件包：读取清单与校验摘要 → 确认（Isolated worker）→ 注册激活", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -108,7 +111,7 @@ test("安装单文件 JS 插件：隔离线程加载 manifest → 确认（Isola
   await openApp(page);
   const modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickPluginSource(page, "plugin.mjs", ENTRY_OK);
+  await pickPluginSource(page, "plugin.json", ENTRY_OK);
 
   // 安全确认展示执行模式选择（默认隔离线程）。
   const confirm = page
@@ -140,7 +143,7 @@ test("重启持久化：entrySource 落盘，reload 后恢复并重新激活", a
   await openApp(page);
   let modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickPluginSource(page, "plugin.mjs", ENTRY_OK);
+  await pickPluginSource(page, "plugin.json", ENTRY_OK);
   const confirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Install this plugin?" });
@@ -175,7 +178,7 @@ test("卸载可执行插件：确认后移除，reload 不再出现", async ({ p
   await openApp(page);
   let modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickPluginSource(page, "plugin.mjs", ENTRY_OK);
+  await pickPluginSource(page, "plugin.json", ENTRY_OK);
   const confirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Install this plugin?" });
@@ -220,7 +223,7 @@ test("激活失败隔离：entry activate 抛错 → 插件可见但不崩溃（
   await openApp(page);
   const modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
-  await pickPluginSource(page, "throw.mjs", ENTRY_THROW);
+  await pickPluginSource(page, "throw.json", ENTRY_THROW);
   const confirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Install this plugin?" });

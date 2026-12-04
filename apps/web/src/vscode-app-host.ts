@@ -77,7 +77,7 @@ import {
   type CssVarSource,
 } from "@mamep2026/ui-theme";
 import { BrowserPlatformHost } from "@mamep2026/platform-web";
-import { VscodeWorkspaceRepository } from "./vscode-workspace-repository";
+import { FileWorkspaceRepository } from "./file-workspace-repository";
 import type { SaveStatus, WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import { useAppStore } from "@mamep2026/ui";
 import type {
@@ -197,7 +197,7 @@ export class VscodeAppHost
     // 工作区/剪贴板/插件注册表复用浏览器路径；通信不走 inner（经 RPC 到 Extension Host）。
     this.inner = new BrowserAppHost({
       platform: new BrowserPlatformHost({}),
-      repository: options.repository ?? new VscodeWorkspaceRepository(bridge),
+      repository: options.repository ?? new FileWorkspaceRepository(bridge),
       mockTransport: false,
       // 插件持久化：Extension Host globalState 经 vscode-bridge 薄桥。
       pluginStore: options.pluginStore ?? new BridgePluginStore(bridge),

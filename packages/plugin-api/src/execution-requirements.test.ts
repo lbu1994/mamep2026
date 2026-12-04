@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { getRequiredPluginExecution, pluginManifestSchema } from "./manifest";
 import { createPluginApproval, matchesPluginApproval } from "./plugin-approval";
-import { migratePluginStoreData, type StoredPlugin } from "./plugin-store";
+import { parsePluginStoreData, type StoredPlugin } from "./plugin-store";
 
 const manifest = pluginManifestSchema.parse({
   id: "execution",
   name: "Execution",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "Execution requirements",
   platform: { web: true, node: true },
 });
@@ -68,25 +68,11 @@ describe("declared plugin execution requirements", () => {
         executionMode: "isolated",
       };
       executable.approval = await createPluginApproval(executable, hash);
-      const migrated = migratePluginStoreData({
+      const result = parsePluginStoreData({
         schemaVersion,
         plugins: [executable, { manifest, enabled: true }],
       });
-      expect(migrated).toEqual({
-        ok: true,
-        value: {
-          schemaVersion: 7,
-          plugins: [
-            {
-              manifest,
-              enabled: false,
-              entrySource: "source",
-              executionMode: "isolated",
-            },
-            { manifest, enabled: true },
-          ],
-        },
-      });
+      expect(result).toMatchObject({ ok: false, error: { code: "PLUGIN_STORE_SCHEMA_INVALID" } });
     },
   );
 });

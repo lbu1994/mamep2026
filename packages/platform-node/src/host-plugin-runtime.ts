@@ -535,14 +535,12 @@ export class HostPluginRuntime {
       ) {
         state.errors.push({ code, technicalMessage });
       }
-      if (code !== "PLUGIN_VERSION_WARNING") {
-        state.stage = "failed";
-        state.contributions = {
-          protocolIds: [],
-          dataTypeIds: [],
-          addressTransformIds: [],
-        };
-      }
+      state.stage = "failed";
+      state.contributions = {
+        protocolIds: [],
+        dataTypeIds: [],
+        addressTransformIds: [],
+      };
     }
     this.deps.onIssue?.({ pluginId, code, technicalMessage });
   }

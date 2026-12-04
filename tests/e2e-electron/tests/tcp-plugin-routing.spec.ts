@@ -1,3 +1,6 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { createServer, type Socket } from "node:net";
 import { createRequire } from "node:module";
@@ -81,15 +84,33 @@ test("Electron TCP consumes an installed codec and table transform through the p
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.locator(".ant-modal-container:visible .ant-modal-close").click();
-    await app.evaluate(
-      ({ dialog }, fixture) => {
-        dialog.showOpenDialog = async () => ({
-          canceled: false,
-          filePaths: [fixture],
-        });
-      },
-      path.join(root, "tests/e2e-electron/fixtures/tcp-plugin.mjs"),
+    const fixturePath = path.join(
+      root,
+      "tests/e2e-electron/fixtures/tcp-plugin.mjs",
     );
+    const entrySource = await readFile(fixturePath, "utf8");
+    const { manifest } = await import(pathToFileURL(fixturePath).href);
+    const packagePath = path.join(userDataDir, "tcp-routing-fixture.json");
+    await writeFile(
+      packagePath,
+      JSON.stringify({
+        format: "mamep-plugin",
+        schemaVersion: 0,
+        manifest,
+        entrySource,
+        integrity: {
+          algorithm: "SHA-256",
+          encoding: "utf-8",
+          digest: createHash("sha256").update(entrySource).digest("hex"),
+        },
+      }),
+    );
+    await app.evaluate(({ dialog }, fixture) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [fixture],
+      });
+    }, packagePath);
     const section = await plugins(page);
     await section.getByRole("button", { name: "Install Plugin" }).click();
     const confirm = page
@@ -235,12 +256,10 @@ test("Electron TCP consumes an installed codec and table transform through the p
     expect(rejected.ok).toBe(true);
     expect(rejected.value?.summary.cancelledCount).toBe(1);
     expect(received).toHaveLength(sentBefore);
-    await test
-      .info()
-      .attach("tcp-plugin-evidence.json", {
-        body: JSON.stringify({ received, logs, rejected }, null, 2),
-        contentType: "application/json",
-      });
+    await test.info().attach("tcp-plugin-evidence.json", {
+      body: JSON.stringify({ received, logs, rejected }, null, 2),
+      contentType: "application/json",
+    });
     expect(errors).toEqual([]);
   } finally {
     await closeIsolatedElectron(app, userDataDir);

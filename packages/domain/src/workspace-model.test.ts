@@ -48,7 +48,7 @@ describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 
       expect(row.registerValues).toBeNull();
       expect(row.registerCount).toBe(1);
       expect(row.pollingEnabled).toBe(false);
-      expect(row.traceEnabled).toBe(false);
+      expect(row).not.toHaveProperty("traceEnabled");
       expect(row.dataType).toBe(empty.dataType);
     }
   });

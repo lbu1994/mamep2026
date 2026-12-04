@@ -180,7 +180,7 @@ describe("startAppHost", () => {
           id: "example-word",
           name: "Word",
           version: "1.0.0",
-          apiVersion: "2.0",
+          apiVersion: "0.0",
           description: "Fixture formatter",
           requiredCapabilities: [],
           platform: { web: true, node: false },

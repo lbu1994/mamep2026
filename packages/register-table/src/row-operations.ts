@@ -150,7 +150,6 @@ export function duplicateRow(
     rowId: newRowId(),
     // 复制行不继承运行时开关与结果值。
     pollingEnabled: false,
-    traceEnabled: false,
     cellText: "",
     registerValues: null,
     createdAt: Date.now(),

@@ -1,6 +1,6 @@
 # example-theme 插件：如何通过插件添加主题色
 
-> 当前推荐交付 `pnpm build:plugins` 生成的 `plugins/example-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 1` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 保留为开发输入及旧格式兼容安装入口。
+> 安装时选择 `pnpm build:plugins` 生成的 `plugins/example-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
 
 本插件是「通过插件注册可选主题色」的**最小示例**。它向 `theme` 贡献点注册一个可选主题色
 「靛蓝」（Indigo），用户在 **Settings → 主题色** 下拉框中选用后，软件主色/链接色随之切换。
@@ -15,9 +15,9 @@
 
 ## 〇、给谁看 / 前置说明
 
-> **本文件面向「已经在这个 Mamep2026 仓库里开发」的人。** 运行/交付插件时，**真正被安装的只有 `manifest.json`**；`src/` 下的文件是给「开发、类型检查、单测」用的，主软件在运行时**不会**读取它们。
+> **本文件面向「已经在这个 Mamep2026 仓库里开发」的人。** 运行/交付插件时，**安装时选择 `release/manifest.json`**；`src/` 下的文件是给「开发、类型检查、单测」用的，主软件在运行时**不会**读取它们。
 
-- 若你只是想**给使用本软件的人一个主题色插件**：直接把 `manifest.json` 交给对方，让对方在 **Settings → Plugins** 里安装即可。
+- 若你只是想**给使用本软件的人一个主题色插件**：先运行 `pnpm build:plugins`，再把 `release/manifest.json` 交给对方，让对方在 **Settings → Plugins** 里安装即可。
 - 若你想**在这个仓库里维护/验证该插件**（参与 `pnpm test` / `pnpm typecheck` / `pnpm lint`）：才需要 `src/`、`package.json`、`tsconfig.json`。
 - 若你想**从零理解插件体系**（不依赖本仓库细节、纯概念）：看 [插件开发入门指南](../插件开发入门指南.md)。
 
@@ -25,7 +25,7 @@
 
 | 文件                 | 运行时      | 用途                                                                                                        |
 | -------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
-| `manifest.json`      | ✅ 唯一需要 | 插件「名片」：安装时被读取、校验、注册。交付所用。                                                          |
+| `release/manifest.json` | ✅ 唯一需要 | 插件「名片」：安装时被读取、校验、注册。交付所用。                                                          |
 | `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`exampleThemeManifest`）+ `registerExampleThemePlugin`（供单测）；`tsc` 能查错。 |
 | `src/index.ts`       | ❌          | 包出口（`exports` 指向），`export * from "./plugin"`。                                                      |
 | `src/plugin.test.ts` | ❌          | 单元测试：模拟注册表验证 manifest 合法、可注册。                                                            |
@@ -35,12 +35,12 @@
 
 ## 纯数据 vs 可执行插件
 
-- **纯数据插件（本例子，主题色）**：整个插件 = 一份 `manifest.json`（或带类型的 TS 导出）。无 `entry`、无 runtime、不执行任何代码。
+- **纯数据插件（本例子，主题色）**：插件的构建输入是一份 `manifest.json`（或带类型的 TS 导出）。无 `entry`、无 runtime、不执行任何代码。
 - **可执行插件**（如 `yaskawa-memobus-non-contiguous-rw`、`custom-function-code`、`address-adjust`）：除 manifest 外还有可在隔离线程执行的 `entry`（Web Worker / `worker_threads`）；Manifest 声明 `executionRequirements: { version: 1, requiredExecution: "same-process" }` 并由用户授权同进程执行才能贡献 `codec`/`dataType`/`addressTransform` 等同步纯函数，隔离线程不能提供这些同步能力。本插件**不需要**任何这些。
 
 ## 最小可交付清单
 
-只发 `manifest.json` 即可运行——它不依赖 `src/` 里的任何东西，`src/` 全部可有可无，仅作开发质检。「完整插件」在纯数据场景下 = 一份合法的 manifest。
+只发构建出的 `release/manifest.json` 即可运行——它不依赖 `src/` 里的任何东西，`src/` 全部可有可无，仅作开发质检。「完整插件」在纯数据场景下 = 一份合法的 manifest。
 
 ---
 
@@ -79,7 +79,7 @@
 plugins/example-theme/
 ├── package.json
 ├── tsconfig.json
-├── manifest.json      # 可手动安装的清单工件
+├── manifest.json      # 插件清单，构建时打包到 release/manifest.json
 ├── README.md          # 本文件
 └── src/
     ├── plugin.ts      # 导出 manifest + 注册函数（供测试/文档示例）
@@ -107,7 +107,7 @@ export const exampleThemeManifest: PluginManifest = {
   id: EXAMPLE_THEME_PLUGIN_ID,
   name: "Example Theme",
   version: "1.0.0",
-  apiVersion: "2.2",
+  apiVersion: "0.0",
   description:
     "An example plugin that demonstrates contributing an optional theme color preset.",
   author: "Mamep2026 Team",
@@ -140,7 +140,7 @@ export function registerExampleThemePlugin(registry: PluginRegistry) {
 }
 ```
 
-### 步骤 4：生成可手动安装的清单工件
+### 步骤 4：生成插件清单，构建时打包到 release/manifest.json
 
 复制上述 manifest 为纯 JSON，存为 `manifest.json`（即**插件包根目录**的 `manifest.json`，见上文「文件用途一览」）。
 
@@ -153,7 +153,7 @@ export function registerExampleThemePlugin(registry: PluginRegistry) {
 
 1. 启动 `pnpm dev`，打开网页端。
 2. 打开 **Settings → Plugins**。
-3. 点击 **Install Plugin** → 选择本包 `manifest.json`。
+3. 点击 **Install Plugin** → 选择本包 `release/manifest.json`。
 4. 在安全确认弹窗中确认（来源/版本/权限/平台）。
 5. 打开 **Settings → 主题色**，下拉框中出现「Indigo / 靛蓝」选项。
 6. 选用后主色/链接色切换为靛蓝；刷新后仍持久化；禁用/卸载插件后回退默认蓝。

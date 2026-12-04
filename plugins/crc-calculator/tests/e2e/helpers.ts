@@ -72,7 +72,8 @@ export async function install(page: ToolPage, native = false): Promise<void> {
     .filter({ hasText: "Install this plugin?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
-  await expect(confirm).toBeHidden();
+  // 可执行包确认后需启动隔离 Worker 并完成激活。
+  await expect(confirm).toBeHidden({ timeout: 20_000 });
   await closeSettings(page);
 }
 export async function openCalculator(page: ToolPage): Promise<void> {

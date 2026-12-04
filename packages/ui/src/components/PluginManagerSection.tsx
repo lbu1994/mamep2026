@@ -182,12 +182,8 @@ export function PluginManagerSection({
     installation.destroy = () => dialog.destroy();
   };
 
-  /** Route JSON packages and legacy sources without discarding integrity metadata. */
+  /** Route a validated JSON package, retaining its integrity metadata for execution. */
   const handlePluginFileText = (text: string): void => {
-    if (!text.trimStart().startsWith("{")) {
-      void handlePluginSourceText(text);
-      return;
-    }
     const parsed = parsePluginJson(text);
     if (!parsed.ok) {
       message.error(t(parsed.error.userMessageKey));
@@ -378,10 +374,7 @@ export function PluginManagerSection({
           <input
             ref={fileInputRef}
             type="file"
-            // 仅按扩展名过滤：部分 ROM 的文件选择器按 MIME 过滤，把
-            // `.mjs` 归为 application/octet-stream 而不可选；放宽为扩展名可规避，
-            // 文件内容仍经清单 schema 校验（选错文件有结构化错误提示）。
-            accept=".json,.mjs,.js"
+            accept=".json,application/json"
             style={{ display: "none" }}
             onChange={handleFileInput}
             data-testid="plugin-manifest-file-input"
@@ -503,19 +496,14 @@ export function PluginManagerSection({
                           .plugins.find(
                             (entry) => entry.manifest.id === plugin.id,
                           );
-                        if (stored?.entrySource !== undefined) {
-                          void handlePluginSourceText(
-                            stored.integrity === undefined
-                              ? stored.entrySource
-                              : JSON.stringify({
-                                  format: "mamep-plugin",
-                                  schemaVersion: 1,
-                                  manifest: stored.manifest,
-                                  entrySource: stored.entrySource,
-                                  integrity: stored.integrity,
-                                }),
-                          );
+                        if (stored?.entrySource === undefined || stored.integrity === undefined) {
+                          message.error(t("errors.pluginPackageInvalid"));
+                          return;
                         }
+                        void handlePluginSourceText(JSON.stringify({
+                          format: "mamep-plugin", schemaVersion: 0,
+                          manifest: stored.manifest, entrySource: stored.entrySource, integrity: stored.integrity,
+                        }));
                       }}
                     >
                       {t("plugins.confirmPermissions")}

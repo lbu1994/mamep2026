@@ -16,6 +16,7 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await page.goto(
     `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
   );
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);
@@ -71,6 +72,7 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await page.goto(
     `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
   );
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await openCalculator(page);
@@ -111,6 +113,7 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   await page.goto(
     `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
   );
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);

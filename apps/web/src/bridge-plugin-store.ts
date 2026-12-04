@@ -2,7 +2,7 @@
  * Renderer 插件存储薄桥。
  * 实现 PluginStorePort：经 preload/vscode-bridge 白名单桥（window.mamepHost）调用
  * 主进程/扩展宿主持久化（plugin-store-load / plugin-store-save）。Electron 主进程
- * userData plugins.json、VSCode Extension Host globalState；Renderer 不直接触碰
+ * userData plugins-v0.json、VSCode Extension Host globalState；Renderer 不直接触碰
  * 文件系统。载荷与 plugin-api 的 PluginStoreData 结构一致（结构收窄，非蒙混），
  * 本层直接透传；主进程/扩展宿主负责 Zod 校验与原子落盘。
  */
@@ -26,7 +26,7 @@ export class BridgePluginStore implements PluginStorePort {
   async load(): Promise<Result<PluginStoreData>> {
     const result = await this.bridge.pluginStoreLoad();
     if (!result.ok) return result;
-    // PluginStoreDataPayload 与 PluginStoreData 结构一致（schemaVersion:1 + plugins），
+    // PluginStoreDataPayload 与 PluginStoreData 结构一致（schemaVersion:0 + plugins），
     // 直接透传；主进程返回空数组 = 首次启动（非错误）。
     return ok(result.value);
   }

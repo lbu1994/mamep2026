@@ -22,6 +22,48 @@ function memoryStore(): KeyValueStore {
 }
 
 describe("IndexedDBWorkspaceRepository", () => {
+  it.each(["0.20.0", "1.0.0"])(
+    "handles historical main and backup independently at %s",
+    async (version) => {
+      for (const validBackup of [true, false]) {
+        const store = memoryStore();
+        const source = { schemaVersion: 11, notes: "historical" };
+        const current = JSON.parse(serializeWorkspace(createEmptyWorkspace()));
+        await store.put("workspace", source);
+        await store.put("workspace-backup", validBackup ? current : source);
+        await store.put("workspace-recovery-existing", "prior archive");
+        const repo = new IndexedDBWorkspaceRepository(store, version);
+        expect((await repo.load()).ok).toBe(true);
+        expect(await store.get("workspace")).toEqual(
+          version === "1.0.0" ? source : undefined,
+        );
+        expect(await store.get("workspace-backup")).toEqual(
+          validBackup ? current : version === "1.0.0" ? source : undefined,
+        );
+        expect(repo.getRecoveryInfo()?.preview?.schemaVersion).toBe(
+          validBackup ? 0 : undefined,
+        );
+        expect(await store.get("workspace-recovery-existing")).toBe(
+          "prior archive",
+        );
+        if (validBackup) expect((await repo.recover()).ok).toBe(true);
+      }
+    },
+  );
+
+  it("rejects backing up or exporting an obsolete primary before startup", async () => {
+    const store = memoryStore();
+    const current = JSON.parse(serializeWorkspace(createEmptyWorkspace()));
+    const historical = { ...current, schemaVersion: 11 };
+    await store.put("workspace", historical);
+    await store.put("workspace-backup", current);
+    const repo = new IndexedDBWorkspaceRepository(store, "0.20.0");
+    expect((await repo.createBackup()).ok).toBe(false);
+    expect((await repo.export()).ok).toBe(false);
+    expect(await store.get("workspace")).toEqual(historical);
+    expect(await store.get("workspace-backup")).toEqual(current);
+  });
+
   it("returns a fresh workspace when nothing is stored", async () => {
     const repo = new IndexedDBWorkspaceRepository(memoryStore());
     const result = await repo.load();

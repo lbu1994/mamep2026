@@ -25,10 +25,10 @@ export const createBrowserHost: PlatformHostFactory = ({ context }) => {
     platform: platformHost,
     // 浏览器兼容性检测（PRD §8.3 / §15.7）：输入由组合根计算（含 ?compatMiss=1 强制缺失）。
     compatibilityEnv: context.compatibilityEnv,
-    repository: new IndexedDBWorkspaceRepository(kv),
+    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__),
     mockTransport: context.mockTransport,
     // 插件持久化：IndexedDB 独立 key。
-    pluginStore: new IndexedDBPluginStore(kv),
+    pluginStore: new IndexedDBPluginStore(kv, __APP_VERSION__),
     // codec 注册表。
     codecRegistry: context.codecRegistry,
     // 插件同步贡献注册面 + 地址变换解析。

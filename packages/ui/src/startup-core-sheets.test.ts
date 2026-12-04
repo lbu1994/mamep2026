@@ -46,7 +46,7 @@ describe("startup core sheets", () => {
         defaultConfig.registerTable.defaultRowCount,
       );
       expect(
-        sheet.rows.every((row) => !row.pollingEnabled && !row.traceEnabled),
+        sheet.rows.every((row) => !row.pollingEnabled),
       ).toBe(true);
     }
     expect(after.connectionState).toBe("disconnected");

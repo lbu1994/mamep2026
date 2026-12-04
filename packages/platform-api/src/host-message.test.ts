@@ -300,7 +300,6 @@ describe("host-message RTU session kinds（VSCode 接线，2026-08-23）", () =>
           addressValue: { value: 0x1000 },
           dataType: "hex",
           pollingEnabled: false,
-          traceEnabled: false,
           cellText: "",
           registerValues: null,
           createdAt: 0,
@@ -328,7 +327,6 @@ describe("host-message RTU session kinds（VSCode 接线，2026-08-23）", () =>
           addressValue: { value: 1 },
           dataType: "my-plugin:float32",
           pollingEnabled: false,
-          traceEnabled: false,
           cellText: "",
           registerValues: null,
           createdAt: 0,
@@ -355,7 +353,6 @@ describe("host-message RTU session kinds（VSCode 接线，2026-08-23）", () =>
           addressValue: { value: 1 },
           dataType: "",
           pollingEnabled: false,
-          traceEnabled: false,
           cellText: "",
           registerValues: null,
           createdAt: 0,
@@ -739,7 +736,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
     }
   });
 
-  it("accepts versioned legacy snapshots but rejects renderer-selected workspace paths", () => {
+  it("rejects legacy snapshots and renderer-selected workspace paths", () => {
     const request = {
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
       type: "request",
@@ -747,7 +744,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
       kind: "workspace-load",
       payload: { legacy: { main: "{broken", backup: null } },
     };
-    expect(parseHostMessage(request).ok).toBe(true);
+    expect(parseHostMessage(request).ok).toBe(false);
     expect(
       parseHostMessage({ ...request, payload: { path: "C:\\private.json" } })
         .ok,
@@ -859,7 +856,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
     id: "installed-a",
     name: "Installed A",
     version: "1.0.0",
-    apiVersion: "2.0",
+    apiVersion: "0.0",
     description: "A user-installed plugin",
     platform: { web: true, node: false },
     permissions: ["ui-contribution"],
@@ -888,7 +885,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
       kind: "plugin-store-save",
       payload: {
         data: {
-          schemaVersion: 7,
+          schemaVersion: 0,
           plugins: [
             {
               manifest: manifestPayload,
@@ -905,7 +902,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
 
   it("preserves execution requirements and versioned approval across the store bridge", () => {
     const data = {
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [
         {
           manifest: {
@@ -980,7 +977,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
       kind: "plugin-store-save",
       payload: {
         data: {
-          schemaVersion: 7,
+          schemaVersion: 0,
           plugins: [{ manifest: { id: "x" }, enabled: true }],
         },
       },
@@ -990,7 +987,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
 
   it("validates a plugin store data response via pluginStoreDataResponseSchema", () => {
     const parsed = pluginStoreDataResponseSchema.safeParse({
-      schemaVersion: 7,
+      schemaVersion: 0,
       plugins: [{ manifest: manifestPayload, enabled: false }],
     });
     expect(parsed.success).toBe(true);

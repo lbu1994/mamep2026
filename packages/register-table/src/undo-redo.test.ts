@@ -65,13 +65,12 @@ describe("RowEditFields", () => {
     expect(restored.pollingEnabled).toBe(true);
   });
 
-  it("preserves runtime fields (cellText/registerValues/order/traceEnabled) when applying edit fields", () => {
+  it("preserves runtime fields (cellText/registerValues/order) when applying edit fields", () => {
     const row = createEmptyRow();
     row.name = "old";
     row.cellText = "1234";
     row.registerValues = [raw(1234)];
     row.order = 7;
-    row.traceEnabled = true;
     const restored = applyRowEditFields(row, {
       name: "new",
       comment: row.comment,
@@ -89,7 +88,7 @@ describe("RowEditFields", () => {
     expect(restored.cellText).toBe("1234");
     expect(restored.registerValues).toEqual([raw(1234)]);
     expect(restored.order).toBe(7);
-    expect(restored.traceEnabled).toBe(true);
+    expect(restored).not.toHaveProperty("traceEnabled");
   });
 
   it("clears registerValues when registerCount changes (values no longer aligned)", () => {

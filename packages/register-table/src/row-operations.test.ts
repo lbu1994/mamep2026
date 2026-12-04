@@ -75,7 +75,6 @@ describe("row operations", () => {
     source.addressDraft = "0001";
     source.dataType = "unsigned-0.1";
     source.pollingEnabled = true;
-    source.traceEnabled = true;
     source.cellText = "12.3";
 
     const updated = duplicateRow(sheet, source.rowId);
@@ -87,7 +86,7 @@ describe("row operations", () => {
     expect(copy?.addressDraft).toBe("0001");
     expect(copy?.dataType).toBe("unsigned-0.1");
     expect(copy?.pollingEnabled).toBe(false);
-    expect(copy?.traceEnabled).toBe(false);
+    expect(copy).not.toHaveProperty("traceEnabled");
     expect(copy?.rowId).not.toBe(source.rowId);
   });
 

@@ -430,10 +430,10 @@ test.beforeAll(async () => {
   // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
   // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
   await clearWorkspaceFile(app);
-  // 插件存储同理：删掉 plugins.json(.bak)，保证本 spec 从「未安装任何插件」基线
+  // 插件存储同理：删掉 plugins-v0.json(.bak)，保证本 spec 从「未安装任何插件」基线
   // 开始（否则上次运行安装的插件会让侧边栏多出分组、重复安装而注册失败）。
-  await rm(path.join(isolatedUserDataDir, "plugins.json"), { force: true });
-  await rm(path.join(isolatedUserDataDir, "plugins.json.bak"), { force: true });
+  await rm(path.join(isolatedUserDataDir, "plugins-v0.json"), { force: true });
+  await rm(path.join(isolatedUserDataDir, "plugins-v0.json.bak"), { force: true });
   await page.reload();
   await page.waitForLoadState("domcontentloaded");
   // 非 mock 启动自动弹出 Connection Settings。

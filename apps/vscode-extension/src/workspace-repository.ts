@@ -1,6 +1,9 @@
 import {
   createEmptyWorkspace,
   createMamepError,
+  discardLegacyStorage,
+  isLegacyWorkspaceText,
+  isLegacyWorkspace,
   fail,
   ok,
   type Result,
@@ -28,11 +31,6 @@ import {
 export const WORKSPACE_STATE_KEY = "mamep2026.workspace.v1";
 const MAX_PENDING_OPERATIONS = 32;
 
-export interface LegacyWorkspace {
-  main: string | null;
-  backup: string | null;
-}
-
 interface StoredWorkspace {
   storageVersion: 1;
   main: string | null;
@@ -43,6 +41,20 @@ interface StoredWorkspace {
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function legacySharedWorkspace(raw: string | null): boolean {
+  if (raw === null) return false;
+  try {
+    const shared: unknown = JSON.parse(decodeText(raw));
+    return (
+      record(shared) &&
+      shared.storageVersion === 1 &&
+      isLegacyWorkspace(shared.workspace)
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readState(value: unknown): StoredWorkspace {
@@ -190,7 +202,7 @@ function sharedContent(text: string): unknown {
   };
 }
 
-/** Owns the active backend, revision checks, migration and confirmed recovery. */
+/** Owns the active backend, revision checks and confirmed recovery. */
 export class VscodeWorkspaceRepository {
   private queue: Promise<unknown> = Promise.resolve();
   private pendingCount = 0;
@@ -202,6 +214,7 @@ export class VscodeWorkspaceRepository {
   private candidate: { raw: string; workspace: Workspace } | null = null;
   private initialized = false;
 
+  private readonly discardLegacy: boolean;
   private readonly store: KeyValueMemento;
   private readonly files: WorkspaceFiles;
   private readonly trusted: () => boolean;
@@ -213,7 +226,9 @@ export class VscodeWorkspaceRepository {
     files: WorkspaceFiles = workspaceFiles,
     trusted: () => boolean = () => true,
     reportError: (message: string) => void = () => {},
+    version?: string,
   ) {
+    this.discardLegacy = discardLegacyStorage(version);
     this.store = store;
     this.files = files;
     this.trusted = trusted;
@@ -270,7 +285,7 @@ export class VscodeWorkspaceRepository {
 
   private assertState(): StoredWorkspace {
     if (!this.initialized || this.state === null)
-      throw new Error("Load and migrate the workspace before saving");
+      throw new Error("Load the workspace before saving");
     if (
       JSON.stringify(this.store.get(WORKSPACE_STATE_KEY) ?? null) !==
       this.expectedState
@@ -296,7 +311,7 @@ export class VscodeWorkspaceRepository {
     };
   }
 
-  load(legacy?: LegacyWorkspace): Promise<Result<WorkspaceLoadResponse>> {
+  load(): Promise<Result<WorkspaceLoadResponse>> {
     return this.run(async () => {
       try {
         this.initialized = false;
@@ -305,26 +320,10 @@ export class VscodeWorkspaceRepository {
         this.candidate = null;
         const stored: unknown = this.store.get(WORKSPACE_STATE_KEY);
         if (stored === undefined) {
-          if (legacy === undefined)
-            return {
-              ...this.response(createEmptyWorkspace()),
-              migrationRequired: true,
-            };
-          // Keep the renderer's original records unchanged. Invalid records enter normal recovery.
-          let main = legacy.main;
-          if (main !== null) {
-            try {
-              main = serializeWorkspace(parse(main));
-            } catch {
-              /* Preserve invalid source for recovery. */
-            }
-          }
-          if (main === null && legacy.backup === null)
-            main = serializeWorkspace(createEmptyWorkspace());
           await this.publish({
             storageVersion: 1,
-            main,
-            backup: legacy.backup,
+            main: serializeWorkspace(createEmptyWorkspace()),
+            backup: null,
             file: null,
             local: null,
           });
@@ -333,13 +332,73 @@ export class VscodeWorkspaceRepository {
           this.expectedState = JSON.stringify(stored);
         }
         this.initialized = true;
-        const state = this.assertState();
+        let state = this.assertState();
+        if (state.file === null && this.discardLegacy) {
+          const main =
+            state.main !== null && isLegacyWorkspaceText(state.main)
+              ? null
+              : state.main;
+          const backup =
+            state.backup !== null && isLegacyWorkspaceText(state.backup)
+              ? null
+              : state.backup;
+          if (main !== state.main || backup !== state.backup) {
+            await this.publish({ ...state, main, backup });
+            state = this.assertState();
+          }
+        }
         this.original =
           state.file === null ? state.main : await this.files.read(state.file);
-        const backup =
+        let backup =
           state.file === null
             ? state.backup
             : await this.files.read(`${state.file}.bak`);
+        if (
+          !this.discardLegacy &&
+          backup !== null &&
+          (state.file === null
+            ? isLegacyWorkspaceText(backup)
+            : legacySharedWorkspace(backup))
+        ) {
+          const source =
+            state.file === null ? WORKSPACE_STATE_KEY : `${state.file}.bak`;
+          const key = `mamep2026.workspace.archive.backup.${contentDigest(JSON.stringify([source, backup]))}`;
+          const archive = JSON.stringify({
+            version: 1,
+            source,
+            encoding: state.file === null ? "utf8" : "base64",
+            data: backup,
+          });
+          if (this.store.get(key) === undefined)
+            await this.store.update(key, archive);
+          if (this.store.get(key) !== archive)
+            throw new Error("Backup archive does not match the original");
+        }
+        if (this.discardLegacy && state.file !== null) {
+          const discardMain = legacySharedWorkspace(this.original);
+          const discardBackup = legacySharedWorkspace(backup);
+          if (discardMain || discardBackup) {
+            const empty = split(createEmptyWorkspace());
+            const replacement = discardMain
+              ? backup === null || discardBackup
+                ? encodeText(empty.shared)
+                : null
+              : this.original;
+            await this.files.commit(
+              state.file,
+              this.original,
+              replacement,
+              discardBackup ? null : undefined,
+              backup,
+            );
+            this.original = replacement;
+            if (discardBackup) backup = null;
+            if (discardMain) {
+              await this.publish({ ...state, local: empty.local });
+              state = this.assertState();
+            }
+          }
+        }
         try {
           if (this.original !== null)
             return this.response(this.decode(this.original, state));
@@ -474,6 +533,7 @@ export class VscodeWorkspaceRepository {
       if (this.recovery?.pending)
         throw new Error("Confirm recovery before creating a backup");
       const state = await this.verifySource();
+      if (this.original !== null) this.decode(this.original, state);
       if (state.file === null)
         await this.publish({ ...state, backup: state.main });
       else

@@ -57,7 +57,9 @@ CRC Calculator 的安装、定向测试和四端运行入口见
 
 ### RTU 核心表切换与通信日志检查
 
-```powershell
+```
+
+Web 功能 E2E 默认使用四个并行进程。资源紧张时可在当前 PowerShell 会话设置 `$env:MAMEP_E2E_WEB_WORKERS = "2"`；计时专项仍使用一个进程，性能预算不变。powershell
 pnpm --filter @mamep2026/communication test
 pnpm --filter @mamep2026/web exec vitest run src/app-host.test.ts src/host-assembly.test.ts
 pnpm --filter @mamep2026/application test basic-table-flows.test.ts rtu-session-host.test.ts tcp-session-host.test.ts
@@ -267,7 +269,7 @@ Remove-Item Env:MAMEP_VSCODE_EXECUTABLE
 
 生产专项检查真实 Extension Host/Webview 的宿主保存、进程退出重启、已有宿主数据优先于
 旧 IndexedDB、旧副本不变和设备保持断开。插件存储隔离用例同时保留非空 IndexedDB 旧副本
-作为攻击目标，并检查宿主工作区不变；不能再用 IndexedDB 是否更新判断当前工作区保存成功。
+供可信驱动比较前后内容，只读探针检查隔离 Worker 无法打开测试数据库或取得宿主桥；不能再用 IndexedDB 是否更新判断当前工作区保存成功。
 
 人工检查共享文件时使用独立 VSCode 工作区：等待保存完成后关闭主面板，分别执行 README 中
 三个存储命令；取消文件选择和确认时检查绑定不变。打开第二个工作区绑定同一文件，先由第一个
@@ -300,15 +302,14 @@ VSCode，再以同一用户目录启动新进程。源码先由可信测试驱�
 测试用户配置固定为 `Light Modern`，并等待插件恢复落定后再操作；工作区比较仍包含主题
 字段，避免把宿主默认主题变化误判为插件篡改。
 
-覆盖不透明来源 Worker 及嵌套 Worker 的存储拒绝、伪造存储消息、工作区与备份内容、
+覆盖不透明来源 Worker 的只读探针。它在安装和重启时验证无法打开用于测试的 IndexedDB 数据库、宿主桥不可见；模拟仓储单测验证被拒绝的消息不会触发插件保存、工作区保存或备份。此组合不执行嵌套 Worker 的主动改写尝试。真实宿主仍覆盖工作区与备份内容、
 真实 `globalState` 索引和 `globalStorageUri` 源码落盘、正常批准恢复、禁用后重启及重新启用。
-大型插件用例在独立测试进程退出后向测试数据库写入旧格式的 2 MiB 内联源码，启动后检查迁移，
-再次完整退出并启动检查文件恢复，最后卸载并检查源码删除。磁盘检查同时确认索引不包含
+大型插件用例在独立测试进程退出后向测试数据库写入旧格式的 2 MiB 内联源码，启动后检查旧索引清除，再次退出并启动确认旧插件不会恢复，也不会在 v0 目录生成源码。磁盘检查同时确认索引不包含
 `entrySource`、文件引用受限且文件摘要一致。可仅运行该例：
 
 ```powershell
 pnpm build:vscode
-pnpm --filter @mamep2026/e2e-vscode test:storage --grep "large legacy plugin"
+pnpm --filter @mamep2026/e2e-vscode test:storage --grep "legacy plugins are discarded"
 ```
 
 另一组用例单独修改源码、
@@ -486,7 +487,7 @@ pnpm --filter @mamep2026/platform-android test
   - 组件测试（`packages/ui`）用 jsdom，BottomPanel 类组件需包 `<AntApp>`（`App.useApp()`）；`turbo` 跑 typecheck/lint 会进 TUI 备用缓冲区吞输出，用 `$env:TURBO_UI="0"; pnpm typecheck` 流式输出。
 - **生产 CSP 与可执行插件**：四端生产产物注入的 CSP 必须**同时**放行 `worker-src 'self' blob:` 与 **`script-src 'self' blob:`**。只放行 `worker-src` 会失败，因为 Worker 内部（以及同进程路径）对 **blob: URL 的动态 `import()`** 由 `script-src` 管控；缺 `blob:` 时报 `Loading the script 'blob:…' violates … "script-src 'self'"`，表现为安装可执行插件时提示 `Failed to load the plugin entry.`（`errors.pluginLoadFailed`）。**dev server 不注入 CSP，e2e-web（dev）无法覆盖该问题**：CSP / 产物类改动必须用生产产物验证（`build:electron` + Electron e2e、`build:vscode` + VSCode e2e）。回归保护：`apps/web/src/csp.test.ts`、`apps/vscode-extension/src/webview/prod-csp.test.ts`。
 - **宿主侧插件执行面**：宿主（Electron 主进程 / VSCode 扩展宿主）侧插件**只能**经 `PluginStorePort` 加载（`@mamep2026/platform-node/plugin` 的 `HostPluginRuntime`），**不得**在 `main.ts` / `extension.ts` 里静态 import 插件包；`sync()` 按已启用 same-process 插件的 ID 与批准内容摘要比较，变化时先撤销插件 codec 范围，再重建 dataType/addressTransform 注册表（这两个注册表无注销 API，复用旧表会让卸载/禁用插件的变换继续生效）。同步期间的新保存会触发再次读取最新存储。VSCode 的插件 entrySource 存 `globalState`（单插件约 0.5MB，VSCode 会提示 `large extension state detected`，体积大时应落盘）。
-- **构建代码分割（懒加载 + rolldown 自动分包）**：四端渲染器共用 `apps/web/vite.config.ts`。应用与 antd 使用 rolldown 自动分包，仅将完整 `react-dom` 包隔离为独立 chunk，不设置 `maxSize`、不按包内部模块继续切分。历史上 `react` / `antd` / `vendor` 自定义分组曾把 `@ant-design/colors` 基类与子类拆开，导致 Electron 白屏，禁止恢复。纯领域/契约包声明 `sideEffects: false`，antd 组件使用稳定深路径导入；每个 Web 构建都会执行 `scripts/verify-web-bundle-budget.mjs`，要求任一 JS chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。UI 侧懒加载使用 `React.lazy` + 每组件独立 `<Suspense>` + `useOpenedOnce` 门控；连接设置在宿主就绪后加载，兼容性/恢复横幅按条件加载。**浏览器 dev 不打包**，分包改动必须验证四端生产产物。jsdom 单测里懒加载组件首次挂载要异步等待。
+- **构建代码分割（懒加载 + rolldown 自动分包）**：四端渲染器共用 `apps/web/vite.config.ts`。应用与 antd 使用 rolldown 自动分包，完整 `react-dom` 包独立成块，浏览器构建另将首屏共用的三个插件贡献模块合并为一次请求，不设置 `maxSize`、不按包内部模块继续切分。历史上 `react` / `antd` / `vendor` 自定义分组曾把 `@ant-design/colors` 基类与子类拆开，导致 Electron 白屏，禁止恢复。纯领域/契约包声明 `sideEffects: false`，antd 组件使用稳定深路径导入；每个 Web 构建都会执行 `scripts/verify-web-bundle-budget.mjs`，要求任一 JS chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。UI 侧懒加载使用 `React.lazy` + 每组件独立 `<Suspense>` + `useOpenedOnce` 门控；连接设置在宿主就绪后加载，兼容性/恢复横幅按条件加载。弹窗入口支持悬停和聚焦预取，剩余弹窗在首次指针或键盘操作后空闲预取。**浏览器 dev 不打包**，分包改动必须验证四端生产产物。jsdom 单测里懒加载组件首次挂载要异步等待。
 - **平台宿主懒加载边界**：`App.tsx` 先同步渲染启动骨架，首帧后动态加载共享组合根 `host-assembly.ts` / `platform-context.ts`；`loadPlatformHostFactory` 再按平台动态 `import()` 专属宿主。开发服务器使用 `host-factories/loader.ts` 做运行时平台探测；生产构建把 `./host-factories/loader` 别名到 `loader.browser.ts` / `loader.electron.ts` / `loader.vscode.ts` / `loader.android.ts`，只保留共享 Browser Host 与目标平台工厂，Vite 构建会校验其他工厂或 `@capacitor/*` 不得进入产物。Android 探测只走 `@mamep2026/platform-android/detect-android` 纯子路径，禁止从 Android 包根入口导入探测函数；`@capacitor/core` / `@capacitor/app` **只能**从 `host-factories/android.ts` 经 `/capacitor`、`/capacitor-files`、`/capacitor-app` 子路径可达。装配取消必须用 `AbortSignal`，并在每个 `await` 后检查 `aborted`。启动骨架由 `useAppStore.hostStatus` 驱动，失败时保持「无 Host 可操作」。首屏字节口径为「HTML + 入口 + `modulepreload` + CSS」。
 
 ## 测试约定与测试基础设施

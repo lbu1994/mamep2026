@@ -271,11 +271,17 @@ export default defineConfig(({ command, mode }) => {
       ...(rendererOutDir === undefined
         ? {}
         : { outDir: rendererOutDir, emptyOutDir: true }),
-      // 代码分割：不自定义 `codeSplitting.groups`（原因与实测踩坑见文件头注释）。
+      // 平台共享 React DOM 分包，浏览器将首屏共用的插件贡献读取逻辑合并。
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
+              // 浏览器首屏一起使用这三个插件贡献模块，共用一次请求。
+              ...(buildTarget === "browser" ? [{
+                name: "plugin-contributions",
+                test: /[\\/]ui[\\/]src[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
+                includeDependenciesRecursively: false,
+              }] : []),
               {
                 name: "react-dom",
                 test: /node_modules[\\/]react-dom[\\/]/,
@@ -311,6 +317,7 @@ export default defineConfig(({ command, mode }) => {
                   await startup(["."], { cwd: ROOT });
                 },
                 vite: {
+                  define: { __APP_VERSION__: JSON.stringify(rootPkg.version) },
                   build: {
                     outDir: DIST_ELECTRON,
                   },
@@ -329,6 +336,7 @@ export default defineConfig(({ command, mode }) => {
                   await startup(["."], { cwd: ROOT });
                 },
                 vite: {
+                  define: { __APP_VERSION__: JSON.stringify(rootPkg.version) },
                   build: {
                     outDir: DIST_ELECTRON,
                     rolldownOptions: {

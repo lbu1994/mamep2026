@@ -52,7 +52,7 @@ describe("WebPluginRemoteRuntime（ADR-044 Phase F-2）", () => {
             id: "exec",
             name: "Exec",
             version: "1.0.0",
-            apiVersion: "2.0",
+            apiVersion: "0.0",
             platform: { web: true, node: false },
             permissions: [],
             contributes: {},

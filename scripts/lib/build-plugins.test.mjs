@@ -81,9 +81,9 @@ describe("plugin distribution build", () => {
         readFileSync(path.join(release, fileName), "utf8"),
       );
       assert.equal(distribution.format, "mamep-plugin");
-      assert.equal(distribution.schemaVersion, 1);
+      assert.equal(distribution.schemaVersion, 0);
       assert.equal(distribution.manifest.id, id);
-      assert.equal(distribution.manifest.apiVersion, "2.2");
+      assert.equal(distribution.manifest.apiVersion, "0.0");
       if (executable) {
         assert.equal(typeof distribution.entrySource, "string");
         assert.ok(distribution.entrySource.length > 0);
@@ -130,12 +130,12 @@ function fixture(context) {
 describe("dynamic plugin discovery", () => {
   it("builds newly added folders and takes the executable ID from its manifest", async (context) => {
     const { root, put } = fixture(context);
-    put("first/manifest.json", JSON.stringify({ id: "first-theme" }));
+    put("first/manifest.json", JSON.stringify({ id: "first-theme", apiVersion: "0.0" }));
     await buildPlugins(root);
     put("new local plugin/.gitignore", "*\n");
     put(
       "new local plugin/src/plugin.ts",
-      'export const manifest = {id: "different-plugin-id", description: "UTF-8: α"}; export function activate() {}',
+      'export const manifest = {id: "different-plugin-id", apiVersion: "0.0", description: "UTF-8: α"}; export function activate() {}',
     );
     await buildPlugins(root);
     const distribution = JSON.parse(
@@ -165,7 +165,7 @@ describe("dynamic plugin discovery", () => {
     );
     put("custom plugin/manifest.json", "invalid JSON");
     put("custom plugin/src/plugin.ts", "invalid TypeScript");
-    put("declarative/manifest.json", JSON.stringify({ id: "theme" }));
+    put("declarative/manifest.json", JSON.stringify({ id: "theme", apiVersion: "0.0" }));
     put("declarative/src/plugin.ts", "invalid TypeScript");
     put("unrelated/README.md", "No plugin entry.");
     put("node_modules/manifest.json", "Must not be built.");
@@ -187,8 +187,8 @@ describe("dynamic plugin discovery", () => {
     );
     assert.deepEqual(manifest, {
       format: "mamep-plugin",
-      schemaVersion: 1,
-      manifest: { id: "theme" },
+      schemaVersion: 0,
+      manifest: { id: "theme", apiVersion: "0.0" },
     });
     assert.equal(
       existsSync(path.join(root, "plugins/unrelated/release")),
@@ -199,7 +199,7 @@ describe("dynamic plugin discovery", () => {
   it("propagates custom build failures and stops before later plugins", async (context) => {
     const { root, put } = fixture(context);
     put("a-failure/src/build.mjs", "process.exit(7);");
-    put("z-later/manifest.json", JSON.stringify({ id: "later" }));
+    put("z-later/manifest.json", JSON.stringify({ id: "later", apiVersion: "0.0" }));
     await assert.rejects(buildPlugins(root), (error) => error.status === 7);
     assert.equal(existsSync(path.join(root, "plugins/z-later/release")), false);
   });

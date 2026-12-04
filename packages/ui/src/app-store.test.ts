@@ -180,7 +180,7 @@ describe("duplicateSheet", () => {
     expect(copy.rows).toHaveLength(1);
     expect(copy.rows[0]?.rowId).not.toBe(source.rows[0]?.rowId);
     expect(copy.rows[0]?.pollingEnabled).toBe(false);
-    expect(copy.rows[0]?.traceEnabled).toBe(false);
+    expect(copy.rows[0]).not.toHaveProperty("traceEnabled");
   });
 });
 
@@ -2159,22 +2159,15 @@ describe("traceWindows（TM 追踪窗口）", () => {
     expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
   });
 
-  it("closeTraceWindow 删除窗口并复位对应行 traceEnabled", () => {
+  it("打开和关闭 Trace 窗口只更新会话状态", () => {
     const row = addFirstRowForTrace();
-    useAppStore.getState().updateRow(row.rowId, (r) => ({
-      ...r,
-      traceEnabled: true,
-      updatedAt: Date.now(),
-    }));
+    const before = useAppStore.getState().workspace;
     useAppStore.getState().openTraceWindow(row.rowId);
     expect(useAppStore.getState().traceWindows[row.rowId]).toBeDefined();
+    expect(useAppStore.getState().workspace).toBe(before);
     useAppStore.getState().closeTraceWindow(row.rowId);
-    const after = useAppStore.getState();
-    expect(after.traceWindows[row.rowId]).toBeUndefined();
-    const updatedRow = after.workspace.sheets
-      .flatMap((s) => s.rows)
-      .find((r) => r.rowId === row.rowId);
-    expect(updatedRow?.traceEnabled).toBe(false);
+    expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
+    expect(useAppStore.getState().workspace).toBe(before);
   });
 
   it("closeTraceWindow 找不到行时仅删除窗口，不重建 workspace", () => {

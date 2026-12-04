@@ -31,7 +31,7 @@ const manifest: PluginManifest = {
   id: "installed-a",
   name: "Installed A",
   version: "1.0.0",
-  apiVersion: "2.0",
+  apiVersion: "0.0",
   description: "A user-installed plugin",
   requiredCapabilities: [],
   platform: { web: true, node: false },
@@ -40,7 +40,7 @@ const manifest: PluginManifest = {
 };
 
 function storeData(): PluginStoreData {
-  return { schemaVersion: 7, plugins: [{ manifest, enabled: true }] };
+  return { schemaVersion: 0, plugins: [{ manifest, enabled: true }] };
 }
 
 function makeMemento(initial?: unknown): {
@@ -51,9 +51,9 @@ function makeMemento(initial?: unknown): {
   return {
     memento: {
       get: <T>(key: string): T | undefined =>
-        key === "mamep2026.plugins" ? (stored.value as T) : undefined,
+        key === "mamep2026.plugins.v0" ? (stored.value as T) : undefined,
       update: async (key: string, value: unknown) => {
-        if (key === "mamep2026.plugins") stored.value = value;
+        if (key === "mamep2026.plugins.v0") stored.value = value;
       },
     },
     stored,
@@ -71,7 +71,10 @@ describe("GlobalStatePluginStore", () => {
       let value: unknown;
       const store = new GlobalStatePluginStore(
         {
-          get: <T>() => value as T | undefined,
+          get: <T>(key: string) =>
+            key === "mamep2026.plugins.v0"
+              ? (value as T | undefined)
+              : undefined,
           update: (_key, next) =>
             new Promise<void>((resolve, reject) => {
               updates.push({
@@ -86,7 +89,7 @@ describe("GlobalStatePluginStore", () => {
         },
         storageRoot,
       );
-      const first = store.save({ schemaVersion: 7, plugins: [] });
+      const first = store.save({ schemaVersion: 0, plugins: [] });
       const latest = storeData();
       const second = store.save(latest);
       const read = store.load();
@@ -164,7 +167,7 @@ describe("GlobalStatePluginStore", () => {
     expect(
       (await new GlobalStatePluginStore(memento, storageRoot).save(data)).ok,
     ).toBe(true);
-    expect([...values.keys()]).toEqual(["mamep2026.plugins"]);
+    expect([...values.keys()]).toEqual(["mamep2026.plugins.v0"]);
     const loaded = await new GlobalStatePluginStore(
       memento,
       storageRoot,
@@ -186,10 +189,49 @@ describe("GlobalStatePluginStore", () => {
         hash,
       ),
     ).toBe(false);
-    const persisted = values.get("mamep2026.plugins");
+    const persisted = values.get("mamep2026.plugins.v0");
     expect(JSON.stringify(persisted)).not.toContain("entrySource");
-    expect(persisted).toMatchObject({ storageVersion: 1, schemaVersion: 7 });
+    expect(persisted).toMatchObject({ storageVersion: 1, schemaVersion: 0 });
   });
+
+  it.each(["0.20.0", "1.0.0"])(
+    "handles old indexes and sources at %s",
+    async (version) => {
+      const keys = new Map<string, unknown>();
+      const memento: KeyValueMemento = {
+        get: <T>(key: string) => keys.get(key) as T | undefined,
+        update: async (key, value) => {
+          keys.set(key, value);
+        },
+      };
+      const directory = join(storageRoot, "plugin-sources");
+      const file = join(directory, `${createHash("sha256").update("original source").digest("hex")}.mjs`);
+      for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
+        const old = { schemaVersion, plugins: [], storageVersion: 1 };
+        keys.set("mamep2026.plugins", old);
+        await fs.mkdir(directory, { recursive: true });
+        await fs.writeFile(file, "original source");
+        const store = () =>
+          new GlobalStatePluginStore(
+            memento,
+            storageRoot,
+            undefined,
+            undefined,
+            version,
+          );
+        expect((await store().load()).ok).toBe(true);
+        expect((await store().save(storeData())).ok).toBe(true);
+        expect(await store().load()).toEqual({ ok: true, value: storeData() });
+        expect(keys.get("mamep2026.plugins")).toEqual(
+          version === "1.0.0" ? old : undefined,
+        );
+        if (version === "1.0.0")
+          expect(await fs.readFile(file, "utf8")).toBe("original source");
+        else
+          await expect(fs.stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      }
+    },
+  );
 
   it("首次 load（无数据）返回空插件存储", async () => {
     const { memento } = makeMemento(undefined);
@@ -198,7 +240,7 @@ describe("GlobalStatePluginStore", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 0,
         plugins: [],
       });
     }
@@ -257,7 +299,7 @@ function executableData(
   source = "\uFEFF// Preserve CRLF.\r\nexport function activate() {}\r\n",
 ): PluginStoreData {
   return {
-    schemaVersion: 7,
+    schemaVersion: 0,
     plugins: [
       {
         manifest,
@@ -290,95 +332,39 @@ function sourcePath(data: PluginStoreData): string {
   if (source === undefined) throw new Error("Source fixture missing");
   return join(
     storageRoot,
-    "plugin-sources",
+    "plugin-sources-v0",
     `${createHash("sha256").update(source).digest("hex")}.mjs`,
   );
 }
 
 async function directoryFiles(): Promise<string[]> {
-  return fs.readdir(join(storageRoot, "plugin-sources"));
+  return fs.readdir(join(storageRoot, "plugin-sources-v0"));
 }
 
 describe("VSCode plugin source files", () => {
-  it("migrates a large legacy record and restores exact bytes after recreation", async () => {
-    const data = executableData(
-      `\uFEFF// ${"x".repeat(2 * 1024 * 1024)}\r\nexport {};\r\n`,
-    );
-    const { memento, stored } = makeMemento(data);
-    const originalUpdate = memento.update;
-    memento.update = async (key, value) => {
-      expect(stored.value).toBe(data);
-      expect(await fs.readFile(sourcePath(data), "utf8")).toBe(
-        data.plugins[0]?.entrySource,
-      );
-      await originalUpdate(key, value);
-    };
+  it("stores a large source separately and restores exact bytes after restart", async () => {
+    const data = executableData("x".repeat(2 * 1024 * 1024));
+    const { memento, stored } = makeMemento();
     expect(
-      await new GlobalStatePluginStore(memento, storageRoot).load(),
-    ).toEqual({ ok: true, value: data });
+      (await new GlobalStatePluginStore(memento, storageRoot).save(data)).ok,
+    ).toBe(true);
     expect(JSON.stringify(stored.value)).not.toContain("entrySource");
-    expect(JSON.stringify(stored.value).length).toBeLessThan(2048);
     expect(
       await new GlobalStatePluginStore(memento, storageRoot).load(),
     ).toEqual({ ok: true, value: data });
-    expect(
-      (await directoryFiles()).filter((name) => name.endsWith(".tmp")),
-    ).toEqual([]);
   });
 
-  it("preserves the existing v6 migration policy before publishing source files", async () => {
+  it("rejects an inline snapshot in the current namespace", async () => {
     const data = executableData();
-    const { memento } = makeMemento({
-      ...data,
-      schemaVersion: 6,
-      plugins: data.plugins.map((plugin) => ({ ...plugin, enabled: true })),
-    });
+    const { memento, stored } = makeMemento(data);
     expect(
       await new GlobalStatePluginStore(memento, storageRoot).load(),
-    ).toEqual({ ok: true, value: data });
-  });
-
-  for (const stage of [
-    "mkdir",
-    "write",
-    "rename",
-    "readback",
-    "index",
-  ] as const) {
-    it(`preserves the legacy record when migration fails at ${stage} and permits retry`, async () => {
-      const data = executableData();
-      const { memento, stored } = makeMemento(data);
-      const denied = async () => {
-        throw new Error(`${stage} denied`);
-      };
-      let reads = 0;
-      const files = filesWith(
-        stage === "readback"
-          ? {
-              read: async (path) => {
-                reads += 1;
-                if (reads > 1) throw new Error("Readback denied");
-                return fs.readFile(path, "utf8");
-              },
-            }
-          : stage === "index"
-            ? {}
-            : { [stage]: denied },
-      );
-      const originalUpdate = memento.update;
-      if (stage === "index") memento.update = denied;
-      const store = new GlobalStatePluginStore(memento, storageRoot, files);
-      expect(await store.load()).toMatchObject({
-        ok: false,
-        error: { code: "PLUGIN_STORE_WRITE_FAILED", category: "plugin" },
-      });
-      expect(stored.value).toBe(data);
-      memento.update = originalUpdate;
-      expect(
-        await new GlobalStatePluginStore(memento, storageRoot).load(),
-      ).toEqual({ ok: true, value: data });
+    ).toMatchObject({
+      ok: false,
+      error: { code: "PLUGIN_STORE_SCHEMA_INVALID" },
     });
-  }
+    expect(stored.value).toEqual(data);
+  });
 
   it("keeps the previous source and index when replacement or uninstall cannot commit", async () => {
     const old = executableData();
@@ -391,7 +377,7 @@ describe("VSCode plugin source files", () => {
     };
     for (const next of [
       executableData("export const changed = true;"),
-      { schemaVersion: 7 as const, plugins: [] },
+      { schemaVersion: 0 as const, plugins: [] },
     ]) {
       expect(await store.save(next)).toMatchObject({
         ok: false,
@@ -503,7 +489,7 @@ describe("VSCode plugin source files", () => {
       files,
       onIssue,
     );
-    expect(await store.save({ schemaVersion: 7, plugins: [] })).toEqual({
+    expect(await store.save({ schemaVersion: 0, plugins: [] })).toEqual({
       ok: true,
       value: undefined,
     });
@@ -523,7 +509,7 @@ describe("VSCode plugin source files", () => {
     );
     expect(
       await new GlobalStatePluginStore(memento, storageRoot).load(),
-    ).toEqual({ ok: true, value: { schemaVersion: 7, plugins: [] } });
+    ).toEqual({ ok: true, value: { schemaVersion: 0, plugins: [] } });
     expect(await directoryFiles()).toEqual([]);
   });
 
@@ -542,16 +528,16 @@ describe("VSCode plugin source files", () => {
     );
   });
 
-  it("serializes legacy migration before a queued save and snapshots the caller input", async () => {
-    const { memento } = makeMemento(executableData());
+  it("serializes the initial read before a queued save and snapshots the caller input", async () => {
+    const { memento } = makeMemento();
     const store = new GlobalStatePluginStore(memento, storageRoot);
     const next = executableData("export const newest = true;");
     const expected = structuredClone(next);
-    const migration = store.load();
+    const initialRead = store.load();
     const save = store.save(next);
     next.plugins.length = 0;
     const read = store.load();
-    expect((await migration).ok).toBe(true);
+    expect((await initialRead).ok).toBe(true);
     expect((await save).ok).toBe(true);
     expect(await read).toEqual({ ok: true, value: expected });
   });
@@ -605,13 +591,13 @@ it("does not fail an uninstall when compacting the cleanup index fails", async (
     filesWith(),
     issue,
   );
-  expect((await store.save({ schemaVersion: 7, plugins: [] })).ok).toBe(true);
+  expect((await store.save({ schemaVersion: 0, plugins: [] })).ok).toBe(true);
   expect(issue).toHaveBeenCalledWith(
     expect.objectContaining({ code: "PLUGIN_STORE_CLEANUP_FAILED" }),
   );
   expect(await store.load()).toEqual({
     ok: true,
-    value: { schemaVersion: 7, plugins: [] },
+    value: { schemaVersion: 0, plugins: [] },
   });
   expect(await directoryFiles()).toEqual([]);
 });
