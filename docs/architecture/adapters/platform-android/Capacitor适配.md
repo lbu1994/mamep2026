@@ -10,7 +10,7 @@ Android 是独立的第四平台，不是浏览器能力矩阵的变体。它拥
 
 Capacitor 使用安全 WebView 上下文，Web 资源目录指向 Android 专用构建产物。
 应用标识为 `com.mamep2026.app`、名称为 `Mamep2026`；修改应用标识会影响升级、
-签名、数据目录和发布渠道，必须作为独立迁移决策处理。
+签名、数据目录和发布渠道，必须作为独立决策处理，并按[持久化兼容与迁移门槛](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)评估数据目录影响。
 
 Modbus 会话留在 WebView 的共享 JS 层，复用 `RtuSessionHost` /
 `TcpSessionHost`、调度器、分帧、超时、重试和日志。原生层只搬运字节、管理

@@ -22,7 +22,7 @@
 | VSCode 状态 | `activeSheetId`、`activeConnectionProfileId`、`connectionProfiles`、`pollingSettings`、`panelLayout`、`preferences`、`pluginStates`、按 `sheetId` 保存的列宽与列顺序 |
 
 共享文件结构为 `{ storageVersion: 1, workspace: { ...共享字段 } }`。
-`workspace.schemaVersion` 继续使用现有领域版本及迁移链；该文件不等同于 Settings 中完整工作区导入导出的交换文件。
+`workspace.schemaVersion` 继续使用现有领域版本号，迁移链的启用条件见[持久化兼容与迁移门槛](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)；该文件不等同于 Settings 中完整工作区导入导出的交换文件。
 宿主读取后补入本地字段，并执行完整工作区校验。其他机器没有列布局时使用默认布局；
 原活动表不存在时选择第一个打开的表。共享文件中的本地字段不能覆盖 VSCode 状态，
 也不能提供插件授权。恢复行的 WP 选择和 Trace 窗口标记仍由既有工作区加载规则清空。
@@ -43,6 +43,8 @@
 恢复和切换存储均不连接设备、不启动轮询、不发送写请求。
 
 ### 1.3 旧 IndexedDB 迁移
+
+> **历史迁移**：本节描述 1.0.0 之前已实现的旧 IndexedDB 迁移，不作为新增迁移的依据。
 
 宿主状态键不存在时，`workspace-load` 返回 `migrationRequired: true`。
 Webview 只读取得 `mamep2026/kv` 中 `workspace`、`workspace-backup` 的原始记录，
