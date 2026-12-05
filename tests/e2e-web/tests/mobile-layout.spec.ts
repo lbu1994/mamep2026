@@ -41,7 +41,7 @@ async function installAddressAdjust(page: Page): Promise<void> {
   });
 }
 
-test("移动顶栏只显示连接状态并区分连接设置", async ({ page }) => {
+test("移动顶栏显示设备与连接状态，侧栏打开连接设置", async ({ page }) => {
   await openMobileApp(page);
 
   const header = page.locator(".mamep-header");
@@ -62,15 +62,14 @@ test("移动顶栏只显示连接状态并区分连接设置", async ({ page }) 
   ).toHaveText("Online");
   await expect(connectionButton.locator(".anticon-disconnect")).toHaveCount(0);
 
-  // 连接设置是独立配置入口，使用不同图标与名称，不再与断开动作混淆。
-  const settingsButton = header.getByRole("button", {
-    name: "Connection settings",
-  });
-  await expect(settingsButton).toBeVisible();
-  await expect(settingsButton.locator(".anticon-control")).toBeVisible();
+  await expect(header.locator(".mamep-header__device")).toHaveText("Simulated device");
+  await expect(header.getByRole("button", { name: "Connection settings" })).toHaveCount(0);
+  await header.getByRole("button", { name: "Open table list" }).click();
+  await page.locator(".sheet-sidebar--drawer").getByRole("button", { name: "Connection settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
 });
 
-test("手机窄屏顶栏保留连接状态与连接设置且不横向溢出", async ({
+test("手机窄屏顶栏保留设备名称与连接状态且不横向溢出", async ({
   page,
 }) => {
   await page.setViewportSize(PHONE_VIEWPORT);
@@ -88,8 +87,8 @@ test("手机窄屏顶栏保留连接状态与连接设置且不横向溢出", as
     connectionButton.locator(".connection-cluster__state"),
   ).toHaveText("Online");
   await expect(
-    header.getByRole("button", { name: "Connection settings" }),
-  ).toBeVisible();
+    header.locator(".mamep-header__device"),
+  ).toHaveText("Simulated device");
 
   const overflow = await header.evaluate(
     (element) => element.scrollWidth - element.clientWidth,
@@ -164,7 +163,7 @@ test("移动表格：横向滚动 + 无固定列 + 行高 44", async ({ page }) 
   // antd v6 固定列会带 `ant-table-cell-fix*` 类（v5 的 -fix-left 在 v6 已不存在）。
   await expect(sheet.locator('[class*="ant-table-cell-fix"]')).toHaveCount(0);
 
-  // 移动端行高 44px（触摸目标；桌面为 29px）。
+  // 移动端行高 44px（触摸目标；桌面为 39/45px）。
   const firstRow = sheet.locator(".ant-table-tbody [data-row-key]").first();
   const cell = firstRow.locator(".ant-table-cell").first();
   await expect(cell).toHaveCSS("height", "44px");
@@ -186,8 +185,8 @@ test("移动工具栏：低频配置收进 Table settings，主操作仍在工�
   // 主操作保持直接可达（一步到位，不进面板）。
   await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
   await expect(toolbar.getByRole("button", { name: "Read All" })).toBeVisible();
-  await expect(toolbar.getByRole("button", { name: "Undo" })).toBeVisible();
   // 次要控件不在工具栏内（未展开时）。
+  await expect(toolbar.getByRole("combobox", { name: "Slave Address" })).toBeVisible();
   await expect(toolbar.locator(".table-toolbar__radix")).toHaveCount(0);
 
   await toolbar
@@ -195,9 +194,11 @@ test("移动工具栏：低频配置收进 Table settings，主操作仍在工�
     .click();
   const panel = page.locator(".table-toolbar__settings");
   await expect(panel).toBeVisible();
-  // 同一份控件在面板内可用：地址进制 / 从站地址 / 写后回读 / 地址变换 / 恢复列布局。
+  // 同一份控件在面板内可用：地址进制 / 编辑历史 / 写后回读 / 地址变换 / 恢复列布局。
   await expect(panel.locator(".table-toolbar__radix")).toBeVisible();
-  await expect(panel.locator(".table-toolbar__slave")).toBeVisible();
+  await expect(panel.locator(".table-toolbar__slave")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Redo" })).toBeVisible();
   await expect(panel.locator(".table-toolbar__verify")).toBeVisible();
   await expect(panel.locator(".table-toolbar__adjust")).toBeVisible();
 

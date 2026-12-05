@@ -20,18 +20,18 @@ export function pluginArtifact(pluginId: string, fileName: string): string {
   return findPluginArtifact(REPO_ROOT, pluginId, fileName);
 }
 
-/** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块定位器。 */
+/** 打开 设置模态框的 Plugins 页签，返回插件管理区块定位器。 */
 export async function openPluginsSection(page: Page) {
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) === 0) {
+  if ((await page.locator(".settings-modal:visible").count()) === 0) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+    await page.waitForSelector(".settings-modal:visible", {
       timeout: 15_000,
     });
   }
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");
@@ -39,14 +39,14 @@ export async function openPluginsSection(page: Page) {
   return section;
 }
 
-/** 关闭 Settings 抽屉（离场动画期间点击会被遮罩吞掉，故等 wrapper 隐藏）。 */
+/** 关闭 设置模态框（离场动画期间点击会被遮罩吞掉，故等 wrapper 隐藏）。 */
 export async function closeSettings(page: Page): Promise<void> {
   await page
-    .locator(".settings-drawer .ant-drawer-close")
+    .locator(".settings-modal .ant-modal-close")
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 

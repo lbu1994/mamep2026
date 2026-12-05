@@ -385,8 +385,9 @@ test("comm log copy writes formatted hex to the clipboard", async ({
     "01 03 00 01 00 01",
     { timeout: 5000 },
   );
+  await page.locator(".bottom-panel:visible").getByRole("button", { name: "More actions" }).click();
   await page
-    .getByRole("button", { name: "Copy" })
+    .getByRole("menuitem", { name: /Copy/ })
     .evaluate((el) => (el as HTMLElement).click());
 
   await expect

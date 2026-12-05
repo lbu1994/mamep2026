@@ -18,6 +18,7 @@ const ELLIPSIS_STYLE: CSSProperties = {
 
 export interface TruncatedTextProps {
   text: string;
+  children?: ReactNode;
   className?: string;
   /**
    * 可聚焦模式（如侧栏分组标题）：键盘焦点也可触发提示，并通过 aria-label
@@ -35,6 +36,7 @@ export interface TruncatedTextProps {
  */
 export function TruncatedText({
   text,
+  children,
   className,
   focusable = false,
 }: TruncatedTextProps): ReactNode {
@@ -66,7 +68,7 @@ export function TruncatedText({
         tabIndex={focusable ? 0 : undefined}
         aria-label={focusable ? text : undefined}
       >
-        {text}
+        {children ?? text}
       </span>
     </Tooltip>
   );

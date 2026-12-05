@@ -45,24 +45,24 @@ async function openApp(page: Page): Promise<string[]> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) === 0) {
+  if ((await page.locator(".settings-modal:visible").count()) === 0) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+    await page.waitForSelector(".settings-modal:visible", {
       timeout: 5000,
     });
   }
   await page
-    .locator(".settings-drawer")
-    .getByRole("tab", { name: "General" })
+    .locator(".settings-modal")
+    .getByRole("tab", { name: "Appearance" })
     .click();
 }
 
 async function closeSettings(page: Page): Promise<void> {
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 
@@ -70,7 +70,7 @@ async function closeSettings(page: Page): Promise<void> {
 async function installExampleTheme(page: Page): Promise<void> {
   await openSettings(page);
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");

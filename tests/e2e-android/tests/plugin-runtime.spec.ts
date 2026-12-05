@@ -114,7 +114,7 @@ async function waitForAppReady(): Promise<void> {
 /** 打开顶栏 Settings（移动布局收进「More」下拉，与 `code-splitting.spec.ts` 同套路）。 */
 async function openSettings(): Promise<void> {
   const page = session.page;
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) > 0) {
+  if ((await page.locator(".settings-modal:visible").count()) > 0) {
     return;
   }
   const topbar = page.locator(".mamep-header");
@@ -125,17 +125,17 @@ async function openSettings(): Promise<void> {
   } else {
     await topbar.getByRole("button", { name: "Settings", exact: true }).click();
   }
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+  await page.waitForSelector(".settings-modal:visible", {
     timeout: 10_000,
   });
 }
 
-/** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块。 */
+/** 打开 设置模态框的 Plugins 页签，返回插件管理区块。 */
 async function openPluginsSection() {
   const page = session.page;
   await openSettings();
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");
@@ -143,17 +143,17 @@ async function openPluginsSection() {
   return section;
 }
 
-/** 关闭 Settings 抽屉：优先 Esc（不依赖命中测试），失败回退点关闭按钮。 */
+/** 关闭 设置模态框：优先 Esc（不依赖命中测试），失败回退点关闭按钮。 */
 async function closeSettings(): Promise<void> {
   const page = session.page;
-  const wrapper = page.locator(".settings-drawer .ant-drawer-content-wrapper");
+  const wrapper = page.locator(".settings-modal");
   if (await wrapper.isHidden()) return;
   try {
     await page.keyboard.press("Escape");
     await expect(wrapper).toBeHidden({ timeout: 8_000 });
   } catch {
     await page
-      .locator(".settings-drawer .ant-drawer-close")
+      .locator(".settings-modal .ant-modal-close")
       .first()
       .evaluate((element) => (element as HTMLElement).click());
     await expect(wrapper).toBeHidden({ timeout: 8_000 });

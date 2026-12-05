@@ -314,6 +314,8 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
 
 test("侧栏宽度 / 底部面板高度：刷新后首帧即持久化值", async ({ page }) => {
   const errors = await openApp(page);
+  const initialHeight = (await readShellSnapshot(page)).bottomHeight;
+  expect(initialHeight).not.toBeNull();
   await dragSidebarRight(page, 60);
   await dragBottomPanelUp(page, 80);
 
@@ -321,7 +323,7 @@ test("侧栏宽度 / 底部面板高度：刷新后首帧即持久化值", async
   const settled = await readShellSnapshot(page);
   // 拖拽确实改变了尺寸（否则断言无意义）。
   expect(settled.sidebarWidth).toBeGreaterThan(180);
-  expect(settled.bottomHeight).toBeGreaterThan(240);
+  expect(settled.bottomHeight).toBeGreaterThan((initialHeight ?? 0) + 40);
 
   await page.addInitScript(RECORDER_SCRIPT);
   await page.reload();

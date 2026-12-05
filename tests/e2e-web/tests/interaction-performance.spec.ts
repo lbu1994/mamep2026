@@ -97,13 +97,13 @@ async function expectInteractionBudget(
 }
 
 function settingsDrawer(page: Page): Locator {
-  return page.locator(".settings-drawer");
+  return page.locator(".settings-modal");
 }
 
 async function closeSettings(page: Page): Promise<void> {
-  const drawer = page.locator(".settings-drawer");
-  await drawer.locator(".ant-drawer-close").first().click();
-  await expect(drawer.locator(".ant-drawer-content-wrapper")).toBeHidden();
+  const drawer = page.locator(".settings-modal");
+  await drawer.locator(".ant-modal-close").first().click();
+  await expect(drawer).toBeHidden();
 }
 
 async function openSettings(page: Page): Promise<Locator> {
@@ -112,7 +112,7 @@ async function openSettings(page: Page): Promise<Locator> {
     .getByRole("button", { name: /^Settings$/ })
     .click();
   const drawer = settingsDrawer(page);
-  await expect(drawer).toHaveClass(/ant-drawer-open/);
+  await expect(drawer).toBeVisible();
   return drawer;
 }
 
@@ -151,7 +151,7 @@ test("Settings / Connection / Add Row / 1000 行导入的 Event Timing ≤200ms"
 
   const settingsStart = await interactionMark(page);
   await openSettings(page);
-  await expect(page.getByText("Reset Workspace")).toBeVisible();
+  await expect(page.getByLabel("Accent color")).toBeVisible();
   const settingsWallMs =
     (await page.evaluate(() => performance.now())) - settingsStart;
   const settingsMs = await expectInteractionBudget(
@@ -160,6 +160,7 @@ test("Settings / Connection / Add Row / 1000 行导入的 Event Timing ≤200ms"
     "Settings first open",
   );
 
+  await page.getByRole("tab", { name: "Workspace", exact: true }).click();
   const exported = await readDownloadText(page, async () => {
     await page.getByRole("button", { name: "Export Workspace" }).click();
   });

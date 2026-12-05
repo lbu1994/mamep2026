@@ -202,7 +202,7 @@ export function DevicePluginTool({
       });
   };
 
-  const run = async () => {
+  const run = async (trigger: HTMLElement) => {
     if (
       active.current !== null ||
       definition === undefined ||
@@ -246,6 +246,12 @@ export function DevicePluginTool({
             title: label(confirmation.title),
             content: label(confirmation.message),
             okButtonProps: { danger: true },
+            focusable: { autoFocusButton: "cancel" },
+            afterClose: () => {
+              if (trigger.isConnected && !trigger.matches(":disabled")) {
+                trigger.focus({ preventScroll: true });
+              }
+            },
             onOk: () => {
               dismissConfirmation.current = null;
               resolve(true);
@@ -474,7 +480,7 @@ export function DevicePluginTool({
                 connection.connectionState !== "connected" ||
                 host.deviceTransfer === undefined
               }
-              onClick={() => void run()}
+              onClick={(event) => void run(event.currentTarget)}
             >
               {words("Read selected", "读取当前项")}
             </Button>

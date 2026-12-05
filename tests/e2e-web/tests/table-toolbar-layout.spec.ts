@@ -4,6 +4,22 @@ import { expect, test } from "./fixtures";
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const DESKTOP_WIDTHS = [1024, 1280, 1366, 1440];
 
+test.describe("触屏设备外接鼠标", () => {
+  test.use({ hasTouch: true });
+
+  test("只移动鼠标即可在表格和通信菜单之间切换", async ({ page }) => {
+    await openApp(page);
+    const toolbar = page.locator(".register-table__summary:visible");
+    for (const name of ["Table", "Communication"]) {
+      const trigger = toolbar.getByRole("button", { name, exact: true });
+      await trigger.hover();
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByRole("menu", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("menu", { name: "Table", exact: true })).toBeHidden();
+  });
+});
+
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
   await expect(
@@ -20,18 +36,18 @@ for (const width of DESKTOP_WIDTHS) {
     const toolbar = page.locator(".table-toolbar").first();
     await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
     for (const name of [
-      "Undo",
-      "Redo",
-      "Read All",
-      "Table settings",
+      "Table",
+      "Communication",
     ]) {
       await expect(toolbar.getByRole("button", { name })).toBeVisible();
     }
     await expect(
       toolbar.locator(
-        ".table-toolbar__radix, .table-toolbar__slave, .table-toolbar__verify, .table-toolbar__adjust, .table-toolbar__plugins",
+        ".table-toolbar__radix, .table-toolbar__history, .table-toolbar__verify, .table-toolbar__adjust, .table-toolbar__plugins",
       ),
     ).toHaveCount(0);
+
+    await expect(toolbar.getByRole("combobox", { name: "Slave Address" })).toBeVisible();
 
     const toolbarSize = await toolbar.evaluate((element) => ({
       clientWidth: element.clientWidth,
@@ -58,36 +74,27 @@ for (const width of DESKTOP_WIDTHS) {
   });
 }
 
-test("Table settings 可键盘打开、遍历、关闭并恢复焦点", async ({ page }) => {
+test("表格菜单可用键盘进入地址子菜单、查看当前进制并返回触发器", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await openApp(page);
 
-  const trigger = page
-    .getByRole("button", { name: "Table settings", exact: true })
-    .first();
+  const trigger = page.getByRole("button", { name: "Table", exact: true }).first();
   await trigger.focus();
   await page.keyboard.press("Enter");
 
-  const dialog = page.getByRole("dialog", { name: "Table settings" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toBeFocused();
-  await expect(dialog.getByText("Address", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Writing", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Columns", { exact: true })).toBeVisible();
-  expect(
-    await dialog
-      .locator(".table-toolbar__settings-section-title")
-      .allTextContents(),
-  ).toEqual(["Address", "Writing", "Columns"]);
+  const menu = page.getByRole("menu", { name: "Table", exact: true });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Undo/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Redo/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Reset layout/i })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Write verification/ })).toBeVisible();
 
-  // 面板获得初始焦点后，Shift+Tab 回绕到最后一个可聚焦控件，Tab 再回到关闭按钮。
-  await page.keyboard.press("Shift+Tab");
-  await expect(dialog.getByLabel("Write verification")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
-    dialog.getByRole("button", { name: "Close table settings" }),
-  ).toBeFocused();
-
+  const address = menu.getByRole("menuitem", { name: /Address/ }).first();
+  await address.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(address).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();

@@ -14,7 +14,7 @@ export function isTextInputTarget(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     (target.isContentEditable ||
       target.closest(
-        "input[type='text'], input:not([type]), textarea, select, .ant-select, .register-table__editable-cell-value-wrap",
+        "input[type='text'], input:not([type]), textarea, select, [role=combobox], .ant-select, .register-table__editable-cell-value-wrap",
       ) !== null)
   );
 }
@@ -32,7 +32,7 @@ export function isArrowNavigationBlocked(target: EventTarget | null): boolean {
   return (
     target.isContentEditable ||
     target.closest(
-      "input[type='text'], input:not([type]), input[type='number'], textarea, select, .ant-select",
+      "input[type='text'], input:not([type]), input[type='number'], textarea, select, [role=combobox], .ant-select",
     ) !== null
   );
 }

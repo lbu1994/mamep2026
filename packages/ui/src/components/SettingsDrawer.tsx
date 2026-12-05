@@ -1,37 +1,20 @@
-/**
- * Settings 抽屉（右侧 Drawer，侧滑展开）。
- *
- * 构建产物代码分割时自 MamepApp 抽出为独立组件（`React.lazy` 按需加载）：
- * - 主题明暗（`settings.themeLight/Dark`）；
- * - 主题色预设下拉（内置默认蓝 + 各启用插件注册色）；
- * - 界面语言（随工作区偏好持久化）；
- * - 重置工作区（Popconfirm 二次确认）；
- * - 工作区导入/导出入口（WorkspaceFileActions）；
- * - 插件 settings 贡献分区（声明式标题占位）。
- *
- *  抽屉体使用 `Tabs`（`General` / `Plugins`），
- * `Plugins` 页签 = 插件管理区块（`PluginManagerSection`）+ 插件 settings 贡献分区；
- * `General` 为上述设置项。
- *
- * 组件自读 store（`settingsModalOpen` 等），仅需 `host` 读取插件贡献与重置工作区；
- * 主题装配链（基础主题 + 所选预设 merge）仍由 MamepApp 负责，不影响 ConfigProvider。
- *
- * 宽度策略：Drawer 的 `width`/`height` 在 antd v6 已弃用（且非纯数字字符串会触发
- * rc-drawer 的「Invalid value type of width or height」警告），故用数值 `size={420}`，
- * 窄屏兜底交给 `.settings-drawer` 的 CSS `max-width: 100vw`（apps/web/src/index.css）。
- *
- * 类名用 `rootClassName`（而非 `className`）：antd v6 的 `className` 落在内容面板
- * （`.ant-drawer-section`）上，而开合类 `.ant-drawer-open`、`.ant-drawer-mask`、
- * `.ant-drawer-content-wrapper` 都在**根元素**上；用根级类才能同时限定遮罩、宽度与开合态
- * （e2e 断言 `.settings-drawer.ant-drawer-open`）。
- *
- * 关闭方式：右上角关闭按钮 / `Esc` / 点击遮罩（antd 默认行为，与改造前 Modal 一致）。
- */
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
+/** 应用设置按需加载。通用、插件与帮助共用一个模态框，偏好设置即时生效。 */
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import type { Contribution } from "@mamep2026/plugin-api";
+import type { DocumentationContribution } from "./documentation-markdown";
 import { useTranslation } from "react-i18next";
+import { UndoOutlined } from "@ant-design/icons";
 import Button from "antd/es/button";
 import Divider from "antd/es/divider";
-import Drawer from "antd/es/drawer";
+import Modal from "antd/es/modal";
 import Popconfirm from "antd/es/popconfirm";
 import Segmented from "antd/es/segmented";
 import Select from "antd/es/select";
@@ -66,42 +49,77 @@ function loadPluginManagerSection(): Promise<
   return pluginManagerModule;
 }
 
+const HelpTabs = lazy(() =>
+  import("./HelpDrawer").then((module) => ({ default: module.HelpTabs })),
+);
+
 const PluginManagerSection = lazy(() =>
   loadPluginManagerSection().then((module) => ({
     default: module.PluginManagerSection,
   })),
 );
 
+/** 设置中的危险操作优先聚焦取消；退出确认后继续在原按钮操作。 */
+function SettingsConfirmation(props: ComponentProps<typeof Popconfirm>) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  return (
+    <span
+      ref={trigger}
+      onKeyDownCapture={(event) => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <Popconfirm
+        {...props}
+        open={open}
+        destroyOnHidden
+        onOpenChange={setOpen}
+        getPopupContainer={(button) => button.parentElement ?? button}
+        cancelButtonProps={{ autoFocus: true }}
+        afterOpenChange={(visible) => {
+          if (!visible) trigger.current?.querySelector("button")?.focus();
+        }}
+      />
+    </span>
+  );
+}
+
 /** 主题色选项 label：色块 + 名称。 */
 function themeColorOptionLabel(title: string, color: string): ReactNode {
   return (
-    <Space size={4}>
+    <span className="settings-theme-option">
       <span
-        style={{
-          display: "inline-block",
-          width: 10,
-          height: 10,
-          borderRadius: 2,
-          background: color,
-        }}
+        className="settings-theme-option__swatch"
+        aria-hidden="true"
+        style={{ backgroundColor: color }}
       />
-      {title}
-    </Space>
+      <span>{title}</span>
+    </span>
   );
 }
 
 export function SettingsDrawer({
   host,
+  documentationContributions = [],
   performanceSettings,
   showPerformanceSettings = false,
 }: {
   host: AppHost | null;
+  documentationContributions?: readonly Contribution<DocumentationContribution>[];
   performanceSettings?: FieldPerformanceSettings | undefined;
   /** Visibility does not enable, disable, or clear sampling. */
   showPerformanceSettings?: boolean;
 }): React.ReactNode {
   const { t, i18n } = useTranslation();
   const open = useAppStore((s) => s.settingsModalOpen);
+  const helpOpen = useAppStore((s) => s.helpModalOpen);
+  const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
+  const [settingsPage, setSettingsPage] = useState("appearance");
   const setOpen = useAppStore((s) => s.setSettingsModalOpen);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
@@ -153,13 +171,12 @@ export function SettingsDrawer({
     });
   };
 
-  // 常规页签（内容与顺序零改动）。
-  const generalTab = (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      <div>
+  const appearanceTab = (
+    <div className="settings-fields">
+      <div className="settings-field">
         <Typography.Text>{t("settings.theme")}</Typography.Text>
         <Segmented
-          style={{ marginLeft: 8 }}
+          aria-label={t("settings.theme")}
           value={theme}
           onChange={(value) => setTheme(value as "light" | "dark")}
           options={[
@@ -168,11 +185,10 @@ export function SettingsDrawer({
           ]}
         />
       </div>
-      <div>
+      <div className="settings-field">
         <Typography.Text>{t("settings.themeColor")}</Typography.Text>
         <Select
-          size="small"
-          style={{ marginLeft: 8, minWidth: 160 }}
+          classNames={{ popup: { root: "settings-select-popup" } }}
           aria-label={t("settings.themeColor")}
           value={themePrimary ?? DEFAULT_THEME_COLOR_ID}
           onChange={(value) =>
@@ -193,15 +209,14 @@ export function SettingsDrawer({
           ]}
         />
       </div>
-      <div>
+      <div className="settings-field">
         <Typography.Text>{t("settings.language")}</Typography.Text>{" "}
         <Select
+          classNames={{ popup: { root: "settings-select-popup" } }}
           data-testid="settings-language-select"
           aria-label={t("settings.language")}
           title=""
-          size="small"
           value={i18n.language}
-          style={{ width: 100, marginLeft: 8 }}
           onChange={(value) => {
             // 语言切换：立即生效 + 记入工作区偏好（随自动保存持久化）。
             const language = value as "en-US" | "zh-CN";
@@ -214,8 +229,15 @@ export function SettingsDrawer({
           ]}
         />
       </div>
-      <div>
-        <Popconfirm
+    </div>
+  );
+
+  const workspaceTab = (
+    <div className="settings-fields">
+      <WorkspaceFileActions />
+      <div className="settings-field">
+        <span>{t("settings.restoreDefaults")}</span>
+        <SettingsConfirmation
           title={t("settings.resetConfirmTitle")}
           description={t("settings.resetConfirmContent")}
           okText={t("settings.resetOk")}
@@ -223,159 +245,146 @@ export function SettingsDrawer({
           okButtonProps={{ danger: true }}
           onConfirm={() => void handleResetWorkspace()}
         >
-          <Button danger size="small">
+          <Button danger icon={<UndoOutlined aria-hidden="true" />}>
             {t("settings.resetWorkspace")}
           </Button>
-        </Popconfirm>
+        </SettingsConfirmation>
       </div>
-      <div>
-        <WorkspaceFileActions />
+    </div>
+  );
+
+  const performanceTab = showPerformanceSettings && performanceSettings && (
+    <div
+      className="local-performance-settings"
+      data-testid="local-performance-settings"
+    >
+      <Divider titlePlacement="left" plain>
+        {t("settings.fieldPerformanceTitle")}
+      </Divider>
+      <div className="settings-field">
+        <Typography.Text>
+          {t("settings.fieldPerformanceEnable")}
+        </Typography.Text>
+        <Switch
+          aria-label={t("settings.fieldPerformanceEnable")}
+          checked={performanceSettings.enabled}
+          onChange={performanceSettings.setEnabled}
+        />
       </div>
-      {showPerformanceSettings && performanceSettings !== undefined && (
-        <div
-          className="local-performance-settings"
-          data-testid="local-performance-settings"
-        >
-          <Divider titlePlacement="left" plain>
-            {t("settings.fieldPerformanceTitle")}
-          </Divider>
-          <div>
-            <Typography.Text>
-              {t("settings.fieldPerformanceEnable")}
-            </Typography.Text>
-            <Switch
-              style={{ marginLeft: 8 }}
-              aria-label={t("settings.fieldPerformanceEnable")}
-              checked={performanceSettings.enabled}
-              onChange={performanceSettings.setEnabled}
-            />
-          </div>
-          <Typography.Paragraph type="secondary">
-            {t("settings.fieldPerformanceHint")}
-          </Typography.Paragraph>
-          <div>
-            <Typography.Text>
-              {t("settings.fieldPerformanceCache")}
-            </Typography.Text>
-            <Segmented
-              style={{ marginLeft: 8 }}
-              value={performanceSettings.cacheMode}
-              onChange={(value) =>
-                performanceSettings.setCacheMode(value as "cold" | "warm")
-              }
-              options={[
-                {
-                  value: "cold",
-                  label: t("settings.fieldPerformanceCold"),
-                  title: "",
-                },
-                {
-                  value: "warm",
-                  label: t("settings.fieldPerformanceWarm"),
-                  title: "",
-                },
-              ]}
-            />
-          </div>
-          <div>
-            <Typography.Text>
-              {t("settings.fieldPerformanceZoom")}
-            </Typography.Text>
-            <Select
-              size="small"
-              style={{ marginLeft: 8, minWidth: 96 }}
-              aria-label={t("settings.fieldPerformanceZoom")}
-              title=""
-              value={performanceSettings.zoomPercent}
-              onChange={(value) => performanceSettings.setZoomPercent(value)}
-              options={[100, 125, 150].map((value) => ({
-                value,
-                label: `${value}%`,
-              }))}
-            />
-          </div>
-          <div>
-            <Typography.Text>
-              {t("settings.fieldPerformanceNetwork")}
-            </Typography.Text>
-            <Select
-              size="small"
-              style={{ marginLeft: 8, minWidth: 128 }}
-              aria-label={t("settings.fieldPerformanceNetwork")}
-              title=""
-              value={performanceSettings.networkProfile}
-              onChange={(value) =>
-                performanceSettings.setNetworkProfile(
-                  value as FieldPerformanceNetworkProfile,
-                )
-              }
-              options={[
-                {
-                  value: "local",
-                  label: t("settings.fieldPerformanceNetworkLocal"),
-                },
-                {
-                  value: "wifi",
-                  label: t("settings.fieldPerformanceNetworkWifi"),
-                },
-                {
-                  value: "fast-4g",
-                  label: t("settings.fieldPerformanceNetworkFast4g"),
-                },
-                {
-                  value: "slow-4g",
-                  label: t("settings.fieldPerformanceNetworkSlow4g"),
-                },
-                {
-                  value: "3g",
-                  label: t("settings.fieldPerformanceNetwork3g"),
-                },
-              ]}
-            />
-          </div>
-          <Space wrap>
-            <Button
-              size="small"
-              disabled={performanceSettings.sessionCount === 0}
-              onClick={performanceSettings.exportReport}
-            >
-              {t("settings.fieldPerformanceExport")}
-            </Button>
-            <Popconfirm
-              title={t("settings.fieldPerformanceClearConfirmTitle")}
-              description={t("settings.fieldPerformanceClearConfirmContent")}
-              okText={t("settings.fieldPerformanceClearOk")}
-              cancelText={t("connection.cancel")}
-              okButtonProps={{ danger: true }}
-              disabled={performanceSettings.sessionCount === 0}
-              onConfirm={performanceSettings.clearSessions}
-            >
-              <Button
-                danger
-                size="small"
-                disabled={performanceSettings.sessionCount === 0}
-              >
-                {t("settings.fieldPerformanceClear")}
-              </Button>
-            </Popconfirm>
-          </Space>
-          <Typography.Text type="secondary">
-            {t("settings.fieldPerformanceSessionCount", {
-              count: performanceSettings.sessionCount,
-            })}
-          </Typography.Text>
-        </div>
-      )}
       <Typography.Paragraph type="secondary">
-        {t("settings.aboutText")}
+        {t("settings.fieldPerformanceHint")}
       </Typography.Paragraph>
-    </Space>
+      <div className="settings-field">
+        <Typography.Text>{t("settings.fieldPerformanceCache")}</Typography.Text>
+        <Segmented
+          value={performanceSettings.cacheMode}
+          onChange={(value) =>
+            performanceSettings.setCacheMode(value as "cold" | "warm")
+          }
+          options={[
+            {
+              value: "cold",
+              label: t("settings.fieldPerformanceCold"),
+              title: "",
+            },
+            {
+              value: "warm",
+              label: t("settings.fieldPerformanceWarm"),
+              title: "",
+            },
+          ]}
+        />
+      </div>
+      <div className="settings-field">
+        <Typography.Text>{t("settings.fieldPerformanceZoom")}</Typography.Text>
+        <Select
+          classNames={{ popup: { root: "settings-select-popup" } }}
+          aria-label={t("settings.fieldPerformanceZoom")}
+          title=""
+          value={performanceSettings.zoomPercent}
+          onChange={(value) => performanceSettings.setZoomPercent(value)}
+          options={[100, 125, 150].map((value) => ({
+            value,
+            label: `${value}%`,
+          }))}
+        />
+      </div>
+      <div className="settings-field">
+        <Typography.Text>
+          {t("settings.fieldPerformanceNetwork")}
+        </Typography.Text>
+        <Select
+          classNames={{ popup: { root: "settings-select-popup" } }}
+          aria-label={t("settings.fieldPerformanceNetwork")}
+          title=""
+          value={performanceSettings.networkProfile}
+          onChange={(value) =>
+            performanceSettings.setNetworkProfile(
+              value as FieldPerformanceNetworkProfile,
+            )
+          }
+          options={[
+            {
+              value: "local",
+              label: t("settings.fieldPerformanceNetworkLocal"),
+            },
+            {
+              value: "wifi",
+              label: t("settings.fieldPerformanceNetworkWifi"),
+            },
+            {
+              value: "fast-4g",
+              label: t("settings.fieldPerformanceNetworkFast4g"),
+            },
+            {
+              value: "slow-4g",
+              label: t("settings.fieldPerformanceNetworkSlow4g"),
+            },
+            {
+              value: "3g",
+              label: t("settings.fieldPerformanceNetwork3g"),
+            },
+          ]}
+        />
+      </div>
+      <Space wrap>
+        <Button
+          size="small"
+          disabled={performanceSettings.sessionCount === 0}
+          onClick={performanceSettings.exportReport}
+        >
+          {t("settings.fieldPerformanceExport")}
+        </Button>
+        <SettingsConfirmation
+          title={t("settings.fieldPerformanceClearConfirmTitle")}
+          description={t("settings.fieldPerformanceClearConfirmContent")}
+          okText={t("settings.fieldPerformanceClearOk")}
+          cancelText={t("connection.cancel")}
+          okButtonProps={{ danger: true }}
+          disabled={performanceSettings.sessionCount === 0}
+          onConfirm={performanceSettings.clearSessions}
+        >
+          <Button
+            danger
+            size="small"
+            disabled={performanceSettings.sessionCount === 0}
+          >
+            {t("settings.fieldPerformanceClear")}
+          </Button>
+        </SettingsConfirmation>
+      </Space>
+      <Typography.Text type="secondary">
+        {t("settings.fieldPerformanceSessionCount", {
+          count: performanceSettings.sessionCount,
+        })}
+      </Typography.Text>
+    </div>
   );
 
   // 插件页签（入口整合）：插件管理区块（安装/启停/卸载/恢复）
   // + 插件 settings 贡献分区。
   const pluginsTab = (
-    <Space orientation="vertical" style={{ width: "100%" }}>
+    <div className="settings-plugins">
       <Suspense
         fallback={
           <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
@@ -387,9 +396,7 @@ export function SettingsDrawer({
         <div className="plugin-settings" data-testid="plugin-settings">
           {settingsContributions.map((contribution) => (
             <div key={contribution.payload.id}>
-              <Divider titlePlacement="left" plain>
-                {t(contribution.payload.titleKey)}
-              </Divider>
+              <h3>{t(contribution.payload.titleKey)}</h3>
               <Typography.Text type="secondary">
                 {t("plugins.settingsPlaceholder")}
               </Typography.Text>
@@ -397,24 +404,38 @@ export function SettingsDrawer({
           ))}
         </div>
       )}
-    </Space>
+    </div>
   );
 
   return (
-    <Drawer
+    <Modal
       title={t("settings.title")}
-      placement="right"
-      size={420}
+      centered
+      width={helpOpen ? 880 : 560}
       open={open}
-      onClose={() => setOpen(false)}
-      rootClassName="settings-drawer"
+      onCancel={() => setOpen(false)}
+      footer={null}
+      rootClassName="settings-overlay"
+      className={helpOpen ? "settings-dialog settings-modal help-modal" : "settings-dialog settings-modal"}
     >
       <Tabs
+        className="settings-modal__tabs"
+        tabBarGutter={0}
+        activeKey={helpOpen ? "help" : settingsPage}
+        onChange={(key) => {
+          setHelpOpen(key === "help");
+          if (key !== "help") setSettingsPage(key);
+        }}
         items={[
           {
-            key: "general",
-            label: t("settings.tabGeneral"),
-            children: generalTab,
+            key: "appearance",
+            label: t("settings.appearance"),
+            children: appearanceTab,
+          },
+          {
+            key: "workspace",
+            label: t("help.tabWorkspace"),
+            children: workspaceTab,
           },
           {
             key: "plugins",
@@ -428,8 +449,46 @@ export function SettingsDrawer({
             ),
             children: pluginsTab,
           },
+          ...(performanceTab
+            ? [
+                {
+                  key: "performance",
+                  label: t("settings.performance"),
+                  children: performanceTab,
+                },
+              ]
+            : []),
+          {
+            key: "help",
+            label: t("topbar.help"),
+            children: (
+              <Suspense
+                fallback={<Typography.Text>{t("app.loading")}</Typography.Text>}
+              >
+                <HelpTabs
+                  documentationContributions={documentationContributions}
+                />
+              </Suspense>
+            ),
+          },
+          {
+            key: "about",
+            label: t("help.tabAbout"),
+            children: (
+              <div className="settings-about">
+                <h3>
+                  {host ? t(`settings.edition.${host.platform}`) : "Mamep2026"}
+                </h3>
+                {host && (
+                  <p>
+                    {t("settings.version")} <span>{host.appVersion}</span>
+                  </p>
+                )}
+              </div>
+            ),
+          },
         ]}
       />
-    </Drawer>
+    </Modal>
   );
 }

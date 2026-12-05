@@ -11,7 +11,7 @@ import { theme as antdTheme } from "antd";
  *   - MONO_FONT_STACK：数据字体（寄存器地址/Data/日志时间/原始报文/协议字段/功能码），等宽栈。
  *   全局 fontFamily 使用 UI 字体；数据区由 --mamep-font-mono / .register-table__cell--mono
  *   等列级类切换为等宽。
- * - 字号 13、控件高 28 / 小控件 24、圆角 4 —— 提高信息密度
+ * - 字号 13、控件高 28 / 小控件 24、控件圆角 7、面板圆角 12 —— 提高信息密度
  * - 紧凑间距 token（padding/margin 2~16）—— 对标 Mamep2026_Demo 高密度间距体系
  * - 主色仅用于关键操作 / 选中态 / 有效反馈
  * - colorBgLayout 略低于 colorBgContainer，让页面背景与工作区形成轻微层次
@@ -71,16 +71,20 @@ export function buildTheme(dark: boolean): ThemeConfig {
       fontSize: 13,
       controlHeight: 28,
       controlHeightSM: 24,
-      borderRadius: 4,
+      borderRadius: 7,
+      borderRadiusLG: 12,
+      fontFamilyCode: MONO_FONT_STACK,
       // 品牌蓝：**不覆盖** colorPrimary/colorLink/colorLinkHover/
       // colorLinkActive——直接采用 antd 默认种子（当前值即 antd 默认浅/暗主色），
       // 库升级改默认色自动跟随；覆盖会造成 antd 二次派生（暗色主色被再次映射）。
-      // 接受浅色白字对比度约 4.1:1（antd 默认水平）。
+      // 浅色默认蓝实心按钮使用深色文字，保留原色并满足小字号对比度。
       // 状态色（浅色加深以保证图形对象 ≥3:1，暗色用 antd 暗色派生态）：
       colorSuccess: dark ? "#49aa19" : "#389e0d",
       colorWarning: dark ? "#d89614" : "#c08a00",
       colorError: dark ? "#dc4446" : "#cf1322",
-      colorBgLayout: dark ? "#101014" : "#f2f3f5",
+      colorBgLayout: dark ? "#10151b" : "#f5f7f9",
+      colorBgContainer: dark ? "#191e25" : "#ffffff",
+      colorBgElevated: dark ? "#252b34" : "#ffffff",
       // 界面字体（无衬线）；数据区单独切等宽（见 index.css 字体角色规则）。
       fontFamily: UI_FONT_STACK,
       // 文字灰阶可读性校准（辅助文字/时间/行数/版本信息等低对比风险点）。
@@ -103,6 +107,9 @@ export function buildTheme(dark: boolean): ThemeConfig {
       marginLG: 16,
     },
     components: {
+      Modal: { titleFontSize: 19 },
+      Drawer: { footerPaddingBlock: 12 },
+      Popover: { titleMinWidth: 140 },
       Layout: {
         headerBg: "transparent",
         siderBg: "transparent",

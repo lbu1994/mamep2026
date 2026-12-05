@@ -1,18 +1,6 @@
-/**
- * Settings 抽屉 e2e（mockTransport=1，浏览器端）。
- *
- * 覆盖：
- * - 容器类型：Settings 打开后是右侧 `Drawer`（`.settings-drawer.ant-drawer-open`），
- *   且**不再是 Modal**（`.ant-modal-container:visible` 计数为 0）；
- * - 打开入口：`Ctrl+,` 快捷键与顶栏 `Settings` 按钮；
- * - 关闭方式：`Esc`、点击遮罩（抽屉外）；
- * - 宽度策略：数值 `size={420}`（antd v6 的 width/height 已弃用，故不写死字符串宽度）；
- * - 全程无 console 错误（守门弃用属性 / 非法 size 类型类回归）。
- */
 import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
-const EXPECTED_DRAWER_WIDTH = 420;
 
 async function openApp(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -28,72 +16,58 @@ async function openApp(page: Page): Promise<string[]> {
   return errors;
 }
 
-function settingsDrawer(page: Page) {
-  return page.locator(".settings-drawer");
-}
-
-/** 等待 Settings 抽屉完成打开。 */
-async function waitForDrawerOpen(page: Page): Promise<void> {
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
-    timeout: 5000,
-  });
-}
-
-/** 断言抽屉已关闭（开合类移除 + 离场动画跑完，内容 wrapper 置 display:none）。 */
-async function expectDrawerClosed(page: Page): Promise<void> {
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toHaveCount(0);
-  await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
-  ).toBeHidden();
-}
-
-test("Settings drawer: keyboard and button entry, width, Escape and mask close", async ({
-  page,
-}) => {
+test("设置可从快捷键与齿轮打开，桌面居中，移动端全屏", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   const errors = await openApp(page);
-
+  const modal = page.getByRole("dialog", { name: "Settings", exact: true });
   await page.keyboard.press("Control+,");
-  await waitForDrawerOpen(page);
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole("tab", { name: "Appearance" })).toBeVisible();
+  await expect(modal.getByRole("tab", { name: "Plugins" })).toBeVisible();
+  await expect(modal.getByRole("tab", { name: "Help" })).toBeVisible();
+  await expect(modal.getByLabel("Accent color")).toBeVisible();
+  await modal.getByRole("tab", { name: "Workspace", exact: true }).click();
+  await expect(modal.getByRole("button", { name: "Reset Workspace" })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Export Workspace" })).toBeVisible();
+  await expect(modal).toHaveCSS("width", "560px");
+  await expect.poll(async () => (await modal.boundingBox())?.x).toBe(360);
 
-  const drawer = settingsDrawer(page);
-  await expect(drawer).toHaveClass(/ant-drawer/);
-  // 标题与内容（原 Modal 内的设置项原样保留）。
-  await expect(drawer.locator(".ant-drawer-header")).toContainText("Settings");
-  // 插件管理并入：抽屉内含 General / Plugins 两个页签，默认停在 General。
-  await expect(drawer.getByRole("tab", { name: "General" })).toBeVisible();
-  await expect(drawer.getByRole("tab", { name: "Plugins" })).toBeVisible();
-  await expect(drawer.getByLabel("Accent color")).toBeVisible();
-  await expect(
-    drawer.getByRole("button", { name: "Reset Workspace" }),
-  ).toBeVisible();
-  await expect(
-    drawer.getByRole("button", { name: "Export Workspace" }),
-  ).toBeVisible();
-  // 不再是 Modal。
-  await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
-  // 宽度沿用数值 size={420}（窄屏由 CSS max-width 兜底）。
-  const wrapper = page.locator(".settings-drawer .ant-drawer-content-wrapper");
-  const box = await wrapper.boundingBox();
-  expect(box).not.toBeNull();
-  expect(Math.round(box?.width ?? 0)).toBe(EXPECTED_DRAWER_WIDTH);
-
-  // Esc 关闭（Drawer 默认行为，与改造前 Modal 的键盘交互一致）。
   await page.keyboard.press("Escape");
-  await expectDrawerClosed(page);
+  await expect(modal).toBeHidden();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(modal).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(modal).toBeHidden();
 
-  await page
-    .getByRole("button", { name: "Settings", exact: true })
-    .evaluate((el) => (el as HTMLElement).click());
-  await waitForDrawerOpen(page);
-  await expect(
-    settingsDrawer(page).getByRole("button", { name: "Reset Workspace" }),
-  ).toBeVisible();
-
-  // 点击遮罩（视口左上角，落点在抽屉之外）→ 关闭。
-  await page
-    .locator(".settings-drawer .ant-drawer-mask")
-    .click({ position: { x: 10, y: 10 } });
-  await expectDrawerClosed(page);
-
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect.poll(() => modal.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  await modal.locator(".ant-modal-close").click();
+  await expect(modal).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test("键盘取消工作区重置后焦点依次返回重置按钮与设置入口", async ({ page }) => {
+  await openApp(page);
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  const drawer = page.locator(".settings-modal:visible");
+  await drawer.getByRole("tab", { name: "Workspace", exact: true }).click();
+  const reset = drawer.getByRole("button", {
+    name: "Reset Workspace",
+    exact: true,
+  });
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  const confirmation = drawer.locator(".ant-popconfirm");
+  await expect(confirmation).toBeVisible();
+  await expect(
+    confirmation.getByRole("button", { name: "Cancel" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(reset).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
 });

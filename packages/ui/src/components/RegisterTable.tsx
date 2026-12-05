@@ -21,14 +21,13 @@ import { useTranslation } from "react-i18next";
 import { App as AntApp } from "antd";
 import Button from "antd/es/button";
 import Checkbox from "antd/es/checkbox";
-import Dropdown from "antd/es/dropdown";
+import Dropdown, { type DropdownProps } from "antd/es/dropdown";
 import Empty from "antd/es/empty";
 import Flex from "antd/es/flex";
 import Input from "antd/es/input";
 import { UnixTimestampInput } from "./UnixTimestampInput";
 import type { InputRef } from "antd/es/input";
-import Popover from "antd/es/popover";
-import Segmented from "antd/es/segmented";
+import type { MenuProps } from "antd/es/menu";
 import type {
   BaseOptionType,
   DefaultOptionType,
@@ -49,8 +48,13 @@ import {
   PlusOutlined,
   RedoOutlined,
   ReloadOutlined,
-  SettingOutlined,
+  SearchOutlined,
+  ControlOutlined,
+  NumberOutlined,
+  CheckCircleOutlined,
   StopOutlined,
+  TableOutlined,
+  SwapOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
 import type { DragEndEvent, DragMoveEvent } from "@dnd-kit/core";
@@ -99,15 +103,9 @@ import {
 import { applyColumnOrder, rowDataTypeError } from "@mamep2026/register-table";
 import {
   combineRadixScale,
-  dataTypeToRadix,
   dataTypeLabelKey,
-  dataTypeToScale,
-  isScaleApplicableToType,
   RADIX_LABEL_KEYS,
   RADIX_OPTIONS,
-  SCALE_OPTIONS,
-  type DataRadix,
-  type ScaleValue,
 } from "../type-split";
 import {
   buildTreeRows,
@@ -117,8 +115,13 @@ import {
   type VirtualBitRow,
   type VirtualChildRow,
 } from "../tree-rows";
+import { searchRegisterRows } from "../register-search";
 import { useAppStore } from "../app-store";
-import { useIsMobileLayout } from "../layout/breakpoints";
+import {
+  useIsMobileLayout,
+  useLayoutQuery,
+  WIDE_LAYOUT_MEDIA_QUERY,
+} from "../layout/breakpoints";
 import { useAfterFirstPaint } from "../after-first-paint";
 import { scheduleAfterInput } from "../defer-user-commit";
 import { markUiStartup } from "../startup-marks";
@@ -135,6 +138,7 @@ import { clampColumnWidth } from "./column-resize";
 import { traceUnavailableReason } from "../trace-availability";
 import { buildRowMenuItems, type RowMenuActions } from "./RegisterRowMenu";
 import { ReadAllResultMessage } from "./ReadAllResultMessage";
+import { RegisterTypePicker, registerTypeCaption } from "./RegisterTypePicker";
 import { TruncatedText } from "./TruncatedText";
 import {
   isAnyModalOpen,
@@ -158,6 +162,16 @@ type DeferredSelectComponent = <
 const Select = lazy(
   () => import("antd/es/select"),
 ) as unknown as DeferredSelectComponent;
+const AddressAdjustModal = lazy(() => import("antd/es/modal"));
+function CommandLabel({ text, detail }: { text: string; detail: string }) {
+  return (
+    <span className="register-command-label">
+      <span>{text}</span>
+      <span className="register-command-detail">{detail}</span>
+    </span>
+  );
+}
+
 const TransformNumberInput = lazy(() => import("antd/es/input-number"));
 const MobileNativeSelectContext = createContext(false);
 
@@ -166,21 +180,6 @@ const SLAVE_ADDRESS_OPTIONS = Array.from({ length: 256 }, (_, value) => ({
   label: String(value),
   title: "",
 }));
-
-/**
- * Type / Scale 下拉项渲染：文字被截断时悬停才提示完整文字。
- * 调用方的选项需设 title: ""，关闭 rc-select 默认写入的原生 title。
- */
-function renderTruncatableOption(option: {
-  data: { label?: React.ReactNode };
-}): React.ReactNode {
-  // antd optionRender 接收的是 rc-select 扁平化项，原始选项位于 data。
-  const { label } = option.data;
-  if (typeof label === "string" || typeof label === "number") {
-    return <TruncatedText text={String(label)} />;
-  }
-  return label ?? null;
-}
 
 type TableTranslation = Pick<ReturnType<typeof useTranslation>, "t" | "i18n">;
 const TableTranslationContext = createContext<TableTranslation | null>(null);
@@ -1179,12 +1178,11 @@ function WpControl({
                 setPollingEnabled(rowId, event.key === "ArrowRight");
               }
             }}
-          />
-          {pollingState === "waiting" ||
-          pollingState === "success" ||
-          pollingState === "failure" ? (
-            <WpStatusIndicator state={pollingState} />
-          ) : null}
+          >
+            <span className="register-table__wp-thumb" aria-hidden>
+              <WpStatusIndicator state={pollingState} />
+            </span>
+          </button>
         </span>
       </PollingTooltip>
       <span id={statusId} className="register-table__sr-only">
@@ -1641,8 +1639,6 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   const placeholder = useDeferredCellPlaceholder();
   const labelKey = dataTypeLabelKey(props.dataType);
   const label = labelKey === null ? String(props.dataType) : t(labelKey);
-  // 移动端渲染原生 select（廉价控件），无需滚动占位：自绘 span 与原生 select
-  // 外观不同，升级瞬间会“变脸”，故移动端直接渲染真实控件。
   return placeholder &&
     !useNativeSelect &&
     !coreTableTypeMeta(props.sheetType)?.bitValue ? (
@@ -1654,7 +1650,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
       }`}
     >
       <span className="register-table__virtual-placeholder-select-value">
-        {label}
+        {registerTypeCaption(label, props.dataType)}
       </span>
       <span className="register-table__virtual-placeholder-select-arrow">
         <DownOutlined />
@@ -1691,15 +1687,6 @@ function TypeControl({
         ? t(c.payload.titleKey)
         : c.payload.id,
     }));
-  // Type and Scale share a cell and map to one saved dataType.
-  const radix = dataTypeToRadix(dataType);
-  const scale = dataTypeToScale(dataType);
-  // 插件类型行：Select 显示插件类型 id；内置行显示进制。
-  const selectValue = pluginDataTypeOptions.some((o) => o.value === dataType)
-    ? (dataType as string)
-    : dataTypeResolver.isKnown(dataType)
-      ? radix
-      : dataType;
   const errorTip =
     error !== undefined
       ? i18n.exists(error.messageKey)
@@ -1711,29 +1698,12 @@ function TypeControl({
       title={errorTip ?? (isUnixTimestampType(dataType) ? t("table.unixTimestampHint") : undefined)}
       placement="topLeft"
     >
-      <DeferredSelect
-        size="small"
-        style={{ width: "100%" }}
-        value={selectValue}
-        data-register-cell="type"
-        aria-label={t("table.type")}
-        placement="bottomLeft"
-        variant="borderless"
-        {...(error !== undefined ? { status: "error" as const } : {})}
-        onChange={(value: string) => {
-          // 插件类型：value 即 dataType id（单寄存器）；内置走进制+scale 组合。
-          const plugin = pluginDataTypeOptions.find((o) => o.value === value);
-          if (plugin !== undefined) {
-            setRowDataType(rowId, plugin.value as DataType);
-            return;
-          }
-          const nextType = combineRadixScale(
-            value as DataRadix,
-            scale,
-            registerCount,
-          );
-          if (nextType !== null) setRowDataType(rowId, nextType);
-        }}
+      <RegisterTypePicker
+        dataType={dataType}
+        label={t("table.type")}
+        scaleLabel={t("table.scale")}
+        invalid={error !== undefined}
+        onChange={(nextType) => setRowDataType(rowId, nextType)}
         options={[
           ...RADIX_OPTIONS.filter(
             (r) => coreTableTypeMeta(sheetType) === null || r !== "bool",
@@ -1748,6 +1718,7 @@ function TypeControl({
                 : dataTypeResolver.registerCounts(type ?? r);
             return {
               value: r,
+              dataType: type ?? r,
               label: t(RADIX_LABEL_KEYS[r]),
               disabled,
               title: disabled
@@ -1766,58 +1737,6 @@ function TypeControl({
                 : "",
           })),
         ]}
-        optionRender={renderTruncatableOption}
-      />
-    </CellTooltip>
-  );
-}
-
-/** Scale control for built-in unsigned and signed decimal rows. */
-interface ScaleCellProps {
-  rowId: RowId;
-  dataType: DataType;
-}
-
-const ScaleCell = memo(function ScaleCell(props: ScaleCellProps) {
-  const useNativeSelect = useContext(MobileNativeSelectContext);
-  const placeholder = useDeferredCellPlaceholder();
-  // 移动端渲染原生 select（廉价控件），无需滚动占位（同 TypeCell）。
-  return placeholder && !useNativeSelect ? (
-    <DeferredCellPlaceholder
-      className="register-table__virtual-placeholder--select"
-    >
-      <span className="register-table__virtual-placeholder-select-value">
-        {dataTypeToScale(props.dataType)}
-      </span>
-      <span className="register-table__virtual-placeholder-select-arrow">
-        <DownOutlined />
-      </span>
-    </DeferredCellPlaceholder>
-  ) : (
-    <ScaleControl {...props} />
-  );
-});
-
-function ScaleControl({ rowId, dataType }: ScaleCellProps): React.ReactNode {
-  const { t } = useTableTranslation();
-  const setRowDataType = useAppStore((s) => s.setRowDataType);
-  const radix = dataTypeToRadix(dataType);
-  const scale = dataTypeToScale(dataType);
-  return (
-    <CellTooltip title={t("table.scaleHint")} placement="topLeft">
-      <DeferredSelect
-        size="small"
-        style={{ width: "100%" }}
-        value={scale}
-        aria-label={t("table.scale")}
-        placement="bottomLeft"
-        variant="borderless"
-        onChange={(value: ScaleValue) => {
-          const nextType = combineRadixScale(radix, value);
-          if (nextType !== null) setRowDataType(rowId, nextType);
-        }}
-        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
-        optionRender={renderTruncatableOption}
       />
     </CellTooltip>
   );
@@ -1938,8 +1857,6 @@ const ChildTypeCell = memo(function ChildTypeCell({
 }) {
   const { t } = useTableTranslation();
   const setChildMeta = useAppStore((s) => s.setChildMeta);
-  const radix = dataTypeToRadix(row.dataType);
-  const scale = dataTypeToScale(row.dataType);
   if (coreTableTypeMeta(sheetType)?.bitValue) {
     const key = dataTypeLabelKey(row.dataType);
     return (
@@ -1949,21 +1866,14 @@ const ChildTypeCell = memo(function ChildTypeCell({
     );
   }
   return (
-    <DeferredSelect
-      size="small"
-      style={{ width: "100%" }}
-      value={radix}
-      data-register-cell="type"
-      aria-label={t("table.type")}
-      placement="bottomLeft"
-      variant="borderless"
-      onChange={(value: DataRadix) => {
-        const nextType = combineRadixScale(value, scale);
-        if (nextType !== null) {
-          setChildMeta(row.__virtualChild.parentRowId, row.__virtualChild.index, {
-            dataType: nextType,
-          });
-        }
+    <RegisterTypePicker
+      dataType={row.dataType}
+      label={t("table.type")}
+      scaleLabel={t("table.scale")}
+      onChange={(nextType) => {
+        setChildMeta(row.__virtualChild.parentRowId, row.__virtualChild.index, {
+          dataType: nextType,
+        });
       }}
       options={RADIX_OPTIONS.filter(
         (r) => r !== "float" && r !== "unix-timestamp" && r !== "bool",
@@ -1972,44 +1882,7 @@ const ChildTypeCell = memo(function ChildTypeCell({
         label: t(RADIX_LABEL_KEYS[r]),
         title: "",
       }))}
-      optionRender={renderTruncatableOption}
     />
-  );
-});
-
-/** Update the scale of a decimal child in its parent register metadata. */
-const ChildScaleCell = memo(function ChildScaleCell({
-  row,
-}: {
-  row: VirtualChildRow;
-}) {
-  const { t } = useTableTranslation();
-  const setChildMeta = useAppStore((s) => s.setChildMeta);
-  const radix = dataTypeToRadix(row.dataType);
-  const scale = dataTypeToScale(row.dataType);
-  return (
-    <Tooltip title={t("table.scaleHint")} placement="topLeft">
-      <DeferredSelect
-        size="small"
-        style={{ width: "100%" }}
-        value={scale}
-        aria-label={t("table.scale")}
-        placement="bottomLeft"
-        variant="borderless"
-        onChange={(value: ScaleValue) => {
-          const nextType = combineRadixScale(radix, value);
-          if (nextType !== null) {
-            setChildMeta(
-              row.__virtualChild.parentRowId,
-              row.__virtualChild.index,
-              { dataType: nextType },
-            );
-          }
-        }}
-        options={SCALE_OPTIONS.map((s) => ({ value: s, label: s, title: "" }))}
-        optionRender={renderTruncatableOption}
-      />
-    </Tooltip>
   );
 });
 
@@ -2469,15 +2342,6 @@ interface RegisterTableProps {
   deferBody?: boolean;
 }
 
-/** 表格行高（size="small" 实测固定 29px），虚拟滚动需要固定行高。 */
-const ROW_HEIGHT = 29;
-/** 移动布局行高（触摸目标 ≥44dp）：与 apps/web/src/mobile.css 的 td height 同源。 */
-const MOBILE_ROW_HEIGHT = 44;
-/** 一次 wheel 跨越多行时拆成小步，避免虚拟窗口短暂没有可绘制行。 */
-const WHEEL_JUMP_THRESHOLD = ROW_HEIGHT * 4;
-const WHEEL_SCROLL_STEP = ROW_HEIGHT * 3;
-/** 移动布局横向滚动下限（列总宽之和小于该值时仍可横向滑动，避免列被挤压换行）。 */
-const MOBILE_SCROLL_X = 960;
 /**
  * 虚拟滚动启用阈值：默认工作区为 50 行，若沿用 500 行阈值会在启动时一次性提交
  * 全部可编辑单元格，形成数百毫秒 Long Task。20 行以上统一虚拟渲染；小表仍走普通表格。
@@ -2566,6 +2430,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const connectionState = useAppStore((s) => s.connectionState);
   const communicationAvailable = isCommunicationAvailable(connectionState);
   const communicationReasonId = useId();
+  const slaveAddressInputId = useId();
   const setConnectionModalOpen = useAppStore((s) => s.setConnectionModalOpen);
   const cellValidationErrors = useAppStore((s) => s.cellValidationErrors);
   const rows = useAppStore(
@@ -2580,6 +2445,22 @@ const RegisterTableContent = memo(function RegisterTableContent({
   }, [tableReady]);
   // 范围行树形数据：registerCount>1 的行带 children（虚拟子行，只读展示）。
   const treeRows = useMemo(() => buildTreeRows(rows), [rows]);
+  const [searchText, setSearchText] = useState("");
+  const query = searchText.trim().toLowerCase();
+  const searchResult = useMemo(
+    () =>
+      query && treeRows.ok ? searchRegisterRows(treeRows.value, query) : null,
+    [treeRows, query],
+  );
+  const visibleRows = searchResult?.rows ?? (treeRows.ok ? treeRows.value : []);
+  const [expandedKeys, setExpandedKeys] = useState<readonly React.Key[]>([]);
+  const [searchExpandedKeys, setSearchExpandedKeys] = useState<
+    readonly React.Key[] | null
+  >(null);
+  const changeSearch = (value: string): void => {
+    setSearchText(value);
+    setSearchExpandedKeys(null);
+  };
   // 本表最大行号（No 列宽度自适应）：No 列内容 = antd 树形展开图标 +
   // 行号，虚拟表列宽须静态确定，故按最大行号位数计算列宽（见 no-column-width.ts）。
   // 虚拟子行在 No 列渲染 null，不计入；rows 为父行集合。
@@ -2690,12 +2571,33 @@ const RegisterTableContent = memo(function RegisterTableContent({
     useState<Record<string, number>>(persistedColWidths);
   // 最新列宽镜像：拖拽事件内同步更新（不经渲染），保证 mouseup 提交时拿到完整最终值。
   const colWidthsRef = useRef(colWidths);
+  const isMobileLayout = useIsMobileLayout();
+  const addressOptionHeight = isMobileLayout ? 44 : 32;
+  const wideLayout = useLayoutQuery(WIDE_LAYOUT_MEDIA_QUERY);
+  const rowHeight = isMobileLayout ? 44 : wideLayout ? 45 : 39;
   const flexRef = useRef<HTMLDivElement | null>(null);
-  const tableSettingsTriggerRef = useRef<HTMLButtonElement>(null);
-  const tableSettingsPanelRef = useRef<HTMLDivElement>(null);
-  const [tableSettingsOpen, setTableSettingsOpen] = useState(false);
-  const tableSettingsTitleId = useId();
-  const tableSettingsPanelId = useId();
+  const tableMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const [openMenu, setOpenMenu] = useState<"table" | "communication" | null>(null);
+  const [keyboardMenu, setKeyboardMenu] = useState(false);
+  const [touchMenu, setTouchMenu] = useState(false);
+  const menuInteraction = {
+    trigger: touchMenu ? ["click"] : ["hover", "click"],
+    transitionName: "",
+    mouseEnterDelay: 0.08,
+    mouseLeaveDelay: 0.3,
+    autoFocus: keyboardMenu,
+  } satisfies DropdownProps;
+  const commandMenuProps = {
+    triggerSubMenuAction: touchMenu ? "click" : "hover",
+    motion: { motionLeave: false },
+    getPopupContainer: (node) =>
+      node.closest<HTMLElement>(".register-command-menu") ?? node.ownerDocument.body,
+  } satisfies MenuProps;
+  function changeCommandMenu(name: "table" | "communication", open: boolean) {
+    // 上一个菜单延迟触发的收起，只能关闭它自己。
+    setOpenMenu((current) => open ? name : current === name ? null : current);
+  }
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const tableRef = useRef<TableRef | null>(null);
   const tableKeyboardScrollRef = useRef(false);
   const pendingWheelDeltaRef = useRef(0);
@@ -2771,7 +2673,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       expectedScrollTop = null;
       if (pending === 0) return;
       const direction = pending > 0 ? 1 : -1;
-      const step = direction * Math.min(Math.abs(pending), WHEEL_SCROLL_STEP);
+      const step = direction * Math.min(Math.abs(pending), rowHeight * 3);
       pendingWheelDeltaRef.current -= step;
       const maxScrollTop = Math.max(
         0,
@@ -2826,7 +2728,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       tableKeyboardScrollRef.current = true;
       // 在 rc-virtual-list 更新窗口前写入快照；大幅滚轮用公开 TableRef 分帧滚动，
       // 小幅滚轮仍走原生路径，避免虚拟窗口整页替换时短暂空白。
-      if (Math.abs(event.deltaY) <= WHEEL_JUMP_THRESHOLD) {
+      if (Math.abs(event.deltaY) <= rowHeight * 4) {
         markScrolling();
         return;
       }
@@ -2845,7 +2747,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       const nextScrollTop = holder.scrollTop;
       const delta = Math.abs(nextScrollTop - lastScrollTop);
       lastScrollTop = nextScrollTop;
-      if (delta < ROW_HEIGHT) return;
+      if (delta < rowHeight) return;
       markScrolling();
       // Native scrollbar jumps move the holder before the virtual window updates.
       // Commit the public scrollTo result in this event, before the next paint.
@@ -2872,7 +2774,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       if (settleTimer !== null) clearTimeout(settleTimer);
       deferredCellRenderStore.setScrolling(false);
     };
-  }, [deferredCellRenderStore]);
+  }, [deferredCellRenderStore, rowHeight]);
 
   useEffect(() => {
     // 直接订阅活动表变化，避免所有已挂载表的组件都因 activeSheetId 变化重渲染。
@@ -2882,68 +2784,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
         state.activeSheetId !== null &&
         state.activeSheetId !== sheetId
       ) {
-        setTableSettingsOpen(false);
+        setOpenMenu(null);
+        setAdjustOpen(false);
       }
     });
   }, [sheetId]);
 
-  const restoreTableSettingsFocus = useCallback((): void => {
-    window.setTimeout(() => tableSettingsTriggerRef.current?.focus(), 0);
-  }, []);
-
-  const closeTableSettings = useCallback(
-    (restoreFocus: boolean): void => {
-      setTableSettingsOpen(false);
-      if (restoreFocus) restoreTableSettingsFocus();
-    },
-    [restoreTableSettingsFocus, setTableSettingsOpen],
-  );
-
-  const setTableSettingsPanelRef = useCallback(
-    (node: HTMLDivElement | null): void => {
-      tableSettingsPanelRef.current = node;
-      if (node !== null && tableSettingsOpen) node.focus();
-    },
-    [tableSettingsOpen],
-  );
-
-  const handleTableSettingsKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>): void => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        closeTableSettings(true);
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const panel = tableSettingsPanelRef.current;
-      if (panel === null) return;
-      const focusable = Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter(
-        (element) =>
-          !element.closest('[aria-hidden="true"]') &&
-          element.getAttribute("aria-hidden") !== "true",
-      );
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (first === undefined || last === undefined) return;
-
-      if (
-        event.shiftKey &&
-        (document.activeElement === first || document.activeElement === panel)
-      ) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    },
-    [closeTableSettings],
-  );
   const [tableBodyHeight, setTableBodyHeight] = useState(0);
   // 虚拟滚动需要确定的可视高度：表格可视区 = Flex 高度 − 工具栏高度；
   // 用 ResizeObserver 监听窗口缩放/面板拖拽引起的尺寸变化。
@@ -2982,11 +2828,22 @@ const RegisterTableContent = memo(function RegisterTableContent({
     measure(true);
     const ro = new ResizeObserver(() => measure(false));
     ro.observe(flexEl);
+    const toolbar = flexEl.querySelector(".table-toolbar");
+    if (toolbar) ro.observe(toolbar);
     return () => ro.disconnect();
   }, [tableReady]);
 
   const selectedRowIds = useAppStore((s) => s.selectedRowIds);
   const setSelectedRowIds = useAppStore((s) => s.setSelectedRowIds);
+  useLayoutEffect(() => {
+    if (!searchResult || !selectedRowIds.length) return;
+    const state = useAppStore.getState();
+    if ((state.activeSheetId ?? state.workspace.activeSheetId) !== sheetId)
+      return;
+    const visibleIds = new Set(searchResult.rows.map((row) => row.rowId));
+    const selection = selectedRowIds.filter((id) => visibleIds.has(id));
+    if (selection.length !== selectedRowIds.length) setSelectedRowIds(selection);
+  }, [searchResult, selectedRowIds, setSelectedRowIds, sheetId]);
   const insertRowAfter = useAppStore((s) => s.insertRowAfter);
   const insertRowBefore = useAppStore((s) => s.insertRowBefore);
   const moveSelectedRows = useAppStore((s) => s.moveSelectedRows);
@@ -3302,20 +3159,23 @@ const RegisterTableContent = memo(function RegisterTableContent({
 
   /** 方向键移动选中行（↑/↓）：沿表格渲染行顺序把选中行替换为相邻行（轻量，替换单选）。 */
   const handleArrowMoveSelection = (delta: 1 | -1): void => {
-    if (rows.length === 0) return;
+    if (visibleRows.length === 0) return;
     const current =
       selectedRowIds.length > 0
         ? (selectedRowIds[selectedRowIds.length - 1] ?? null)
         : null;
     const currentIndex =
-      current !== null ? rows.findIndex((r) => r.rowId === current) : -1;
+      current !== null ? visibleRows.findIndex((r) => r.rowId === current) : -1;
     let nextIndex: number;
     if (currentIndex === -1) {
-      nextIndex = delta === 1 ? 0 : rows.length - 1;
+      nextIndex = delta === 1 ? 0 : visibleRows.length - 1;
     } else {
-      nextIndex = Math.min(rows.length - 1, Math.max(0, currentIndex + delta));
+      nextIndex = Math.min(
+        visibleRows.length - 1,
+        Math.max(0, currentIndex + delta),
+      );
     }
-    const nextRow = rows[nextIndex];
+    const nextRow = visibleRows[nextIndex];
     if (nextRow !== undefined) {
       setSelectedRowIds([nextRow.rowId]);
     }
@@ -3327,7 +3187,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
    */
   const handleGlobalKeyDown = (event: KeyboardEvent): void => {
     // 弹窗打开时抑制快捷键（与 app 级 useGlobalShortcuts 同规则）：避免与弹窗内控件冲突。
-    if (isAnyModalOpen()) return;
+    if (isAnyModalOpen() || openMenu || adjustOpen) return;
     // 活动表在事件回调时实时读取（不经响应式订阅）：多标签页下避免全部表因
     // activeSheetId 变化而重渲染（Tab 切换卡顿根因之一）。
     const store = useAppStore.getState();
@@ -3365,8 +3225,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
       ) {
         tableKeyboardScrollRef.current = true;
         const pageDistance = Math.max(
-          ROW_HEIGHT,
-          holder.clientHeight - ROW_HEIGHT,
+          rowHeight,
+          holder.clientHeight - rowHeight,
         );
         const direction = event.key === "PageDown" ? 1 : -1;
         if (queueTableScrollRef.current(direction * pageDistance)) {
@@ -3588,12 +3448,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const hasCustomColumnLayout =
     Object.keys(colWidths).length > 0 || columnOrder !== null;
 
-  // 移动布局：与 MamepApp 同一断点；影响横向滚动下限、前两列固定、
-  // 行高与列宽/列拖拽可用性。**必须定义在 baseColumns/columns 之前**（下方会用到）。
-  const isMobileLayout = useIsMobileLayout();
-  /** 行高（虚拟滚动与实测高度共用；移动端提高以满足触摸目标 ≥44dp）。 */
-  const rowHeight = isMobileLayout ? MOBILE_ROW_HEIGHT : ROW_HEIGHT;
-
   const baseColumns = useMemo<ColumnType<RegisterRow>[]>(
     () => [
       {
@@ -3612,6 +3466,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         title: t("table.name"),
         key: "name",
         width: 150,
+        className: "register-table__cell--label",
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
@@ -3644,16 +3499,20 @@ const RegisterTableContent = memo(function RegisterTableContent({
         },
       },
       {
-        title:
-          registerRadix === "hex"
-            ? t("table.addressHex")
-            : t("table.addressDec"),
+        title: (
+          <TruncatedText text={t(registerRadix === "hex" ? "table.addressHex" : "table.addressDec")}>
+            {t("table.settingsAddress")}
+            <small className="register-table__radix-note">
+              [{t(registerRadix === "hex" ? "table.radixHex" : "table.radixDec")}]
+            </small>
+          </TruncatedText>
+        ),
         key: "address",
         // 默认宽 144：等宽字体下表头 "Address[DEC]" 单行完整显示，且与 Name(150) 视觉协调。
         // 拖拽仍可自由调整（minWidth 80），此值仅默认宽度。
         width: 144,
-        align: "center",
-        className: "register-table__cell--center register-table__cell--mono",
+        align: "left",
+        className: "register-table__cell--label register-table__cell--mono",
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
@@ -3725,8 +3584,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
         title: t("table.data"),
         key: "data",
         width: 124,
-        align: "center",
-        className: "register-table__cell--center register-table__cell--mono",
+        align: "right",
+        className: "register-table__cell--reading register-table__cell--mono",
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
@@ -3815,15 +3674,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         />
                       )}
                     </div>
-                    {isScaleApplicableToType(row.dataType) ? (
-                      <div className="register-table__scale-control">
-                        {isVirtualChildRow(row) ? (
-                          <ChildScaleCell row={row} />
-                        ) : (
-                          <ScaleCell rowId={row.rowId} dataType={row.dataType} />
-                        )}
-                      </div>
-                    ) : null}
                   </div>
                 );
               },
@@ -3832,6 +3682,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       {
         title: t("table.comment"),
         key: "comment",
+        className: "register-table__cell--label",
         // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
         ellipsis: true,
         render: (_, row) => {
@@ -3985,6 +3836,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
   );
   const startupColumnsComplete =
     !deferBody || startupColumnLimit >= orderedColumns.length;
+  // 选择列固定 32px，备注列弹性铺满，同时预留可扫读的文本宽度。
+  const tableScrollWidth = orderedColumns.reduce(
+    (width, column) => width + (typeof column.width === "number" ? column.width : 144),
+    32,
+  );
   useEffect(() => {
     if (startupColumnsComplete) markUiStartup("table-columns-ready");
     // Restore rows in separate tasks after the initial table geometry is committed.
@@ -4254,474 +4110,499 @@ const RegisterTableContent = memo(function RegisterTableContent({
     return MemoizedTr;
   }, [virtualScrollingEnabled]);
 
-  /**
-   * 低频表格配置统一收进 Table settings。首层只保留常用操作，避免中等桌面宽度下
-   * 地址、写回读和列布局控件挤压主操作；配置仍只保留一份 JSX，桌面与移动端行为一致。
-   */
-  const tableSettingsContent = (
-    <div
-      id={tableSettingsPanelId}
-      ref={setTableSettingsPanelRef}
-      className="table-toolbar__settings"
-      role="dialog"
-      aria-labelledby={tableSettingsTitleId}
-      aria-modal="false"
-      tabIndex={-1}
-      onKeyDown={handleTableSettingsKeyDown}
-    >
-      <div className="table-toolbar__settings-header">
-        <div>
-          <Typography.Title
-            id={tableSettingsTitleId}
-            level={5}
-            className="table-toolbar__settings-title"
-          >
-            {t("table.tableSettings")}
-          </Typography.Title>
-          <Typography.Text
-            type="secondary"
-            className="table-toolbar__settings-description"
-          >
-            {t("table.tableSettingsHint")}
-          </Typography.Text>
-        </div>
-        <Button
-          type="text"
-          size="small"
-          icon={<CloseOutlined />}
-          aria-label={t("table.closeTableSettings")}
-          onClick={() => closeTableSettings(true)}
+  const hasAddressAdjust =
+    availableTransforms.length > 0 || sheetAddressTransform?.enabled;
+  const editItems: NonNullable<MenuProps["items"]> = [
+    {
+      key: "undo",
+      label: <CommandLabel text={t("table.undo")} detail="Ctrl+Z" />,
+      icon: <UndoOutlined />,
+      disabled: !canUndo,
+      onClick: undo,
+    },
+    {
+      key: "redo",
+      label: <CommandLabel text={t("table.redo")} detail="Ctrl+Y" />,
+      icon: <RedoOutlined />,
+      disabled: !canRedo,
+      onClick: redo,
+    },
+    {
+      key: "restoreColumns",
+      label: (
+        <CommandLabel
+          text={t("table.restoreColumnLayout")}
+          detail={tableShortcut("restoreColumnLayout").comboLabel}
         />
-      </div>
-
-      <section
-        className="table-toolbar__settings-section"
-        aria-labelledby={`${tableSettingsPanelId}-address`}
-      >
-        <div
-          id={`${tableSettingsPanelId}-address`}
-          className="table-toolbar__settings-section-title"
-        >
-          {t("table.settingsAddress")}
-        </div>
-        <div className="table-toolbar__settings-row">
-          <span className="table-toolbar__radix">
-            <span className="table-toolbar__radix-label">
-              {t("table.addressRadixLabel")}
-            </span>
-            <Segmented
-              size="small"
-              aria-label={t("table.addressFormat")}
-              options={[
-                { label: t("table.radixDec"), value: "dec", title: "" },
-                { label: t("table.radixHex"), value: "hex", title: "" },
-              ]}
-              value={registerRadix}
-              onChange={(value) => {
-                if (value === "hex" || value === "dec") {
-                  setSheetRegisterRadix(sheetId, value);
-                }
-              }}
-            />
-          </span>
-          <span className="table-toolbar__slave">
-            <span className="table-toolbar__slave-label">
-              {activeProtocol === "tcp"
-                ? t("table.unitIdLabel")
-                : t("table.slaveAddressLabel")}
-            </span>
-            <Suspense fallback={null}>
-              <Select<number>
-                key={sheetId}
-                size="small"
-                aria-label={
-                  activeProtocol === "tcp"
-                    ? t("table.unitId")
-                    : t("table.slaveAddress")
-                }
-                showSearch={{ optionFilterProp: "label" }}
-                options={SLAVE_ADDRESS_OPTIONS}
-                value={slaveAddress}
-                onChange={(value) => setSheetSlaveAddress(sheetId, value)}
-                style={{ width: 88 }}
-                title=""
-              />
-            </Suspense>
-          </span>
-        </div>
-        {availableTransforms.length > 0 || sheetAddressTransform?.enabled ? (
-          <span className="table-toolbar__adjust">
-            <span className="table-toolbar__adjust-label">
-              {t("table.addressAdjust")}
-            </span>
-            {sheetAddressTransform?.enabled &&
-              !availableTransforms.some(
-                ({ payload }) =>
-                  payload.id === sheetAddressTransform.transformId,
-              ) && (
-                <span role="alert">
-                  {t("errors.addressTransformInvalid")} (
-                  {sheetAddressTransform.transformId})
-                </span>
-              )}
-            <DeferredSelect
-              aria-label={t("table.addressAdjust")}
-              style={{ minWidth: 140 }}
-              value={
-                sheetAddressTransform?.enabled
-                  ? sheetAddressTransform.transformId
-                  : ""
-              }
-              options={[
-                { value: "", label: t("table.addressAdjustOff"), title: "" },
-                ...availableTransforms.map(({ payload }) => ({
-                  value: payload.id,
-                  label: payload.titleKey ? t(payload.titleKey) : payload.id,
-                })),
-              ]}
-              onChange={(id) => {
-                const transform = availableTransforms.find(
-                  ({ payload }) => payload.id === id,
-                )?.payload;
-                setSheetAddressTransform(
-                  sheetId,
-                  transform === undefined
-                    ? null
-                    : {
-                        transformId: transform.id,
-                        enabled: true,
-                        ...(transform.defaultConfig?.parameters
-                          ? {
-                              parameters: {
-                                ...transform.defaultConfig.parameters,
-                              },
-                            }
-                          : {}),
-                      },
-                );
-              }}
-            />
-            {sheetAddressTransform?.enabled
-              ? Object.entries(sheetAddressTransform.parameters ?? {}).map(
-                  ([name, value]) => (
-                    <label key={name}>
-                      {name}
-                      {typeof value === "boolean" ? (
-                        <Checkbox
-                          aria-label={name}
-                          checked={value}
-                          onChange={(event) => {
-                            setSheetAddressTransform(sheetId, {
-                              ...sheetAddressTransform,
-                              parameters: {
-                                ...sheetAddressTransform.parameters,
-                                [name]: event.target.checked,
-                              },
-                            });
-                          }}
-                        />
-                      ) : typeof value === "number" ? (
-                        <Suspense fallback={<span aria-hidden="true" />}>
-                          <TransformNumberInput
-                            aria-label={name}
-                            value={value}
-                            style={{ width: 96 }}
-                            onChange={(next) => {
-                              if (
-                                typeof next !== "number" ||
-                                !Number.isFinite(next)
-                              )
-                                return;
-                              setSheetAddressTransform(sheetId, {
-                                ...sheetAddressTransform,
-                                parameters: {
-                                  ...sheetAddressTransform.parameters,
-                                  [name]: next,
-                                },
-                              });
-                            }}
-                          />
-                        </Suspense>
-                      ) : (
-                        <Input
-                          aria-label={name}
-                          value={value}
-                          style={{ width: 96 }}
-                          onChange={(event) => {
-                            setSheetAddressTransform(sheetId, {
-                              ...sheetAddressTransform,
-                              parameters: {
-                                ...sheetAddressTransform.parameters,
-                                [name]: event.target.value,
-                              },
-                            });
-                          }}
-                        />
-                      )}
-                    </label>
-                  ),
-                )
-              : null}
-          </span>
-        ) : null}
-      </section>
-
-      <section
-        className="table-toolbar__settings-section"
-        aria-labelledby={`${tableSettingsPanelId}-writing`}
-      >
-        <div
-          id={`${tableSettingsPanelId}-writing`}
-          className="table-toolbar__settings-section-title"
-        >
-          {t("table.settingsWriting")}
-        </div>
-        <span className="table-toolbar__verify">
-          <span className="table-toolbar__verify-label">
-            {t("table.writeVerifyLabel")}
-          </span>
-          <DeferredSelect
-            size="small"
-            aria-label={t("table.writeVerify")}
-            title=""
-            style={{ width: 132 }}
-            value={writeVerifyValue}
-            onChange={(value) => {
-              const option = WRITE_VERIFY_OPTIONS.find(
-                (o) => o.value === value,
-              );
-              if (option !== undefined) {
-                setSheetWriteVerify(sheetId, option.settings);
-              }
+      ),
+      icon: <ColumnWidthOutlined />,
+      disabled: !hasCustomColumnLayout,
+      onClick: handleRestoreColumnLayout,
+    },
+  ];
+  const settingsItems: NonNullable<MenuProps["items"]> = [
+    {
+      key: "address",
+      icon: <NumberOutlined />,
+      popupClassName: "register-command-submenu",
+      label: (
+        <CommandLabel
+          text={t("table.settingsAddress")}
+          detail={t(
+            registerRadix === "hex" ? "table.radixHex" : "table.radixDec",
+          )}
+        />
+      ),
+      children: (["dec", "hex"] as const).map((radix) => ({
+        key: radix,
+        label: t(radix === "dec" ? "table.radixDec" : "table.radixHex"),
+        role: "menuitemradio",
+        "aria-checked": registerRadix === radix,
+        icon: (
+          <CheckOutlined
+            style={{
+              visibility: registerRadix === radix ? "visible" : "hidden",
             }}
-            options={WRITE_VERIFY_OPTIONS.map((o) => ({
-              value: o.value,
-              label:
-                o.value === "off" || o.value === "immediate"
-                  ? t(writeVerifyOptionLabel(o.value))
-                  : t(writeVerifyOptionLabel(o.value), {
-                      ms: writeVerifyOptionMs(o.value),
-                    }),
-              title: "",
-            }))}
           />
-        </span>
-      </section>
-
-      <section
-        className="table-toolbar__settings-section"
-        aria-labelledby={`${tableSettingsPanelId}-columns`}
-      >
-        <div
-          id={`${tableSettingsPanelId}-columns`}
-          className="table-toolbar__settings-section-title"
-        >
-          {t("table.settingsColumns")}
-        </div>
-        <Button
-          size="small"
-          block
-          icon={<ColumnWidthOutlined />}
-          disabled={!hasCustomColumnLayout}
-          onClick={handleRestoreColumnLayout}
-        >
-          {t("table.restoreColumnLayout")}
-        </Button>
-      </section>
-
-      {toolbarActions.length > 0 ? (
-        <section
-          className="table-toolbar__settings-section"
-          aria-labelledby={`${tableSettingsPanelId}-actions`}
-        >
-          <div
-            id={`${tableSettingsPanelId}-actions`}
-            className="table-toolbar__settings-section-title"
-          >
-            {t("table.settingsActions")}
-          </div>
-          <div className="table-toolbar__settings-actions">
-            {toolbarActions.map((action, index) => {
-              // 插件外部化：动作可用性由插件 runtime 是否声明 handler 决定
-              // （安川 ROM/RAM 确定指令由插件自身承载；声明式占位动作置灰）。
-              const canHandle =
-                host?.pluginRegistry.canHandleToolbarAction(
-                  action.pluginId,
-                  action.payload.id,
-                  sheetType,
-                ) ?? false;
-              const disabledReason = !communicationAvailable
-                ? t("table.connectBeforeCommunication")
-                : host?.pluginRegistry.toolbarActionNeedsConfirmation(
-                      action.pluginId,
-                      action.payload.id,
-                    ) &&
-                    (!action.payload.confirmKey ||
-                      !i18n.exists(action.payload.confirmKey))
-                  ? t("plugins.missingConfirmation")
-                  : !canHandle
-                    ? t("plugins.toolbarActionPlaceholder")
-                    : null;
-              const disabledReasonId = !communicationAvailable
-                ? communicationReasonId
-                : `${communicationReasonId}-plugin-${index}`;
-              return (
-                <span
-                  key={JSON.stringify([action.pluginId, action.payload.id])}
-                >
-                  <Tooltip title={disabledReason ?? undefined}>
-                    <span>
-                      <Button
-                        size="small"
-                        block
-                        disabled={disabledReason !== null}
-                        aria-label={t(action.payload.titleKey)}
-                        aria-describedby={
-                          disabledReason !== null ? disabledReasonId : undefined
-                        }
-                        data-testid={`plugin-toolbar-action-${action.payload.id}`}
-                        onClick={() => handlePluginToolbarAction(action)}
-                      >
-                        {t(action.payload.titleKey)}
-                      </Button>
-                    </span>
-                  </Tooltip>
-                  {disabledReason !== null && communicationAvailable ? (
-                    <span
-                      id={disabledReasonId}
-                      className="register-table__sr-only"
-                    >
-                      {disabledReason}
-                    </span>
-                  ) : null}
-                </span>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
+        ),
+        onClick: () => {
+          if (radix !== registerRadix) setSheetRegisterRadix(sheetId, radix);
+        },
+      })),
+    },
+    {
+      key: "verify",
+      icon: <CheckCircleOutlined />,
+      popupClassName: "register-command-submenu",
+      label: (
+        <CommandLabel
+          text={t("table.writeVerify")}
+          detail={t(writeVerifyOptionLabel(writeVerifyValue), {
+            ms: writeVerifyOptionMs(writeVerifyValue),
+          })}
+        />
+      ),
+      children: WRITE_VERIFY_OPTIONS.map(({ value, settings }) => ({
+        key: `verify-${value}`,
+        label: t(writeVerifyOptionLabel(value), {
+          ms: writeVerifyOptionMs(value),
+        }),
+        role: "menuitemradio",
+        "aria-checked": writeVerifyValue === value,
+        icon: (
+          <CheckOutlined
+            style={{
+              visibility: writeVerifyValue === value ? "visible" : "hidden",
+            }}
+          />
+        ),
+        onClick: () => {
+          if (value !== writeVerifyValue)
+            setSheetWriteVerify(sheetId, settings);
+        },
+      })),
+    },
+    ...(hasAddressAdjust
+      ? [
+          {
+            key: "adjust",
+            icon: <ControlOutlined />,
+            label: t("table.addressAdjust"),
+            onClick: () => setAdjustOpen(true),
+          },
+        ]
+      : []),
+  ];
+  const tableMenuItems: NonNullable<MenuProps["items"]> = [
+    { type: "group", label: t("table.menuEdit"), children: editItems },
+    { type: "divider" },
+    { type: "group", label: t("topbar.settings"), children: settingsItems },
+  ];
+  const transferItems: NonNullable<MenuProps["items"]> = [
+    ...(!communicationAvailable && !readAllRunning
+      ? [
+          {
+            key: "connect",
+            icon: <ApiOutlined />,
+            label: t("table.connectDevice"),
+            onClick: () => setConnectionModalOpen(true),
+          },
+        ]
+      : []),
+    {
+      key: "read",
+      icon: readAllRunning ? <StopOutlined /> : <ReloadOutlined />,
+      label: (
+        <CommandLabel
+          text={t(readAllRunning ? "table.cancelReadAll" : "topbar.readAll")}
+          detail={tableShortcut("readAll").comboLabel}
+        />
+      ),
+      disabled: !readAllRunning && !communicationAvailable,
+      onClick: () => {
+        if (readAllRunning) handleCancelReadAll();
+        else void handleReadAll();
+      },
+    },
+  ];
+  const deviceItems = toolbarActions.map((action) => {
+    const canHandle =
+      host?.pluginRegistry.canHandleToolbarAction(
+        action.pluginId,
+        action.payload.id,
+        sheetType,
+      ) ?? false;
+    const disabledReason = !communicationAvailable
+      ? t("table.connectBeforeCommunication")
+      : host?.pluginRegistry.toolbarActionNeedsConfirmation(
+            action.pluginId,
+            action.payload.id,
+          ) &&
+          (!action.payload.confirmKey ||
+            !i18n.exists(action.payload.confirmKey))
+        ? t("plugins.missingConfirmation")
+        : !canHandle
+          ? t("plugins.toolbarActionPlaceholder")
+          : null;
+    return {
+      key: JSON.stringify([action.pluginId, action.payload.id]),
+      label: t(action.payload.titleKey),
+      "data-testid": `plugin-toolbar-action-${action.payload.id}`,
+      disabled: disabledReason !== null,
+      ...(disabledReason
+        ? { title: disabledReason, "aria-description": disabledReason }
+        : {}),
+      onClick: () => handlePluginToolbarAction(action),
+    };
+  });
+  const commMenuItems: NonNullable<MenuProps["items"]> = deviceItems.length
+    ? [
+        {
+          type: "group",
+          label: t("table.menuTransfer"),
+          children: transferItems,
+        },
+        { type: "divider" },
+        { type: "group", label: t("table.menuDevice"), children: deviceItems },
+      ]
+    : transferItems;
 
   return (
     <MobileNativeSelectContext.Provider value={isMobileLayout}>
       <Flex
         vertical
-        style={{ height: "100%" }}
+        style={
+          {
+            height: "100%",
+            "--register-row-height": rowHeight + "px",
+          } as React.CSSProperties
+        }
         ref={flexRef}
         data-startup-hydrated={tableReady && startupColumnsComplete}
       >
-        <div className="table-toolbar">
-          <div className="table-toolbar__group">
-            <Tooltip title={t("table.undoHint")}>
-              <Button
-                size="small"
-                icon={<UndoOutlined />}
-                disabled={!canUndo}
-                onClick={undo}
-                aria-label={t("table.undo")}
-              >
-                <span className="table-toolbar__optional-label">
-                  {t("table.undo")}
+        <header className="table-toolbar">
+          <div className="register-table__summary">
+            <div className="table-heading">
+              <strong>{tableTypeTitle}</strong>
+              <div className="table-heading__details">
+                <span className="table-toolbar__slave">
+                  <label htmlFor={slaveAddressInputId} className="table-toolbar__slave-label">
+                    {activeProtocol === "tcp"
+                      ? t("table.unitIdLabel")
+                      : t("table.slaveAddressLabel")}
+                  </label>
+                  <Suspense
+                    fallback={
+                      <span className="table-toolbar__address-loading">
+                        {slaveAddress}
+                      </span>
+                    }
+                  >
+                    <Select<number>
+                      key={sheetId}
+                      id={slaveAddressInputId}
+                      size="small"
+                      variant="borderless"
+                      popupMatchSelectWidth
+                      classNames={{ popup: { root: "table-address-popup" } }}
+                      listItemHeight={addressOptionHeight}
+                      listHeight={addressOptionHeight * 6}
+                      styles={{ popup: { listItem: { height: addressOptionHeight } } }}
+                      optionRender={({ value, label }) => (
+                        <span className="table-address-option">
+                          <span>{label}</span>
+                          {value === slaveAddress && <CheckOutlined aria-hidden />}
+                        </span>
+                      )}
+                      suffixIcon={<DownOutlined aria-hidden />}
+                      aria-label={
+                        activeProtocol === "tcp"
+                          ? t("table.unitId")
+                          : t("table.slaveAddress")
+                      }
+                      showSearch={{ optionFilterProp: "label" }}
+                      options={SLAVE_ADDRESS_OPTIONS}
+                      value={slaveAddress}
+                      onChange={(value) => setSheetSlaveAddress(sheetId, value)}
+                      className="table-toolbar__address-select"
+                      title=""
+                    />
+                  </Suspense>
                 </span>
-              </Button>
-            </Tooltip>
-            <Tooltip title={t("table.redoHint")}>
-              <Button
-                size="small"
-                icon={<RedoOutlined />}
-                disabled={!canRedo}
-                onClick={redo}
-                aria-label={t("table.redo")}
-              >
-                <span className="table-toolbar__optional-label">
-                  {t("table.redo")}
+                {selectedRowIds.length > 0 ? (
+                  <span className="table-toolbar__info">
+                    {t("table.rowsSelected", { count: selectedRowIds.length })}
+                  </span>
+                ) : null}
+                <span className="table-toolbar__info" role="status">
+                  {query
+                    ? t("table.searchCount", {
+                        matched: visibleRows.length,
+                        count: rows.length,
+                      })
+                    : t("table.rowCount", { count: rows.length })}
                 </span>
-              </Button>
-            </Tooltip>
-          </div>
-          <span className="table-toolbar__sep" aria-hidden="true" />
-          <div className="table-toolbar__group">
-            {communicationAvailable ? (
-              <Button
-                size="small"
-                type="primary"
-                loading={readAllRunning}
-                icon={<ReloadOutlined />}
-                onClick={() => void handleReadAll()}
+              </div>
+            </div>
+            <Input
+              className="register-table__search"
+              role="searchbox"
+              aria-label={t("table.searchRegisters")}
+              placeholder={t("table.searchRegisters")}
+              prefix={<SearchOutlined aria-hidden />}
+              value={searchText}
+              allowClear
+              onChange={(event) => changeSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Escape" &&
+                  searchText &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.stopPropagation();
+                  changeSearch("");
+                }
+              }}
+            />
+            <div
+              className="table-toolbar__group"
+              onPointerOverCapture={(event) => {
+                setTouchMenu(event.pointerType === "touch");
+                setKeyboardMenu(false);
+              }}
+              onClickCapture={(event) => setKeyboardMenu(event.detail === 0)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !openMenu) return;
+                event.stopPropagation();
+                // 二级菜单由 Menu 自身收起并把焦点送回父菜单项。
+                if (event.target instanceof Element && event.target.closest(".register-command-submenu")) return;
+                event.currentTarget.querySelector<HTMLButtonElement>(
+                  'button[aria-expanded="true"]',
+                )?.focus();
+                setOpenMenu(null);
+              }}
+            >
+              <Dropdown
+                {...menuInteraction}
+                placement="bottomRight"
+                destroyOnHidden
+                open={openMenu === "table"}
+                onOpenChange={(open) => changeCommandMenu("table", open)}
+                classNames={{ root: "register-command-menu" }}
+                menu={{
+                  ...commandMenuProps,
+                  items: tableMenuItems,
+                  "aria-label": t("table.tableMenu"),
+                }}
               >
-                {t("topbar.readAll")}
-              </Button>
-            ) : (
-              !readAllRunning && (
                 <Button
-                  size="small"
-                  type="primary"
-                  icon={<ApiOutlined />}
-                  onClick={() => setConnectionModalOpen(true)}
+                  ref={tableMenuTriggerRef}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === "mouse") changeCommandMenu("table", true);
+                  }}
+                  icon={<TableOutlined aria-hidden />}
+                  className="table-menu-trigger"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === "table"}
                 >
-                  {t("table.connectDevice")}
+                  {t("table.tableMenu")} <DownOutlined aria-hidden />
                 </Button>
-              )
-            )}
-            {!communicationAvailable ? (
+              </Dropdown>
+              <Dropdown
+                {...menuInteraction}
+                placement="bottomRight"
+                destroyOnHidden
+                open={openMenu === "communication"}
+                onOpenChange={(open) =>
+                  changeCommandMenu("communication", open)
+                }
+                classNames={{ root: "register-command-menu" }}
+                menu={{
+                  ...commandMenuProps,
+                  items: commMenuItems,
+                  "aria-label": t("table.commMenu"),
+                }}
+              >
+                <Button
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === "mouse") changeCommandMenu("communication", true);
+                  }}
+                  icon={
+                    readAllRunning ? (
+                      <LoadingOutlined spin aria-hidden />
+                    ) : (
+                      <SwapOutlined aria-hidden />
+                    )
+                  }
+                  className="table-menu-trigger table-menu-trigger--comm"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === "communication"}
+                >
+                  {t("table.commMenu")} <DownOutlined aria-hidden />
+                </Button>
+              </Dropdown>
+            </div>
+            {!communicationAvailable && (
               <span
                 id={communicationReasonId}
                 className="register-table__sr-only"
               >
                 {t("table.connectBeforeCommunication")}
               </span>
-            ) : null}
-            {readAllRunning ? (
-              <Button
-                size="small"
-                icon={<StopOutlined />}
-                onClick={handleCancelReadAll}
-                aria-label={t("table.cancelReadAll")}
-              >
-                {t("table.cancelReadAll")}
-              </Button>
-            ) : null}
+            )}
           </div>
-          <span className="table-toolbar__spacer" />
-          <Popover
-            trigger="click"
-            placement="bottomRight"
-            open={tableSettingsOpen}
-            destroyOnHidden
-            onOpenChange={setTableSettingsOpen}
-            content={tableSettingsContent}
-            classNames={{ root: "table-toolbar__settings-popover" }}
-          >
-            <span className="table-toolbar__settings-trigger">
-              <Tooltip title={t("table.tableSettings")}>
-                <Button
-                  ref={tableSettingsTriggerRef}
-                  size="small"
-                  icon={<SettingOutlined />}
-                  aria-label={t("table.tableSettings")}
-                  aria-haspopup="dialog"
-                  aria-expanded={tableSettingsOpen}
-                  aria-controls={tableSettingsPanelId}
-                >
-                  <span className="table-toolbar__optional-label">
-                    {t("table.tableSettings")}
-                  </span>
-                </Button>
-              </Tooltip>
-            </span>
-          </Popover>
-        </div>
-        <div className="register-table__summary">
-          {selectedRowIds.length > 0 ? (
-            <span className="table-toolbar__info">
-              {t("table.rowsSelected", { count: selectedRowIds.length })}
-            </span>
-          ) : null}
-          <span className="table-toolbar__info">
-            {t("table.rowCount", { count: rows.length })}
-          </span>
-        </div>
+        </header>
+        {hasAddressAdjust && (
+          <Suspense fallback={null}>
+            <AddressAdjustModal
+              open={adjustOpen}
+              destroyOnHidden
+              title={t("table.addressAdjust")}
+              footer={null}
+              width={360}
+              onCancel={() => setAdjustOpen(false)}
+              focusable={{ focusTriggerAfterClose: false }}
+              afterClose={() => tableMenuTriggerRef.current?.focus()}
+            >
+              <div className="table-toolbar__adjust">
+                {sheetAddressTransform?.enabled &&
+                  !availableTransforms.some(
+                    ({ payload }) =>
+                      payload.id === sheetAddressTransform.transformId,
+                  ) && (
+                    <span role="alert">
+                      {t("errors.addressTransformInvalid")} (
+                      {sheetAddressTransform.transformId})
+                    </span>
+                  )}
+                <DeferredSelect
+                  aria-label={t("table.addressAdjust")}
+                  style={{ minWidth: 140 }}
+                  value={
+                    sheetAddressTransform?.enabled
+                      ? sheetAddressTransform.transformId
+                      : ""
+                  }
+                  options={[
+                    {
+                      value: "",
+                      label: t("table.addressAdjustOff"),
+                      title: "",
+                    },
+                    ...availableTransforms.map(({ payload }) => ({
+                      value: payload.id,
+                      label: payload.titleKey
+                        ? t(payload.titleKey)
+                        : payload.id,
+                    })),
+                  ]}
+                  onChange={(id) => {
+                    const transform = availableTransforms.find(
+                      ({ payload }) => payload.id === id,
+                    )?.payload;
+                    setSheetAddressTransform(
+                      sheetId,
+                      transform === undefined
+                        ? null
+                        : {
+                            transformId: transform.id,
+                            enabled: true,
+                            ...(transform.defaultConfig?.parameters
+                              ? {
+                                  parameters: {
+                                    ...transform.defaultConfig.parameters,
+                                  },
+                                }
+                              : {}),
+                          },
+                    );
+                  }}
+                />
+                {sheetAddressTransform?.enabled
+                  ? Object.entries(sheetAddressTransform.parameters ?? {}).map(
+                      ([name, value]) => (
+                        <label key={name}>
+                          {name}
+                          {typeof value === "boolean" ? (
+                            <Checkbox
+                              aria-label={name}
+                              checked={value}
+                              onChange={(event) => {
+                                setSheetAddressTransform(sheetId, {
+                                  ...sheetAddressTransform,
+                                  parameters: {
+                                    ...sheetAddressTransform.parameters,
+                                    [name]: event.target.checked,
+                                  },
+                                });
+                              }}
+                            />
+                          ) : typeof value === "number" ? (
+                            <Suspense fallback={<span aria-hidden="true" />}>
+                              <TransformNumberInput
+                                aria-label={name}
+                                value={value}
+                                style={{ width: 96 }}
+                                onChange={(next) => {
+                                  if (
+                                    typeof next !== "number" ||
+                                    !Number.isFinite(next)
+                                  )
+                                    return;
+                                  setSheetAddressTransform(sheetId, {
+                                    ...sheetAddressTransform,
+                                    parameters: {
+                                      ...sheetAddressTransform.parameters,
+                                      [name]: next,
+                                    },
+                                  });
+                                }}
+                              />
+                            </Suspense>
+                          ) : (
+                            <Input
+                              aria-label={name}
+                              value={value}
+                              style={{ width: 96 }}
+                              onChange={(event) => {
+                                setSheetAddressTransform(sheetId, {
+                                  ...sheetAddressTransform,
+                                  parameters: {
+                                    ...sheetAddressTransform.parameters,
+                                    [name]: event.target.value,
+                                  },
+                                });
+                              }}
+                            />
+                          )}
+                        </label>
+                      ),
+                    )
+                  : null}
+              </div>
+            </AddressAdjustModal>
+          </Suspense>
+        )}
         {!treeRows.ok ? (
           <div role="alert">{t(treeRows.error.userMessageKey)}</div>
         ) : tableReady ? (
@@ -4743,7 +4624,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
             >
               <div className="register-table__context">
                 <SortableContext
-                  items={rows.map((r) => r.rowId)}
+                  items={visibleRows.map((r) => r.rowId)}
                   strategy={verticalListSortingStrategy}
                 >
                   {/* 斑马纹：按行号奇偶交替打类（antd Table 内置能力 rowClassName）。
@@ -4755,9 +4636,16 @@ const RegisterTableContent = memo(function RegisterTableContent({
                     size="small"
                     rowKey="rowId"
                     columns={columns}
-                    dataSource={treeRows.value}
+                    dataSource={visibleRows}
+                    expandable={{
+                      expandedRowKeys: searchResult
+                        ? (searchExpandedKeys ?? searchResult.expandedKeys)
+                        : expandedKeys,
+                      onExpandedRowsChange: searchResult
+                        ? setSearchExpandedKeys
+                        : setExpandedKeys,
+                    }}
                     pagination={false}
-                    bordered
                     rowClassName={(_record, index) =>
                       isVirtualBitRow(_record)
                         ? "register-table__row--bit"
@@ -4777,7 +4665,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         } as RegisterTableVirtualProps)
                       : {})}
                     scroll={{
-                      x: isMobileLayout ? MOBILE_SCROLL_X : 920,
+                      x: tableScrollWidth,
                       // 虚拟表 scroll.y 必须为数字：隐藏未测量表（tableBodyHeight=0）用兜底高度，
                       // 显示后由 ResizeObserver 校正。否则 rc-table 虚拟渲染失败（0 行 + 报错复现）。
                       ...(tableBodyHeight > 0 ||
@@ -4856,7 +4744,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
                       selectionAll: t("table.selectAllRows"),
                       selectInvert: t("table.invertRows"),
                       selectNone: t("table.clearSelection"),
-                      emptyText: (
+                      emptyText: query ? (
+                        <Empty
+                          image={Empty.PRESENTED_IMAGE_SIMPLE}
+                          description={t("table.noSearchResults")}
+                        />
+                      ) : (
                         <Empty
                           image={Empty.PRESENTED_IMAGE_SIMPLE}
                           description={

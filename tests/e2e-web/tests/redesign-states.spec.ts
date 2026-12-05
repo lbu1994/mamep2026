@@ -98,37 +98,29 @@ test("WP polling shows a non-color polling indicator while online", async ({
   await expect(page.locator(".register-table__wp-indicator")).toHaveCount(0);
 });
 
-test("narrow viewport moves secondary header actions into a More menu", async ({
+test("narrow header opens settings with plugin management and help", async ({
   page,
 }) => {
   // 移动布局断点已统一为 1023px：1024 属桌面档，故此处改用 900。
   await page.setViewportSize({ width: 900, height: 768 });
   await openApp(page);
 
-  // 次要操作被收纳：Settings / Help 收进 More（Plugin Manager 已并入 Settings）。
-  await expect(
-    page.getByRole("button", { name: "Plugin Manager" }),
-  ).toHaveCount(0);
-  const moreBtn = page.getByRole("button", { name: "More", exact: true });
-  await expect(moreBtn).toBeVisible();
-
-  // More 菜单包含 Settings / Help（主题仅能在 Settings 中修改，顶栏无直达入口）。
-  await moreBtn.click();
-  const menu = page.locator(".ant-dropdown-menu:visible");
-  await expect(menu.getByText("Settings", { exact: true })).toBeVisible();
-  await expect(menu.getByText("Help", { exact: true })).toBeVisible();
-  await expect(menu.getByText("Theme", { exact: true })).toHaveCount(0);
-
-  // 插件管理仍可达（并入 Settings）：More → Settings → Plugins 页签。
-  await menu.getByText("Settings", { exact: true }).click();
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+  const header = page.locator(".mamep-header");
+  await expect(header.getByRole("button", { name: "Plugin Manager" })).toHaveCount(0);
+  await expect(header.getByRole("button", { name: "Help" })).toHaveCount(0);
+  await expect(header.getByRole("button", { name: "Theme" })).toHaveCount(0);
+  await header.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.locator(".settings-modal").getByRole("tab", { name: "Help" })).toBeVisible();
+  await page.waitForSelector(".settings-modal:visible", {
     timeout: 5000,
   });
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   await expect(page.getByTestId("plugin-manager")).toBeVisible();
+
+  await page.locator(".settings-modal .ant-modal-close").click();
 
   // 连接状态始终可见：窄窗口收起文字，但保留状态点、完整可访问名称和动作属性。
   const connBtn = page.locator(".connection-cluster__button");
@@ -136,6 +128,7 @@ test("narrow viewport moves secondary header actions into a More menu", async ({
   await expect(connBtn).toHaveAttribute("data-conn-action", "disconnect");
   await expect(connBtn).toHaveAccessibleName("Online · Disconnect");
   await expect(connBtn.locator(".conn-btn__dot")).toBeVisible();
+  await header.getByRole("button", { name: "Open table list" }).click();
   await expect(
     page.getByRole("button", { name: "Connection settings" }),
   ).toBeVisible();

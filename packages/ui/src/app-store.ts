@@ -921,8 +921,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   setSerialSelection: (selectedSerialHandle, selectedSerialPortId) =>
     set({ selectedSerialHandle, selectedSerialPortId }),
   setConnectError: (connectError) => set({ connectError }),
-  setSettingsModalOpen: (settingsModalOpen) => set({ settingsModalOpen }),
-  setHelpModalOpen: (helpModalOpen) => set({ helpModalOpen }),
+  setSettingsModalOpen: (settingsModalOpen) => set({ settingsModalOpen, helpModalOpen: false }),
+  setHelpModalOpen: (helpModalOpen) =>
+    set(helpModalOpen ? { settingsModalOpen: true, helpModalOpen } : { helpModalOpen }),
   setPendingDeleteSheetId: (pendingDeleteSheetId) =>
     set({ pendingDeleteSheetId }),
   setPendingBulkClose: (pendingBulkClose) => set({ pendingBulkClose }),

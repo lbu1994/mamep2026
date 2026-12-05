@@ -26,15 +26,15 @@ function rowCheckbox(page: Page, index: number) {
   );
 }
 
-test("Ctrl+/ 打开帮助抽屉并展示快捷键总览（app/table 两组）", async ({
+test("Ctrl+/ 打开帮助页并展示快捷键总览（app/table 两组）", async ({
   page,
 }) => {
   await openApp(page);
   await page.keyboard.press("Control+/");
-  await page.waitForSelector(".ant-drawer.ant-drawer-open", { timeout: 5000 });
+  await page.waitForSelector(".help-modal:visible", { timeout: 5000 });
   // 抽屉默认「快速上手」页签，切到「键盘快捷键」后表格才挂载。
   await page
-    .locator(".ant-drawer-section:visible")
+    .locator(".help-modal:visible")
     .getByRole("tab", { name: "Keyboard Shortcuts" })
     .click();
   const title = page.locator(".keyboard-shortcuts__title");
@@ -45,9 +45,9 @@ test("Ctrl+/ 打开帮助抽屉并展示快捷键总览（app/table 两组）", 
   await page.keyboard.press("Escape");
   await expect(title).toBeHidden();
   await page.keyboard.press("Control+/");
-  await page.waitForSelector(".ant-drawer.ant-drawer-open", { timeout: 5000 });
+  await page.waitForSelector(".help-modal:visible", { timeout: 5000 });
   await page
-    .locator(".ant-drawer-section:visible")
+    .locator(".help-modal:visible")
     .getByRole("tab", { name: "Keyboard Shortcuts" })
     .click();
   await expect(title).toHaveText("Keyboard Shortcuts");

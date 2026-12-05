@@ -1,143 +1,4 @@
-/* =========================================================
-   Mamep2026 — 应用级样式
-   取色统一使用语义设计令牌（--mamep-*，见下方 Token 块），
-   令牌大部分映射到 antd CSS 变量（--ant-*，由 ConfigProvider cssVar 输出），
-   浅/深主题自动适配；仅暗色需要独立微调的值在
-   [data-mamep-theme="dark"] 块中定义（由 MamepApp 在 <html> 上同步该属性）。
-   ========================================================= */
-
-/* ---------------- 语义设计令牌（设计系统基础） ----------------
-   命名与任务清单一一对应；组件样式不得散落固定颜色，统一取这里的变量。
-   Light（root）与 Dark（[data-mamep-theme="dark"]）使用相同 Token 名，仅赋值不同。
-   注意：antd cssVar 的 --ant-* 变量只在 antd 组件作用域（.ant 后代）可解析，
-   root 上无法引用。品牌/焦点环/信息色（--mamep-brand-primary / --mamep-focus-ring /
-   --mamep-status-info）为「默认主题色」映射，直接在 .ant-app 作用域引用 antd CSS 变量
-   （零硬编码、随库升级自动跟随）；其余令牌为独立设计值显式赋值
-   （与 scripts/check-contrast.mjs 的调色板保持一致）。 */
-
-:root {
-  /* 字体角色 */
-  --mamep-font-ui:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mamep-font-mono:
-    ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, Menlo,
-    "PingFang SC", "Microsoft YaHei", monospace;
-
-  /* 背景层级：应用 / 导航(顶栏) / 侧栏 / 内容面板 / 底部面板 / 浮层 / 悬停 / 选中（Light） */
-  --mamep-bg-app: #eef0f3;
-  --mamep-bg-nav: #f8f9fb;
-  --mamep-bg-sidebar: #f6f8fa;
-  --mamep-bg-panel: #ffffff;
-  --mamep-bg-bottom: #f7f8fa;
-  --mamep-bg-elevated: #ffffff;
-  --mamep-bg-hover: rgba(20, 36, 56, 0.06);
-  --mamep-bg-selected: #e5f1ff;
-
-  /* 文字灰阶（Light，AA 校准：tertiary 4.74:1、disabled 3.03:1） */
-  --mamep-text-primary: rgba(0, 0, 0, 0.88);
-  --mamep-text-secondary: rgba(0, 0, 0, 0.65);
-  --mamep-text-tertiary: rgba(0, 0, 0, 0.55);
-  --mamep-text-disabled: rgba(0, 0, 0, 0.42);
-
-  /* 边框：弱（单元格/分割线）/ 默认（输入框） / 强（一级区域边界）（Light） */
-  --mamep-border-subtle: rgba(5, 5, 5, 0.06);
-  --mamep-border-default: #d9d9d9;
-  --mamep-border-strong: rgba(0, 0, 0, 0.15);
-  --mamep-border-region: #dce1e7;
-
-  /* 表格扫描层级（Light）：表头 > 斑马纹 < hover < 选中；子行保持从属感。 */
-  --mamep-table-border: #e4e8ec;
-  --mamep-table-header-bg: #eef1f5;
-  --mamep-table-header-hover-bg: #e7ebf1;
-  --mamep-table-row-bg: #ffffff;
-  --mamep-table-row-striped-bg: #f7f9fb;
-  --mamep-table-row-hover-bg: #edf3f9;
-  --mamep-table-row-selected-bg: #e6f2ff;
-  --mamep-table-row-selected-hover-bg: #deedfd;
-  --mamep-table-child-bg: #f3f6f8;
-  --mamep-table-child-hover-bg: #e9eff5;
-  --mamep-table-tree-rail: #a8b4c2;
-  --mamep-table-sticky-divider: #cbd3dc;
-  --mamep-table-sticky-shadow: rgba(27, 43, 61, 0.14);
-
-  /* 状态（Light）：品牌/信息色与默认主题色由 .ant-app 作用域映射 antd cssVar */
-  --mamep-status-success: #389e0d;
-  --mamep-status-warning: #c08a00;
-  --mamep-status-error: #cf1322;
-  --mamep-status-danger-action: #cf1322;
-
-  /* 阴影 / 圆角 / 间距（焦点环见 .ant-app 映射） */
-  --mamep-shadow-overlay: 0 6px 16px 0 rgba(0, 0, 0, 0.08);
-  --mamep-radius-control: 4px;
-  --mamep-radius-panel: 4px;
-  --mamep-spacing-xs: 4px;
-  --mamep-spacing-sm: 8px;
-  --mamep-spacing-md: 12px;
-  --mamep-spacing-lg: 16px;
-
-  /* 滚动条（Light）：细窄、低饱和、悬停加深，融入工具感 */
-  --mamep-scrollbar-thumb: rgba(0, 0, 0, 0.22);
-  --mamep-scrollbar-thumb-hover: rgba(0, 0, 0, 0.38);
-  --mamep-scrollbar-track: transparent;
-}
-
-/* 暗黑模式：独立设计，不简单反色。多级深灰表面 + 低饱和选中 + 亮化文字 */
-[data-mamep-theme="dark"] {
-  --mamep-bg-app: #0e0f13;
-  --mamep-bg-nav: #17181d;
-  --mamep-bg-sidebar: #131419;
-  --mamep-bg-panel: #18191f;
-  --mamep-bg-bottom: #14151a;
-  --mamep-bg-elevated: #1f1f1f;
-  --mamep-bg-hover: rgba(255, 255, 255, 0.08);
-  --mamep-bg-selected: #193454;
-
-  --mamep-text-primary: rgba(255, 255, 255, 0.85);
-  --mamep-text-secondary: rgba(255, 255, 255, 0.65);
-  --mamep-text-tertiary: rgba(255, 255, 255, 0.62);
-  --mamep-text-disabled: rgba(255, 255, 255, 0.38);
-
-  --mamep-border-subtle: rgba(255, 255, 255, 0.12);
-  --mamep-border-default: #424242;
-  --mamep-border-strong: rgba(255, 255, 255, 0.2);
-  --mamep-border-region: #2b2d35;
-
-  /* 表格扫描层级（Dark）：避免斑马纹与 hover 相近，同时保持低饱和。 */
-  --mamep-table-border: #292c34;
-  --mamep-table-header-bg: #20232a;
-  --mamep-table-header-hover-bg: #272b34;
-  --mamep-table-row-bg: #18191f;
-  --mamep-table-row-striped-bg: #1c1e25;
-  --mamep-table-row-hover-bg: #252b35;
-  --mamep-table-row-selected-bg: #193556;
-  --mamep-table-row-selected-hover-bg: #1c3b60;
-  --mamep-table-child-bg: #15171d;
-  --mamep-table-child-hover-bg: #222832;
-  --mamep-table-tree-rail: #586575;
-  --mamep-table-sticky-divider: #3b3f49;
-  --mamep-table-sticky-shadow: rgba(0, 0, 0, 0.4);
-
-  --mamep-status-success: #49aa19;
-  --mamep-status-warning: #d89614;
-  --mamep-status-error: #dc4446;
-  --mamep-status-danger-action: #dc4446;
-
-  /* 滚动条（Dark）：亮化、低饱和，深底上可辨识 */
-  --mamep-scrollbar-thumb: rgba(255, 255, 255, 0.24);
-  --mamep-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);
-  --mamep-scrollbar-track: transparent;
-}
-
-/* 默认主题色（品牌/信息/焦点环）跟随 antd cssVar：
-   --ant-* 仅在 antd 组件作用域（.ant 后代）可解析：root 不可引用，
-   故在此声明；消费点（主表/侧栏/追踪窗/工具栏）均位于 .ant-app 子树内，
-   弹窗 portal 由 MamepApp 注入 effect（同源 antd 令牌）覆盖。 */
-.ant-app {
-  --mamep-brand-primary: var(--ant-color-primary);
-  --mamep-status-info: var(--ant-color-info);
-  --mamep-focus-ring: var(--ant-color-primary);
-}
+@import "@mamep2026/ui-theme/workbench.css";
 
 html,
 body,
@@ -150,6 +11,7 @@ body,
 /* 画布底色：与 body 同源，保证 body 解析前（或模块失败时）也不露出默认白底。
    前置脚本（boot-theme-script.ts）在首次绘制前设置 data-mamep-theme。 */
 html {
+  --workbench-content-gutter: clamp(20px, 3vw, 52px);
   background: var(--mamep-bg-app);
 }
 
@@ -159,6 +21,10 @@ body {
 }
 
 /* ---------------- 布局骨架 ---------------- */
+.workbench-shell {
+  height: 100vh;
+  height: 100dvh;
+}
 
 /* 启动骨架屏：Host 按运行时平台动态加载期间的占位（见 AppStartupPlaceholder）。
    100dvh 优先（移动端地址栏收起/展开时视口高度稳定），不支持时回退 100vh。 */
@@ -236,73 +102,140 @@ body {
 .mamep-header.ant-layout-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  line-height: 40px;
-  padding: 0 10px;
-  background: var(--mamep-bg-nav);
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  height: 58px;
+  padding-inline: clamp(18px, 3vw, 52px);
   border-bottom: 1px solid var(--mamep-border-region);
+  background: var(--mamep-bg-nav);
+  font: 12px/1.5 var(--mamep-font-ui);
+  color: var(--ant-color-text-secondary);
 }
 
-.mamep-header__brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.mamep-header__brand-title {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  color: var(--ant-color-text);
-}
-
-.mamep-header__protocol {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ant-color-primary-text);
-  background: var(--ant-color-primary-bg);
-  border: 1px solid var(--ant-color-primary-border);
-  border-radius: 4px;
-  padding: 1px 6px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
+.mamep-header__location,
 .mamep-header__group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
+  min-width: 0;
 }
 
-.mamep-header__spacer {
-  flex: 1;
+.mamep-header__location { flex: 1; }
+.mamep-header__location > .ant-btn { margin-inline: -6px 6px; }
+.mamep-header__separator { width: 11px; flex: none; }
+
+.mamep-header__page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ant-color-text);
+  font-weight: 550;
 }
 
-/* Keep Type and its optional Scale control on one line. */
-.register-table__type-controls {
+.mamep-header__connection {
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
   min-width: 0;
+  gap: 12px;
 }
 
+.mamep-header__device {
+  min-width: 0;
+  max-width: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-end: 13px;
+  border-inline-end: 1px solid var(--mamep-border-region);
+  white-space: nowrap;
+}
+
+.mamep-header .ant-btn-icon-only {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  padding: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.mamep-header .ant-btn-icon-only .ant-btn-icon,
+.mamep-header .ant-btn-icon-only .anticon {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* 图标盒直接居中 SVG，无需字体基线占位。 */
+.mamep-header .ant-btn-icon-only .anticon::before {
+  content: none;
+}
+
+.mamep-header .ant-btn-icon-only svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.mamep-header .ant-btn.connection-cluster__button {
+  --status-ink: var(--ant-color-text-secondary);
+  --status-fill: var(--ant-color-fill-tertiary);
+  --status-border: var(--ant-color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  height: 32px;
+  min-width: 72px;
+  padding-inline: 11px;
+  border: 1px solid var(--status-border);
+  border-radius: 16px;
+  background: var(--status-fill);
+  color: var(--status-ink);
+  box-shadow: none;
+  font: 550 12px/1 var(--mamep-font-ui);
+}
+
+.mamep-header .connection-cluster__button[data-conn-state="connected"] {
+  --status-ink: color-mix(in srgb, var(--ant-color-success-text) 55%, var(--ant-color-text));
+  --status-fill: color-mix(in srgb, var(--ant-color-success) 9%, var(--mamep-bg-nav));
+  --status-border: color-mix(in srgb, var(--ant-color-success) 34%, var(--mamep-border-region));
+}
+
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="false"]:hover,
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="false"]:active {
+  color: var(--status-ink);
+  border-color: var(--status-ink);
+  background: color-mix(in srgb, var(--status-ink) 10%, var(--status-fill));
+}
+
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.mamep-header .ant-btn:focus-visible {
+  outline: 2px solid var(--mamep-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 单行按钮和弹层的第一列共用宽度；窄列允许按钮收缩。 */
+:root { --register-type-width: 160px; }
+.register-table__type-controls {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
 .register-table__type-control {
-  flex: 1 1 0;
+  inline-size: min(100%, var(--register-type-width));
   min-width: 0;
 }
 
-.register-table__scale-control {
-  flex: 0 0 80px;
-  min-width: 0;
-}
-
-/* 移动端单元格使用原生 select：语义、触控和键盘行为与 combobox 一致，
-   避免为可视区每个 Type/Scale 单元格创建完整 AntD Select 树。 */
+/* 工具栏在移动端仍使用原生选择器。 */
 .register-table__native-select {
   width: 100%;
   min-width: 0;
@@ -321,38 +254,19 @@ body {
   outline-offset: 1px;
 }
 
-/* 连接控制区：视觉上只显示当前连接状态，状态点携带语义色。 */
-.connection-cluster {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
-}
-
-.connection-cluster__button {
-  flex: none;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-/* 按钮内容：状态点 + 状态文字 */
-.connection-cluster__content {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.connection-cluster__state {
-  color: var(--ant-color-text-secondary);
-  font-weight: 500;
-}
-
 /* 连接状态点：并入按钮内的彩色圆点（颜色由 connectionButtonSpec.dotColor 内联注入） */
 .conn-btn__dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  background: currentColor;
   flex: none;
+}
+
+.connection-cluster__button[data-conn-state="disconnected"] .conn-btn__dot {
+  border: 1.5px solid var(--status-ink);
+  background: transparent;
+  box-sizing: border-box;
 }
 
 /* 过渡态（连接中/断开中/重连中/选择设备）呼吸提示（尊重 reduced-motion） */
@@ -362,361 +276,266 @@ body {
 
 /* ---------------- Sheet 侧边栏 ---------------- */
 
-.sheet-sidebar {
+/* 组标题用于展开和新建，缩进的表名用于切换工作对象。 */
+.sheet-sidebar,
+.sheet-sidebar.ant-layout-sider {
+  box-sizing: border-box;
+  container: sheetnav / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-width: 0;
-  background: var(--mamep-bg-sidebar);
-  border-right: 1px solid var(--mamep-border-region);
-}
-
-/* 侧边栏现为 Splitter 面板并保留 .ant-layout-sider 类（供 e2e 选择器兼容）；
-   覆盖 antd Sider 注入的 siderBg 背景与 transition:all（避免拖拽 flex-basis 抖动）。 */
-.sheet-sidebar.ant-layout-sider {
-  background: var(--mamep-bg-sidebar);
+  padding: 34px 18px 20px;
+  background: linear-gradient(155deg, var(--mamep-bg-sidebar), var(--mamep-bg-app) 65%, var(--mamep-bg-sidebar));
+  border-inline-end: 1px solid var(--mamep-border-region);
+  color: var(--ant-color-text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", sans-serif;
   transition: none;
 }
 
 .sheet-sidebar__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px 0;
-}
-
-.sheet-sidebar__title {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ant-color-text-tertiary);
-}
-
-.sheet-sidebar__collapse {
-  color: var(--ant-color-text-tertiary);
-}
-
-.sheet-sidebar__list {
-  list-style: none;
-  margin: 2px 4px;
-  padding: 0;
-}
-
-/* antd Menu 化侧边栏：覆盖 antd 默认样式，保持既有紧凑 26px 视觉 */
-.sheet-sidebar__menu.ant-menu-root.ant-menu-inline {
-  border-inline-end: 0;
-  background: transparent;
-  /* 覆盖 antd `.ant-menu-inline { width:100% }`：配合 .sheet-sidebar__list 的 4px 水平 margin，
-     避免根菜单溢出容器产生水平滚动条。 */
-  width: auto;
-}
-
-.sheet-sidebar__menu .ant-menu-item {
-  height: 26px;
-  line-height: 26px;
-  margin-block: 0;
-  margin-inline: 0;
-  padding-inline: 6px;
-  border-radius: 4px;
-}
-
-/* 展开态：分组头（SubMenu 标题）与表项左对齐——antd 默认给 submenu 标题 24px 内联缩进，
-   会让父级比子项缩进更深（视觉颠倒），覆盖回与表项一致的 6px。 */
-.sheet-sidebar__menu.ant-menu-inline .ant-menu-submenu-title {
-  padding-inline: 6px !important;
-}
-
-.sheet-sidebar__menu .ant-menu-title-content {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-/* 方案 A：隐藏 antd 折叠箭头，整行分组头可点击折叠；「+」为唯一右侧操作。
-   避免 `^` 箭头与「+」按钮重叠（原 `.ant-menu-submenu-arrow` 与 `.sheet-sidebar__group-action` 撞位）。 */
-.sheet-sidebar__menu.ant-menu-inline
-  .ant-menu-submenu-title
-  .ant-menu-submenu-arrow {
-  display: none;
-}
-
-.sheet-sidebar__menu .ant-menu-item-selected {
-  background: var(--ant-color-primary-bg);
-  color: var(--ant-color-primary-text);
-  font-weight: 600;
-}
-
-.sheet-sidebar__menu .ant-menu-item-selected::after {
-  border-inline-end: none;
-}
-
-.sheet-item__label-wrap {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-
-.sheet-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 6px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--ant-color-text);
-  user-select: none;
-}
-
-.sheet-item:hover {
-  background: var(--ant-color-fill-secondary);
-}
-
-/* 可见键盘焦点（WCAG 2.2）：侧栏表项 */
-.sheet-item:focus-visible {
-  outline: 2px solid var(--mamep-focus-ring);
-  outline-offset: -2px;
-}
-
-/* 选中态：品牌色文字 + 柔和背景 + 左侧指示条（Light/Dark 一致语义，暗色低饱和） */
-.sheet-item--active {
-  background: var(--ant-color-primary-bg);
-  color: var(--ant-color-primary-text);
-  font-weight: 600;
-}
-
-.sheet-item--active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--mamep-brand-primary);
-}
-
-/* 关闭态：表仍保留在侧边栏但未在页签栏打开（置灰/低透明度提示，可点击重新打开） */
-.sheet-item--closed {
-  color: var(--ant-color-text-tertiary);
-  opacity: 0.72;
-}
-
-.sheet-item--closed:hover {
-  color: var(--ant-color-text-secondary);
-  opacity: 1;
-}
-
-.sheet-item__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
+  gap: 11px;
+  padding-inline: 5px;
   white-space: nowrap;
 }
 
-.sheet-item__input {
-  width: 100%;
-  height: 22px;
-  padding: 0 4px;
-  border: 1px solid var(--ant-color-primary);
-  border-radius: 4px;
-  font: inherit;
-  /* 跟随主题：输入框不继承父元素 color/background，需显式用 antd 主题令牌，
-     否则暗色下回退到浏览器 UA 默认「白底黑字」（修复）。
-     对齐 .sheet-tab__input 的取色方式。 */
-  background: var(--ant-color-bg-container);
-  color: var(--ant-color-text);
-  outline: none;
+.sheet-sidebar__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: var(--ant-color-text-light-solid);
+  background: linear-gradient(145deg, var(--ant-color-primary), var(--ant-color-primary-active));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ant-color-text-light-solid) 13%, transparent);
 }
 
-.sheet-sidebar__section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 8px 0;
+.sheet-sidebar__mark svg { width: 29px; height: 29px; }
+.sheet-sidebar__wordmark { min-width: 0; overflow: hidden; }
+.sheet-sidebar__wordmark strong { display: block; font-size: 18px; letter-spacing: -0.7px; line-height: 1.2; }
+.sheet-sidebar__wordmark strong small { font-size: 12px; letter-spacing: normal; font-weight: 600; color: var(--ant-color-text-secondary); }
+.sheet-sidebar__wordmark > span { font-size: 11px; letter-spacing: 0.45px; color: var(--ant-color-text-secondary); }
+
+.sheet-sidebar__groups {
+  flex: 1;
+  min-height: 0;
+  margin-top: 42px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 .sheet-sidebar__section-title {
+  padding: 0 12px 9px;
+  color: var(--ant-color-text-secondary);
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ant-color-text-tertiary);
+  letter-spacing: 0.09em;
+  font-weight: 650;
+  line-height: 1.5;
 }
 
-.sheet-sidebar__section-action {
-  color: var(--ant-color-text-tertiary);
+.sheet-sidebar__section { position: relative; }
+.sheet-sidebar__section .sheet-sidebar__section-title { display: block; }
+.sheet-sidebar .sheet-sidebar__options {
+  position: absolute;
+  inset: -4px 0 auto auto;
+  width: 25px;
+  height: 24px;
+  color: var(--ant-color-text-secondary);
 }
 
-/* ---- 侧边栏协议分组---- */
-.sheet-sidebar__groups {
-  /* flex:1 填满剩余高度：使任何水平滚动条贴合侧边栏底部，而非跟随最后一项。 */
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+.sheet-sidebar .sheet-sidebar__menu {
+  --ant-menu-item-selected-bg: var(--ant-color-primary-bg);
+  --ant-menu-item-selected-color: var(--mamep-accent-ink);
+  --ant-menu-item-hover-bg: var(--ant-color-fill-secondary);
+  --ant-menu-item-hover-color: var(--ant-color-text);
+  --ant-menu-item-color: var(--ant-color-text);
+  font-family: inherit;
 }
 
-.sheet-sidebar__groups-collapse.ant-collapse {
+.sheet-sidebar .sheet-sidebar__menu.ant-menu-root,
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-sub.ant-menu-inline {
+  width: 100%;
   background: transparent;
-  border: 0;
+  border-inline-end: 0;
 }
 
-.sheet-sidebar__groups-collapse .ant-collapse-header {
-  align-items: center;
-  padding: 6px 8px 2px;
-}
-
-.sheet-sidebar__groups-collapse .ant-collapse-content-box {
-  padding: 0 !important;
-}
-
-/* 覆盖 antd `.ant-menu-inline.ant-menu-root .ant-menu-submenu-title > * { flex: none }`
-   （特异性 0,3,0 + 注入顺序更晚），使分组头可收缩以适配容器宽度、长标题省略号截断。
-   沿用本文件对 antd Menu 的 `!important` 覆盖做法（见 submenu-title padding-inline）。 */
-.sheet-sidebar__menu.sheet-sidebar__sidebar-menu .sheet-sidebar__group-head {
+.sheet-sidebar .sheet-sidebar__menu.ant-menu-inline .ant-menu-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex: 1 1 auto !important;
-  min-width: 0;
-  gap: 4px;
+  width: 100%;
+  height: 40px;
+  line-height: 1.5;
+  margin: 1px 0;
+  padding: 8px 11px !important;
+  border-radius: 8px;
+  font-size: 13px;
+  transition: none;
 }
-
-.sheet-sidebar__group-title {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ant-color-text-tertiary);
-  /* flex:1 + min-width:0：长标题收缩并省略号显示，避免横向溢出。 */
-  flex: 1;
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-item-selected,
+.sheet-sidebar .sheet-sidebar__menu .sheet-item--active {
+  background: var(--ant-color-primary-bg);
+  color: var(--mamep-accent-ink);
+  font-weight: 650;
+}
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background: var(--ant-color-fill-secondary);
+}
+/* antd 菜单项的块间距会合并，显式保留参照页相邻两行之间的 2px。 */
+.sheet-sidebar__menu .ant-menu-item + .ant-menu-item { margin-block-start: 2px !important; }
+.sheet-sidebar :is(.ant-menu-item, .ant-menu-submenu-title)::after { display: none; }
+.sheet-sidebar__menu .ant-menu-title-content { min-width: 0; }
+.sheet-sidebar .sheet-sidebar__tools .ant-menu-item { gap: 12px; }
+.sheet-sidebar .sheet-sidebar__tools.ant-menu-inline .ant-menu-item > .ant-menu-title-content { margin-inline-start: 0; }
+.sheet-sidebar__menu svg { flex: none; }
+.sheet-sidebar .sheet-sidebar__tools .ant-menu-item > svg,
+.sheet-item__glyph { color: var(--ant-color-text-secondary); }
+.sheet-item--active .sheet-item__glyph { color: inherit; }
+.sheet-item__label-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; width: 100%; }
+.sheet-item__name, .sheet-sidebar__port-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.sheet-sidebar__group-title:focus-visible {
-  outline: 1px solid var(--ant-color-primary);
-  outline-offset: 2px;
-  border-radius: 2px;
+.sheet-item__name { flex: 1; }
+.sheet-sidebar .sheet-item--closed { color: var(--ant-color-text-secondary); }
+.sheet-sidebar .sheet-item__more {
+  display: none;
+  flex: none;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+}
+.sheet-sidebar .sheet-item:is(:hover, :focus-within, .ant-menu-item-active) .sheet-item__more,
+.sheet-sidebar--drawer .sheet-item .sheet-item__more { display: inline-flex; }
+.sheet-item__input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 24px;
+  border: 1px solid var(--mamep-focus-ink);
+  border-radius: 4px;
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text);
+  font: inherit;
 }
 
-.sheet-sidebar__group-action {
-  color: var(--ant-color-text-tertiary);
-}
-
-/* 折叠窄条分组 Menu：收缩为图标入口，悬停弹出该组表项。
- 修复「图标不居中 + 窄条横向溢出」，两条独立成因：
-   1) 原 `width: 36px` 与 `.sheet-sidebar__list` 的 4px 水平 margin 叠加 = 实占 44px，
-      塞进 36px 窄条（内容区 35px，含 1px 右边框）→ 撑出横向滚动条。
-      改为 `width: 100%` + 去掉水平 margin（宽度自适应，不再写死数值）。
-   2) antd v6 经 css 变量给 inline 菜单项/子菜单标题留缩进：
-      `--ant-menu-item-width: calc(100% - 4px)`、`--ant-menu-item-margin-inline: 2px`，
-      使标题盒比窄条窄 4px、左侧偏移 2px，图标即便在盒内居中也不在窄条中线上。
-      折叠态覆盖为满宽无边距。预期：图标中心 = 窄条内容区中线（与顶部折叠按钮同竖轴）。
-   注：折叠态菜单根类名不含 `ant-menu-inline`，故展开态规则不会误伤此处。 */
-.sheet-sidebar__menu.ant-menu-root.ant-menu-inline-collapsed {
+.sheet-sidebar__menu .ant-menu-submenu-title > .ant-menu-item-icon { display: none; }
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-submenu-title {
+  position: relative;
+  margin: 0;
   width: 100%;
-  margin-inline: 0;
-  border-inline-end: 0;
-  background: transparent;
-  --ant-menu-item-width: 100%;
-  --ant-menu-item-margin-inline: 0;
+  padding: 3px 2px 3px 22px !important;
+  min-height: 34px;
+  height: auto;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
+  line-height: normal;
 }
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-submenu-title:hover {
+  background: var(--ant-color-fill-tertiary);
+}
+.sheet-sidebar__menu .ant-menu-submenu + .ant-menu-submenu { margin-top: 6px; }
+.sheet-sidebar__disclosure {
+  position: absolute;
+  inset-inline-start: 7px;
+  width: 12px;
+  height: 12px;
+  color: var(--ant-color-text-secondary);
+  pointer-events: none;
+}
+.ant-menu-submenu-open > .ant-menu-submenu-title .sheet-sidebar__disclosure {
+  transform: rotate(90deg);
+}
+.sheet-sidebar .sheet-sidebar__menu .sheet-sidebar__group-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 2px;
+  min-width: 0;
+}
+.sheet-sidebar__group-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--ant-color-text);
+  font: 600 0.8125rem/1.4 var(--mamep-font-ui);
+}
+.sheet-sidebar .sheet-sidebar__group-action.ant-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ant-color-text-secondary);
+}
+.sheet-sidebar .sheet-sidebar__group-action.ant-btn:hover {
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg);
+}
+.sheet-sidebar .sheet-sidebar__menu .ant-menu-sub.ant-menu-inline {
+  width: calc(100% - 12px);
+  margin-inline-start: 12px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--mamep-border-region);
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  .sheet-sidebar .sheet-sidebar__group-action.ant-btn { width: 44px; height: 44px; }
+}
+.sheet-sidebar__tool-section { margin-top: 30px; }
+.sheet-sidebar__footer { flex: none; padding-top: 24px; }
 
-.sheet-sidebar__menu.ant-menu-inline-collapsed .ant-menu-submenu-title {
+.sheet-sidebar .sheet-sidebar__port.ant-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 36px;
-  line-height: 36px;
-  padding-inline: 0;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 12px;
+  border: 1px solid var(--mamep-border-region);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--mamep-bg-panel) 60%, transparent);
+  color: var(--ant-color-text);
+  text-align: start;
+  box-shadow: none;
+  transition: none;
 }
-
-/* 折叠态分组头（分组名 + 「＋」）被 antd 置 opacity:0，但**仍在 flex 流中**，
-   而本文件为「分组头可收缩/长标题省略号」强制其 `flex: 1 1 auto` → 它占满剩余宽度，
-   把图标挤到左侧（`justify-content: center` 失效）。折叠态直接从布局移除：
-   该内容本就不可见且无交互，悬停弹出子菜单由标题行本身触发，不受影响。
-   必须 `!important`：antd 的折叠态规则 `.anticon + span { display: inline-block }` 含元素选择器
-   （特异性 0,4,1 > 本规则 0,4,0），不加会被它压过——本仓对 antd Menu 的覆盖沿用 `!important` 做法。 */
-.sheet-sidebar__menu.ant-menu-inline-collapsed
-  .ant-menu-submenu-title
-  .sheet-sidebar__group-head {
-  display: none !important;
-}
-
-.sheet-sidebar__menu.ant-menu-inline-collapsed
-  .ant-menu-submenu-title
-  .anticon {
-  font-size: 15px;
-}
-
-/* 折叠态弹出子菜单：紧凑表项，对齐侧边栏 26px 视觉 */
-.sheet-sidebar__popup .ant-menu-item {
-  height: 26px;
-  line-height: 26px;
-  padding-inline: 8px;
-  border-radius: 4px;
-}
-
-.sheet-sidebar__popup .ant-menu-item-selected {
+.sheet-sidebar .sheet-sidebar__port.ant-btn:hover { background: var(--ant-color-fill-secondary); color: var(--ant-color-text); }
+.sheet-sidebar__port-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border-radius: 8px;
   background: var(--ant-color-primary-bg);
-  color: var(--ant-color-primary-text);
-  font-weight: 600;
+  color: var(--mamep-accent-ink);
+}
+.sheet-sidebar__port-label strong { display: block; overflow: hidden; text-overflow: ellipsis; font: 600 14px var(--mamep-font-mono); }
+.sheet-sidebar__port-label small { display: block; margin-top: 3px; color: var(--ant-color-text-secondary); font-size: 11px; }
+.sheet-sidebar__chevron { flex: none; width: 14px; margin-inline-start: auto; }
+
+.sheet-sidebar :is(.sheet-item, .sheet-sidebar__group-title, .ant-menu-submenu-title, button):focus-visible {
+  outline: 3px solid var(--mamep-focus-ink);
+  outline-offset: -3px;
 }
 
-/* 折叠窄条：隐藏分组头「＋」按钮。
-   折叠态侧栏**不提供新建表入口**（按设计确认）：窄条只保留折叠按钮与各分组图标；
-   新建表请展开侧栏后用分组头「＋」，或直接按 Ctrl+Alt+N。
-   此处隐藏同时避免其 Tooltip/热区干扰折叠图标入口的悬停弹出。 */
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__group-action {
-  display: none;
+.sheet-sidebar-drawer :is(.ant-drawer-mask, .ant-drawer-content-wrapper, .ant-drawer-section),
+.sheet-sidebar .ant-menu, .sheet-sidebar .ant-menu-submenu-title {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
 }
 
-/* footer 贴底：侧边栏面板本身已是 flex 列（.sheet-sidebar display:flex;flex-direction:column），
-   footer 的 margin-top:auto 生效；Splitter 面板无 .ant-layout-sider-children 包裹层。 */
-.sheet-sidebar__footer {
-  margin-top: auto;
-  flex: none;
-  padding: 6px 8px 8px;
-  font-size: 11px;
-  color: var(--mamep-text-tertiary);
-  white-space: nowrap;
-}
-
-/* 折叠窄条：仅保留 head 展开按钮与「新建表」图标（Tooltip/aria 可访问），其余隐藏居中 */
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__head {
-  justify-content: center;
-  padding: 6px 0 0;
-}
-
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__title,
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__section-title,
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__group-title,
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__footer {
-  display: none;
-}
-
-.sheet-sidebar.ant-layout-sider-collapsed .sheet-sidebar__section {
-  justify-content: center;
-  padding: 8px 0 0;
-}
-
-/* 表项 More 按钮：平时淡出，悬停/聚焦时显现，降低视觉噪声 */
-.sheet-item__more {
-  flex: none;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-
-.sheet-item:hover .sheet-item__more,
-.sheet-item:focus-within .sheet-item__more {
-  opacity: 1;
+@container sheetnav (max-width: 126px) {
+  .sheet-sidebar__wordmark, .sheet-sidebar__chevron { display: none; }
+  .sheet-sidebar__port-icon { padding: 3px; }
+  .sheet-sidebar .sheet-sidebar__port { padding-inline: 5px; }
 }
 
 /* 系统减少动画偏好：关闭脉冲/过渡动画 */
@@ -748,7 +567,7 @@ body {
   /* 内容面板背景（暗色下与导航/侧栏形成灰阶层次） */
   background: var(--mamep-bg-panel);
   border: 1px solid var(--mamep-border-region);
-  border-radius: 4px;
+  border-radius: var(--mamep-radius-panel);
 }
 
 /* Tabs 占满 wrap 剩余高度，配合 content-holder 的 flex:1 让表格区高度受限。 */
@@ -799,34 +618,6 @@ body {
   height: 100%;
 }
 
-/* Sheet 页签状态：选中/未选中/Hover/关闭按钮清晰，选中与侧边栏统一品牌语义；
-   主题切换不改变页签尺寸（仅颜色变化，antd 固定尺寸）。 */
-.register-table-tabs .ant-tabs-tab {
-  border-radius: 4px 4px 0 0;
-}
-
-.register-table-tabs .ant-tabs-tab:hover {
-  background: var(--ant-color-fill-secondary);
-}
-
-.register-table-tabs .ant-tabs-tab-active {
-  background: var(--mamep-bg-panel);
-}
-
-.register-table-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  color: var(--mamep-text-primary);
-  font-weight: 600;
-}
-
-.register-table-tabs .ant-tabs-tab-remove:hover {
-  color: var(--mamep-status-error);
-}
-
-.register-table-tabs .ant-tabs-nav-add:hover {
-  color: var(--mamep-brand-primary);
-  border-color: var(--mamep-brand-primary);
-}
-
 .sheet-tab__input {
   width: 110px;
   padding: 1px 6px;
@@ -839,37 +630,124 @@ body {
 }
 
 .table-toolbar {
-  display: flex;
-  align-items: center;
+  container-type: inline-size;
+  padding-block-start: 6px;
+  flex: none;
   min-width: 0;
-  gap: 6px;
-  padding: 6px 8px 4px;
 }
-
-/* 首层仅保留常用操作；低频配置统一进入 Table settings，避免中等桌面宽度溢出。 */
 .table-toolbar__group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+}
+.table-toolbar__group {
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.register-table__summary .ant-btn {
+  height: 32px;
+  border-radius: 6px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.register-table__radix-note {
+  margin-inline-start: 3px;
+  color: var(--ant-color-text-secondary);
+  font: 400 10px/1.3 var(--mamep-font-mono);
+}
+.table-heading,
+.table-heading__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   min-width: 0;
+  gap: 3px 12px;
+  color: var(--ant-color-text-secondary);
+  font: 13px/1.4 var(--mamep-font-ui);
+}
+.table-heading strong,
+.table-heading b {
+  color: var(--ant-color-text);
+  font-weight: 600;
+}
+.table-heading strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.table-toolbar__slave .table-toolbar__address-select,
+.table-toolbar__address-loading {
+  box-sizing: border-box;
+  inline-size: calc(3ch + 34px);
+  min-height: 28px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+  font: 650 14px/1.4 var(--mamep-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.table-toolbar__address-loading {
+  display: inline-flex;
+  align-items: center;
+}
+.table-toolbar__address-select :is(.ant-select-content, .ant-select-input) {
+  font: inherit;
+  text-align: center;
+}
+.table-toolbar__address-select .ant-select-suffix {
+  color: var(--ant-color-text-secondary);
+  font-size: 10px;
+}
+.table-toolbar__slave .table-toolbar__address-select:is(:hover, :focus-within) {
+  background: var(--ant-color-fill-secondary);
+}
+.table-toolbar__slave .table-toolbar__address-select:focus-within {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 1px;
 }
 
-.table-toolbar__sep {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  background: var(--mamep-border-subtle);
+.ant-select-dropdown.table-address-popup {
+  padding: 3px;
+  border-radius: 8px;
 }
-
-.table-toolbar__spacer {
-  flex: 1;
-  min-width: 8px;
+.table-address-popup .ant-select-item-option {
+  align-items: center;
+  min-height: 0;
+  padding: 0 3px;
+  border-radius: 5px;
+  color: var(--ant-color-text);
+  font: 400 14px/1.4 var(--mamep-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.table-address-option {
+  display: grid;
+  grid-template-columns: calc(3ch + 4px) 12px;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.table-address-option .anticon {
+  font-size: 12px;
+}
+.table-address-popup .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg);
+  font-weight: 650;
+}
+.table-address-popup .ant-select-item-option-active:not(.ant-select-item-option-selected) {
+  background: var(--ant-color-fill-secondary);
+}
+.table-address-popup:has(.ant-empty) {
+  min-inline-size: max-content;
 }
 
 .table-toolbar__info {
   font-size: 12px;
-  color: var(--ant-color-text-tertiary);
+  color: var(--ant-color-text-secondary);
   white-space: nowrap;
+}
+.table-heading__details .table-toolbar__info {
+  border-inline-start: 1px solid var(--mamep-border-region);
+  padding-inline-start: 10px;
 }
 
 /* 禁用原因的辅助技术文本：保留 aria-describedby 语义，不增加工具栏/行高。 */
@@ -886,102 +764,91 @@ body {
 }
 
 .register-table__summary {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 20px;
-  gap: 10px;
-  padding: 0 10px 3px;
-}
-
-.table-toolbar__settings-trigger {
-  flex: none;
-}
-
-.table-toolbar__settings-popover .ant-popover-inner {
-  padding: 12px;
-}
-
-.table-toolbar__settings {
   display: grid;
-  width: min(340px, calc(100vw - 32px));
-  gap: 12px;
-  outline: none;
-}
-
-.table-toolbar__settings-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.table-toolbar__settings-title.ant-typography {
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.table-toolbar__settings-description.ant-typography {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 17px;
-}
-
-.table-toolbar__settings-section {
-  display: grid;
-  gap: 7px;
-  padding-top: 10px;
-  border-top: 1px solid var(--mamep-border-subtle);
-}
-
-.table-toolbar__settings-section-title {
-  color: var(--ant-color-text-tertiary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.table-toolbar__settings-row {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) clamp(170px, 18cqi, 192px) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--mamep-border-region);
+  border-radius: 13px 13px 0 0;
+  background: var(--mamep-table-row-bg);
+}
+.register-table__summary .register-table__search {
+  width: 100%;
   min-width: 0;
-  gap: 10px;
+  height: 32px;
+  padding-inline: 9px;
+  gap: 4px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.register-table__search .ant-input-prefix {
+  color: var(--ant-color-text-secondary);
 }
 
-.table-toolbar__settings .table-toolbar__radix,
-.table-toolbar__settings .table-toolbar__slave,
-.table-toolbar__settings .table-toolbar__verify,
-.table-toolbar__settings .table-toolbar__adjust {
+.register-command-menu .ant-dropdown-menu,
+.register-command-submenu .ant-dropdown-menu-sub {
+  padding: 5px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 10px;
+}
+.register-command-menu .ant-dropdown-menu:not(.ant-dropdown-menu-sub) {
+  min-inline-size: 212px;
+  max-block-size: min(70vh, 460px);
+  overflow-y: auto;
+}
+:is(.register-command-menu, .register-command-submenu)
+  :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title) {
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 34px;
+  padding-inline: 9px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.register-command-menu .ant-dropdown-menu-item-group-title {
+  padding: 6px 9px 3px;
+  color: var(--ant-color-text-secondary);
+  font: 600 11px/1.4 var(--mamep-font-ui);
+}
+.register-command-label {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-}
-
-.table-toolbar__settings .table-toolbar__verify,
-.table-toolbar__settings .table-toolbar__adjust {
+  gap: 14px;
   width: 100%;
 }
-
-.table-toolbar__settings-actions {
-  display: grid;
-  gap: 6px;
-}
-
-.table-toolbar__radix {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.table-toolbar__radix-label {
-  font-size: 12px;
+.register-command-detail {
+  font: 12px/1.4 var(--mamep-font-ui);
   color: var(--ant-color-text-secondary);
   white-space: nowrap;
 }
-
+.ant-dropdown-menu-item-disabled .register-command-detail {
+  color: inherit;
+}
+.register-command-submenu [aria-checked="true"] {
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg);
+}
+.table-menu-trigger .anticon-down {
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  :is(.register-command-menu, .register-command-submenu)
+    :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title) {
+    min-height: 44px;
+  }
+}
+.table-toolbar__adjust {
+  display: grid;
+  gap: 12px;
+}
+.table-toolbar__adjust label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .table-toolbar__slave {
   display: inline-flex;
   align-items: center;
@@ -989,23 +856,10 @@ body {
 }
 
 .table-toolbar__slave-label {
+  cursor: pointer;
   font-size: 12px;
   color: var(--ant-color-text-secondary);
   white-space: nowrap;
-}
-
-@media (max-width: 1023px) {
-  .table-toolbar__optional-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
 }
 
 /* 行操作：平时淡出，悬停行 / 行内键盘聚焦时显现，降低视觉噪声 */
@@ -1045,20 +899,35 @@ body {
 }
 
 .register-table__row-action:disabled {
-  color: var(--ant-color-text-disabled);
-  background: var(--ant-color-bg-container-disabled);
+  color: var(--ant-color-text-tertiary);
+  background: transparent;
+  border-color: var(--ant-color-border-secondary);
   box-shadow: none;
   cursor: not-allowed;
 }
 
 .register-table__row-action:not(:disabled):hover {
-  color: var(--ant-color-primary-hover);
-  border-color: var(--ant-color-primary-hover);
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary-border-hover);
 }
 
 .register-table__row-action:not(:disabled):active {
-  color: var(--ant-color-primary-active);
+  background: var(--ant-color-primary-bg-hover);
   border-color: var(--ant-color-primary-active);
+}
+
+.register-table__row-action {
+  height: var(--register-control-height);
+  min-inline-size: min(46px, 100%);
+  padding-inline: 6px;
+  border-radius: 6px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.register-table__row-action--read:enabled {
+  background-color: var(--ant-color-fill-tertiary);
+  border-color: var(--ant-color-border-secondary);
 }
 
 .register-table__drag-button {
@@ -1075,8 +944,8 @@ body {
 
 .register-table__row-action:focus-visible,
 .register-table__drag-button:focus-visible {
-  outline: 2px solid var(--mamep-focus-ring);
-  outline-offset: 1px;
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
 }
 
 @media (forced-colors: active) {
@@ -1085,9 +954,24 @@ body {
   }
 }
 
-/* 行右键菜单由 antd Dropdown 提供；表格包装层保持原布局（display:contents 不产生盒子） */
+/* 数据卡片的下半部约束滚动表体，顶部与标题栏共用分隔线。 */
 .register-table__context {
-  display: contents;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mamep-border-region);
+  border-top: 0;
+  border-radius: 0 0 13px 13px;
+  background: var(--mamep-table-row-bg);
+  --register-text-inset: clamp(8px, 1.4vw, 22px);
+  --register-control-height: 28px;
+  --register-cell-padding-block: calc((var(--register-row-height) - var(--register-control-height) - 1px) / 2);
+}
+@media (max-width: 1023px) {
+  .register-table__context { --register-control-height: 36px; }
 }
 
 /* 表头拖拽列宽：react-resizable 手柄（antd 官方 Resizable 示例样式，适配 bordered + size=small）。
@@ -1126,22 +1010,19 @@ body {
   background: var(--ant-color-primary);
 }
 
-/* 可编辑单元格（antd 可编辑单元格模式）：非编辑态值无外框线，hover 出现边框提示可编辑，
-   点击/Enter/Space 进入编辑（编辑态 Input variant="filled"，由 antd Input 负责样式）。
-   高度与 size="small" 输入框一致（24px = 22px 行高 + 上下 1px 边框），
-   配合 td 内边距（2px 6px）保持行高 29px，不破坏虚拟滚动固定行高假设。 */
+/* 浏览、编辑和滚动占位共享文字起点与高度。 */
 .register-table__editable-cell-value-wrap {
   display: flex;
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
   width: 100%;
-  height: 24px;
+  height: var(--register-control-height);
   padding: 0 7px;
   line-height: 22px;
-  cursor: pointer;
+  cursor: text;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 6px;
   transition: border-color 0.15s ease-in-out;
 }
 
@@ -1160,7 +1041,7 @@ body {
   box-sizing: border-box;
   display: flex;
   width: 100%;
-  height: 24px;
+  height: var(--register-control-height);
   align-items: center;
   gap: 2px;
   justify-content: flex-start;
@@ -1193,12 +1074,10 @@ body {
   width: 100%;
   height: 24px;
   justify-content: space-between;
-  /* 与 antd Select 的 --ant-select-padding-horizontal（calc(4px - 1px)=3px）一致，
-     保证占位/正式控件切换时选中值横向位置不跳。 */
-  padding-inline: calc(var(--ant-padding-xs) - var(--ant-line-width));
+  padding-inline: 7px;
   color: var(--ant-color-text);
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--ant-border-radius-sm);
   white-space: nowrap;
 }
 
@@ -1340,15 +1219,37 @@ body {
   white-space: nowrap;
 }
 
-.register-table__editable-cell-value-wrap:hover,
-.register-table__editable-cell-value-wrap:focus-visible {
+.register-table__editable-cell-value-wrap[role="button"]:hover {
   border-color: var(--ant-color-border);
+  background: var(--ant-color-fill-quaternary);
 }
 
-/* 可见键盘焦点环（WCAG 2.2）：可编辑单元格 */
-.register-table__editable-cell-value-wrap:focus-visible {
-  outline: 2px solid var(--mamep-focus-ring);
+.register-table__context :is(.ant-input[data-register-cell], .ant-picker) {
+  box-sizing: border-box;
+  height: var(--register-control-height);
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: var(--ant-color-bg-container);
+  font-size: inherit;
+}
+.register-table__context :is(.ant-input[data-register-cell]:focus, .ant-picker:focus-within) {
+  outline: 2px solid var(--mamep-focus-ink);
   outline-offset: -2px;
+  box-shadow: none;
+}
+.register-table__context :is(.ant-input[data-register-cell].ant-input-status-error:focus, .ant-picker.ant-picker-status-error:focus-within) {
+  outline-color: var(--ant-color-error);
+}
+/* 浏览文本时焦点属于整格；进入编辑或操作行内控件后，由控件显示焦点。 */
+.register-table__context .ant-table-row > .ant-table-cell:is(
+  :focus-visible, :has(.register-table__editable-cell-value-wrap:focus-visible)
+) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -4px;
+}
+.register-table__context .ant-table-cell .register-table__editable-cell-value-wrap:focus-visible {
+  outline: none;
+  border-color: transparent;
 }
 
 /* Register 地址校验错误态（addressDraft 非空但未解析成功） */
@@ -1356,7 +1257,7 @@ body {
   color: var(--ant-color-error);
 }
 
-.register-table__editable-cell-value-wrap--error:hover,
+.register-table__editable-cell-value-wrap--error[role="button"]:hover,
 .register-table__editable-cell-value-wrap--error:focus-visible {
   border-color: var(--ant-color-error);
 }
@@ -1372,7 +1273,7 @@ body {
 
 /* ---------------- 位明细行 / 范围子行 ----------------
    派生行共享同一套从属背景与树状轨道；位行再弱化前景色。
-   Row 高沿用桌面 29px / 移动 44px（与 TS 常量一致，虚拟滚动按行高固定）。 */
+   Row 高沿用桌面 39/45px、窄屏 44px（与 TS 常量一致，虚拟滚动按行高固定）。 */
 .register-table-tabs
   .ant-table-wrapper
   .ant-table-tbody
@@ -1400,7 +1301,7 @@ body {
      轨道太窄文字会被 `overflow: hidden` 裁掉，故 `min-width: 44px`（antd 默认 ≈ 40.9px）；
    - `1`/`0` 字号与 Data 列普通数据一致 = **13px**（表格单元格继承主题 `fontSize: 13`；antd 給开关文字的
      默认也是 13px，但因 `:where()` 优先级低可被直接覆盖）；
-   - 行高约束：本行单元格内容区 = 29px − padding 2×2 − 底边框 1px = **24px**（由固定 24px 高的
+   - 行高约束：本行单元格内容区 = 行高减去 padding 2×2 − 底边框 1px = **24px**（由固定 24px 高的
      `.register-table__editable-cell-value-wrap` 决定），开关高度 ≤ 24px 不会撑高行（实测 25px 起行高 = 开关高 + 5px）；
    - 移动端保证触摸命中区 ≥32px。 */
 .register-table__bit-value {
@@ -1460,15 +1361,14 @@ body {
 }
 
 /* 位行固定高度：仅给 td 设置 height 是最小值，开关/伪元素仍可把行撑高。
-   位行内容盒统一固定为 24px，配合主题 cellPaddingBlockSM=2px 与 1px 底边框
-   得到桌面 29px；移动端由 mobile.css 将 td 覆盖为 44px。 */
+   位行内容盒统一固定为 24px，行高与留白和普通行同步。 */
 .register-table-tabs
   .ant-table-wrapper
   .ant-table-tbody
   > tr.register-table__row--bit
   > td {
-  height: 29px;
-  padding-block: 2px;
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
   line-height: 24px;
 }
 
@@ -1482,17 +1382,97 @@ body {
   text-align: center;
 }
 
-/* Register/Data/Type 列内容居中：正文对齐由列级 align="center"（rc-table 设置在
-   单元格元素 text-align）完成；此处补充编辑态 Input 与 Type 下拉选中项的居中
-   （antd 组件自带 text-align/flex 布局，需显式覆盖，且只作用于这三列）。
-   注意：antd v6 Select 选中值文本位于 .ant-select-content（v5 的
-   .ant-select-selection-item 类已不存在）。 */
+/* 类型列里的输入框与下拉选中值沿用该列的居中对齐。 */
 .register-table-tabs .register-table__cell--center .ant-input {
   text-align: center;
 }
 
-.register-table-tabs .register-table__cell--center .ant-select-content {
-  text-align: center;
+.register-table__type-controls :is(.register-type-select, .register-type-trigger, .register-table__virtual-placeholder--select) {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--register-control-height);
+  padding-inline: 7px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  color: var(--ant-color-text);
+  font: 500 13px/1.4 var(--mamep-font-ui);
+  text-align: start;
+}
+.register-type-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+}
+.register-type-select.ant-select-single.ant-select-open .ant-select-content-has-value { opacity: 1; }
+.register-type-trigger > span:first-child,
+.register-type-option > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.register-type-trigger > .anticon,
+.register-table__type-controls :is(.ant-select-suffix, .register-table__virtual-placeholder-select-arrow) {
+  color: var(--ant-color-text-secondary);
+  font-size: 10px;
+}
+.register-table__type-controls :is(.register-type-select, .register-type-trigger):is(:hover, :focus-within) {
+  border-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
+}
+.register-table__type-controls .ant-select:has(:focus-visible),
+.register-type-trigger:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.register-table__type-controls :is(.ant-select-status-error, [aria-invalid="true"], .register-table__virtual-placeholder--error) {
+  border-color: var(--ant-color-error);
+  color: var(--ant-color-error);
+}
+.register-type-menu.ant-cascader-dropdown {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.register-type-menu .ant-cascader-menus { align-items: stretch; }
+.register-type-menu .ant-cascader-menu {
+  box-sizing: border-box;
+  width: var(--register-type-width);
+  min-width: 0;
+  height: auto;
+  max-height: min(320px, 48dvh);
+  padding: 4px;
+}
+.register-type-menu .ant-cascader-menu + .ant-cascader-menu {
+  width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+.register-type-menu .ant-cascader-menu-item {
+  min-height: 32px;
+  padding: 4px 8px;
+  font: 400 13px/1.4 var(--mamep-font-ui);
+  border-radius: 6px;
+}
+.register-type-menu .ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled):not([data-current]) {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+}
+.register-type-menu .ant-cascader-menu-item[data-current]:not(.ant-cascader-menu-item-disabled) {
+  background: var(--ant-color-primary-bg);
+  color: var(--mamep-accent-ink);
+  font-weight: 600;
+}
+.register-type-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.register-type-option > .anticon { flex: none; color: var(--ant-color-primary-text); }
+@media (max-width: 1023px) {
+  .register-type-menu .ant-cascader-menu-item { min-height: 44px; }
 }
 
 /* 数据字体角色：Register/Data 列（含表头与编辑态输入）使用等宽字体；
@@ -1512,7 +1492,7 @@ body {
 
 /* No 列（行号 + antd 树形展开图标）：列宽按本表最大行号位数自适应
    （见 packages/ui/src/no-column-width.ts），此处 nowrap 兜底防换行——
-   换行会把行高从 29px 撑到 47px（两行）。列级 className 同时作用于 th 与 td，
+   换行会让实际行高超过虚拟列表使用的行高。列级 className 同时作用于 th 与 td，
    表头 nowrap 无副作用。 */
 .register-table-tabs .register-table__cell--no {
   white-space: nowrap;
@@ -1525,7 +1505,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  --register-table-wp-track: var(--ant-color-fill-secondary);
+  --register-table-wp-track: var(--ant-color-text-tertiary);
 }
 
 .register-table__wp-hint {
@@ -1564,24 +1544,34 @@ body {
   position: relative;
   display: inline-block;
   box-sizing: border-box;
-  width: 28px;
-  min-width: 28px;
-  height: 16px;
+  width: 44px;
+  height: var(--register-control-height);
   padding: 0;
   border: 0;
   border-radius: 100px;
-  background-color: var(--register-table-wp-track);
+  background: transparent;
   vertical-align: middle;
   cursor: pointer;
 }
-
-.register-table__wp-switch::before {
+.register-table__wp-switch::after {
   content: "";
   position: absolute;
-  top: 2px;
-  inset-inline-start: 2px;
-  width: 12px;
-  height: 12px;
+  inset-inline: 5px;
+  top: calc(50% - 10px);
+  height: 20px;
+  border-radius: inherit;
+  background: var(--register-table-wp-track);
+}
+
+.register-table__wp-thumb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  top: calc(50% - 8px);
+  inset-inline-start: 7px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--ant-color-white, #fff);
   box-shadow: 0 2px 4px 0 rgb(0 35 11 / 20%);
@@ -1589,8 +1579,8 @@ body {
     ease-in-out;
 }
 
-.register-table__wp-switch[aria-checked="true"]::before {
-  inset-inline-start: 14px;
+.register-table__wp-switch[aria-checked="true"] .register-table__wp-thumb {
+  inset-inline-start: 21px;
 }
 
 .register-table__wp-switch:disabled {
@@ -1604,22 +1594,25 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .register-table__wp-switch::before {
+  .register-table__wp-thumb {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .register-table__wp-switch {
+  .register-table__wp-switch::after {
     outline: 1px solid ButtonText;
   }
 
-  .register-table__wp-switch::before {
-    background: ButtonText;
+  .register-table__wp-thumb {
+    background: ButtonFace;
+    border: 1px solid ButtonText;
   }
 }
 
 .register-table__wp-indicator {
+  color: var(--mamep-switch-thumb-ink);
+  pointer-events: none;
   display: inline-flex;
   width: 12px;
   height: 12px;
@@ -1628,17 +1621,6 @@ body {
   font-size: 10px;
 }
 
-.register-table__wp-indicator--waiting {
-  color: var(--ant-color-primary);
-}
-
-.register-table__wp-indicator--success {
-  color: var(--ant-color-success);
-}
-
-.register-table__wp-indicator--failure {
-  color: var(--ant-color-error);
-}
 
 @media (forced-colors: active) {
   .register-table__wp-indicator {
@@ -1681,9 +1663,9 @@ body {
   background: var(--mamep-text-tertiary);
 }
 
-/* 寄存器表固定行高与单行不换行（虚拟滚动固定行高前提，表头 26px / 正文 29px）：
+/* 寄存器表固定行高与单行不换行（虚拟滚动固定行高前提，表头与正文分别定高）：
    - 表头 th 全部 nowrap：列窄时标题也不折行成 2 行（含无列级 ellipsis 的 READ/WRITE 等列）。
-   - 表头/正文显式 height：与 TS 常量 ROW_HEIGHT(29) 及虚拟滚动 listItemHeight 保持一致，
+   - 表头独立定高，正文与虚拟滚动 listItemHeight 保持一致，
      防止任何单元格内容把行撑高。
    - 文本列（Name/Register/Data/Comment）的长文本由列级 ellipsis（框架 ant-table-cell-ellipsis）
      在单元格层 nowrap + overflow:hidden + text-overflow:ellipsis，并带 title 提示完整内容；
@@ -1695,13 +1677,35 @@ body {
   white-space: nowrap;
 }
 
-.register-table-tabs .ant-table-wrapper .ant-table-thead > tr > th {
-  height: 26px;
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-cell {
+  height: 36px;
+  padding-block: 9px;
   color: var(--mamep-text-secondary);
   background: var(--mamep-table-header-bg);
   border-bottom: 1px solid var(--mamep-table-sticky-divider);
-  font-weight: 600;
-  letter-spacing: 0.015em;
+  font: 550 11px/16px var(--mamep-font-ui);
+}
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-selection-column {
+  padding-block: 5px;
+}
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.register-table__cell--label {
+  padding-inline-start: var(--register-text-inset);
+  text-align: start;
+}
+.register-table__context .ant-table-wrapper .ant-table-row > .register-table__cell--label {
+  /* 编辑器本身已有 8px 内缩，显示、占位和编辑态共享外层留白。 */
+  padding-inline: calc(var(--register-text-inset) - 8px);
+}
+.register-table__context .ant-table-thead th.register-table__cell--reading {
+  text-align: right;
+  padding-inline-end: 14px;
+}
+.register-table__cell--reading .ant-input {
+  text-align: right;
+}
+.register-table__context .ant-table-wrapper .ant-table-container .ant-table-thead > tr:first-child > th {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 
 /* 行状态通过行容器上的变量下传，单元格只消费最终变量。这样普通表格、虚拟滚动和
@@ -1775,7 +1779,16 @@ body {
   .ant-table-tbody
   .ant-table-row.ant-table-row-selected
   > .ant-table-cell:first-child {
-  box-shadow: inset 3px 0 0 var(--mamep-brand-primary);
+  box-shadow: inset 3px 0 0 var(--mamep-focus-ink);
+}
+
+@media (forced-colors: active) {
+  .register-table__context .ant-table-row.ant-table-row-selected > .ant-table-cell:first-child {
+    border-inline-start: 3px solid Highlight;
+  }
+  .register-table__context .ant-table-row > .ant-table-cell:focus-within {
+    outline-color: Highlight;
+  }
 }
 
 /* 固定列沿用行级底色，并在冻结边界给出一条低对比阴影；不改变 antd 的 sticky 定位。 */
@@ -1822,22 +1835,25 @@ body {
   box-shadow: 8px 0 10px -10px var(--mamep-table-sticky-shadow);
 }
 
-.register-table-tabs .ant-table-wrapper .ant-table-tbody > tr > td {
-  height: 29px;
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-tbody > tr.ant-table-row > td.ant-table-cell {
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
+  vertical-align: middle;
 }
 
 /* 虚拟表使用 div/role=gridcell，不会命中上面的 tr/td 规则。
-   rc-table 以固定 listItemHeight=29 计算滚动范围，因此行/单元格必须锁定为同一
+   rc-table 以当前断点的 listItemHeight 计算滚动范围，因此行/单元格必须锁定为同一
    内容高度；否则占位/正式控件切换时的 1px 行盒差异会被虚拟列表放大成滚动抖动。 */
 .register-table-tabs .ant-table-tbody-virtual-holder .ant-table-row {
-  height: 29px;
+  height: var(--register-row-height);
   /* Fixed row geometry isolates control layout from neighboring virtual rows. */
   contain: layout style;
 }
 
-.register-table-tabs .ant-table-tbody-virtual-holder .ant-table-cell {
-  height: 29px;
-  padding-block: 2px;
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-tbody-virtual-holder .ant-table-row > .ant-table-cell {
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
+  align-content: center;
   overflow: hidden;
 }
 
@@ -1852,208 +1868,178 @@ body {
   border-top: 1px solid var(--mamep-border-region);
 }
 
-/* Splitter 拖拽条（经 classNames={{ dragger }} 映射，光标与 hover 对齐原分隔条） */
+/* 分隔线与拖动热区独立，短手柄标示可拖动方向。 */
 .bottom-panel__resize {
   cursor: row-resize;
   touch-action: none;
 }
 
-.bottom-panel__resize:hover {
-  background: var(--ant-color-primary-bg);
+.ant-splitter-bar > .bottom-panel__resize::before,
+.ant-splitter-bar > .sidebar-panel__resize::before {
+  display: none;
 }
 
-/* 侧边栏水平分割条（侧边栏可拖宽）：col-resize + hover 高亮，与底部面板视觉一致 */
+.bottom-panel__grip,
+.sidebar-panel__grip {
+  inline-size: 36px;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--ant-color-text-tertiary);
+}
+.sidebar-panel__grip {
+  writing-mode: vertical-rl;
+}
+.bottom-panel__resize:is(:hover, .ant-splitter-bar-dragger-active) .bottom-panel__grip,
+.sidebar-panel__resize:is(:hover, .ant-splitter-bar-dragger-active) .sidebar-panel__grip {
+  inline-size: 48px;
+  background: var(--mamep-accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-panel__grip, .sidebar-panel__grip {
+    transition: inline-size 120ms ease-out, background-color 120ms ease-out;
+  }
+}
+@media (forced-colors: active) {
+  .bottom-panel__grip, .sidebar-panel__grip {
+    border: 1px solid ButtonText;
+  }
+}
 .sidebar-panel__resize {
   cursor: col-resize;
   touch-action: none;
 }
 
-.sidebar-panel__resize:hover {
-  background: var(--ant-color-primary-bg);
-}
-
-.bottom-panel .ant-tabs {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.bottom-panel .ant-tabs-nav {
-  padding: 0 6px;
-  background: var(--mamep-bg-bottom);
-  border-bottom: 1px solid var(--mamep-border-subtle);
-}
-
-.bottom-panel .ant-tabs-content-holder {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 6px 6px;
-}
-
-/* antd v6.6 将内容容器渲染为 .ant-tabs-body-holder */
-.bottom-panel .ant-tabs-body-holder {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 6px 6px;
-}
-
-.bottom-panel .ant-tabs-content {
-  height: 100%;
-}
-
-/* antd v6 Tabs：body 需被 holder 高度约束（否则被内容撑开 → .comm-log 无限高、
-   内层 .comm-log__list 永不溢出滚动，Auto Scroll 失效）。与 register-table-tabs 同模式。 */
-.bottom-panel .ant-tabs-body {
-  height: 100%;
-}
-
-/* 底部面板页签可见键盘焦点 */
-.bottom-panel .ant-tabs-tab:focus-visible {
-  outline: 2px solid var(--mamep-focus-ring);
-  outline-offset: -2px;
-}
-
-.bottom-panel--collapsed .ant-tabs-content-holder,
-.bottom-panel--collapsed .ant-tabs-body-holder {
-  display: none;
-}
-
-.bottom-panel--collapsed .ant-tabs-nav {
-  margin-bottom: 0;
-}
-
-/* ---------------- 日志列表 ---------------- */
-
-.log-list {
-  font-size: 12px;
-}
-
-.log-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--mamep-log-row-height, 30px);
-  padding: 0 4px;
-  border-bottom: 1px dashed var(--ant-color-split);
+.bottom-panel {
   box-sizing: border-box;
   overflow: hidden;
 }
-
-/* 时间：固定宽度等宽数据列，保证日志扫描对齐 */
-.log-row__time {
+.bottom-panel > .ant-tabs, .bottom-panel .ant-tabs-body, .bottom-panel .ant-tabs-content-active {
+  height: 100%;
+  min-height: 0;
+}
+.bottom-panel > .ant-tabs > .ant-tabs-nav {
+  box-sizing: border-box;
   flex: none;
-  min-width: 60px;
-  font-family: var(--mamep-font-mono);
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
-  white-space: nowrap;
+  min-height: 38px;
+  margin: 0;
+  padding: 3px 9px;
+  border-bottom: 1px solid var(--mamep-border-subtle);
 }
-
-.log-row__level {
-  flex: none;
-  margin-inline-end: 0;
-  text-transform: uppercase;
+.bottom-panel > .ant-tabs > .ant-tabs-nav::before,
+.bottom-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.bottom-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font: 500 13px/20px var(--mamep-font-ui);
+  color: var(--ant-color-text-secondary);
 }
-
-/* Warning/Error 行权重高于 Info：左侧强调条 + 级别 Tag（颜色 + 文字） */
-.log-row--error {
-  border-left: 3px solid var(--mamep-status-error);
-  padding-left: 4px;
+.bottom-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--ant-color-fill-secondary);
 }
-
-.log-row--warning {
-  border-left: 3px solid var(--mamep-status-warning);
-  padding-left: 4px;
-}
-
-.log-row__text {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bottom-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
   color: var(--ant-color-text);
+  font-weight: 650;
 }
-
-.log-row__detail {
+.bottom-panel .ant-tabs-tab:has(:focus-visible) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.bottom-panel > .ant-tabs > .ant-tabs-body-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.bottom-panel--collapsed > .ant-tabs > .ant-tabs-body-holder { display: none; }
+.bottom-panel--collapsed > .ant-tabs > .ant-tabs-nav {
+  flex: 1;
+  min-height: 0;
+  border-bottom: 0;
+}
+.bottom-panel__actions, .comm-log__toolbar, .comm-log__autoscroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.comm-log__toolbar {
   flex: none;
-  color: var(--ant-color-text-tertiary);
+  padding-inline: 6px;
+  font: 13px/1.5 var(--mamep-font-ui);
 }
-
-/* 通信日志：工具栏固定 + 列表独立滚动（PRD §6.8.3） */
+.comm-log__autoscroll { margin-inline-end: 4px; cursor: pointer; }
+.comm-log > .comm-log__toolbar {
+  min-height: 36px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--mamep-border-subtle);
+}
+.comm-log > .comm-log__toolbar .comm-log__autoscroll { margin-inline-end: auto; }
 .comm-log {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
-
-.comm-log__toolbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-/* Comm Log 工具栏（精修）：与主表 toolbar 同源——透明无底，
-   仅保留分组 + 1px 竖分隔（Auto scroll 视图开关 | Copy/Clear 操作），融入面板背景。 */
-.comm-log__toolbar {
-  gap: 6px;
-}
-
-/* 布局：视图开关（Auto scroll）居左，操作组（Copy/Clear）靠右（margin-left:auto 推动） */
-.comm-log__toolbar-sep {
-  margin-left: auto;
-}
-
-/* Auto scroll 开关标签：次级强调排版，与面板标签语言一致 */
-.comm-log__autoscroll .ant-typography {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--ant-color-text-secondary);
-  user-select: none;
-}
-
-.comm-log__toolbar-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.comm-log__toolbar-sep {
-  flex: none;
-  width: 1px;
-  height: 14px;
-  background: var(--mamep-border-subtle);
-}
-
-.comm-log__autoscroll {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ant-color-text-secondary);
-}
-
-/* Listy 虚拟列表所在区域：flex 占满 .comm-log 剩余高度，其实际高度经 ResizeObserver 同步给 Listy 的 height prop（面板高度可拖拽调节）。 */
 .comm-log__area {
   flex: 1;
   min-height: 0;
+  overflow: auto;
 }
-
 .comm-log__list {
-  overflow-y: auto;
+  width: max-content;
+  min-width: 100%;
 }
-
-/* antd v6 无 v5 的 .ant-tabs-tabpane；活动面板元素是 .ant-tabs-content-active（即 content 本身）。
-   明确限定高度，保证面板内容（.comm-log）受 holder 约束、内层列表独立滚动。 */
-.bottom-panel .ant-tabs-content-active {
+.bottom-panel__empty {
+  padding: 12px 16px;
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+}
+.log-row {
+  box-sizing: border-box;
+  display: grid;
+  align-items: baseline;
+  padding: 4px 14px;
+  column-gap: 12px;
+  color: var(--ant-color-text);
+  font: 13px/20px var(--mamep-font-ui);
+}
+.log-row:hover { background: var(--ant-color-fill-quaternary); }
+.log-row__time {
+  color: var(--ant-color-text-secondary);
+  font: 12px/20px var(--mamep-font-mono);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.message-list { padding-block: 4px; }
+.message-list .log-row {
+  grid-template-columns: 8.2ch 6rem minmax(0, 1fr);
+  align-items: start;
+}
+.message-list .log-row__text, .log-row__detail { overflow-wrap: anywhere; }
+.log-row__detail { grid-column: 3; color: var(--ant-color-text-secondary); }
+.log-row__level { justify-self: start; text-transform: uppercase; }
+.comm-frame {
+  grid-template-columns: 12ch 48px max-content;
+  height: var(--mamep-log-row-height);
+  align-items: center;
+  font-family: var(--mamep-font-mono);
+}
+.comm-frame .log-row__text { white-space: pre; }
+.comm-frame .ant-tag { justify-content: center; }
+.comm-frame .ant-tag [aria-hidden="true"] { margin-inline-end: 3px; }
+.bottom-panel textarea.bottom-panel__notes {
+  display: block;
   height: 100%;
+  min-height: 0;
+  padding: 12px 16px;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font: 15px/1.6 var(--mamep-font-ui);
+}
+.bottom-panel__notes:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
 }
 
 /* =========================================================
@@ -2300,98 +2286,11 @@ textarea:focus-visible {
 
 /* ---------------- 1. Header ---------------- */
 
-/* 品牌图标：MamepApp 头部用 antd Avatar 承载内联 SVG 组件（assets/AppIcon.tsx，
-   颜色随主题取 colorText：浅=黑、暗=白，替代原 CSS ::before 小方块） */
-.mamep-header__brand-icon {
-  flex: none;
-  background: var(--ant-color-bg-container);
-}
-
-/* Comm Properties 状态读数：data-conn-state 按连接态着色（连接中/成功/告警/失败 各自柔和浅底）。
-   头部连接按钮状态点颜色由 conn-btn__dot 内联注入（connectionButtonSpec.dotColor），此处仅面板读数着色。 */
-.comm-props__status[data-conn-state="connected"] {
-  background: var(--ant-color-success-bg);
-  border-color: var(--ant-color-success-border);
-}
-
-.comm-props__status[data-conn-state="connecting"],
-.comm-props__status[data-conn-state="selecting-device"],
-.comm-props__status[data-conn-state="disconnecting"],
-.comm-props__status[data-conn-state="reconnecting"] {
-  background: var(--ant-color-primary-bg);
-  border-color: var(--ant-color-primary-border);
-}
-
-.comm-props__status[data-conn-state="reconnect-waiting"],
-.comm-props__status[data-conn-state="interrupted"] {
-  background: var(--ant-color-warning-bg);
-  border-color: var(--ant-color-warning-border);
-}
-
-.comm-props__status[data-conn-state="failed"] {
-  background: var(--ant-color-error-bg);
-  border-color: var(--ant-color-error-border);
-}
-
-/* 活跃过渡态（连接中/选择设备/断开中/重连）：状态点呼吸提示（尊重 reduced-motion） */
-.comm-props__status[data-conn-state="connecting"] .comm-props__status-dot,
-.comm-props__status[data-conn-state="selecting-device"] .comm-props__status-dot,
-.comm-props__status[data-conn-state="disconnecting"] .comm-props__status-dot,
-.comm-props__status[data-conn-state="reconnecting"] .comm-props__status-dot {
-  animation: mamep-pulse 1.6s ease-in-out infinite;
-}
-
-/* 顶栏留白与按钮反馈：轻微呼吸空间 + 统一 hover 过渡
-   （需与基础规则同级/更高特异性：.mamep-header.ant-layout-header） */
-.mamep-header.ant-layout-header {
-  gap: 10px;
-  padding-inline: 12px;
-  box-shadow: inset 0 -1px 0
-    color-mix(in srgb, var(--mamep-border-region) 65%, transparent);
-}
-
 .mamep-header .ant-btn {
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
     border-color 0.15s ease;
-}
-
-/* ---------------- 2. Sheet 侧边栏 ---------------- */
-
-/* 分区标题：左侧 2px 品牌指示条，强化分组层级（仅装饰；留出指示条空间避免压字） */
-.sheet-sidebar__title,
-.sheet-sidebar__section-title {
-  position: relative;
-  padding-left: 8px;
-}
-
-.sheet-sidebar__title::before,
-.sheet-sidebar__section-title::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2px;
-  height: 10px;
-  border-radius: 1px;
-  background: var(--ant-color-primary);
-  opacity: 0.85;
-}
-
-/* 菜单项 hover/选中过渡平滑 */
-.sheet-sidebar__menu .ant-menu-item {
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-/* 侧栏 footer：顶部分隔线，版本信息更清晰 */
-.sheet-sidebar__footer {
-  border-top: 1px solid var(--mamep-border-subtle);
-  padding-top: 8px;
-  letter-spacing: 0.02em;
 }
 
 /* ---------------- 3. 寄存器表 ---------------- */
@@ -2431,43 +2330,11 @@ textarea:focus-visible {
 
 /* 行操作/选中复选框列：列宽稳定 */
 .register-table-tabs .ant-table-selection-column {
-  width: 34px;
-  min-width: 34px;
+  width: 32px;
+  min-width: 32px;
 }
 
 /* ---------------- 4. 底部面板 ---------------- */
-
-/* 页签：与主表页签同源（悬停反馈 + 选中加粗）。横向 padding 给足，hover 才是完整胶囊。
-   antd 对 .ant-tabs-tab 的 padding 由 .ant-tabs-small > .ant-tabs-nav .ant-tabs-tab 设置
-   （横向为 0），必须用更高特异性选择器覆盖；hover 背景也随之覆盖整个胶囊。 */
-.bottom-panel .ant-tabs .ant-tabs-nav .ant-tabs-tab {
-  padding: 4px 10px;
-  border-radius: 4px;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.bottom-panel .ant-tabs-tab:hover {
-  background: var(--ant-color-fill-secondary);
-}
-
-.bottom-panel .ant-tabs-tab-active .ant-tabs-tab-btn {
-  font-weight: 600;
-}
-
-/* 日志行：hover 高亮 + 时间列等宽数字稳定 */
-.log-row {
-  transition: background-color 0.12s ease;
-}
-
-.log-row:hover {
-  background: var(--ant-color-fill-secondary);
-}
-
-.log-row__time {
-  font-variant-numeric: tabular-nums;
-}
 
 /* Comm Log / Messages 日志内容精修：
    方向/级别 Tag 统一为软胶囊（antd 语义态 token，浅/深自适应） */
@@ -2508,83 +2375,44 @@ textarea:focus-visible {
   border-color: var(--ant-color-error-border);
 }
 
-/* Hex 原始报文：等宽 + 字距 + 柔和数据块（日志核心数据突出，与读数/数据列字体同源） */
-.log-row .log-row__text code {
-  font-family: var(--mamep-font-mono);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  color: var(--ant-color-text);
-  background: var(--ant-color-fill-secondary);
-  border: 1px solid var(--ant-color-split);
-  border-radius: 3px;
-  padding: 0 5px;
-}
-
-/* 通信属性：等宽数值列对齐 */
-.bottom-panel .ant-descriptions-item-content {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Comm Properties 读数面板：容器 + 小写大写字幕标签 + 统一值字体（浅/深自动适配） */
 .comm-props {
-  padding: 2px 8px 8px;
-  background: var(--mamep-bg-elevated);
-  border: 1px solid var(--mamep-border-subtle);
-  border-radius: var(--mamep-radius-panel);
-}
-
-.comm-props .ant-descriptions-item {
-  padding-block: 2px;
-}
-
-/* 标签与值同字号 13px（同 line-height），保证冒号前后文字高度/基线完全对齐；
-   层级靠大写 + 次级色 + 字重 + 字距区分，而非字号差。 */
-.comm-props .ant-descriptions-item-label {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ant-color-text-secondary);
-  white-space: nowrap;
-  padding-inline-end: 8px;
-}
-
-.comm-props .ant-descriptions-item-content {
-  font-size: 13px;
+  margin: 0;
+  padding: 12px 16px;
   color: var(--ant-color-text);
+  font: 13px/1.65 var(--mamep-font-ui);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  padding-inline-end: 20px;
+  overflow-wrap: anywhere;
 }
-
-/* Status 读数：与顶栏连接按钮同语义（柔和浅底 + 圆点 + 边框），
-   data-conn-state 按连接态着色 */
+.comm-props strong, .comm-props__status {
+  font-family: inherit;
+  font-weight: 650;
+}
+.comm-props__mixed-case-device {
+  /* 小写字母的视觉重心比相邻的大写状态和数字低约 1px。 */
+  position: relative;
+  inset-block-start: -0.075em;
+}
+.comm-props__separator {
+  position: relative;
+  inset-block-start: -0.055em;
+}
 .comm-props__status {
+  color: var(--ant-color-text-secondary);
   text-transform: uppercase;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 1px 8px;
-  font-size: 12px;
-  line-height: 18px;
-  border-radius: 999px;
-  background: var(--ant-color-fill-secondary);
-  border: 1px solid var(--ant-color-split);
   white-space: nowrap;
 }
-
-.comm-props__status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
+.comm-props__status[data-conn-state="connected"] { color: var(--ant-color-success-text); }
+.comm-props__status:is([data-conn-state="connecting"], [data-conn-state="selecting-device"],
+  [data-conn-state="disconnecting"], [data-conn-state="reconnecting"]) { color: var(--mamep-accent-ink); }
+.comm-props__status:is([data-conn-state="reconnect-waiting"], [data-conn-state="interrupted"]) {
+  color: var(--ant-color-warning-text);
 }
+.comm-props__status[data-conn-state="failed"] { color: var(--ant-color-error-text); }
 
 /* ---------------- 5. 动效与无障碍 ---------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .conn-btn__dot--pulse,
-  .comm-props__status[data-conn-state] .comm-props__status-dot {
+  .conn-btn__dot--pulse {
     animation: none !important;
   }
 
@@ -2618,20 +2446,6 @@ textarea:focus-visible {
   font-size: 12px;
 }
 
-/* ---------------- 7. 帮助抽屉（PRD §8.3 完整用户帮助） ---------------- */
-
-.help-drawer .ant-drawer-body {
-  padding-block: 12px;
-}
-
-.help-drawer__tabs .ant-tabs-content-holder {
-  padding-top: 4px;
-}
-
-.help-drawer__tabs .ant-typography {
-  margin-bottom: 8px;
-}
-
 /* <kbd> 按键：等宽 + 圆角小盒 + 柔和内阴影（类系统快捷键提示），浅/深主题自动适配。 */
 .shortcut-key {
   display: inline-flex;
@@ -2657,14 +2471,773 @@ textarea:focus-visible {
   padding: 3px 5px;
 }
 
-/* ---------------- 8. Settings 抽屉 ---------------- */
+/* 工作台按导航、活动表和报文划分。可滚动内容始终由各面板自己承载。 */
+.mamep-body {
+  background: var(--ant-color-bg-layout);
+}
+.mamep-body > .ant-splitter {
+  margin: 10px auto;
+  width: calc(min(100%, 1510px) - 2 * var(--workbench-content-gutter));
+}
+.register-table-wrap:has(.ant-tabs-content-active .table-toolbar) {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+}
+.register-table-wrap:has(.ant-tabs-content-active .table-toolbar) > .register-table-tabs > .ant-tabs-nav {
+  padding: 0;
+}
+.register-table-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+  position: relative;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  font: 13px/1.4 var(--mamep-font-ui);
+}
+.register-table-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab:hover {
+  background: var(--ant-color-fill-tertiary);
+}
+.register-table-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--mamep-bg-panel);
+}
+.register-table-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--ant-color-text);
+  font-weight: 600;
+  text-shadow: none;
+}
+.register-table-tabs > .ant-tabs-nav .ant-tabs-tab-active::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 12px;
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--mamep-brand-primary);
+  pointer-events: none;
+}
+.register-table-tabs > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 2px;
+}
+.register-table-tabs > .ant-tabs-nav .sheet-tab__label {
+  display: inline-flex;
+  max-inline-size: 24ch;
+  vertical-align: middle;
+  white-space: pre;
+}
+.register-table-tabs > .ant-tabs-nav .ant-tabs-tab-active .sheet-tab__label {
+  max-inline-size: 30ch;
+}
+.register-table-tabs > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible .sheet-tab__label {
+  max-inline-size: min(60ch, 72vw);
+}
+.register-table-tabs > .ant-tabs-nav .sheet-tab__stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.register-table-tabs > .ant-tabs-nav .sheet-tab__suffix {
+  flex: none;
+}
+@media (hover: hover) {
+  .register-table-tabs > .ant-tabs-nav .ant-tabs-tab:not(.ant-tabs-tab-active, :hover, :focus-within) .ant-tabs-tab-remove {
+    opacity: 0;
+  }
+}
+.register-table__context [data-column-key="name"] :is(.register-table__editable-cell-value-wrap__text, input[data-register-cell]) {
+  font-weight: 570;
+}
+.register-table__context [data-column-key="data"] :is(.register-table__editable-cell-value-wrap__text, input[data-register-cell]) {
+  font-weight: 600;
+}
+.register-table__context [data-column-key="comment"] .register-table__editable-cell-value-wrap__text {
+  color: var(--mamep-text-secondary);
+}
+.register-table__context .ant-table-row-selected :is([data-column-key="name"], [data-column-key="data"])
+  .register-table__editable-cell-value-wrap:not(.register-table__editable-cell-value-wrap--error) .register-table__editable-cell-value-wrap__text {
+  color: var(--mamep-accent-ink);
+}
+.bottom-panel {
+  border: 1px solid var(--mamep-border-region);
+  border-radius: var(--mamep-radius-panel);
+}
+.comm-frame[data-direction="request"] {
+  --frame-ink: var(--mamep-tx-text);
+  --frame-fill: var(--mamep-tx-bg);
+}
+.comm-frame[data-direction="response"] {
+  --frame-ink: var(--mamep-rx-text);
+  --frame-fill: var(--mamep-rx-bg);
+}
+.bottom-panel .comm-frame .ant-tag.ant-tag-filled:not(.ant-tag-disabled) {
+  color: var(--frame-ink);
+  background: var(--frame-fill);
+  border-color: transparent;
+  font-family: var(--mamep-font-mono);
+  border-radius: 5px;
+}
+.comm-frame .log-row__text code {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 13px/20px var(--mamep-font-mono);
+}
 
-/*
- * 宽度用数值 size={420}（antd v6 的 width/height 已弃用，非纯数字字符串会触发 rc-drawer
- * 警告），窄屏（含手机竖屏）在此兜底为不超出视口。
- * 类名是 Drawer 的 `rootClassName`（根元素 .ant-drawer）：antd v6 的 `className` 落在
- * 内容面板 .ant-drawer-section 上，而 content-wrapper / mask / 开合类都在根元素。
- */
-.settings-drawer .ant-drawer-content-wrapper {
-  max-width: 100vw;
+.ant-modal .ant-modal-container {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--ant-color-border-secondary);
+}
+.ant-modal .ant-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+.ant-modal .ant-modal-footer {
+  flex: none;
+  padding-top: 12px;
+  border-top: 1px solid var(--ant-color-split);
+}
+.ant-drawer .ant-drawer-header {
+  padding: 16px 20px;
+}
+.ant-drawer .ant-drawer-title {
+  font-size: 19px;
+  font-weight: 650;
+}
+.settings-overlay .ant-modal-mask {
+  background: color-mix(in srgb, var(--ant-color-bg-mask) 75%, transparent);
+  backdrop-filter: blur(3px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .settings-overlay .ant-modal-mask { backdrop-filter: none; }
+}
+.settings-dialog.ant-modal {
+  padding-bottom: 0;
+}
+.settings-dialog .ant-modal-container {
+  max-height: calc(100dvh - 48px);
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--ant-color-bg-elevated);
+}
+.settings-dialog .ant-modal-header {
+  margin: 0;
+  padding-inline-end: 42px;
+  background: transparent;
+}
+.settings-dialog .ant-modal-title {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font: 650 17px/1.5 var(--mamep-font-ui);
+  letter-spacing: -0.025em;
+}
+.settings-dialog .ant-modal-close {
+  top: 24px;
+  inset-inline-end: 20px;
+  width: 32px;
+  height: 32px;
+}
+.settings-dialog .ant-modal-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.settings-modal__tabs {
+  min-height: 0;
+}
+.settings-modal__tabs > .ant-tabs-nav {
+  flex: none;
+  margin: 14px 0 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ant-color-fill-tertiary);
+}
+.settings-modal__tabs > .ant-tabs-nav::before,
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+  display: none;
+}
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  min-width: 100%;
+}
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab {
+  flex: 1 0 0;
+  min-width: max-content;
+  justify-content: center;
+  min-height: 32px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ant-color-text-secondary);
+}
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--mamep-bg-panel);
+  box-shadow: inset 0 0 0 1px var(--ant-color-border-secondary), 0 1px 3px var(--ant-color-fill-secondary);
+  font-weight: 600;
+}
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.settings-modal__tabs > .ant-tabs-body-holder {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px 3px 0;
+}
+.settings-dialog .ant-modal-body,
+.settings-dialog :is(span, div, p).ant-typography {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only) {
+  box-sizing: border-box;
+  height: calc(1.5em + 16px);
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.settings-dialog :is(span, div, p).ant-typography-secondary,
+.settings-about p {
+  font-size: 13px;
+}
+.help-modal .ant-modal-container {
+  height: min(38rem, calc(100dvh - 48px));
+}
+.help-modal .ant-modal-body,
+.help-modal .settings-modal__tabs {
+  flex: 1;
+  min-height: 0;
+}
+.help-modal .settings-modal__tabs > .ant-tabs-body-holder {
+  overflow: hidden;
+}
+.help-modal .ant-tabs-body,
+.help-modal .ant-tabs-content-active,
+.help-topics {
+  height: 100%;
+  min-height: 0;
+}
+.help-topics > .ant-tabs-nav {
+  margin: 0;
+}
+.help-topics:is(.ant-tabs-left, .ant-tabs-right) > .ant-tabs-nav {
+  width: 164px;
+  padding-inline-end: 12px;
+}
+.help-topics > .ant-tabs-nav .ant-tabs-tab {
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  color: var(--ant-color-text-secondary);
+  font: 400 13px/1.5 var(--mamep-font-ui);
+}
+.help-topics > .ant-tabs-nav .ant-tabs-tab:hover {
+  background: var(--mamep-bg-hover);
+}
+.help-topics > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--ant-color-primary-bg);
+  font-weight: 600;
+}
+.help-topics > .ant-tabs-nav .ant-tabs-ink-bar {
+  display: none;
+}
+.help-topics > .ant-tabs-nav .ant-tabs-tab:has(:focus-visible) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.help-modal .help-topic {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 2px 8px 12px 24px;
+  font: 15px/1.6 var(--mamep-font-ui);
+}
+.help-modal .help-topic :is(h4, h5, h6, .keyboard-shortcuts__title) {
+  margin: 18px 0 6px;
+  font: 600 15px/1.5 var(--mamep-font-ui);
+  color: var(--ant-color-text-heading);
+}
+.help-modal .help-topic :is(h4, .keyboard-shortcuts__title) {
+  font-size: 17px;
+  font-weight: 650;
+}
+.help-modal .help-topic :is(h4, h5, h6, .keyboard-shortcuts__title):first-child {
+  margin-top: 0;
+}
+.help-modal .help-topic div.ant-typography {
+  margin-block: 0 9px;
+  line-height: 1.6;
+}
+.help-topic ul {
+  margin: 0 0 9px;
+  padding-inline-start: 1.4em;
+}
+.help-topic li + li { margin-top: 4px; }
+.help-topic pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--ant-color-fill-tertiary);
+}
+.help-topic code, .help-topic pre {
+  font: 13px/1.6 var(--mamep-font-mono);
+}
+.help-topic .plugin-documentation__entry + .plugin-documentation__entry {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--mamep-border-region);
+}
+.help-topic .keyboard-shortcuts__table .ant-table-cell {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.help-topic .shortcut-key__kbd { font-size: 12px; }
+@media (max-width: 640px) {
+  .help-modal .settings-modal__tabs > .ant-tabs-body-holder { padding-top: 9px; }
+  .help-topics > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; }
+  .help-modal .help-topic { padding: 14px 2px 12px; }
+  .help-topic .keyboard-shortcuts__table .ant-table-cell { padding-inline: 5px; }
+  .help-topic .shortcut-key { flex-wrap: wrap; }
+}
+@media (max-width: 1023px) {
+  .settings-overlay .settings-dialog {
+    top: 0;
+    width: 100% !important;
+    max-width: none;
+    margin: 0;
+  }
+  .settings-dialog .ant-modal-container {
+    height: 100dvh;
+    max-height: none;
+    padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+  }
+  .settings-dialog .ant-modal-close {
+    top: max(10px, calc(env(safe-area-inset-top) - 6px));
+    inset-inline-end: max(12px, env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+  }
+  .settings-dialog .ant-modal-body,
+  .settings-modal__tabs {
+    flex: 1;
+  }
+  .settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab {
+    min-height: 44px;
+  }
+  .settings-field .ant-select,
+  .settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only) {
+    min-height: 44px;
+  }
+  .settings-field .ant-segmented-item-label {
+    display: grid;
+    min-height: 40px;
+    align-items: center;
+  }
+}
+.ant-dropdown-menu,
+.ant-popover-container,
+.ant-picker-dropdown .ant-picker-panel-container {
+  outline: 1px solid var(--ant-color-border-secondary);
+}
+.trace-window.ant-card {
+  border-radius: var(--mamep-radius-panel);
+  background: var(--ant-color-bg-elevated);
+}
+[data-mamep-theme]
+  :is(.ant-modal, .ant-drawer, .ant-popover, .ant-dropdown)
+  :focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 1px;
+}
+@media (max-width: 1023px) {
+  html {
+    --workbench-content-gutter: 24px;
+  }
+  .mamep-body > .ant-splitter {
+    margin-block: 4px;
+  }
+  .ant-modal-wrap:not(.ant-modal-centered) > .ant-modal {
+    top: 8px;
+    padding-bottom: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .register-table-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+    min-height: 44px;
+  }
+  html {
+    --workbench-content-gutter: 12px;
+  }
+}
+@container (max-width: 640px) {
+  .register-table__summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .table-heading {
+    grid-column: 1 / -1;
+    gap: 4px 10px;
+  }
+  .table-toolbar__slave .table-toolbar__address-select,
+  .table-toolbar__address-loading {
+    min-height: 44px;
+  }
+  .table-toolbar .register-table__summary .ant-btn {
+    height: 44px;
+    min-width: 44px;
+  }
+  .register-table__summary .register-table__search {
+    height: 36px;
+  }
+}
+@container (max-width: 315px) {
+  .register-table__summary { grid-template-columns: 1fr; }
+  .table-toolbar__group { justify-self: end; }
+}
+@media (min-width: 1024px) {
+  .app-startup {
+    --startup-sidebar: 232px;
+    --startup-bottom-height: 104px;
+    position: relative;
+    box-sizing: border-box;
+    padding-inline-start: calc(var(--startup-sidebar) + 24px);
+    padding-bottom: var(--startup-bottom-height);
+    background:
+      linear-gradient(
+        to right,
+        var(--mamep-bg-sidebar) var(--startup-sidebar),
+        transparent 0
+      ),
+      var(--mamep-bg-app);
+  }
+  .app-startup__brand-icon,
+  .app-startup__title {
+    position: absolute;
+    top: 16px;
+    left: 12px;
+  }
+  .app-startup__title {
+    top: 22px;
+    left: 54px;
+  }
+  .app-startup::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 10px var(--startup-sidebar);
+    margin-inline: auto;
+    width: calc(min(100% - var(--startup-sidebar), 1510px) - 2 * var(--workbench-content-gutter));
+    box-sizing: border-box;
+    height: var(--startup-bottom-height);
+    border: 1px solid var(--mamep-border-region);
+    border-radius: var(--mamep-radius-panel);
+    background: var(--mamep-bg-bottom);
+  }
+}
+@media (min-width: 1600px) {
+  .app-startup {
+    --startup-sidebar: 256px;
+  }
+}
+
+.settings-fields {
+  display: grid;
+  container: settings-fields / inline-size;
+}
+.settings-fields > .settings-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(46%, 12rem);
+  column-gap: 24px;
+  overflow-wrap: anywhere;
+}
+.settings-fields > .settings-field > :last-child {
+  width: 100%;
+  min-width: 0;
+  margin-inline-start: 0;
+}
+.settings-fields .ant-select.ant-select-single {
+  height: auto;
+  min-height: 34px;
+}
+.settings-fields .ant-select-single .ant-select-content,
+.settings-select-popup .ant-select-item-option-content,
+.settings-fields .ant-btn > span:not(.ant-btn-icon) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-modal .settings-fields .settings-field .ant-btn:not(.ant-btn-icon-only) {
+  height: auto;
+  min-height: calc(1.5em + 16px);
+}
+.settings-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.settings-theme-option__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+@container settings-fields (max-width: 320px) {
+  .settings-fields > .settings-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1023px) {
+  .settings-fields .ant-select.ant-select-single,
+  .settings-modal .settings-fields .settings-field .ant-btn:not(.ant-btn-icon-only) {
+    min-height: 44px;
+  }
+}
+.settings-field {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 9px;
+  font: 15px/1.5 var(--mamep-font-ui);
+}
+.settings-field > :first-child {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font: inherit;
+}
+.settings-field > :last-child {
+  margin-inline-start: auto;
+}
+.settings-field :is(.ant-select, .ant-segmented) {
+  box-sizing: border-box;
+  width: min(130px, 100%);
+  border-radius: 6px;
+  font-size: 15px;
+}
+.settings-field .ant-select {
+  height: 34px;
+  padding: 5px;
+  line-height: 22px;
+}
+.settings-select-popup .ant-select-item-option {
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.settings-field .ant-segmented-item-label {
+  padding-inline: 5px;
+  font-size: inherit;
+  line-height: 30px;
+}
+.settings-field > span > .ant-btn {
+  width: 100%;
+}
+.settings-field .ant-btn-dangerous {
+  color: color-mix(in srgb, var(--ant-color-error-text) 75%, var(--ant-color-text));
+}
+.settings-field .ant-segmented-group {
+  display: flex;
+}
+.settings-field .ant-segmented-item {
+  flex: 1;
+  text-align: center;
+}
+.settings-plugins,
+.plugin-manager__details,
+.plugin-manager__metadata,
+.plugin-manager__actions {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.plugin-manager .ant-listy-item {
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--mamep-border-subtle);
+}
+.plugin-manager .ant-listy-item:hover {
+  background: transparent;
+}
+.plugin-manager {
+  overflow-wrap: anywhere;
+}
+.plugin-manager__record {
+  align-items: start;
+}
+.plugin-manager__identity,
+.plugin-manager__tags,
+.plugin-manager__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.plugin-manager__identity .ant-tag,
+.plugin-manager__tags .ant-tag {
+  margin: 0;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.plugin-manager__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.plugin-manager__metadata > .ant-typography {
+  flex-basis: 100%;
+}
+.plugin-manager__actions {
+  align-content: start;
+}
+.plugin-manager__toggle {
+  min-height: 36px;
+  justify-content: flex-end;
+}
+.settings-plugins .plugin-settings > div {
+  border-top: 1px solid var(--mamep-border-subtle);
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+.plugin-settings h3 {
+  margin: 0 0 4px;
+  font: 600 15px/1.5 var(--mamep-font-ui);
+}
+@container settings-fields (max-width: 420px) {
+  .plugin-manager__record > * {
+    grid-column: 1 / -1;
+  }
+  .plugin-manager__actions {
+    grid-template-columns: minmax(0, 1fr) min(46%, 12rem);
+    column-gap: 24px;
+  }
+  .plugin-manager__actions > .ant-btn {
+    grid-column: 2;
+  }
+  .plugin-manager__toggle {
+    justify-content: start;
+  }
+}
+@container settings-fields (max-width: 320px) {
+  .plugin-manager__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plugin-manager__actions > .ant-btn {
+    grid-column: 1;
+  }
+}
+.settings-about {
+  display: grid;
+  align-content: center;
+  min-height: 150px;
+  gap: 8px;
+}
+.settings-about h3, .settings-about p {
+  margin: 0;
+}
+.settings-about h3 {
+  font: 650 17px/1.5 var(--mamep-font-ui);
+}
+.settings-about p {
+  color: var(--ant-color-text-secondary);
+}
+.settings-about p span {
+  font-family: var(--mamep-font-mono);
+}
+.connection-settings .ant-modal-body {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 14px;
+  padding: 2px 4px;
+}
+.connection-settings .ant-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.connection-settings__protocol.ant-segmented {
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ant-color-fill-tertiary);
+}
+.connection-settings__protocol .ant-segmented-item {
+  min-width: 0;
+  border-radius: 7px;
+}
+.connection-settings__protocol .ant-segmented-item-label {
+  padding: 7px 12px;
+  font: 600 13px/18px var(--mamep-font-ui);
+}
+.connection-settings section > h3 {
+  margin: 16px 0 0;
+  color: var(--ant-color-text-secondary);
+  font: 600 13px/1.5 var(--mamep-font-ui);
+}
+.connection-settings .settings-fields + h3 {
+  border-top: 1px solid var(--ant-color-split);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.connection-settings__control :is(.ant-input, .ant-input-number, .ant-select, .ant-btn:not(.ant-btn-icon-only)) {
+  width: 100%;
+}
+.connection-settings__control :is(.ant-input, .ant-input-number) {
+  min-height: 34px;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.connection-settings__control .ant-input-number-input { min-height: 32px; }
+.connection-settings__control .ant-switch { display: block; margin-inline-start: auto; }
+.connection-settings__hint, .connection-settings__control [role="alert"] {
+  display: block;
+  margin-top: 4px;
+  font: 13px/1.5 var(--mamep-font-ui);
+}
+.connection-settings__hint { color: var(--ant-color-text-secondary); }
+.connection-settings__port-name {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+  .connection-settings__protocol .ant-segmented-item-label { min-height: 44px; align-content: center; }
+  .connection-settings__control :is(.ant-input, .ant-input-number, .ant-btn-icon-only) { min-height: 44px; }
+  .connection-settings__control .ant-input-number-input { min-height: 42px; }
+}
+
+.register-table-tabs .ant-table-wrapper .ant-table-tbody .ant-table-cell {
+  border-inline-end-color: var(--mamep-border-subtle);
+}
+@media (min-width: 1024px) {
+  .mamep-body > .ant-splitter {
+    --panel-gap: 20px;
+  }
+  .register-table-wrap {
+    height: calc(100% - var(--panel-gap));
+  }
+  .mamep-body .ant-splitter-bar .bottom-panel__resize {
+    height: var(--panel-gap);
+    margin-top: calc(var(--panel-gap) / -2);
+  }
+}
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--mamep-accent-ink);
 }

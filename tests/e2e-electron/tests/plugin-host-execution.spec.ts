@@ -50,7 +50,7 @@ let page: Page;
 const consoleErrors: string[] = [];
 
 test("reports host-only activation failure and recovers through the production bridge", async () => {
-  if (await page.locator(".settings-drawer.ant-drawer-open").isVisible())
+  if (await page.locator(".settings-modal:visible").isVisible())
     await closeSettings();
   const entryPath = path.join(userDataDir, "host-result-fixture.json");
   const manifest = {
@@ -198,16 +198,16 @@ test.afterAll(async () => {
   expectNoConsoleErrors(consoleErrors);
 });
 
-/** 打开 Settings 抽屉的 Plugins 页签。 */
+/** 打开 设置模态框的 Plugins 页签。 */
 async function openPluginsSection() {
   await page
     .getByRole("button", { name: "Settings", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+  await page.waitForSelector(".settings-modal:visible", {
     timeout: 5000,
   });
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");
@@ -217,17 +217,17 @@ async function openPluginsSection() {
 
 async function closeSettings(): Promise<void> {
   await page
-    .locator(".settings-drawer .ant-drawer-close")
+    .locator(".settings-modal .ant-modal-close")
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 
 test("vendor RTU contributions and host state follow enable, disable and uninstall", async () => {
   const id = "yaskawa-memobus-non-contiguous-rw";
-  if (await page.locator(".settings-drawer.ant-drawer-open").isVisible())
+  if (await page.locator(".settings-modal:visible").isVisible())
     await closeSettings();
   await app.evaluate(
     ({ dialog }, sourcePath) => {

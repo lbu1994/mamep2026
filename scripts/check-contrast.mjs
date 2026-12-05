@@ -46,10 +46,10 @@ function contrast(fg, bg) {
 
 /* ---------- 主题调色板（与 theme.ts / antd 算法一致） ---------- */
 
-// 浅色：bg-container=#fff、bg-layout=#f2f3f5；alpha 已按白底合成。
+// 浅色：bg-container=#fff、bg-layout=#f5f7f9；alpha 已按白底合成。
 const LIGHT = {
-  bgApp: "#f2f3f5",
-  bgNav: "#ffffff",
+  bgApp: "#f5f7f9",
+  bgNav: "#fafbfd",
   bgPanel: "#ffffff",
   bgElevated: "#ffffff",
   textPrimary: "#1f1f1f", // rgba(0,0,0,0.88)
@@ -57,35 +57,49 @@ const LIGHT = {
   textTertiary: "#737373", // rgba(0,0,0,0.55)
   textDisabled: "#949494", // rgba(0,0,0,0.42)
   brandPrimary: lightToken.colorPrimary, // Primary 按钮/焦点（antd 运行时令牌）
-  link: lightToken.colorLink, // colorLink（浅，antd 运行时令牌）
   brandBg: lightToken.colorPrimaryBg, // antd primaryBg（浅）
-  brandOnBrandBg: lightToken.colorPrimaryText, // antd primaryText（浅，选中态文字）
   focusRing: lightToken.colorPrimary,
   success: "#389e0d",
   warning: "#c08a00",
   error: "#cf1322",
 };
 
-// 暗色：bg-app=#101014、bg-nav/sidebar=#141414、bg-panel=#16161c、bg-elevated=#1f1f1f；
+// 暗色的导航、内容和浮层分别与 workbench.css 的同名表面对齐。
 // 文字 alpha 已按对应背景合成。
 const DARK = {
-  bgApp: "#101014",
-  bgNav: "#141414",
-  bgPanel: "#16161c",
-  bgElevated: "#1f1f1f",
+  bgApp: "#10151b",
+  bgNav: "#1c222b",
+  bgPanel: "#191e25",
+  bgElevated: "#252b34",
   textPrimary: "#dcdcdc", // rgba(255,255,255,0.85) on #141414
   textSecondary: "#adadad", // rgba(255,255,255,0.65) on #141414
   textTertiary: "#a6a6a6", // rgba(255,255,255,0.62) on #141414
   textDisabled: "#6d6d6d", // rgba(255,255,255,0.38) on #141414
   brandPrimary: darkToken.colorPrimary, // Primary 按钮/焦点（暗色主色，antd 运行时令牌）
-  link: darkToken.colorLink, // colorLink（暗色，antd 运行时令牌）
   brandBg: darkToken.colorPrimaryBg, // antd dark primaryBg
-  brandOnBrandBg: darkToken.colorPrimaryText, // antd dark primaryText
   focusRing: darkToken.colorPrimary,
   success: "#49aa19",
   warning: "#d89614",
   error: "#dc4446",
 };
+
+// 同 workbench.css 的默认品牌文字混色。先将半透明文字合成到底色，
+// 再按相同比例混入品牌种子，得到浏览器在该表面的实际前景。
+function accentInk(palette, background) {
+  const dark = palette === DARK;
+  const brand = Number.parseInt(palette.brandPrimary.slice(1), 16);
+  const surface = Number.parseInt(background.slice(1), 16);
+  const alpha = dark ? 0.85 : 0.88;
+  const text = dark ? 255 : 0;
+  const channels = [16, 8, 0].map((shift) => {
+    const base = (surface >> shift) & 255;
+    const accent = (brand >> shift) & 255;
+    return Math.round(
+      0.55 * accent + 0.45 * (text * alpha + base * (1 - alpha)),
+    );
+  });
+  return "#" + channels.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
 
 /* ---------- 检查项 ---------- */
 
@@ -147,22 +161,22 @@ const REQUIREMENTS = (p) => [
     note: "Disabled(豁免,可读性目标)",
   },
   {
-    name: "主按钮白字 / 品牌色",
-    fg: "#ffffff",
+    name: "主按钮文字 / 品牌色",
+    fg: p === LIGHT ? "#080e19" : "#ffffff",
     bg: p.brandPrimary,
     min: 4.5,
     note: "Primary 按钮",
   },
   {
     name: "品牌文字 / 面板背景",
-    fg: p.link,
+    fg: accentInk(p, p.bgPanel),
     bg: p.bgPanel,
     min: 4.5,
     note: "链接/强调(colorLink)",
   },
   {
     name: "选中态文字 / 选中背景",
-    fg: p.brandOnBrandBg,
+    fg: accentInk(p, p.brandBg),
     bg: p.brandBg,
     min: 4.5,
     note: "侧栏选中/页签",

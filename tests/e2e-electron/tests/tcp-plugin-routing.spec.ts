@@ -17,7 +17,7 @@ const root = path.resolve(import.meta.dirname, "../../..");
 async function plugins(page: Page) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   return page.getByTestId("plugin-manager");
@@ -128,7 +128,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
     await expect(
       section.getByTestId("host-plugin-state-tcp-routing-fixture"),
     ).toContainText("Host: active");
-    await page.locator(".settings-drawer .ant-drawer-close").click();
+    await page.locator(".settings-modal .ant-modal-close").click();
     await page
       .getByRole("button", { name: "TCP fixture", exact: true })
       .click();

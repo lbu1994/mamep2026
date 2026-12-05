@@ -322,11 +322,11 @@ async function installCustomFunctionCodePlugin(): Promise<void> {
   await page
     .getByRole("button", { name: "Settings", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+  await page.waitForSelector(".settings-modal:visible", {
     timeout: 5000,
   });
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");
@@ -354,11 +354,11 @@ async function installCustomFunctionCodePlugin(): Promise<void> {
 
   // 关闭 Settings（离场动画期间点击会被遮罩吞掉：等 wrapper 隐藏）。
   await page
-    .locator(".settings-drawer .ant-drawer-close")
+    .locator(".settings-modal .ant-modal-close")
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 

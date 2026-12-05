@@ -34,42 +34,42 @@ async function openApp(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** 切到 Settings 抽屉的指定页签（抽屉内含 General / Plugins 页签）。 */
+/** 切到 设置模态框的指定页签。 */
 async function clickSettingsTab(page: Page, name: string): Promise<void> {
-  await page.locator(".settings-drawer").getByRole("tab", { name }).click();
+  await page.locator(".settings-modal").getByRole("tab", { name }).click();
 }
 
-/** 打开 Settings 抽屉并停在 General 页签（已打开时幂等）。
- * 容器为 Drawer（类名 .settings-drawer）；插件管理页签会保留上次选择，
- * 故助手显式回到 General，供主题/语言类断言使用。 */
+/** 打开 设置模态框并停在 Appearance 页签（已打开时幂等）。
+ * 容器为 Modal（类名 .settings-modal）；插件管理页签会保留上次选择，
+ * 故助手显式回到 Appearance，供主题/语言类断言使用。 */
 async function openSettings(page: Page): Promise<void> {
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) === 0) {
+  if ((await page.locator(".settings-modal:visible").count()) === 0) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+    await page.waitForSelector(".settings-modal:visible", {
       timeout: 5000,
     });
   }
-  await clickSettingsTab(page, "General");
+  await clickSettingsTab(page, "Appearance");
 }
 
-/** 关闭 Settings 抽屉（等离场动画结束；插件管理已并入，不再有独立弹窗）。 */
+/** 关闭 设置模态框（等离场动画结束；插件管理已并入，不再有独立弹窗）。 */
 async function closeSettings(page: Page): Promise<void> {
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toHaveCount(0);
+  await expect(page.locator(".settings-modal:visible")).toHaveCount(0);
 }
 
-/** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块定位器（已打开时幂等）。 */
+/** 打开 设置模态框的 Plugins 页签，返回插件管理区块定位器（已打开时幂等）。 */
 async function openPluginManager(page: Page) {
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) === 0) {
+  if ((await page.locator(".settings-modal:visible").count()) === 0) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+    await page.waitForSelector(".settings-modal:visible", {
       timeout: 5000,
     });
   }
@@ -100,7 +100,7 @@ async function installExampleTheme(page: Page): Promise<void> {
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(section).toContainText("Example Theme");
-  // 关闭 Settings 抽屉（后续断言/用例经 openSettings 重新打开）。
+  // 关闭 设置模态框（后续断言/用例经 openSettings 重新打开）。
   await closeSettings(page);
 }
 
@@ -212,7 +212,7 @@ test("默认蓝跟随 antd 令牌：--mamep-brand-primary 与 --ant-color-primar
   // 切深色：antd 令牌更新，mamep 令牌同步跟随。
   await openSettings(page);
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -281,7 +281,7 @@ test("选中插件色后切深色：主色由 antd 算法派生，CSS 变量与 
   await selectThemeColor(page, "Indigo");
   // 切深色（Settings 内 Light/Dark Segmented）。
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -317,8 +317,8 @@ test("禁用插件后选项消失、已选色回退默认（ADR-047）", async (
   const switchEl = row.locator(".ant-switch");
   await switchEl.click();
   await expect(switchEl).not.toHaveClass(/ant-switch-checked/);
-  // 切回 General 页签并关闭抽屉。
-  await clickSettingsTab(page, "General");
+  // 切回 Appearance 页签并关闭抽屉。
+  await clickSettingsTab(page, "Appearance");
   await closeSettings(page);
 
   // 回退默认蓝（运行时 antd 令牌）；选择器仅剩内置默认蓝选项。

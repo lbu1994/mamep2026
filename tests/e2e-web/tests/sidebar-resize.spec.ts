@@ -59,10 +59,10 @@ test("expanded sidebar can be resized by dragging the splitter", async ({
 test("sidebar width persists after reload", async ({ page }) => {
   await openApp(page);
 
+  const before = await sidebarBox(page);
   await dragSidebarRight(page, 60);
   const dragged = await sidebarBox(page);
-  // 面板宽度应已持久化到 panelLayout（> 默认 160 才证明写入生效）。
-  expect(dragged.width).toBeGreaterThan(180);
+  expect(dragged.width).toBeGreaterThan(before.width + 20);
 
   // 等待操作之后的自动保存落盘。
   await waitForAutosave(page);

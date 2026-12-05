@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./workbench.css": "./src/workbench.css",
     "./theme-colors": "./src/theme-colors.ts"
   },
   "scripts": {

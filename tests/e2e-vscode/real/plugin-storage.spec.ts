@@ -347,7 +347,7 @@ class VSCodeStorageRun {
       await connection.locator(".ant-modal-close").click();
     await frame.getByRole("button", { name: "Settings", exact: true }).click();
     await frame
-      .locator(".settings-drawer")
+      .locator(".settings-modal")
       .getByRole("tab", { name: "Plugins" })
       .click();
     await expect(frame.getByTestId("plugin-manager")).toBeVisible();
@@ -692,11 +692,11 @@ storageTest(
       },
     });
     expect(await loadStore(frame)).toEqual(saved);
-    await frame.locator(".settings-drawer .ant-drawer-close").click();
+    await frame.locator(".settings-modal .ant-modal-close").click();
     await expect(table).toBeVisible();
     await frame.getByRole("button", { name: "Settings", exact: true }).click();
     await frame
-      .locator(".settings-drawer")
+      .locator(".settings-modal")
       .getByRole("tab", { name: "Plugins" })
       .click();
     const toggle = pluginRow(frame, record.manifest.name).getByRole("switch");
@@ -804,10 +804,10 @@ storageTest(
       await saveStore(frame, { schemaVersion: 0, plugins: [record] });
       await run.close();
       frame = await run.launch();
-      const closeDrawer = (ui: Frame) => ui.locator(".settings-drawer .ant-drawer-close").click();
+      const closeDrawer = (ui: Frame) => ui.locator(".settings-modal .ant-modal-close").click();
       const openPlugins = async (ui: Frame) => {
         await ui.getByRole("button", { name: "Settings", exact: true }).click();
-        await ui.locator(".settings-drawer").getByRole("tab", { name: "Plugins" }).click();
+        await ui.locator(".settings-modal").getByRole("tab", { name: "Plugins" }).click();
       };
       await closeDrawer(frame);
       await connectDesktopTcp(frame, endpoint.port);

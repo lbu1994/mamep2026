@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
 async function openApp(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(BASE_URL);
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,

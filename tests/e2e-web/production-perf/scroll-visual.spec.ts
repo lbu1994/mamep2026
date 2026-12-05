@@ -276,7 +276,7 @@ for (const scenario of [
         for (const row of frame.rows) {
           const reference = finalRows.get(row.key);
           if (reference === undefined) continue;
-          if (Math.abs(row.height - 29 * scenario.zoom) > 0.1)
+          if (Math.abs(row.height - 45 * scenario.zoom) > 0.1)
             differences.push(`${row.key}: row height ${row.height}`);
           const expectedParts = new Map(
             reference.parts.map((part) => [part.key, part]),

@@ -6,11 +6,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { App as AntApp } from "antd";
 import Badge from "antd/es/badge";
 import Button from "antd/es/button";
-import Descriptions from "antd/es/descriptions";
+import Dropdown from "antd/es/dropdown";
 import Input from "antd/es/input";
 import Listy from "antd/es/listy";
 import type { ListyRef } from "antd/es/listy";
@@ -20,29 +20,35 @@ import Tag from "antd/es/tag";
 import Typography from "antd/es/typography";
 import { theme } from "antd";
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
   ClearOutlined,
   CloseCircleOutlined,
   CopyOutlined,
   DownOutlined,
   DownloadOutlined,
   InfoCircleOutlined,
+  MoreOutlined,
   UpOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import type { FlowControl } from "@mamep2026/domain";
+import { DEFAULT_BOTTOM_PANEL_HEIGHT } from "@mamep2026/domain";
 import type { CommunicationLogEntry } from "@mamep2026/logging";
 import {
   communicationLogExportFileName,
   serializeCommunicationLogToCsv,
 } from "@mamep2026/logging";
 import { useAppStore } from "../app-store";
-import { STATE_DOT_COLOR } from "../connection-state";
 import { hasPlatformCapability } from "../host-contracts";
 import { isNearBottom } from "../log-scroll";
 import { usePluginContributions } from "../plugin/use-contributions";
 import { PluginPanels, type PanelContribution } from "./plugin-contributions";
+
+const frameTime = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  fractionalSecondDigits: 3,
+});
 
 /**
  * 通信日志单行（性能优化）：memo 后追加新日志时，旧行 entry 引用不变即跳过整棵子树重渲染，
@@ -55,23 +61,22 @@ const CommLogRow = memo(function CommLogRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="log-row">
-      <span className="log-row__time">
-        {new Date(entry.timestamp).toLocaleTimeString()}
-      </span>
+    <div className="log-row comm-frame" data-direction={entry.direction}>
+      <span className="log-row__time">{frameTime.format(entry.timestamp)}</span>
       <Tag
+        title={
+          entry.direction === "request"
+            ? t("panel.request")
+            : t("panel.response")
+        }
         color={entry.direction === "request" ? "blue" : "green"}
         icon={
-          entry.direction === "request" ? (
-            <ArrowUpOutlined />
-          ) : (
-            <ArrowDownOutlined />
-          )
+          <span aria-hidden="true">
+            {entry.direction === "request" ? "↑" : "↓"}
+          </span>
         }
       >
-        {entry.direction === "request"
-          ? t("panel.request")
-          : t("panel.response")}
+        {entry.direction === "request" ? "TX" : "RX"}
       </Tag>
       <span className="log-row__text">
         <Typography.Text code>{entry.bytesHex}</Typography.Text>
@@ -88,10 +93,12 @@ export interface BottomPanelProps {
    * - `drawer`：移动端底部抽屉内，高度由抽屉控制，**不套用折叠态也不渲染折叠按钮**。
    */
   variant?: "docked" | "drawer";
+  onMinHeightChange?: (height: number) => void;
 }
 
 export function BottomPanel({
   variant = "docked",
+  onMinHeightChange,
 }: BottomPanelProps = {}): React.ReactNode {
   const { t, i18n } = useTranslation();
   const { message, modal } = AntApp.useApp();
@@ -102,6 +109,25 @@ export function BottomPanel({
   const logRowHeight =
     Math.round(token.lineHeight * token.fontSize) +
     (token.Listy?.itemPaddingBlock ?? token.paddingSM) * 2;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [widePanel, setWidePanel] = useState(false);
+  const inlineActions = widePanel && variant === "docked";
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const measure = () => {
+      const wide = panel.clientWidth >= 760;
+      setWidePanel(wide);
+      // 页签和边框共 40px；窄面板的日志工具栏独占 36px。
+      const twoFramesHeight = 40 + (wide ? 0 : 36) + 2 * logRowHeight;
+      onMinHeightChange?.(Math.max(DEFAULT_BOTTOM_PANEL_HEIGHT, twoFramesHeight));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [logRowHeight, onMinHeightChange]);
   const messages = useAppStore((s) => s.messages);
   const commLog = useAppStore((s) => s.commLog);
   const clearCommLog = useAppStore((s) => s.clearCommLog);
@@ -180,21 +206,20 @@ export function BottomPanel({
   const stickToBottom = useRef(true);
   const listyRef = useRef<ListyRef | null>(null);
   // Listy 的 height 是数字 prop，必须跟随面板内容区实际高度（面板高度可拖拽调节）。
-  const commLogAreaRef = useRef<HTMLDivElement | null>(null);
+  const [commLogArea, setCommLogArea] = useState<HTMLDivElement | null>(null);
   // 非零默认避免首次渲染退化为全量渲染；后续由渲染驱动测量修正。
   const [commListHeight, setCommListHeight] = useState(120);
 
-  // 每次渲染后同步测量 .comm-log__area 高度 → Listy。渲染驱动天然跟随 Splitter 拖拽触发的
-  // 面板高度变化（拖拽 → MamepApp 重渲染 → 本组件重渲染 → 测量）。setState 相同值不触发
-  // 重渲染，开销可忽略。jsdom 下 clientHeight 为 0 → 保持默认 → Listy 非虚拟渲染全部（单测安全）。
-  // 注：故意不加依赖数组（须跟随每次渲染），eslint 无法静态证明无更新环，故禁用该规则。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (activeTab !== "commlog") return;
-    const el = commLogAreaRef.current;
-    if (el === null) return;
-    setCommListHeight(el.clientHeight);
-  });
+    const area = commLogArea;
+    if (!area || collapsed || activeTab !== "commlog") return;
+    const measure = () => setCommListHeight(area.clientHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [commLogArea, activeTab, collapsed]);
 
   // Align before the browser delivers scroll events for the previous update.
   // Deferring to rAF lets those events compare an old offset with the new height
@@ -277,9 +302,9 @@ export function BottomPanel({
   };
 
   const messagesTab = (
-    <div className="log-list">
+    <div className="log-list message-list">
       {messages.length === 0 ? (
-        <Typography.Text type="secondary">—</Typography.Text>
+        <div className="bottom-panel__empty">{t("panel.noMessages")}</div>
       ) : (
         messages.map((message, index) => (
           <div
@@ -321,6 +346,59 @@ export function BottomPanel({
     </div>
   );
 
+  const logActions = (
+    <div className="comm-log__toolbar">
+      <label className="comm-log__autoscroll">
+        <Switch
+          size="small"
+          checked={autoScroll}
+          onChange={(checked) => {
+            stickToBottom.current = checked;
+            setAutoScroll(checked);
+          }}
+          aria-label={t("panel.autoScroll")}
+        />
+        {t("panel.autoScroll")}
+      </label>
+      <Button
+        size="small"
+        type="text"
+        icon={<ClearOutlined />}
+        onClick={clearCommLog}
+      >
+        {t("panel.clear")}
+      </Button>
+      <Dropdown
+        trigger={["click"]}
+        menu={{
+          items: [
+            {
+              key: "copy",
+              label: t("panel.copy"),
+              icon: <CopyOutlined />,
+              disabled: commLog.length === 0 || host === null,
+              onClick: () => void handleCopy(),
+            },
+            {
+              key: "export",
+              label: t("panel.export"),
+              icon: <DownloadOutlined />,
+              disabled: commLog.length === 0 || host === null,
+              onClick: () => void handleExport(),
+            },
+          ],
+        }}
+      >
+        <Button
+          size="small"
+          type="text"
+          icon={<MoreOutlined />}
+          aria-label={t("table.moreActions")}
+        />
+      </Dropdown>
+    </div>
+  );
+
   const commLogTab = (
     <div
       className="comm-log"
@@ -330,52 +408,10 @@ export function BottomPanel({
         } as React.CSSProperties
       }
     >
-      <div className="comm-log__toolbar">
-        {/* 视图开关组（Auto scroll）与操作组（Copy/Clear）分组 + 竖分隔，与主表工具栏同语言 */}
-        <span className="comm-log__toolbar-group">
-          <span className="comm-log__autoscroll">
-            <Switch
-              size="small"
-              checked={autoScroll}
-              onChange={(checked) => {
-                stickToBottom.current = checked;
-                setAutoScroll(checked);
-              }}
-              aria-label={t("panel.autoScroll")}
-            />
-            <Typography.Text>{t("panel.autoScroll")}</Typography.Text>
-          </span>
-        </span>
-        <span className="comm-log__toolbar-sep" aria-hidden="true" />
-        <span className="comm-log__toolbar-group">
-          {/* Copy 为主操作：antd 原生 primary outlined（品牌描边，hover 自动填充强调） */}
-          <Button
-            size="small"
-            color="primary"
-            variant="outlined"
-            icon={<CopyOutlined />}
-            disabled={commLog.length === 0 || host === null}
-            onClick={() => void handleCopy()}
-          >
-            {t("panel.copy")}
-          </Button>
-          {/* Export：通信日志 CSV 导出（PRD §8.3 P1） */}
-          <Button
-            size="small"
-            icon={<DownloadOutlined />}
-            disabled={commLog.length === 0 || host === null}
-            onClick={() => void handleExport()}
-          >
-            {t("panel.export")}
-          </Button>
-          <Button size="small" icon={<ClearOutlined />} onClick={clearCommLog}>
-            {t("panel.clear")}
-          </Button>
-        </span>
-      </div>
-      <div ref={commLogAreaRef} className="comm-log__area">
+      {!inlineActions && logActions}
+      <div ref={setCommLogArea} className="comm-log__area">
         {commLog.length === 0 ? (
-          <Typography.Text type="secondary">—</Typography.Text>
+          <div className="bottom-panel__empty">{t("panel.noFrames")}</div>
         ) : (
           <Listy<CommunicationLogEntry>
             ref={listyRef}
@@ -387,7 +423,7 @@ export function BottomPanel({
             classNames={{ root: "comm-log__list log-list" }}
             // antd Listy 的 item 默认带 itemPaddingBlock 纵向 padding，会叠加在 .log-row 高度上
             // 造成实际行高 > itemHeight；覆盖为 0，使行高由 .log-row 决定（= logRowHeight ≈ itemHeight）。
-            styles={{ item: { padding: 0 } }}
+            styles={{ item: { padding: 0, border: 0 } }}
             itemRender={(entry) => <CommLogRow entry={entry} />}
           />
         )}
@@ -396,96 +432,54 @@ export function BottomPanel({
   );
 
   const flowControlLabels: Record<FlowControl, string> = {
-    off: t("connection.flowOff"),
-    "rts-cts": t("connection.flowRtsCts"),
-    "xon-xoff": t("connection.flowXonXoff"),
+    off: t("panel.noFlow"),
+    "rts-cts": t("panel.flowMode", { mode: t("connection.flowRtsCts") }),
+    "xon-xoff": t("panel.flowMode", { mode: t("connection.flowXonXoff") }),
   };
 
-  const parityLabels = new Map<string, string>([
-    ["none", t("connection.parityNone")],
-    ["even", t("connection.parityEven")],
-    ["odd", t("connection.parityOdd")],
+  const parityLabels = new Map([
+    ["none", t("panel.noParity")],
+    ["even", t("panel.evenParity")],
+    ["odd", t("panel.oddParity")],
   ]);
 
-  const propertiesTab =
-    properties === null ? null : (
-      /* 通信属性读数面板（精修）：容器 + 小写大写字幕标签 + 统一值字体，
-         取色走令牌，浅/深主题自动适配。 */
-      <div className="comm-props">
-        <Descriptions
-          size="small"
-          column={3}
-          classNames={{
-            label: "comm-props__label",
-            content: "comm-props__content",
-          }}
-        >
-          <Descriptions.Item
-            label={t(
-              properties.protocol === "tcp"
-                ? "panel.tcpEndpoint"
-                : "panel.serialPort",
-            )}
-          >
-            {properties.portLabel ?? "-"}
-          </Descriptions.Item>
-          {properties.protocol === "tcp" ? (
-            <>
-              <Descriptions.Item label={t("connection.unitId")}>
-                {properties.unitId ?? 0}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.timeout")}>
-                {properties.timeoutMs}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.retry")}>
-                {properties.retryCount}
-              </Descriptions.Item>
-            </>
-          ) : (
-            <>
-              <Descriptions.Item label={t("panel.baud")}>
-                {properties.baudRate}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.dataBits")}>
-                {properties.dataBits}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.stopBits")}>
-                {properties.stopBits}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.parity")}>
-                {parityLabels.get(properties.parity) ?? properties.parity}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.flowControl")}>
-                {flowControlLabels[properties.flowControl]}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.timeout")}>
-                {properties.timeoutMs}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("connection.retry")}>
-                {properties.retryCount}
-              </Descriptions.Item>
-            </>
-          )}
-          <Descriptions.Item label={t("panel.status")}>
-            {/* 与顶栏状态胶囊同语义：圆点 + 文字，data-conn-state 供 CSS 按连接态着色 */}
-            <span
-              className="comm-props__status"
-              data-conn-state={connectionState}
-            >
-              <span
-                className="comm-props__status-dot"
-                style={{ backgroundColor: STATE_DOT_COLOR[connectionState] }}
-              />
-              {t(`state.${connectionState}`)}
-            </span>
-          </Descriptions.Item>
-        </Descriptions>
-      </div>
-    );
+  const separator = <span className="comm-props__separator">/</span>;
+  const propertiesTab = properties ? (
+    <p className="comm-props">
+      <strong className={/[a-z]{2,}/.test(properties.portLabel ?? "") ? "comm-props__mixed-case-device" : undefined}>
+        {properties.portLabel || "—"}
+      </strong>{" "}{separator}{" "}
+      <span className="comm-props__status" data-conn-state={connectionState}>
+        {t(`state.${connectionState}`)}
+      </span>
+      {" "}{separator}{" "}
+      <Trans
+        i18nKey={properties.protocol === "tcp" ? "panel.tcpSummary" : "panel.rtuSummary"}
+        values={{
+          baud: properties.baudRate,
+          bits: properties.dataBits,
+          stop: properties.stopBits,
+          stopUnit: t("panel.stopBits", { count: properties.stopBits }),
+          unit: properties.unitId ?? "—",
+          timeout: properties.timeoutMs,
+          retry: properties.retryCount,
+        }}
+        components={{
+          sep: separator,
+          value: <strong />,
+          parity: <span>{parityLabels.get(properties.parity) ?? properties.parity}</span>,
+          flow: <span>{flowControlLabels[properties.flowControl]}</span>,
+        }}
+      />
+    </p>
+  ) : (
+    <div className="bottom-panel__empty">{t("panel.noProperties")}</div>
+  );
 
   const notesTab = (
     <Input.TextArea
-      rows={6}
+      className="bottom-panel__notes"
+      aria-label={t("panel.notes")}
       placeholder={t("panel.notesPlaceholder")}
       value={notes}
       onChange={(e) => setNotes(e.target.value)}
@@ -494,6 +488,7 @@ export function BottomPanel({
 
   return (
     <div
+      ref={panelRef}
       className={
         collapsed
           ? "bottom-panel bottom-panel--collapsed"
@@ -506,21 +501,28 @@ export function BottomPanel({
         size="small"
         activeKey={activeTab}
         onChange={handleTabChange}
-        {...(variant === "drawer"
-          ? {}
-          : {
-              tabBarExtraContent: (
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={
-                    collapsed ? t("panel.expand") : t("panel.collapse")
-                  }
-                  icon={collapsed ? <UpOutlined /> : <DownOutlined />}
-                  onClick={toggleCollapsed}
-                />
-              ),
-            })}
+        tabBarGutter={2}
+        onTabClick={(key) => {
+          if (collapsed && key === activeTab) handleTabChange(key);
+        }}
+        tabBarExtraContent={
+          variant === "docked" && (
+            <div className="bottom-panel__actions">
+              {!collapsed &&
+                inlineActions &&
+                activeTab === "commlog" &&
+                logActions}
+              <Button
+                type="text"
+                size="small"
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? t("panel.expand") : t("panel.collapse")}
+                icon={collapsed ? <UpOutlined /> : <DownOutlined />}
+                onClick={toggleCollapsed}
+              />
+            </div>
+          )
+        }
         items={[
           {
             key: "messages",

@@ -21,7 +21,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
     device: {
       resourceField: "resource",
       addressField: "address",
-      fileResources: [],
+      fileResources: ["data"],
     },
     fields: [
       {
@@ -67,12 +67,17 @@ test("device-only installation keeps its exchange across an unrelated install, c
     const exchange = {pdu:[3,0,1,0,1],response:[{size:4}]};
     export function activate() {}
     export function handleToolRequest(req) {
+      if (req.event === "change" && req.sessionId !== "configuration" && starts === 0) {
+        return {confirmation:{title:{"en-US":"Read test data?"},message:{"en-US":"Read the selected test resource."}}};
+      }
       if (req.event === "start") { starts++; return {exchange}; }
       if (req.event === "cancel") { cancelled = true; return {}; }
       if (req.event === "receive") { received = req.response[0] === 3; return starts === 2 && ++steps < 800 ? {exchange} : {complete:true}; }
       if (req.event === "export") return { artifact:{name:"received.bin",mimeType:"application/octet-stream",size:3,data:cancelled ? "AQID" : "AP+A"} };
       if (req.event === "query" && received) return {result:{columns:[{id:"value",title:{"en-US":"Value"}}],
-        rows:[{id:"0",value:cancelled ? "Cancelled" : "Received response"}],total:1}};
+        rows:[{id:"0",value:cancelled ? "Cancelled" : "Received response"}],total:1,
+        hex:"00 FF 80",files:[{id:"sample",name:"sample.txt",size:3}],
+        ...(req.selection === "sample" ? {text:"File preview"} : {})}};
       return {};
     }`;
   await section.getByRole("button", { name: "Install Plugin" }).click();
@@ -105,10 +110,24 @@ test("device-only installation keeps its exchange across an unrelated install, c
   await expect(page.getByRole("tab", { name: "Neutral device" })).toHaveCount(
     1,
   );
-  await page.getByRole("button", { name: "Read selected" }).click();
+  const readSelected = page.getByRole("button", { name: "Read selected" });
+  await readSelected.focus();
+  await page.keyboard.press("Enter");
+  const confirmation = page.getByRole("dialog").filter({ hasText: "Read test data?" });
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(readSelected).toBeFocused();
+  await page.keyboard.press("Enter");
+  await confirmation.getByRole("button", { name: "OK" }).click();
   await expect(
     page.getByText("Received response", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "HEX", exact: true }).click();
+  await expect(page.locator(".device-tool__code")).toHaveText("00 FF 80");
+  await page.getByRole("tab", { name: "Files", exact: true }).click();
+  await page.getByRole("button", { name: "sample.txt" }).click();
+  await expect(page.locator(".device-tool__files pre")).toHaveText("File preview");
+  await page.getByRole("tab", { name: "Decoded data" }).click();
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export BIN" }).click();
   const download = await downloadEvent;

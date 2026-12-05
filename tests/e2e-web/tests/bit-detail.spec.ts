@@ -64,6 +64,8 @@ async function expectBit(row: Locator, value: "1" | "0"): Promise<void> {
 test("bit detail integrates device read, editing and workspace persistence", async ({
   page,
 }) => {
+  // 此用例同时编辑首尾位，视口容纳全部 16 个展开的虚拟行。
+  await page.setViewportSize({ width: 1600, height: 1280 });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));
   page.on("console", (message) => {
@@ -144,7 +146,7 @@ test("coarse-pointer bit switches do not increase row height", async ({
 }) => {
   const context = await browser.newContext({
     hasTouch: true,
-    viewport: { width: 1600, height: 900 },
+    viewport: { width: 1600, height: 1280 },
   });
   const page = await context.newPage();
   try {
@@ -161,7 +163,7 @@ test("coarse-pointer bit switches do not increase row height", async ({
     ).toBe(true);
     await expect(bit15.locator(".ant-table-cell").first()).toHaveCSS(
       "height",
-      "29px",
+      "45px",
     );
     const toggleHeight = await bit15
       .locator('[data-register-cell="data"]')

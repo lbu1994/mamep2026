@@ -16,30 +16,25 @@ export const MOBILE_LAYOUT_MAX_WIDTH = 1023;
 /** 与 `MOBILE_LAYOUT_MAX_WIDTH` 同源的媒体查询字符串。 */
 export const MOBILE_LAYOUT_MEDIA_QUERY = `(max-width: ${MOBILE_LAYOUT_MAX_WIDTH}px)`;
 
-function currentMatches(): boolean {
-  if (typeof window === "undefined") return false;
-  if (typeof window.matchMedia !== "function") return false;
-  return window.matchMedia(MOBILE_LAYOUT_MEDIA_QUERY).matches;
-}
+export const WIDE_LAYOUT_MEDIA_QUERY = "(min-width: 1600px)";
 
-/**
- * 是否处于移动布局。
- *
- * 只订阅一次 `change`，不做逐帧测量（避免布局抖动与重渲染）。
- * SSR/jsdom 无 `matchMedia` 时恒为 `false`（桌面布局）。
- */
-export function useIsMobileLayout(): boolean {
-  const [isMobileLayout, setIsMobileLayout] = useState<boolean>(currentMatches);
-
+export function useLayoutQuery(query: string): boolean {
+  const [matches, setMatches] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia?.(query).matches === true,
+  );
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(MOBILE_LAYOUT_MEDIA_QUERY);
-    const update = (): void => setIsMobileLayout(media.matches);
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia(query);
+    const update = (): void => setMatches(media.matches);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, []);
+  }, [query]);
+  return matches;
+}
 
-  return isMobileLayout;
+export function useIsMobileLayout(): boolean {
+  return useLayoutQuery(MOBILE_LAYOUT_MEDIA_QUERY);
 }

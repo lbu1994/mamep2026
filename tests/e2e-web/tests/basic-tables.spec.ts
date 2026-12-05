@@ -66,14 +66,14 @@ test("core table switches produce visible RTU request and response logs", async 
     await address.fill("1");
     await address.press("Enter");
     await page
-      .locator(".comm-log")
+      .locator(".bottom-panel:visible")
       .getByRole("button", { name: /Clear$/ })
       .click();
     await table.getByRole("button", { name: /^Read row 1\b/ }).click();
     const rows = page.locator(".comm-log .log-row");
     await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText("Request");
-    await expect(rows.nth(1)).toContainText("Response");
+    await expect(rows.nth(0)).toContainText("TX");
+    await expect(rows.nth(1)).toContainText("RX");
     await expect(rows.nth(0)).toContainText(`01 ${fc} 00 01 00 01`);
     await expect(rows.nth(1)).toContainText(`01 ${fc}`);
     if (fc === "01") {
@@ -84,7 +84,7 @@ test("core table switches produce visible RTU request and response logs", async 
       await data.fill("1");
       await data.press("Enter");
       await page
-        .locator(".comm-log")
+        .locator(".bottom-panel:visible")
         .getByRole("button", { name: /Clear$/ })
         .click();
       await table.getByRole("button", { name: /^Write row 1\b/ }).click();

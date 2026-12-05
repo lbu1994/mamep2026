@@ -19,7 +19,7 @@ test.describe.configure({ timeout: 90_000 });
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const ROW_COUNT = 1000;
-const DESKTOP_ROW_HEIGHT = 29;
+const DESKTOP_ROW_HEIGHT = 45;
 const CELL_COMMIT_BUDGET_MS = 100;
 // dev server + React StrictMode 的实验室噪声高于生产目标；用例记录该值，
 // 并以 5s 捕获“基本不可交互”的灾难性回归。生产性能门禁由独立基线任务约束。
@@ -624,6 +624,7 @@ async function collectRuntimeMetrics(
 }
 
 async function attachMetrics(
+  page: Page,
   testInfo: TestInfo,
   name: string,
   metrics: Record<string, unknown>,
@@ -632,7 +633,7 @@ async function attachMetrics(
     generatedAt: new Date().toISOString(),
     environment: {
       browser: testInfo.project.name,
-      viewport: testInfo.project.use.viewport,
+      viewport: page.viewportSize(),
       baseUrl: BASE_URL,
       rowCount: ROW_COUNT,
       transport: "mock",
@@ -681,7 +682,7 @@ test("1000 行普通表：虚拟滚动下编辑、选择、新增、切页与自
     FIRST_INTERACTIVE_BUDGET_MS,
   );
 
-  // 普通 1000 行表必须启用虚拟滚动：仅保留有界 DOM 行，行高固定为 29px。
+  // 普通 1000 行表必须启用虚拟滚动：仅保留有界 DOM 行，行高固定为 45px。
   await expect(
     activeWorkspace(page).locator(".ant-table-tbody-virtual-holder"),
   ).toHaveCount(1);
@@ -861,7 +862,7 @@ test("1000 行普通表：虚拟滚动下编辑、选择、新增、切页与自
     ...cyclePerf.longTasks.map((entry) => entry.duration),
   );
 
-  await attachMetrics(testInfo, "register-table-1000-virtual", {
+  await attachMetrics(page, testInfo, "register-table-1000-virtual", {
     startup: {
       firstInteractiveMs: perfAfterLoad.firstInteractiveAt,
       longTaskMaxMs: Math.max(
@@ -993,7 +994,7 @@ test("1000 行含范围行：tree 数据兼容虚拟滚动后仍可滚动与展�
     rowData(999),
   );
 
-  await attachMetrics(testInfo, "register-table-1000-range", {
+  await attachMetrics(page, testInfo, "register-table-1000-range", {
     startup: {
       firstInteractiveMs: startup.firstInteractiveAt,
       longTaskMaxMs: Math.max(
@@ -1017,6 +1018,8 @@ test("1000 行含范围行：tree 数据兼容虚拟滚动后仍可滚动与展�
 test("1000 行含位明细：tree 数据兼容虚拟滚动后展开位行仍可操作", async ({
   page,
 }, testInfo) => {
+  // 同帧验收全部 16 个位明细；45px 行高需要更高的真实视口。
+  await page.setViewportSize({ width: 1600, height: 1280 });
   await seedWorkspace(page, (workspace) => {
     const template = mainSheet(workspace);
     const rows = buildRows("bit", ROW_COUNT);
@@ -1096,7 +1099,7 @@ test("1000 行含位明细：tree 数据兼容虚拟滚动后展开位行仍可�
     rowData(999),
   );
 
-  await attachMetrics(testInfo, "register-table-1000-bit", {
+  await attachMetrics(page, testInfo, "register-table-1000-bit", {
     startup: {
       firstInteractiveMs: startup.firstInteractiveAt,
       longTaskMaxMs: Math.max(
@@ -1121,6 +1124,7 @@ for (const kind of ["normal", "range", "bit"] as const) {
   test(`fixed-width columns, resize and virtual scrolling preserve ${kind} rows`, async ({
     page,
   }, info) => {
+    if (kind === "bit") await page.setViewportSize({ width: 1600, height: 1280 });
     const prefix = `combined-${kind}`;
     await seedWorkspace(page, (workspace) => {
       const rows = buildRows(prefix, ROW_COUNT);

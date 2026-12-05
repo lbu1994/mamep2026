@@ -344,16 +344,14 @@ test("1000 行恢复、导入、滚动与编辑达到生产性能预算", async 
     .locator(".mamep-header")
     .getByRole("button", { name: /^Settings$/ })
     .click();
-  const settings = page
-    .locator(".ant-drawer")
-    .filter({ hasText: "Import Workspace" });
-  await expect(settings.getByText("Reset Workspace")).toBeVisible();
+  const settings = page.locator(".settings-modal");
+  await expect(settings.getByLabel("Accent color")).toBeVisible();
   const settingsWallMs =
     (await page.evaluate(() => performance.now())) - settingsStart;
   const settingsEventDurations = await eventDurationsSince(page, settingsStart);
   const settingsEventMs = Math.max(0, ...settingsEventDurations);
-  await settings.locator(".ant-drawer-close").first().click();
-  await expect(settings.locator(".ant-drawer-content-wrapper")).toBeHidden();
+  await settings.locator(".ant-modal-close").first().click();
+  await expect(settings).toBeHidden();
 
   const cellEditDurations: number[] = [];
   const cellEditEventSamples: Array<number | null> = [];
@@ -404,9 +402,8 @@ test("1000 行恢复、导入、滚动与编辑达到生产性能预算", async 
     .locator(".mamep-header")
     .getByRole("button", { name: /^Settings$/ })
     .click();
-  const importSettings = page
-    .locator(".ant-drawer")
-    .filter({ hasText: "Import Workspace" });
+  const importSettings = page.locator(".settings-modal");
+  await importSettings.getByRole("tab", { name: "Workspace", exact: true }).click();
   await expect(importSettings.getByText("Reset Workspace")).toBeVisible();
   const chooserPromise = page.waitForEvent("filechooser");
   const importParseStart = await interactionMark(page);

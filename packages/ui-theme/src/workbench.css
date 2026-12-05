@@ -1,0 +1,230 @@
+/* ---------------- 语义设计令牌（设计系统基础） ----------------
+   命名与任务清单一一对应；组件样式不得散落固定颜色，统一取这里的变量。
+   Light（root）与 Dark（[data-mamep-theme="dark"]）使用相同 Token 名，仅赋值不同。
+   注意：antd cssVar 的 --ant-* 变量只在 antd 组件作用域（.ant 后代）可解析，
+   root 上无法引用。品牌/焦点环/信息色（--mamep-brand-primary / --mamep-focus-ring /
+   --mamep-status-info）为「默认主题色」映射，直接在 .ant-app 作用域引用 antd CSS 变量
+   （零硬编码、随库升级自动跟随）；其余令牌为独立设计值显式赋值
+   （与 scripts/check-contrast.mjs 的调色板保持一致）。 */
+
+:root {
+  /* 字体角色 */
+  --mamep-font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mamep-font-mono:
+    ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, Menlo,
+    "PingFang SC", "Microsoft YaHei", monospace;
+
+  /* 背景层级：应用 / 导航(顶栏) / 侧栏 / 内容面板 / 底部面板 / 浮层 / 悬停 / 选中（Light） */
+  --mamep-bg-app: #f5f7f9;
+  --mamep-tx-text: #305b84;
+  --mamep-tx-bg: #eaf2fb;
+  --mamep-rx-text: #176446;
+  --mamep-rx-bg: #e3f4ed;
+  --mamep-bg-nav: #fafbfd;
+  --mamep-bg-sidebar: #edf2f6;
+  --mamep-bg-panel: #ffffff;
+  --mamep-bg-bottom: #fbfcfe;
+  --mamep-bg-elevated: #ffffff;
+  --mamep-bg-hover: rgba(20, 36, 56, 0.06);
+  --mamep-bg-selected: #e5f1ff;
+
+  /* 文字灰阶（Light，AA 校准：tertiary 4.74:1、disabled 3.03:1） */
+  --mamep-text-primary: rgba(0, 0, 0, 0.88);
+  --mamep-text-secondary: rgba(0, 0, 0, 0.65);
+  --mamep-text-tertiary: rgba(0, 0, 0, 0.55);
+  --mamep-text-disabled: rgba(0, 0, 0, 0.42);
+
+  /* 边框：弱（单元格/分割线）/ 默认（输入框） / 强（一级区域边界）（Light） */
+  --mamep-border-subtle: rgba(5, 5, 5, 0.06);
+  --mamep-border-default: #d9d9d9;
+  --mamep-border-strong: rgba(0, 0, 0, 0.15);
+  --mamep-border-region: #dce1e7;
+
+  /* 表格扫描层级（Light）：表头 > 斑马纹 < hover < 选中；子行保持从属感。 */
+  --mamep-table-border: #e7edeb;
+  --mamep-table-header-bg: #f4f7f6;
+  --mamep-table-header-hover-bg: #e7ebf1;
+  --mamep-table-row-bg: #ffffff;
+  --mamep-table-row-striped-bg: #fafbfc;
+  --mamep-table-row-hover-bg: #edf3f9;
+  --mamep-table-selection-tint: 9%;
+  --mamep-table-selection-hover-tint: 14%;
+  --mamep-table-child-bg: #f3f6f8;
+  --mamep-table-child-hover-bg: #e9eff5;
+  --mamep-table-tree-rail: #a8b4c2;
+  --mamep-table-sticky-divider: #cbd3dc;
+  --mamep-table-sticky-shadow: rgba(27, 43, 61, 0.14);
+
+  /* 状态（Light）：品牌/信息色与默认主题色由 .ant-app 作用域映射 antd cssVar */
+  --mamep-status-success: #389e0d;
+  --mamep-status-warning: #c08a00;
+  --mamep-status-error: #cf1322;
+  --mamep-status-danger-action: #cf1322;
+
+  /* 阴影 / 圆角 / 间距（焦点环见 .ant-app 映射） */
+  --mamep-shadow-overlay: 0 6px 16px 0 rgba(0, 0, 0, 0.08);
+  --mamep-radius-control: 6px;
+  --mamep-radius-panel: 12px;
+  --mamep-spacing-xs: 4px;
+  --mamep-spacing-sm: 8px;
+  --mamep-spacing-md: 12px;
+  --mamep-spacing-lg: 16px;
+
+  /* 滚动条（Light）：细窄、低饱和、悬停加深，融入工具感 */
+  --mamep-scrollbar-thumb: rgba(0, 0, 0, 0.22);
+  --mamep-scrollbar-thumb-hover: rgba(0, 0, 0, 0.38);
+  --mamep-scrollbar-track: transparent;
+}
+
+/* 暗黑模式：独立设计，不简单反色。多级深灰表面 + 低饱和选中 + 亮化文字 */
+[data-mamep-theme="dark"] {
+  --mamep-bg-app: #10151b;
+  --mamep-tx-text: #a8d0ff;
+  --mamep-tx-bg: #21364d;
+  --mamep-rx-text: #96dec0;
+  --mamep-rx-bg: #193c31;
+  --mamep-bg-nav: #1c222b;
+  --mamep-bg-sidebar: #151a21;
+  --mamep-bg-panel: #191e25;
+  --mamep-bg-bottom: #171d24;
+  --mamep-bg-elevated: #252b34;
+  --mamep-bg-hover: rgba(255, 255, 255, 0.08);
+  --mamep-bg-selected: #193454;
+
+  --mamep-text-primary: rgba(255, 255, 255, 0.85);
+  --mamep-text-secondary: rgba(255, 255, 255, 0.65);
+  --mamep-text-tertiary: rgba(255, 255, 255, 0.62);
+  --mamep-text-disabled: rgba(255, 255, 255, 0.38);
+
+  --mamep-border-subtle: rgba(255, 255, 255, 0.12);
+  --mamep-border-default: #424242;
+  --mamep-border-strong: rgba(255, 255, 255, 0.2);
+  --mamep-border-region: #2b2d35;
+
+  /* 表格扫描层级（Dark）：避免斑马纹与 hover 相近，同时保持低饱和。 */
+  --mamep-table-border: #292c34;
+  --mamep-table-header-bg: #20232a;
+  --mamep-table-header-hover-bg: #272b34;
+  --mamep-table-row-bg: #191e25;
+  --mamep-table-row-striped-bg: #1c1e25;
+  --mamep-table-row-hover-bg: #252b35;
+  --mamep-table-selection-tint: 18%;
+  --mamep-table-selection-hover-tint: 24%;
+  --mamep-table-child-bg: #15171d;
+  --mamep-table-child-hover-bg: #222832;
+  --mamep-table-tree-rail: #586575;
+  --mamep-table-sticky-divider: #3b3f49;
+  --mamep-table-sticky-shadow: rgba(0, 0, 0, 0.4);
+
+  --mamep-status-success: #49aa19;
+  --mamep-status-warning: #d89614;
+  --mamep-status-error: #dc4446;
+  --mamep-status-danger-action: #dc4446;
+
+  /* 滚动条（Dark）：亮化、低饱和，深底上可辨识 */
+  --mamep-scrollbar-thumb: rgba(255, 255, 255, 0.24);
+  --mamep-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);
+  --mamep-scrollbar-track: transparent;
+}
+
+/* 默认主题色（品牌/信息/焦点环）跟随 antd cssVar：
+   --ant-* 仅在 antd 组件作用域（.ant 后代）可解析：root 不可引用，
+   故在此声明；消费点（主表/侧栏/追踪窗/工具栏）均位于 .ant-app 子树内，
+   弹窗 portal 由 MamepApp 注入 effect（同源 antd 令牌）覆盖。 */
+.ant-app {
+  --mamep-brand-primary: var(--ant-color-primary);
+  --mamep-table-row-selected-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-tint), var(--mamep-table-row-bg));
+  --mamep-table-row-selected-hover-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-hover-tint), var(--mamep-table-row-bg));
+  --mamep-status-info: var(--ant-color-info);
+  --mamep-focus-ring: var(--ant-color-primary);
+  /* 两种主题都使用亮色开关滑块，状态图标保持深色。 */
+  --mamep-switch-thumb-ink: #283442;
+}
+
+/* 编辑器提供的中性色同样作用于表格、导航和浮层。 */
+[data-mamep-host-theme] :is(.ant-app, .mamep-mobile-drawer--sidebar) {
+  --mamep-bg-app: var(--ant-color-bg-layout);
+  --mamep-bg-sidebar: var(--ant-color-bg-layout);
+  --mamep-bg-nav: var(--ant-color-bg-container);
+  --mamep-bg-panel: var(--ant-color-bg-container);
+  --mamep-bg-bottom: var(--ant-color-bg-container);
+  --mamep-bg-elevated: var(--ant-color-bg-elevated);
+  --mamep-table-row-bg: var(--ant-color-bg-container);
+  --mamep-border-region: var(--ant-color-border-secondary);
+}
+
+/* 保留默认品牌种子；小字号前景与键盘环按各自所在表面提高对比度。 */
+:where(.ant-app, .css-var-ant, .mamep-mobile-drawer--sidebar, .sheet-sidebar__popup) {
+  --mamep-accent-ink: color-mix(
+    in srgb,
+    var(--ant-color-primary) 55%,
+    var(--ant-color-text)
+  );
+  --mamep-focus-ink: color-mix(
+    in srgb,
+    var(--ant-color-primary) 70%,
+    var(--ant-color-text)
+  );
+}
+/* 表格菜单采用中性色，通信菜单跟随当前主题色。 */
+.register-table__summary .table-menu-trigger.ant-btn {
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
+  border-color: var(--ant-color-border);
+}
+.register-table__summary .table-menu-trigger.ant-btn:is(:hover, [aria-expanded="true"]) {
+  color: var(--ant-color-text);
+  background: var(--ant-color-fill-tertiary);
+  border-color: var(--ant-color-text-tertiary);
+}
+.register-table__summary .table-menu-trigger--comm.ant-btn {
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary-border);
+}
+.register-table__summary .table-menu-trigger--comm.ant-btn:is(:hover, [aria-expanded="true"]) {
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg-hover);
+  border-color: var(--ant-color-primary-border-hover);
+}
+.register-table__summary .table-menu-trigger.ant-btn:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 2px;
+}
+.register-table__summary .table-menu-trigger[aria-expanded="true"] .anticon-down {
+  transform: rotate(180deg);
+}
+[data-mamep-theme="light"][data-mamep-default-accent]
+  .ant-btn-primary.ant-btn-variant-solid:not(:disabled):not(
+    .ant-btn-dangerous
+  ) {
+  color: #080e19;
+}
+[data-mamep-theme="light"][data-mamep-default-accent]
+  .ant-btn-primary.ant-btn-variant-solid:not(:disabled):not(
+    .ant-btn-dangerous
+  ):active {
+  color: white;
+}
+:where(.ant-app, .ant-drawer, .ant-modal) a[href],
+.ant-btn.ant-btn-variant-link:not(:disabled):not(.ant-btn-dangerous) {
+  color: var(--mamep-accent-ink);
+}
+
+/* 原生高对比度模式保留系统轮廓颜色。普通模式加深 Ant Design 的键盘轮廓。 */
+@media (forced-colors: none) {
+  [data-mamep-theme]
+    :is(
+      .ant-app,
+      .ant-modal,
+      .ant-drawer,
+      .ant-dropdown,
+      .ant-picker-dropdown,
+      .ant-select-dropdown
+    )
+    :focus-visible {
+    outline-color: var(--mamep-focus-ink) !important;
+  }
+}

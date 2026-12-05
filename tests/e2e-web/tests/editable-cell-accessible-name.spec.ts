@@ -69,9 +69,9 @@ test("editable cell names localize immediately and distinguish rows", async ({
     .filter({ hasText: "中文" })
     .first()
     .click();
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 
   await expect(first.locator('[data-register-cell="data"]')).toHaveAttribute(

@@ -69,7 +69,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
     "en-US": md([
       "# Connection",
       "",
-      "Open **Connection settings** from the top bar. Choose the protocol and parameters, then click **Connect**. The header status control shows only the current state, such as **Offline**, **Connecting…**, or **Online**, using text and a semantic color.",
+      "Open **Connection settings** from the current connection card at the bottom of the sidebar. Choose the protocol and parameters, then click **Connect**. The header status control shows only the current state, such as **Offline**, **Connecting…**, or **Online**, using text and a semantic color.",
       "",
       "## Modbus RTU",
       "",
@@ -90,7 +90,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
     "zh-CN": md([
       "# 连接",
       "",
-      "从顶部栏打开 **连接设置**。选择协议与参数后点击 **连接**。顶部栏状态控件只显示当前状态，例如 **离线**、**连接中…** 或 **在线**，并同时使用文字和语义色。",
+      "点击侧栏底部的「当前连接」卡片打开 **连接设置**。选择协议与参数后点击 **连接**。顶栏按钮显示 **未连接**、**连接中…** 或 **已连接** 等状态。将鼠标移到按钮上，或用 Tab 键聚焦按钮，即可查看当前可执行的操作。",
       "",
       "## Modbus RTU",
       "",
@@ -115,7 +115,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
       "",
       "A workspace contains one or more tables (sheets). Register tables have columns for **Address**, **Name**, **Data**, **Type**, and **Comment**. The Type column also contains the Scale selector when available. Bit tables hide Type. Addresses can be shown in **DEC** or **HEX**.",
       "",
-      "Use **Table settings** for **Address:** format, **Slave Address:** (RTU) or **Unit ID:** (TCP), **Verify:**, and column layout reset.",
+      "Choose the slave address (RTU) or Unit ID (TCP) in the table header. Use **Table** for address format, undo, redo, layout reset, and write verification. Use **Communication** to read all rows or run device commands.",
       "",
       "## Sidebar",
       "",
@@ -159,7 +159,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
       "",
       "一个工作区包含一个或多个表格（Sheet）。寄存器表包含 **地址**、**名称**、**数据**、**类型**、**备注** 列，倍率选择框按类型显示在类型列内；位表隐藏类型列。地址支持**十进制**和**十六进制**显示。",
       "",
-      "**地址：** 格式、**从站地址：**（RTU）或 **单元 ID：**（TCP）、**回读：** 和列布局恢复集中在 **表格设置** 中。",
+      "在表头选择从站地址（RTU）或单元 ID（TCP）。在**表格**菜单中切换地址进制、撤销、重做、恢复列布局或设置写后回读。在**通信**菜单中读取全表或执行设备命令。",
       "",
       "## 侧栏",
       "",
@@ -395,9 +395,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
   },
   about: {
     "en-US": md([
-      "# About",
-      "",
-      "Mamep2026 — Modbus debugging tool.",
+      "# Platform support",
       "",
       "Platforms: **browser**, **Electron**, **VS Code**, **Android**.",
       "",
@@ -405,9 +403,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
       "Electron / VS Code / Android: Modbus RTU and Modbus TCP.",
     ]),
     "zh-CN": md([
-      "# 关于",
-      "",
-      "Mamep2026 — Modbus 调试工具。",
+      "# 平台支持",
       "",
       "平台：**浏览器**、**Electron**、**VS Code**、**Android**。",
       "",

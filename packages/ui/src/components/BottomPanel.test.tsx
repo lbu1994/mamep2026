@@ -268,8 +268,8 @@ describe("BottomPanel comm log", () => {
     renderPanel();
     expect(screen.getByText("01 03 00 00 00 01 84 0A")).toBeTruthy();
     expect(screen.getByText("01 03 02 12 34 84 7B")).toBeTruthy();
-    expect(screen.getByText("Request")).toBeTruthy();
-    expect(screen.getByText("Response")).toBeTruthy();
+    expect(screen.getByText("TX")).toBeTruthy();
+    expect(screen.getByText("RX")).toBeTruthy();
     expect(screen.queryByText("Function")).toBeNull();
   });
 
@@ -294,10 +294,10 @@ describe("BottomPanel comm log", () => {
     expect(useAppStore.getState().messages).toBe(messages);
   });
 
-  it("copy button is disabled when the comm log is empty", () => {
+  it("copy action is disabled when the comm log is empty", async () => {
     renderPanel();
-    const copyButton = screen.getByRole("button", { name: /Copy/i });
-    expect((copyButton as HTMLButtonElement).disabled).toBe(true);
+    const item = await logMenuItem("Copy");
+    expect(item.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("copy button copies formatted bytes through the host port", async () => {
@@ -314,7 +314,7 @@ describe("BottomPanel comm log", () => {
       commLog: [commEntry()],
     });
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Copy/i }));
+    fireEvent.click(await logMenuItem("Copy"));
     await waitFor(() => {
       expect(copyTextToClipboard).toHaveBeenCalledTimes(1);
     });
@@ -341,7 +341,7 @@ describe("BottomPanel comm log", () => {
     });
     renderPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy/i }));
+    fireEvent.click(await logMenuItem("Copy"));
 
     await waitFor(() => {
       expect(
@@ -351,17 +351,22 @@ describe("BottomPanel comm log", () => {
     expect(copyTextToClipboard).not.toHaveBeenCalled();
   });
 
-  it("clear button empties the comm log", () => {
+  async function logMenuItem(name: string) {
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    return screen.findByRole("menuitem", { name: new RegExp(name, "i") });
+  }
+
+  it("clear action empties the comm log", () => {
     useAppStore.setState({ commLog: [commEntry()] });
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /Clear/i }));
     expect(useAppStore.getState().commLog).toHaveLength(0);
   });
 
-  it("export button is disabled when the comm log is empty", () => {
+  it("export action is disabled when the comm log is empty", async () => {
     renderPanel();
-    const exportButton = screen.getByRole("button", { name: /Export/i });
-    expect((exportButton as HTMLButtonElement).disabled).toBe(true);
+    const exportItem = await logMenuItem("Export");
+    expect(exportItem.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("export asks for privacy confirmation and saves CSV through the host port", async () => {
@@ -377,7 +382,7 @@ describe("BottomPanel comm log", () => {
       commLog: [commEntry({ bytesHex: "01 03 00 64 00 01 85 F2" })],
     });
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    fireEvent.click(await logMenuItem("Export"));
     // 隐私确认对话框出现（PRD §15.3.6）。antd v6 确认框标题同时渲染
     // .ant-modal-title 与 .ant-modal-confirm-title 两个节点，用 getAllByText 断言。
     await waitFor(() => {
@@ -420,7 +425,7 @@ describe("BottomPanel comm log", () => {
       commLog: [commEntry()],
     });
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    fireEvent.click(await logMenuItem("Export"));
     await waitFor(() => {
       expect(
         screen.getAllByText("Export communication log?").length,
@@ -447,7 +452,7 @@ describe("BottomPanel comm log", () => {
       commLog: [commEntry()],
     });
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /Export/i }));
+    fireEvent.click(await logMenuItem("Export"));
     await waitFor(() => {
       expect(
         screen.getAllByText("Export communication log?").length,
@@ -496,45 +501,33 @@ describe("BottomPanel properties", () => {
     });
   });
 
-  it("renders all 9 communication properties with their values", () => {
-    renderPanel();
-    expect(screen.getByText("COM3")).toBeTruthy();
-    expect(screen.getByText("19200")).toBeTruthy();
-    expect(screen.getByText("8")).toBeTruthy();
-    expect(screen.getByText("1")).toBeTruthy();
-    expect(screen.getByText("Even")).toBeTruthy();
-    expect(screen.getByText("RTS/CTS")).toBeTruthy();
-    expect(screen.getByText("500")).toBeTruthy();
-    expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText("Online")).toBeTruthy();
+  it("includes all RTU properties in a single readable sentence", () => {
+    const { container } = renderPanel();
+    const summary = container.querySelector("p.comm-props");
+    expect(summary?.textContent?.replaceAll("\u00a0", " ")).toBe(
+      "COM3 / Online / RTU / 19200 baud / 8 data bits / even parity / 1 stop bit / RTS/CTS flow control / timeout 500 ms / retries 3",
+    );
   });
 
   it.each([
-    ["en-US", "TCP Host / Port", "Serial Port"],
-    ["zh-CN", "TCP 主机 / 端口", "串口"],
-  ] as const)(
-    "labels TCP endpoints correctly in %s",
-    (language, label, serialLabel) => {
-      initI18n(language);
-      const { host } = makeHost();
-      host.getCommProperties = () => ({
-        ...fullProperties,
-        protocol: "tcp",
-        portLabel: "192.168.1.10:502",
-        unitId: 1,
-      });
-      useAppStore.setState({
-        host,
-      });
-      renderPanel();
-      expect(screen.getByText(label)).toBeTruthy();
-      expect(screen.getByText("192.168.1.10:502")).toBeTruthy();
-      expect(screen.queryByText(serialLabel)).toBeNull();
-    },
-  );
+    ["en-US", "192.168.1.10:502 / Online / TCP / Unit ID 1 / timeout 500 ms / retries 3"],
+    ["zh-CN", "192.168.1.10:502 / 在线 / TCP / 单元 ID 1 / 超时 500 ms / 重试 3 次"],
+  ] as const)("summarizes the TCP endpoint and its parameters in %s", (language, expected) => {
+    initI18n(language);
+    const { host } = makeHost();
+    host.getCommProperties = () => ({
+      ...fullProperties,
+      protocol: "tcp",
+      portLabel: "192.168.1.10:502",
+      unitId: 1,
+    });
+    useAppStore.setState({ host });
+    const { container } = renderPanel();
+    expect(container.querySelector(".comm-props")?.textContent?.replaceAll("\u00a0", " ")).toBe(expected);
+  });
 
   it.each([
-    ["none", "无"],
+    ["none", "无校验"],
     ["even", "偶校验"],
     ["odd", "奇校验"],
   ] as const)("localizes RTU parity %s in Chinese", (parity, label) => {
@@ -544,24 +537,7 @@ describe("BottomPanel properties", () => {
     useAppStore.setState({
       host,
     });
-    renderPanel();
-    expect(screen.getByText("串口")).toBeTruthy();
-    expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.queryByText(parity)).toBeNull();
-  });
-
-  it("lays properties out in 3 columns (9 items across 3 rows)", () => {
     const { container } = renderPanel();
-    const rows = container.querySelectorAll(".ant-descriptions tbody tr");
-    const items = container.querySelectorAll(".ant-descriptions-item");
-    expect(items).toHaveLength(9);
-    expect(rows).toHaveLength(3);
-    rows.forEach((row) => {
-      expect(
-        row.querySelectorAll(".ant-descriptions-item").length,
-      ).toBeLessThanOrEqual(3);
-    });
-    // 3 行均 3 项（9 = 3×3）。
-    expect(rows[2]?.querySelectorAll(".ant-descriptions-item")).toHaveLength(3);
+    expect(container.querySelector(".comm-props")?.textContent).toContain(label);
   });
 });

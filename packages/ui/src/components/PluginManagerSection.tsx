@@ -1,25 +1,23 @@
 /**
- * 插件管理区块，嵌入 Settings 抽屉的「Plugins」页签。
+ * 插件管理区块，嵌入 设置模态框的「Plugins」页签。
  * 插件管理统一从 Settings 进入。
  *
  * 功能与行为（安装卸载与隔离手动安装 + 同进程授权）：安装
  * （JSON 插件包或兼容的单文件 JS）、启用/禁用、卸载（仅 installed）、加载错误展示；
- * 安装/卸载确认继续用 `App.useApp().modal.confirm`（渲染到 body portal，不受 Drawer 影响）。
+ * 安装/卸载确认继续用 `App.useApp().modal.confirm`（渲染到 body portal，显示在设置模态框上方）。
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { App as AntApp } from "antd";
 import Button from "antd/es/button";
 import Descriptions from "antd/es/descriptions";
-import Empty from "antd/es/empty";
-import Flex from "antd/es/flex";
 import Listy from "antd/es/listy";
 import Space from "antd/es/space";
 import Switch from "antd/es/switch";
 import Tag from "antd/es/tag";
 import Tooltip from "antd/es/tooltip";
 import Typography from "antd/es/typography";
-import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import {
   PERMISSION_LABEL_KEYS,
   parsePluginJson,
@@ -361,41 +359,38 @@ export function PluginManagerSection({
 
   return (
     <div className="plugin-manager" data-testid="plugin-manager">
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        <Flex justify="flex-end" gap={8}>
-          <Button
-            size="small"
-            icon={<UploadOutlined />}
-            onClick={handleInstallClick}
-          >
+      <div className="settings-fields">
+        <div className="settings-field">
+          <span>
+            {plugins.length
+              ? t("plugins.listCount", { count: plugins.length })
+              : t("plugins.empty")}
+          </span>
+          <Button icon={<UploadOutlined />} onClick={handleInstallClick}>
             {t("plugins.install")}
           </Button>
-        </Flex>
-        {host?.capabilities.pluginInstall === "upload" ? (
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: "none" }}
-            onChange={handleFileInput}
-            data-testid="plugin-manifest-file-input"
-          />
-        ) : null}
-        {plugins.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t("plugins.empty")}
-            style={{ padding: "16px 0" }}
-          />
-        ) : (
-          <Listy
-            rowKey={(plugin) => plugin.id}
-            items={plugins}
-            itemRender={(plugin) => (
-              <Flex justify="space-between" align="center" gap={8}>
-                <div style={{ minWidth: 0 }}>
-                  <div>
-                    <Typography.Text strong>{plugin.name}</Typography.Text>{" "}
+        </div>
+      </div>
+      {host?.capabilities.pluginInstall === "upload" ? (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: "none" }}
+          onChange={handleFileInput}
+          data-testid="plugin-manifest-file-input"
+        />
+      ) : null}
+      {plugins.length > 0 && (
+        <Listy
+          rowKey={(plugin) => plugin.id}
+          items={plugins}
+          itemRender={(plugin) => (
+            <div className="settings-fields">
+              <div className="settings-field plugin-manager__record">
+                <div className="plugin-manager__details">
+                  <div className="plugin-manager__identity">
+                    <Typography.Text strong>{plugin.name}</Typography.Text>
                     <Tag>{plugin.version}</Tag>
                     {registry?.getSource(plugin.id) === "installed" ? (
                       <Tag color="green">{t("plugins.installedTag")}</Tag>
@@ -420,26 +415,25 @@ export function PluginManagerSection({
                         ))}
                     </div>
                   ) : null}
-                  <Space size={[8, 4]} wrap style={{ marginTop: 4 }}>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <div className="plugin-manager__metadata">
+                    <Typography.Text type="secondary">
                       {t("plugins.author")}: {plugin.author ?? "—"}
                     </Typography.Text>
-                    <Tooltip title={t("plugins.platformWebTooltip")}>
-                      <Tag color={plugin.platform.web ? "blue" : "default"}>
-                        {t("plugins.platformWeb")}
-                      </Tag>
-                    </Tooltip>
-                    <Tooltip title={t("plugins.platformNodeTooltip")}>
-                      <Tag color={plugin.platform.node ? "green" : "default"}>
-                        {t("plugins.platformNode")}
-                      </Tag>
-                    </Tooltip>
+                    <div className="plugin-manager__tags">
+                      <Tooltip title={t("plugins.platformWebTooltip")}>
+                        <Tag color={plugin.platform.web ? "blue" : "default"}>
+                          {t("plugins.platformWeb")}
+                        </Tag>
+                      </Tooltip>
+                      <Tooltip title={t("plugins.platformNodeTooltip")}>
+                        <Tag color={plugin.platform.node ? "green" : "default"}>
+                          {t("plugins.platformNode")}
+                        </Tag>
+                      </Tooltip>
+                    </div>
                     {plugin.permissions.length > 0 ? (
-                      <>
-                        <Typography.Text
-                          type="secondary"
-                          style={{ fontSize: 12 }}
-                        >
+                      <div className="plugin-manager__tags">
+                        <Typography.Text type="secondary">
                           {t("plugins.permissions")}:
                         </Typography.Text>
                         {plugin.permissions.map((permission) => (
@@ -447,15 +441,33 @@ export function PluginManagerSection({
                             {permissionLabel(t, permission)}
                           </Tag>
                         ))}
-                      </>
+                      </div>
                     ) : null}
-                  </Space>
+                  </div>
                 </div>
-                <Flex align="center" gap={4}>
+                <div className="plugin-manager__actions">
+                  <label className="plugin-manager__toggle">
+                    <span>{t("plugins.enabled")}</span>
+                    <Switch
+                      aria-label={t("plugins.enableNamed", {
+                        name: plugin.name,
+                      })}
+                      checked={registry?.isEnabled(plugin.id) ?? false}
+                      onChange={async (checked) => {
+                        const result = await host?.setPluginEnabled(
+                          plugin.id,
+                          checked,
+                        );
+                        if (result !== undefined && !result.ok)
+                          message.error(t(result.error.userMessageKey));
+                        forceRender((v) => v + 1);
+                      }}
+                    />
+                  </label>
                   {registry?.getHostState(plugin.id)?.stage === "failed" &&
                   host?.reloadHostPlugin !== undefined ? (
                     <Button
-                      size="small"
+                      icon={<ReloadOutlined aria-hidden="true" />}
                       loading={reloading === plugin.id}
                       disabled={
                         reloading !== null || !registry.isEnabled(plugin.id)
@@ -476,74 +488,66 @@ export function PluginManagerSection({
                       {t("plugins.reloadHost")}
                     </Button>
                   ) : null}
-                  {registry?.getSource(plugin.id) === "installed" ? (
-                    <Tooltip title={t("plugins.uninstall")}>
-                      <Button
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => handleUninstall(plugin.id)}
-                        aria-label={t("plugins.uninstall")}
-                      />
-                    </Tooltip>
-                  ) : null}
                   {registry?.getEntrySource(plugin.id) !== null &&
                   !registry?.isEnabled(plugin.id) ? (
                     <Button
-                      size="small"
                       onClick={() => {
                         const stored = registry
                           ?.snapshot()
                           .plugins.find(
                             (entry) => entry.manifest.id === plugin.id,
                           );
-                        if (stored?.entrySource === undefined || stored.integrity === undefined) {
+                        if (
+                          stored?.entrySource === undefined ||
+                          stored.integrity === undefined
+                        ) {
                           message.error(t("errors.pluginPackageInvalid"));
                           return;
                         }
-                        void handlePluginSourceText(JSON.stringify({
-                          format: "mamep-plugin", schemaVersion: 0,
-                          manifest: stored.manifest, entrySource: stored.entrySource, integrity: stored.integrity,
-                        }));
+                        void handlePluginSourceText(
+                          JSON.stringify({
+                            format: "mamep-plugin",
+                            schemaVersion: 0,
+                            manifest: stored.manifest,
+                            entrySource: stored.entrySource,
+                            integrity: stored.integrity,
+                          }),
+                        );
                       }}
                     >
                       {t("plugins.confirmPermissions")}
                     </Button>
                   ) : null}
-                  <Switch
-                    size="small"
-                    checked={registry?.isEnabled(plugin.id) ?? false}
-                    onChange={async (checked) => {
-                      const result = await host?.setPluginEnabled(
-                        plugin.id,
-                        checked,
-                      );
-                      if (result !== undefined && !result.ok)
-                        message.error(t(result.error.userMessageKey));
-                      forceRender((v) => v + 1);
-                    }}
-                  />
-                </Flex>
-              </Flex>
-            )}
-          />
-        )}
-        {hostError ? (
-          <Typography.Paragraph type="danger">
-            [{hostError.code}] {hostError.technicalMessage}
-          </Typography.Paragraph>
-        ) : null}
-        {loadErrors.length > 0 ? (
-          <div>
-            <Typography.Text strong>{t("plugins.loadErrors")}</Typography.Text>
-            {loadErrors.map((error, index) => (
-              <Typography.Paragraph key={index} type="danger">
-                [{error.errorCode}] {error.message}
-              </Typography.Paragraph>
-            ))}
-          </div>
-        ) : null}
-      </Space>
+                  {registry?.getSource(plugin.id) === "installed" ? (
+                    <Button
+                      danger
+                      icon={<DeleteOutlined aria-hidden="true" />}
+                      onClick={() => handleUninstall(plugin.id)}
+                    >
+                      {t("plugins.uninstall")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )}
+        />
+      )}
+      {hostError ? (
+        <Typography.Paragraph type="danger">
+          [{hostError.code}] {hostError.technicalMessage}
+        </Typography.Paragraph>
+      ) : null}
+      {loadErrors.length > 0 ? (
+        <div>
+          <Typography.Text strong>{t("plugins.loadErrors")}</Typography.Text>
+          {loadErrors.map((error, index) => (
+            <Typography.Paragraph key={index} type="danger">
+              [{error.errorCode}] {error.message}
+            </Typography.Paragraph>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

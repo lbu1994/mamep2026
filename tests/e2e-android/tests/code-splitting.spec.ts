@@ -100,8 +100,8 @@ async function waitForChunk(
 
 /** 关闭 antd 抽屉并等离场动画结束（动画期间遮罩会吞掉后续点击）。 */
 async function closeDrawer(drawer: Locator): Promise<void> {
-  await drawer.locator(".ant-drawer-close").first().click();
-  await expect(drawer).not.toHaveClass(/ant-drawer-open/, { timeout: 10_000 });
+  await drawer.locator(".ant-modal-close").first().click();
+  await expect(drawer).toBeHidden({ timeout: 10_000 });
   await drawer.page().waitForTimeout(600);
 }
 
@@ -178,34 +178,21 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   console.log(`[code-splitting] 首屏 chunk：${before.join(", ")}`);
 
   const topbar = page.locator(".mamep-header");
-  // 移动布局（< 1024px）下 Settings / Help 收入顶栏「More」下拉；宽屏则为独立按钮。
-  const openTopbarOverlay = async (
-    item: "Settings" | "Help",
-  ): Promise<void> => {
-    const more = topbar.getByRole("button", { name: "More", exact: true });
-    if ((await more.count()) > 0) {
-      await more.click();
-      await page.getByRole("menuitem", { name: item, exact: true }).click();
-      return;
-    }
-    await topbar.getByRole("button", { name: item, exact: true }).click();
-  };
-
-  // —— Help 抽屉（懒加载 chunk 打开后才加载）——
-  await openTopbarOverlay("Help");
-  await waitForChunk(page, "HelpDrawer-");
-  const helpDrawer = page.locator(".ant-drawer:has(.help-drawer)");
-  await expect(helpDrawer).toHaveClass(/ant-drawer-open/);
-  await closeDrawer(helpDrawer);
-
-  // —— Settings 抽屉 ——
-  await openTopbarOverlay("Settings");
+  const settingsButton = topbar.getByRole("button", { name: "Settings", exact: true });
+  const settingsDrawer = page.locator(".settings-modal");
+  await settingsButton.click();
   await waitForChunk(page, "SettingsDrawer-");
-  const settingsDrawer = page.locator(".settings-drawer");
-  await expect(settingsDrawer).toHaveClass(/ant-drawer-open/);
+  await expect(settingsDrawer).toBeVisible();
+  await settingsDrawer.getByRole("tab", { name: "Help", exact: true }).click();
+  await waitForChunk(page, "HelpDrawer-");
+  await expect(settingsDrawer.getByRole("tab", { name: "Getting Started" })).toBeVisible();
+  await closeDrawer(settingsDrawer);
+  await settingsButton.click();
+  await expect(settingsDrawer).toBeVisible();
 
   // —— Workspace Import / Export：Android 能力位均为 `unsupported`（才接 SAF / 分享），
-  // 故导入弹窗不可达 → 断言「给出能力提示（非静默无操作）+ 不挂载 Modal + 不报错」。
+  // 故导入弹窗不可达 → 断言「给出能力提示（非静默无操作）+ 不额外打开导入模态框 + 不报错」。
+  await settingsDrawer.getByRole("tab", { name: "Workspace", exact: true }).click();
   await settingsDrawer
     .getByRole("button", { name: "Import Workspace" })
     .click();
@@ -214,7 +201,8 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
     .getByRole("button", { name: "Export Workspace" })
     .click();
   await expect(capabilityNotice(page, "export")).toBeVisible();
-  await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(settingsDrawer).toBeVisible();
   await closeDrawer(settingsDrawer);
 
   // Open the existing row menu through its contextmenu event on Android.

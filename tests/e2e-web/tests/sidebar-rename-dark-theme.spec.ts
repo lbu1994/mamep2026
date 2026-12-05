@@ -31,16 +31,16 @@ function sidebarItem(page: Page, name: string) {
     .filter({ hasText: new RegExp(`^${name}$`) });
 }
 
-/** 打开 Settings 抽屉并把主题切到 Dark，随后关闭抽屉（容器为 Drawer）。 */
+/** 打开 设置模态框并把主题切到 Dark，随后关闭设置。 */
 async function switchToDarkTheme(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: "Settings", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+  await page.waitForSelector(".settings-modal:visible", {
     timeout: 5000,
   });
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -49,12 +49,12 @@ async function switchToDarkTheme(page: Page): Promise<void> {
     "data-mamep-theme",
     "dark",
   );
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   // 等离场动画结束，避免后续侧边栏交互落在仍在收起的抽屉/遮罩上。
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toHaveCount(0);
+  await expect(page.locator(".settings-modal:visible")).toHaveCount(0);
 }
 
 test("暗黑模式侧边栏 Rename 输入框跟随主题（非白底黑字）", async ({ page }) => {

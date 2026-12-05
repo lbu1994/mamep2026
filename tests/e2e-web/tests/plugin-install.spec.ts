@@ -35,19 +35,19 @@ async function openApp(page: Page): Promise<void> {
   });
 }
 
-/** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块定位器
+/** 打开 设置模态框的 Plugins 页签，返回插件管理区块定位器
  * （插件管理由独立弹窗并入 Settings）。 */
 async function openPluginManager(page: Page) {
-  if ((await page.locator(".settings-drawer.ant-drawer-open").count()) === 0) {
+  if ((await page.locator(".settings-modal:visible").count()) === 0) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-drawer.ant-drawer-open", {
+    await page.waitForSelector(".settings-modal:visible", {
       timeout: 5000,
     });
   }
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const section = page.getByTestId("plugin-manager");

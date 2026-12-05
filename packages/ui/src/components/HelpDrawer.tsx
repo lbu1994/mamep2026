@@ -1,15 +1,14 @@
 /**
- * Help/关于抽屉（PRD §8.3「完整用户帮助」）。
+ * Help/关于页签（PRD §8.3「完整用户帮助」）。
  *
- * 右侧 Drawer + 顶部 Tabs：按主题分页展示完整帮助正文；
+ * 设置模态框内的 Tabs：按主题分页展示完整帮助正文；
  * 复用的 markdown 渲染（renderMarkdown）与已有组件：
  * - 键盘快捷键 → KeyboardShortcutsTable；
  * - 插件文档 → DocumentationPanel（文档/寄存器手册贡献点）。
  *
- * 独立成文件（react-refresh only-export-components），由 MamepApp 装配。
+ * 独立成文件（react-refresh only-export-components），由设置模态框按需加载。
  */
 import { useTranslation } from "react-i18next";
-import Drawer from "antd/es/drawer";
 import Tabs, { type TabsProps } from "antd/es/tabs";
 import type { ReactNode } from "react";
 import type { Contribution } from "@mamep2026/plugin-api";
@@ -20,6 +19,7 @@ import {
   type DocumentationContribution,
 } from "./documentation-markdown";
 import { resolveHelpContent, type HelpTabId } from "../help/help-content";
+import { useLayoutQuery } from "../layout/breakpoints";
 
 /** 动态正文页（标题走 i18n，正文按语言解析 markdown）。 */
 const CONTENT_TABS: ReadonlyArray<{
@@ -48,16 +48,13 @@ const CONTENT_TABS: ReadonlyArray<{
   { key: "plugins", tabId: "plugins", i18nKey: "help.tabPlugins" },
 ] as const;
 
-export function HelpDrawer({
-  open,
-  onClose,
+export function HelpTabs({
   documentationContributions,
 }: {
-  open: boolean;
-  onClose: () => void;
   documentationContributions: readonly Contribution<DocumentationContribution>[];
 }): ReactNode {
   const { t, i18n } = useTranslation();
+  const compact = useLayoutQuery("(max-width: 640px)");
 
   const items: TabsProps["items"] = [
     ...CONTENT_TABS.map(({ key, tabId, i18nKey }) => ({
@@ -88,25 +85,19 @@ export function HelpDrawer({
       : []),
     {
       key: "about",
-      label: t("help.tabAbout"),
+      label: t("settings.platformSupport"),
       children: renderMarkdown(resolveHelpContent("about", i18n.language)),
     },
   ];
 
   return (
-    <Drawer
-      title={t("help.title")}
-      placement="right"
-      size={1100}
-      open={open}
-      onClose={onClose}
-      className="help-drawer"
-    >
-      <Tabs
-        className="help-drawer__tabs"
-        defaultActiveKey="getting-started"
-        items={items}
-      />
-    </Drawer>
+    <Tabs
+      className="help-topics"
+      classNames={{ content: "help-topic" }}
+      tabPlacement={compact ? "top" : "start"}
+      tabBarGutter={4}
+      defaultActiveKey="getting-started"
+      items={items}
+    />
   );
 }

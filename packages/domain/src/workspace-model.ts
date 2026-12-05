@@ -369,15 +369,18 @@ export interface ReadVerifySettings {
 
 export interface PanelLayout {
   sidebarCollapsed: boolean;
-  /** 侧边栏展开态宽度（px 侧边栏可拖宽）。 */
+  /** 侧边栏展开态宽度（px）；0 表示由桌面视口决定，拖宽后保存实际像素值。 */
   sidebarWidth: number;
   bottomPanelCollapsed: boolean;
   bottomPanelHeight: number;
   activeBottomTab: string;
 }
 
-/** 侧边栏展开态默认宽度（px）。 */
-export const DEFAULT_SIDEBAR_WIDTH = 160;
+/** 新工作区采用自适应侧栏。 */
+export const DEFAULT_SIDEBAR_WIDTH = 0;
+
+/** 桌面底部面板：边框 2、页签 38、消息列表留白 8、两行消息各 28px。 */
+export const DEFAULT_BOTTOM_PANEL_HEIGHT = 104;
 
 export interface Preferences {
   theme: "light" | "dark";
@@ -625,7 +628,7 @@ export function createEmptyWorkspace(
       sidebarCollapsed: false,
       sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
       bottomPanelCollapsed: false,
-      bottomPanelHeight: 200,
+      bottomPanelHeight: DEFAULT_BOTTOM_PANEL_HEIGHT,
       activeBottomTab: "messages",
     },
     preferences: { theme: "light", language: "en-US", themePrimary: null },

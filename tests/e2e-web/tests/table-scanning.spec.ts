@@ -20,7 +20,9 @@ async function resolveCssColor(page: Page, token: string): Promise<string> {
   return page.evaluate((name) => {
     const probe = document.createElement("span");
     probe.style.color = `var(${name})`;
-    document.body.append(probe);
+    const app = document.querySelector(".ant-app");
+    if (!app) throw new Error("App theme is not mounted");
+    app.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
@@ -30,7 +32,7 @@ async function resolveCssColor(page: Page, token: string): Promise<string> {
 async function switchToDarkTheme(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -38,9 +40,9 @@ async function switchToDarkTheme(page: Page): Promise<void> {
     "data-mamep-theme",
     "dark",
   );
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 
@@ -144,7 +146,7 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
     "background-color",
     childFill,
   );
-  await expect(childRow).toHaveCSS("height", "29px");
+  await expect(childRow).toHaveCSS("height", "39px");
   await expect(childRow.locator(".ant-table-cell").first()).not.toHaveCSS(
     "box-shadow",
     "none",
@@ -178,5 +180,5 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
     "background-color",
     darkChildFill,
   );
-  await expect(first).toHaveCSS("height", "29px");
+  await expect(first).toHaveCSS("height", "45px");
 });

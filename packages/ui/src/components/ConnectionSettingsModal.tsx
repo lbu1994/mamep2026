@@ -1,10 +1,16 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import Alert from "antd/es/alert";
 import Badge from "antd/es/badge";
 import Button from "antd/es/button";
 import ConfigProvider from "antd/es/config-provider";
-import Divider from "antd/es/divider";
 import Flex from "antd/es/flex";
 import Input from "antd/es/input";
 import InputNumber from "antd/es/input-number";
@@ -16,7 +22,6 @@ import Tag from "antd/es/tag";
 import Typography from "antd/es/typography";
 import {
   ApiOutlined,
-  CloseOutlined,
   DisconnectOutlined,
   ReloadOutlined,
   UsbOutlined,
@@ -73,52 +78,54 @@ const STATE_BADGE_STATUS: Record<
 };
 
 /** 表单字段容器：连接设置在懒加载 chunk 内使用原生布局，避免把 antd Form/校验器带入共享包。 */
-const fieldGrid = {
-  display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  columnGap: 16,
-};
-
 function ConnectionField({
   label,
   hint,
-  compact = false,
   children,
 }: {
   label: string;
   hint?: string;
-  compact?: boolean;
   children: ReactNode;
 }): React.ReactNode {
   return (
-    <div
-      className="ant-form-item connection-settings__field"
-      style={{ marginBottom: compact ? 12 : 24 }}
-    >
-      <div
-        title={hint}
-        style={{
-          color: "var(--ant-color-text-heading)",
-          marginBottom: 8,
-        }}
-      >
+    <div className="ant-form-item settings-field connection-settings__field">
+      <div>
         {label}
-        {hint !== undefined ? (
-          <span
-            aria-hidden="true"
-            style={{ cursor: "help", marginInlineStart: 4 }}
-          >
-            ?
-          </span>
-        ) : null}
+        {hint && <small className="connection-settings__hint">{hint}</small>}
       </div>
-      {children}
+      <div className="connection-settings__control">{children}</div>
     </div>
+  );
+}
+
+function ConnectionNumber({
+  invalid,
+  ...input
+}: ComponentProps<typeof InputNumber<number>> & {
+  invalid: boolean;
+}): ReactNode {
+  const { t } = useTranslation();
+  const errorId = useId();
+  return (
+    <>
+      <InputNumber
+        {...input}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
+        status={invalid ? "error" : ""}
+      />
+      {invalid && (
+        <Typography.Text type="danger" id={errorId} role="alert">
+          {t("connection.integerRange", { min: input.min, max: input.max })}
+        </Typography.Text>
+      )}
+    </>
   );
 }
 
 export function ConnectionSettingsModal(): React.ReactNode {
   const { t } = useTranslation();
+  const hostErrorId = useId();
   const open = useAppStore((s) => s.connectionModalOpen);
   const setOpen = useAppStore((s) => s.setConnectionModalOpen);
   const setConnectionSettings = useAppStore((s) => s.setConnectionSettings);
@@ -305,16 +312,12 @@ export function ConnectionSettingsModal(): React.ReactNode {
 
   return (
     <Modal
+      className="settings-dialog connection-settings"
+      rootClassName="settings-overlay"
+      centered
       title={t("connection.title")}
       open={open}
-      width={640}
-      styles={{
-        body: {
-          maxHeight: "calc(100dvh - 240px)",
-          overflowX: "hidden",
-          overflowY: "auto",
-        },
-      }}
+      width={560}
       onCancel={() => setOpen(false)}
       afterOpenChange={(nextOpen) => {
         if (nextOpen) {
@@ -340,7 +343,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
       footer={[
         <Button
           key="cancel"
-          icon={<CloseOutlined />}
           onClick={() => setOpen(false)}
         >
           {t("connection.cancel")}
@@ -385,41 +387,53 @@ export function ConnectionSettingsModal(): React.ReactNode {
           name="protocol"
           control={control}
           render={({ field }) => (
-            <ConnectionField label={t("connection.protocol")} compact>
-              <Segmented
-                block
-                value={field.value}
-                onChange={(value) => {
-                  if (
-                    (value === "rtu" && supportsRtu) ||
-                    (value === "tcp" && supportsTcp)
-                  )
-                    field.onChange(value);
-                }}
-                options={[
-                  {
-                    label: t("connection.protocolRtu"),
-                    value: "rtu",
-                    disabled: !supportsRtu,
-                    ...(!supportsRtu && { tooltip: t("connection.rtuUnavailable") }),
-                    title: "",
-                  },
-                  {
-                    label: t("connection.protocolTcp"),
-                    value: "tcp",
-                    disabled: !supportsTcp,
-                    ...(!supportsTcp && {
-                      tooltip: t(host?.platform === "browser"
+            <Segmented
+              className="connection-settings__protocol"
+              aria-label={t("connection.protocol")}
+              block
+              value={field.value}
+              onChange={(value) => {
+                if (
+                  (value === "rtu" && supportsRtu) ||
+                  (value === "tcp" && supportsTcp)
+                )
+                  field.onChange(value);
+              }}
+              options={[
+                {
+                  label: t("connection.protocolRtu"),
+                  value: "rtu",
+                  disabled: !supportsRtu,
+                  ...(!supportsRtu && {
+                    tooltip: t("connection.rtuUnavailable"),
+                  }),
+                  title: "",
+                },
+                {
+                  label: t("connection.protocolTcp"),
+                  value: "tcp",
+                  disabled: !supportsTcp,
+                  ...(!supportsTcp && {
+                    tooltip: t(
+                      host?.platform === "browser"
                         ? "connection.browserTcpUnavailable"
-                        : "errors.tcpUnsupported"),
-                    }),
-                    title: "",
-                  },
-                ]}
-              />
-            </ConnectionField>
+                        : "errors.tcpUnsupported",
+                    ),
+                  }),
+                  title: "",
+                },
+              ]}
+            />
           )}
         />
+        {supportError !== null ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t(supportError.userMessageKey)}
+            description={supportError.technicalMessage}
+          />
+        ) : null}
         {protocol === "rtu" ? (
           <ConfigProvider
             componentDisabled={
@@ -427,270 +441,255 @@ export function ConnectionSettingsModal(): React.ReactNode {
             }
           >
             <section aria-label={t("connection.protocolRtu")}>
-              <Divider
-                titlePlacement="left"
-                plain
-                style={{ marginTop: 0, marginBottom: 8 }}
-              >
-                {t("connection.groupCommunication")}
-              </Divider>
-              <div style={fieldGrid}>
-                <div>
-                  <ConnectionField label={t("connection.port")}>
-                    {isMock ? (
-                      <Tag>{t("connection.portMock")}</Tag>
-                    ) : isEnumerated ? (
-                      <Flex gap={8} align="center">
-                        <Select
-                          style={{ flex: 1 }}
-                          placeholder={t("connection.portSelectPlaceholder")}
-                          loading={enumerating}
-                          value={selectedPortId ?? undefined}
-                          // 用户点开下拉框即枚举（用户手势，满足 requestPort 的权限要求）。
-                          // 注：antd v6 用 onOpenChange（onDropdownVisibleChange 已弃用）。
-                          onOpenChange={(open) => {
-                            if (open) void enumeratePorts();
-                          }}
-                          notFoundContent={
-                            <Flex
-                              vertical
-                              align="center"
-                              gap={4}
-                              style={{ padding: "8px 0" }}
+              <h3>{t("connection.target")}</h3>
+              <div className="settings-fields">
+                <ConnectionField label={t("connection.port")}>
+                  {isMock ? (
+                    <Tag>{t("connection.portMock")}</Tag>
+                  ) : isEnumerated ? (
+                    <Flex gap={8} align="center">
+                      <Select
+                        aria-label={t("connection.port")}
+                        style={{ flex: 1, minWidth: 0 }}
+                        placeholder={t("connection.portSelectPlaceholder")}
+                        loading={enumerating}
+                        value={selectedPortId ?? undefined}
+                        // 用户点开下拉框即枚举（用户手势，满足 requestPort 的权限要求）。
+                        // 注：antd v6 用 onOpenChange（onDropdownVisibleChange 已弃用）。
+                        onOpenChange={(open) => {
+                          if (open) void enumeratePorts();
+                        }}
+                        notFoundContent={
+                          <Flex
+                            vertical
+                            align="center"
+                            gap={4}
+                            style={{ padding: "8px 0" }}
+                          >
+                            <Typography.Text type="secondary">
+                              {t("connection.portEmpty")}
+                            </Typography.Text>
+                            <Button
+                              size="small"
+                              icon={<ReloadOutlined />}
+                              onClick={() => void enumeratePorts()}
                             >
-                              <Typography.Text type="secondary">
-                                {t("connection.portEmpty")}
-                              </Typography.Text>
-                              <Button
-                                size="small"
-                                icon={<ReloadOutlined />}
-                                onClick={() => void enumeratePorts()}
-                              >
-                                {t("connection.portRefresh")}
-                              </Button>
-                            </Flex>
-                          }
-                          options={portOptions.map((p) => ({
-                            value: p.portId,
-                            label: p.label,
-                          }))}
-                          onChange={(portId) => void selectPort(portId)}
-                        />
-                        <Button
-                          icon={<ReloadOutlined />}
-                          onClick={() => void enumeratePorts()}
-                          title={t("connection.portRefresh")}
-                        />
-                      </Flex>
-                    ) : (
-                      <Flex gap={8} align="center">
-                        <Button
-                          icon={<UsbOutlined />}
-                          onClick={() => void selectPort()}
-                        >
-                          {t("connection.portSelect")}
-                        </Button>
-                        {selectedHandle !== null ? (
-                          <Tag style={{ marginInlineEnd: 0 }}>
-                            {selectedHandle.label}
-                          </Tag>
-                        ) : null}
-                      </Flex>
-                    )}
-                  </ConnectionField>
-                  <Controller
-                    name="baudRate"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.baudRate")}>
-                        <Select
-                          aria-label={t("connection.baudRate")}
-                          title=""
-                          style={{ width: "100%" }}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          options={Array.from(
-                            new Set([...serialSupport.baudRates, field.value]),
-                          ).map((v) => ({
-                            value: v,
-                            label: String(v),
+                              {t("connection.portRefresh")}
+                            </Button>
+                          </Flex>
+                        }
+                        options={portOptions.map((p) => ({
+                          value: p.portId,
+                          label: p.label,
+                        }))}
+                        onChange={(portId) => void selectPort(portId)}
+                      />
+                      <Button
+                        icon={<ReloadOutlined />}
+                        onClick={() => void enumeratePorts()}
+                        title={t("connection.portRefresh")}
+                      />
+                    </Flex>
+                  ) : (
+                    <Flex gap={6} vertical>
+                      <Button
+                        icon={<UsbOutlined />}
+                        onClick={() => void selectPort()}
+                      >
+                        {t("connection.portSelect")}
+                      </Button>
+                      {selectedHandle !== null ? (
+                        <Tag className="connection-settings__port-name">
+                          {selectedHandle.label}
+                        </Tag>
+                      ) : null}
+                    </Flex>
+                  )}
+                </ConnectionField>
+              </div>
+              <h3>{t("connection.groupCommunication")}</h3>
+              <div className="settings-fields">
+                <Controller
+                  name="baudRate"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.baudRate")}>
+                      <Select
+                        aria-label={t("connection.baudRate")}
+                        title=""
+                        style={{ width: "100%" }}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        options={Array.from(
+                          new Set([...serialSupport.baudRates, field.value]),
+                        ).map((v) => ({
+                          value: v,
+                          label: String(v),
+                          title: "",
+                          disabled:
+                            !serialSupport.customBaudRates &&
+                            !serialSupport.baudRates.includes(v),
+                        }))}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="dataBits"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.dataBits")}>
+                      <Select
+                        aria-label={t("connection.dataBits")}
+                        title=""
+                        style={{ width: "100%" }}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        options={[7, 8].map((v) => ({
+                          disabled: !serialSupport.dataBits.includes(v),
+                          value: v,
+                          label: `${v} BIT`,
+                          title: "",
+                        }))}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="stopBits"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.stopBits")}>
+                      <Select
+                        aria-label={t("connection.stopBits")}
+                        title=""
+                        style={{ width: "100%" }}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        options={[1, 1.5, 2].map((v) => ({
+                          disabled: !serialSupport.stopBits.includes(v),
+                          value: v,
+                          label: `${v} BIT`,
+                          title: "",
+                        }))}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="parity"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.parity")}>
+                      <Select
+                        aria-label={t("connection.parity")}
+                        title=""
+                        style={{ width: "100%" }}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        options={[
+                          {
+                            value: "none",
+                            label: t("connection.parityNone"),
+                            title: "",
+                          },
+                          {
+                            value: "even",
+                            label: t("connection.parityEven"),
+                            title: "",
+                          },
+                          {
+                            value: "odd",
+                            label: t("connection.parityOdd"),
+                            title: "",
+                          },
+                        ]}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="flowControl"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.flowControl")}>
+                      <Select
+                        aria-label={t("connection.flowControl")}
+                        title=""
+                        style={{ width: "100%" }}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        options={[
+                          {
+                            value: "off",
+                            label: t("connection.flowOff"),
+                            title: "",
+                          },
+                          {
+                            value: "rts-cts",
+                            label: t("connection.flowRtsCts"),
                             title: "",
                             disabled:
-                              !serialSupport.customBaudRates &&
-                              !serialSupport.baudRates.includes(v),
-                          }))}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                  <Controller
-                    name="dataBits"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.dataBits")}>
-                        <Select
-                          aria-label={t("connection.dataBits")}
-                          title=""
-                          style={{ width: "100%" }}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          options={[7, 8].map((v) => ({
-                            disabled: !serialSupport.dataBits.includes(v),
-                            value: v,
-                            label: `${v} BIT`,
+                              !serialSupport.flowControl.includes("rts-cts"),
+                          },
+                          {
+                            value: "xon-xoff",
+                            label: t("connection.flowXonXoff"),
                             title: "",
-                          }))}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="stopBits"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField
-                        label={t("connection.stopBits")}
-                      >
-                        <Select
-                          aria-label={t("connection.stopBits")}
-                          title=""
-                          style={{ width: "100%" }}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          options={[1, 1.5, 2].map((v) => ({
-                            disabled: !serialSupport.stopBits.includes(v),
-                            value: v,
-                            label: `${v} BIT`,
-                            title: "",
-                          }))}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                  <Controller
-                    name="parity"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.parity")}>
-                        <Select
-                          aria-label={t("connection.parity")}
-                          title=""
-                          style={{ width: "100%" }}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          options={[
-                            {
-                              value: "none",
-                              label: t("connection.parityNone"),
-                              title: "",
-                            },
-                            {
-                              value: "even",
-                              label: t("connection.parityEven"),
-                              title: "",
-                            },
-                            {
-                              value: "odd",
-                              label: t("connection.parityOdd"),
-                              title: "",
-                            },
-                          ]}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                  <Controller
-                    name="flowControl"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField
-                        label={t("connection.flowControl")}
-                      >
-                        <Select
-                          aria-label={t("connection.flowControl")}
-                          title=""
-                          style={{ width: "100%" }}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          options={[
-                            {
-                              value: "off",
-                              label: t("connection.flowOff"),
-                              title: "",
-                            },
-                            {
-                              value: "rts-cts",
-                              label: t("connection.flowRtsCts"),
-                              title: "",
-                              disabled:
-                                !serialSupport.flowControl.includes("rts-cts"),
-                            },
-                            {
-                              value: "xon-xoff",
-                              label: t("connection.flowXonXoff"),
-                              title: "",
-                              disabled:
-                                !serialSupport.flowControl.includes("xon-xoff"),
-                            },
-                          ]}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
+                            disabled:
+                              !serialSupport.flowControl.includes("xon-xoff"),
+                          },
+                        ]}
+                      />
+                    </ConnectionField>
+                  )}
+                />
               </div>
-              <Divider
-                titlePlacement="left"
-                plain
-                style={{ marginTop: 16, marginBottom: 8 }}
-              >
-                {t("connection.groupOption")}
-              </Divider>
-              <div style={fieldGrid}>
-                <div>
-                  <Controller
-                    name="rtuTimeout"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.timeout")}>
-                        <Select
-                          aria-label={t("connection.timeout")}
-                          title=""
-                          style={{ width: "100%" }}
-                          showSearch
-                          value={field.value}
-                          onChange={(v) => field.onChange(v)}
-                          optionFilterProp="label"
-                          options={RTU_TIMEOUT_OPTIONS.map((v) => ({
-                            value: v,
-                            label: `${v} ms`,
-                            title: "",
-                          }))}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="retry"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.retry")}>
-                        <InputNumber
-                          aria-label={t("connection.retry")}
-                          style={{ width: "100%" }}
-                          min={0}
-                          max={10}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? defaultConfig.rtu.retryCount)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
+              <h3>{t("connection.groupOption")}</h3>
+              <div className="settings-fields">
+                <Controller
+                  name="rtuTimeout"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField label={t("connection.timeout")}>
+                      <Select
+                        aria-label={t("connection.timeout")}
+                        title=""
+                        style={{ width: "100%" }}
+                        showSearch
+                        value={field.value}
+                        onChange={(v) => field.onChange(v)}
+                        optionFilterProp="label"
+                        options={RTU_TIMEOUT_OPTIONS.map((v) => ({
+                          value: v,
+                          label: `${v} ms`,
+                          title: "",
+                        }))}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="retry"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField label={t("connection.retry")}>
+                      <ConnectionNumber
+                        invalid={fieldState.invalid}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        aria-label={t("connection.retry")}
+                        style={{ width: "100%" }}
+                        min={0}
+                        max={10}
+                        value={field.value}
+                        onChange={(v) =>
+                          field.onChange(v ?? defaultConfig.rtu.retryCount)
+                        }
+                      />
+                    </ConnectionField>
+                  )}
+                />
               </div>
             </section>
           </ConfigProvider>
@@ -700,133 +699,139 @@ export function ConnectionSettingsModal(): React.ReactNode {
             componentDisabled={!supportsTcp || protocol !== "tcp"}
           >
             <section aria-label={t("connection.protocolTcp")}>
-              <Divider
-                titlePlacement="left"
-                plain
-                style={{ marginTop: 16, marginBottom: 8 }}
-              >
-                {t("connection.groupTcp")}
-              </Divider>
-              <div style={fieldGrid}>
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <Controller
-                    name="host"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.host")}>
-                        <Input
-                          aria-label={t("connection.host")}
-                          placeholder="192.168.1.10"
-                          value={field.value}
-                          onChange={(e) => field.onChange(e.target.value)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="port"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.portTcp")}>
-                        <InputNumber
-                          aria-label={t("connection.portTcp")}
-                          style={{ width: "100%" }}
-                          min={1}
-                          max={65535}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 502)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="unitId"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField
-                        label={t("connection.unitId")}
-                        hint={t("connection.unitIdHint")}
-                      >
-                        <InputNumber
-                          aria-label={t("connection.unitId")}
-                          style={{ width: "100%" }}
-                          min={0}
-                          max={255}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 0)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="tcpTimeout"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.timeout")}>
-                        <InputNumber
-                          aria-label={t("connection.timeout")}
-                          style={{ width: "100%" }}
-                          min={50}
-                          max={60000}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 50)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div>
-                  <Controller
-                    name="retry"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField label={t("connection.retry")}>
-                        <InputNumber
-                          style={{ width: "100%" }}
-                          min={0}
-                          max={10}
-                          value={field.value}
-                          onChange={(v) => field.onChange(v ?? 1)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
-                <div style={{ gridColumn: "1 / -1" }}>
-                  <Controller
-                    name="autoReconnect"
-                    control={control}
-                    render={({ field }) => (
-                      <ConnectionField
-                        label={t("connection.autoReconnect")}
-                        hint={t("connection.autoReconnectHint")}
-                      >
-                        {/* 自动重连：PRD §8.3 P1（落地，有限次数 + 指数退避）。 */}
-                        <Switch
-                          checked={field.value}
-                          onChange={(checked) => field.onChange(checked)}
-                        />
-                      </ConnectionField>
-                    )}
-                  />
-                </div>
+              <h3>{t("connection.target")}</h3>
+              <div className="settings-fields">
+                <Controller
+                  name="host"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField label={t("connection.host")}>
+                      <Input
+                        aria-label={t("connection.host")}
+                        ref={field.ref}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={
+                          fieldState.invalid ? hostErrorId : undefined
+                        }
+                        status={fieldState.invalid ? "error" : ""}
+                        placeholder="192.168.1.10"
+                        value={field.value}
+                        onChange={(e) => field.onChange(e.target.value)}
+                      />
+                      {fieldState.invalid && (
+                        <Typography.Text
+                          id={hostErrorId}
+                          role="alert"
+                          type="danger"
+                        >
+                          {t("errors.tcpHostInvalid")}
+                        </Typography.Text>
+                      )}
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="port"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField label={t("connection.portTcp")}>
+                      <ConnectionNumber
+                        invalid={fieldState.invalid}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        aria-label={t("connection.portTcp")}
+                        style={{ width: "100%" }}
+                        min={1}
+                        max={65535}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v ?? 502)}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="unitId"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField
+                      label={t("connection.unitId")}
+                      hint={t("connection.unitIdHint")}
+                    >
+                      <ConnectionNumber
+                        invalid={fieldState.invalid}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        aria-label={t("connection.unitId")}
+                        style={{ width: "100%" }}
+                        min={0}
+                        max={255}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v ?? 0)}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+              </div>
+              <h3>{t("connection.groupOption")}</h3>
+              <div className="settings-fields">
+                <Controller
+                  name="tcpTimeout"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField label={t("connection.timeout")}>
+                      <ConnectionNumber
+                        invalid={fieldState.invalid}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        aria-label={t("connection.timeout")}
+                        style={{ width: "100%" }}
+                        min={50}
+                        max={60000}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v ?? 50)}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="retry"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <ConnectionField label={t("connection.retry")}>
+                      <ConnectionNumber
+                        invalid={fieldState.invalid}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        aria-label={t("connection.retry")}
+                        style={{ width: "100%" }}
+                        min={0}
+                        max={10}
+                        value={field.value}
+                        onChange={(v) => field.onChange(v ?? 1)}
+                      />
+                    </ConnectionField>
+                  )}
+                />
+                <Controller
+                  name="autoReconnect"
+                  control={control}
+                  render={({ field }) => (
+                    <ConnectionField
+                      label={t("connection.autoReconnect")}
+                      hint={t("connection.autoReconnectHint")}
+                    >
+                      {/* 自动重连：PRD §8.3 P1（落地，有限次数 + 指数退避）。 */}
+                      <Switch
+                        aria-label={t("connection.autoReconnect")}
+                        checked={field.value}
+                        onChange={(checked) => field.onChange(checked)}
+                      />
+                    </ConnectionField>
+                  )}
+                />
               </div>
             </section>
           </ConfigProvider>
-        ) : null}
-        {supportError !== null ? (
-          <Alert
-            type="warning"
-            showIcon
-            title={t(supportError.userMessageKey)}
-            description={supportError.technicalMessage}
-          />
         ) : null}
         {connectionState !== "disconnected" && connectionState !== "failed" ? (
           <div style={{ marginTop: 8 }}>

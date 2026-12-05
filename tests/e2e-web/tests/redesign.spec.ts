@@ -54,3 +54,33 @@ test("bottom panel collapses to the tab bar and expands again", async ({
     page.locator(".bottom-panel .ant-tabs-body-holder"),
   ).toBeVisible();
 });
+
+test("桌面与窄屏按视口切换侧栏和真实行高", async ({ page }) => {
+  await openApp(page);
+  const activeTab = page.locator(".register-table-tabs > .ant-tabs-nav").getByRole("tab", { selected: true });
+  const row = page.locator(".register-table-tabs .ant-table-row").first();
+  for (const [width, rowHeight, sidebar] of [
+    [390, 44, 0],
+    [1023, 44, 0],
+    [1024, 39, 232],
+    [1280, 39, 232],
+    [1600, 45, 256],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(activeTab).toHaveAccessibleName("HOLDING REGISTERS Sheet 1");
+    await expect(row).toHaveCSS("height", rowHeight + "px");
+    const navigation = page.locator(".sheet-sidebar.ant-layout-sider");
+    if (sidebar === 0) {
+      await expect(navigation).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Open table list" }),
+      ).toBeVisible();
+    } else {
+      await expect(navigation).toHaveCSS("width", sidebar + "px");
+      expect((await navigation.boundingBox())?.y).toBe(0);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+});

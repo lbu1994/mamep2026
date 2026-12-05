@@ -15,10 +15,8 @@ import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
 import type { MenuProps } from "antd/es/menu";
 import { App as AntApp } from "antd";
-import Avatar from "antd/es/avatar";
 import Button from "antd/es/button";
 import ConfigProvider from "antd/es/config-provider";
-import Divider from "antd/es/divider";
 import Drawer from "antd/es/drawer";
 import Dropdown from "antd/es/dropdown";
 import Empty from "antd/es/empty";
@@ -29,7 +27,7 @@ import Splitter from "antd/es/splitter";
 import Tabs from "antd/es/tabs";
 import Tooltip from "antd/es/tooltip";
 import Typography from "antd/es/typography";
-import { AppIcon } from "./assets/AppIcon";
+import { SidebarGlyph } from "./assets/SidebarGlyph";
 import { usePluginContributions } from "./plugin/use-contributions";
 import {
   deriveAppliedPrimary,
@@ -46,20 +44,10 @@ import { useAfterFirstPaint } from "./after-first-paint";
 import { markUiStartup } from "./startup-marks";
 import { AppStartupBootstrap } from "./startup";
 import {
-  AppstoreOutlined,
-  ControlOutlined,
-  DatabaseOutlined,
-  FundOutlined,
-  LeftOutlined,
-  MenuOutlined,
   MessageOutlined,
   MoreOutlined,
   PlusOutlined,
-  QuestionCircleOutlined,
-  ReadOutlined,
-  RightOutlined,
   SettingOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
 import type {
   RtuConnectionProfile,
@@ -70,13 +58,19 @@ import type {
 import {
   basicTablesProtocolId,
   CORE_TABLE_TYPES,
+  DEFAULT_BOTTOM_PANEL_HEIGHT,
+  DEFAULT_SIDEBAR_WIDTH,
   createDefaultRtuProfile,
   defaultConfig,
 } from "@mamep2026/domain";
 import { formatRawValue, formatFloatWords, isFloatType, isUnixTimestampType, formatTimestampWords } from "@mamep2026/data-conversion";
 import { mergeThemeConfig } from "@mamep2026/ui-theme";
 import { connectionButtonSpec } from "./connection-button";
-import { useIsMobileLayout } from "./layout/breakpoints";
+import {
+  useIsMobileLayout,
+  useLayoutQuery,
+  WIDE_LAYOUT_MEDIA_QUERY,
+} from "./layout/breakpoints";
 import { closeTopOverlay, useOverlayClose } from "./overlay-close";
 import { buildTheme } from "./theme";
 import { useAppStore } from "./app-store";
@@ -107,7 +101,7 @@ import {
  * 挂起时会把该 boundary 下的其余兄弟节点一并卸载（弹窗互相消失）。挂载门控见
  * `useOpenedOnce`（首次打开才挂载，此后常驻以保留 antd 关闭动画）。
  *
- * Settings 使用右侧 Drawer（`SettingsDrawer`），仍为懒加载 + `useOpenedOnce` 门控，
+ * Settings 使用响应式 Modal（`SettingsDrawer`），仍为懒加载 + `useOpenedOnce` 门控，
  * store 字段名（`settingsModalOpen`）保持不变。插件管理位于 Settings 的「Plugins」页签。
  *
  * `ConnectionSettingsModal` 在宿主与工作区就绪后自动打开；插件恢复尚未完成时，
@@ -122,9 +116,6 @@ const ConnectionSettingsModal = lazy(() =>
   loadConnectionSettingsModalModule().then((m) => ({
     default: m.ConnectionSettingsModal,
   })),
-);
-const HelpDrawer = lazy(() =>
-  import("./components/HelpDrawer").then((m) => ({ default: m.HelpDrawer })),
 );
 const WorkspaceImportModal = lazy(() =>
   loadWorkspaceImportModalModule().then((m) => ({
@@ -167,34 +158,27 @@ const COLLAPSED_BOTTOM_PANEL_HEIGHT = 40;
 /** Sheet 名重命名入口来源：页签头（tab）或侧边栏（sidebar），决定编辑态落在哪一处。 */
 type RenameSource = "tab" | "sidebar";
 
-/** 侧边栏分组折叠态图标（分组）：按表类型区分，插件/未知组回退通用图标。 */
-function sidebarGroupIcon(sheetType: SheetType): ReactNode {
-  // 分组图标为装饰性（组标题已表达分组语义）：aria-hidden 净化 a11y 名；
-  // 同时把 aria-label 置空，避免其自带图标名（如 database）被
-  // getByLabel("Data") 等子串匹配误命中（Playwright getByLabel 按原始 aria-label
-  // 匹配、不理会 aria-hidden）。
-  switch (sheetType) {
-    case "holding-register":
-      return <DatabaseOutlined aria-label="" aria-hidden />;
-    case "coil":
-      return <ThunderboltOutlined aria-label="" aria-hidden />;
-    case "discrete-input":
-      return <ReadOutlined aria-label="" aria-hidden />;
-    case "input-register":
-      return <FundOutlined aria-label="" aria-hidden />;
-    default:
-      return <AppstoreOutlined aria-label="" aria-hidden />;
-  }
+function TabName({ name }: { name: string }): ReactNode {
+  // 长表名省略时保留末尾编号，便于区分同名系列。
+  const suffix = name.match(/\s*\d{1,6}$/u)?.[0] ?? "";
+  return (
+    <>
+      <span className="sheet-tab__stem">
+        {name.slice(0, name.length - suffix.length)}
+      </span>
+      {suffix && <span className="sheet-tab__suffix">{suffix}</span>}
+    </>
+  );
 }
 
-/** 分组标题：仅被截断时悬停或聚焦才提示完整名称（见 TruncatedText）。 */
-function SidebarGroupTitle({ title }: { title: string }): ReactNode {
+/** 简称和被截断的分组标题均可通过悬停或聚焦查看全称。 */
+function SidebarGroupTitle({ title, label }: { title: string; label: string }): ReactNode {
   return (
-    <TruncatedText
-      text={title}
-      className="sheet-sidebar__group-title"
-      focusable
-    />
+    <Tooltip title={title} trigger={["hover", "focus"]}>
+      <span className="sheet-sidebar__group-title" tabIndex={0} aria-label={title}>
+        {label}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -283,7 +267,11 @@ function MamepAppContent({
     .filter((item) => toolWindows.open.includes(item.key))
     .map((item) => ({
       key: item.key,
-      label: toolTitle(item.tool),
+      label: (
+        <span className="sheet-tab__label" title={toolTitle(item.tool)}>
+          <TabName name={toolTitle(item.tool)} />
+        </span>
+      ),
       children:
         host === null ? null : (
           <Suspense fallback={null}>
@@ -526,13 +514,12 @@ function MamepAppContent({
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [groupTables, setGroupTables] = useState(false);
   const sheetGroupOpenKeys = sheetGroups
     .filter((group) => !collapsedGroups.has(group.key))
     .map((group) => group.key);
   const handleGroupOpenChange = (keys: string[]): void => {
-    // 折叠态下 antd 会因 Sider 折叠把内联 openKeys 重置为空并触发 onOpenChange([])，
-    // 该变化非用户意图，不得据此把「分组折叠记忆」写成全部折叠；仅展开态的真实开合才回写。
-    if (sidebarCollapsed) return;
+    if (!groupTables) return;
     const openSet = new Set(keys);
     setCollapsedGroups(
       new Set(
@@ -577,7 +564,6 @@ function MamepAppContent({
   const closeOtherSheets = useAppStore((s) => s.closeOtherSheets);
   const closeSheetsToRight = useAppStore((s) => s.closeSheetsToRight);
   // 帮助/关于弹窗（PRD §8.3 键盘操作）：入 store 便于快捷键弹窗抑制。
-  const helpOpen = useAppStore((s) => s.helpModalOpen);
   const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
   // 懒加载弹窗/抽屉的挂载门控（代码分割）：首次打开才挂载该组件（chunk 按需
   // 下载），此后常驻以保留 antd 关闭动画。弹窗自身的开合仍由其内部读 store 的 open 控制。
@@ -600,7 +586,6 @@ function MamepAppContent({
   );
   const workspaceImportMounted = useOpenedOnce(workspaceImportOpen);
   const settingsMounted = useOpenedOnce(settingsOpen);
-  const helpMounted = useOpenedOnce(helpOpen);
   // Sheet 名重命名编辑态（组件/UI 层状态，不入全局 store）：页签头与侧边栏各自独立，
   // 互不驱动对方渲染；任一位置开始编辑时取消另一位置的编辑态，保证同一时刻至多一个。
   const [tabRenamingSheetId, setTabRenamingSheetId] = useState<SheetId | null>(
@@ -611,17 +596,20 @@ function MamepAppContent({
   // 移动布局：< 1024px 时侧栏→左抽屉、底部面板→底部抽屉；
   // 同一阈值也决定顶栏次要操作的收纳（前为 1100px，现统一为 1023px，避免两套阈值打架）。
   const isMobileLayout = useIsMobileLayout();
-  const narrow = isMobileLayout;
+  const wideLayout = useLayoutQuery(WIDE_LAYOUT_MEDIA_QUERY);
+  const expandedSidebarWidth = sidebarWidth || (wideLayout ? 256 : 232);
   // 移动端两个抽屉的开合（会话内状态，不入持久化）：返回键优先关它们（见 overlay-close）。
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   // 移动抽屉在首次打开前不挂载，避免启动时为关闭状态构建两份侧栏/底部面板。
   const mobileSidebarMounted = useOpenedOnce(mobileSidebarOpen);
   const mobilePanelMounted = useOpenedOnce(mobilePanelOpen);
+  useOverlayClose(settingsOpen, () => setSettingsOpen(false));
   useOverlayClose(mobileSidebarOpen, () => setMobileSidebarOpen(false));
   useOverlayClose(mobilePanelOpen, () => setMobilePanelOpen(false));
   // Splitter 受控 size 拖拽过程缓冲：onResize 更新本地，onResizeEnd 才持久化到 panelLayout（避免高频写 store）。
   const [dragPanelHeight, setDragPanelHeight] = useState<number | null>(null);
+  const [minPanelHeight, setMinPanelHeight] = useState(DEFAULT_BOTTOM_PANEL_HEIGHT);
   // 侧边栏宽度拖拽缓冲：与底部面板同模式，onResize 更新本地、onResizeEnd 才写 store。
   const [dragSidebarWidth, setDragSidebarWidth] = useState<number | null>(null);
   const dragIndex = useRef<number | null>(null);
@@ -663,10 +651,15 @@ function MamepAppContent({
   // 与 antd ConfigProvider 的暗色算法一起切换（组件内不得散落主题判断）。
   useEffect(() => {
     document.documentElement.dataset.mamepTheme = theme;
+    document.documentElement.toggleAttribute(
+      "data-mamep-default-accent",
+      colorSeed === null,
+    );
     return () => {
       delete document.documentElement.dataset.mamepTheme;
+      document.documentElement.removeAttribute("data-mamep-default-accent");
     };
-  }, [theme]);
+  }, [theme, colorSeed]);
 
   // 界面语言同步到 <html lang>（无障碍：屏幕阅读器据此选择发音；同时是「首屏偏好」的可观测
   // 标记——首帧渲染前由组合根 hydrate，见 apps/web/src/boot-preferences.ts）。
@@ -778,12 +771,13 @@ function MamepAppContent({
   // 连接状态规格：视觉只显示状态；action 仅用于可访问名称、标题和展示数据属性。
   const connSpec = connectionButtonSpec(connectionState);
   const connectionStateLabel = t(connSpec.stateLabelKey);
+  const headerStateLabel = t(connSpec.stateLabelKey, { context: "topbar" });
   const connectionActionLabel =
     connSpec.action === null ? null : t(connSpec.action.labelKey);
   const connectionControlLabel =
     connectionActionLabel === null
-      ? connectionStateLabel
-      : `${connectionStateLabel} · ${connectionActionLabel}`;
+      ? headerStateLabel
+      : `${headerStateLabel} · ${connectionActionLabel}`;
 
   // Android 串口直连与连接设置弹窗使用同一个表协议。
   const directSheetProtocol = protocolForSheetType(
@@ -944,22 +938,8 @@ function MamepAppContent({
       onDelete: handleDeleteSheet,
     });
 
-  // 顶栏次要操作：窄窗口收入 More 下拉（与展开态按钮共享动作）。
-  const secondaryMenuItems: NonNullable<MenuProps["items"]> = [
-    {
-      key: "settings",
-      label: t("topbar.settings"),
-      onClick: openSettings,
-    },
-    {
-      key: "help",
-      label: t("topbar.help"),
-      onClick: () => setHelpOpen(true),
-    },
-  ];
-
   // ---- 侧边栏分组----
-  // 单个表项的 Menu item（含拖拽属性；折叠态简化为仅切换的纯文本项，展开态保留右键/更多/重命名）。
+  // 两种导航视图共用表项、右键菜单和重命名输入框。
   const sheetMenuItem = (
     sheet: { sheetId: SheetId; name: string; open: boolean },
     index: number,
@@ -969,19 +949,14 @@ function MamepAppContent({
     "data-sheet-id": sheet.sheetId,
     "data-sheet-index": index,
     "data-sheet-group": groupKey,
-    // rc-menu 会给 inline 顶层 item 内联 padding-left: inlineIndent(24px)，
-    // 内联样式优先于 CSS，需在 item style 里覆盖回 6px 以保持原视觉。
-    style: { paddingInline: 6 },
+    title: sheet.name,
     className:
-      sheet.sheetId === currentSheet?.sheetId
+      activeTool === null && sheet.sheetId === currentSheet?.sheetId
         ? "sheet-item sheet-item--active"
         : sheet.open
           ? "sheet-item"
           : "sheet-item sheet-item--closed",
-    // 折叠态（窄条弹层）：仅切换表；不渲染更名输入框 / 右键 / More 菜单。
-    label: sidebarCollapsed ? (
-      <span className="sheet-item__name">{sheet.name}</span>
-    ) : (
+    label: (
       <Dropdown
         trigger={["contextMenu"]}
         menu={{
@@ -989,6 +964,7 @@ function MamepAppContent({
         }}
       >
         <span className="sheet-item__label-wrap">
+          <SidebarGlyph name="sheet" className="sheet-item__glyph" />
           {sidebarRenamingSheetId === sheet.sheetId ? (
             <SheetNameEditor
               className="sheet-item__input"
@@ -1001,7 +977,7 @@ function MamepAppContent({
               onCancel={() => setSidebarRenamingSheetId(null)}
             />
           ) : (
-            <span className="sheet-item__name">{sheet.name}</span>
+            <TruncatedText className="sheet-item__name" text={sheet.name} focusable />
           )}
           <Dropdown
             menu={{
@@ -1023,26 +999,25 @@ function MamepAppContent({
     ),
   });
 
-  // 侧边栏分组菜单 items：单 Menu + 每分组一个 SubMenu。
-  // 折叠态凭 SiderContext 自动收缩为图标并悬停弹出子项；展开态内联展示，组头可折叠、
-  // 「＋」新建、组内拖拽（跨组禁拖，决策⑥——经 data-sheet-group 同组守卫）。
-  const sidebarMenuItems: NonNullable<MenuProps["items"]> = sheetGroups.map(
-    (group) => {
+  // 分组视图沿用按表类型新建及同组拖拽；平铺视图直接列出可用表。
+  const makeGroupedMenuItems = (): NonNullable<MenuProps["items"]> =>
+    sheetGroups.map((group) => {
       const groupSheets = sheetMeta
         .map((sheet, index) => ({ ...sheet, index }))
         .filter((sheet) => sheet.type === group.sheetType);
       const groupTitle = t(group.titleKey);
       return {
         key: group.key,
-        icon: sidebarGroupIcon(group.sheetType),
-        popupClassName: "sheet-sidebar__popup",
         label: (
           <span
             className="sheet-sidebar__group-head"
             data-sheet-group={group.key}
           >
             {/* 标题可聚焦：截断时仍可通过悬停、键盘焦点和辅助技术取得完整名称。 */}
-            <SidebarGroupTitle title={groupTitle} />
+            <SidebarGroupTitle
+              title={groupTitle}
+              label={t(group.titleKey, { context: "sidebar" })}
+            />
             <Tooltip title={t("sidebar.newTable")}>
               <Button
                 type="text"
@@ -1072,7 +1047,148 @@ function MamepAppContent({
           sheetMenuItem(sheet, sheet.index, group.key),
         ),
       };
-    },
+    });
+
+  const sidebarMenuItems = groupTables
+    ? makeGroupedMenuItems()
+    : sheetMeta.map((sheet, index) => sheetMenuItem(sheet, index, sheet.type));
+
+  const tablesSection = (
+    <div className="sheet-sidebar__section">
+      <span className="sheet-sidebar__section-title">
+        {t("sidebar.registerTables")}
+      </span>
+      <Dropdown
+        trigger={["click"]}
+        menu={{
+          items: [
+            {
+              key: "grouping",
+              label: t(
+                groupTables ? "sidebar.flatList" : "sidebar.groupByType",
+              ),
+              onClick: () => setGroupTables(!groupTables),
+            },
+            isMobileLayout
+              ? null
+              : {
+                  key: "resetSidebarWidth",
+                  label: t("sidebar.resetWidth"),
+                  disabled: sidebarWidth === DEFAULT_SIDEBAR_WIDTH,
+                  onClick: () =>
+                    setPanelLayout({ sidebarWidth: DEFAULT_SIDEBAR_WIDTH }),
+                },
+            { type: "divider" },
+            {
+              key: "create",
+              type: "group",
+              label: t("sidebar.newTable"),
+              children: sheetGroups.map((group) => ({
+                key: group.key,
+                label: t(group.titleKey, { context: "sidebar" }),
+                onClick: () => {
+                  toolWindows.activate(null);
+                  addSheet(
+                    group.sheetType,
+                    t(group.titleKey, { lng: "en-US" }),
+                  );
+                },
+              })),
+            },
+          ],
+        }}
+      >
+        <Button
+          type="text"
+          size="small"
+          className="sheet-sidebar__options"
+          aria-label={t("sidebar.tableOptions")}
+          icon={<MoreOutlined />}
+        />
+      </Dropdown>
+    </div>
+  );
+
+  const toolsSection = availableTools.length > 0 && (
+    <div className="sheet-sidebar__tool-section">
+      <div className="sheet-sidebar__section-title">
+        {t("sidebar.pluginFeatures")}
+      </div>
+      <Menu
+        mode="inline"
+        className="sheet-sidebar__tools sheet-sidebar__menu"
+        selectedKeys={activeTool === null ? [] : [activeTool]}
+        items={availableTools.map((item) => ({
+          key: item.key,
+          icon: <ToolOutlined />,
+          label: toolTitle(item.tool),
+          title: toolTitle(item.tool),
+        }))}
+        onClick={({ key }) => {
+          setMobileSidebarOpen(false);
+          toolWindows.activate(key);
+        }}
+      />
+    </div>
+  );
+
+  const sidebarBrand = (
+    <div className="sheet-sidebar__head">
+      <span className="sheet-sidebar__mark">
+        <SidebarGlyph name="wave" />
+      </span>
+      <div className="sheet-sidebar__wordmark">
+        <strong>
+          MAMEP <small>2026</small>
+        </strong>
+        <span>{t("sidebar.workbench")}</span>
+      </div>
+    </div>
+  );
+  const liveConnection = connected ? host?.getCommProperties() : undefined;
+  const protocol =
+    liveConnection?.protocol ?? connectionProfile?.protocol ?? "rtu";
+  const configuredTarget =
+    connectionProfile?.protocol === "tcp"
+      ? `${connectionProfile.host}:${connectionProfile.port}`
+      : selectedSerialHandle?.label || connectionProfile?.recentPortHint;
+  const portLabel = liveConnection?.portLabel || configuredTarget;
+  const deviceName = host?.isMockMode
+    ? t("sidebar.mockDevice")
+    : portLabel === "USB unknown:unknown"
+      ? t("connection.serialDevice")
+      : portLabel;
+  const target = deviceName || connectionStateLabel;
+  const connectionSummary = deviceName
+    ? `${deviceName} · ${connectionStateLabel}`
+    : connectionStateLabel;
+  const sidebarFooter = (
+    <div className="sheet-sidebar__footer">
+      <div className="sheet-sidebar__section-title">
+        {t("sidebar.currentConnection")}
+      </div>
+      <Tooltip title={connectionSummary}>
+        <Button
+          className="sheet-sidebar__port"
+          type="text"
+          aria-label={t("topbar.connectionSettings")}
+          aria-description={connectionSummary}
+          onClick={() => {
+            setMobileSidebarOpen(false);
+            openConnectionSettings();
+          }}
+        >
+          <span className="sheet-sidebar__port-icon">
+            <SidebarGlyph name="plug" />
+          </span>
+          <span className="sheet-sidebar__port-label">
+            <strong>{target}</strong>
+            <small>Modbus {protocol.toUpperCase()}</small>
+          </span>
+          <SidebarGlyph name="right" className="sheet-sidebar__chevron" />
+        </Button>
+      </Tooltip>
+    </div>
   );
 
   // 启动骨架：Host 装配与工作区完整加载/校验完成前显示占位——
@@ -1091,156 +1207,182 @@ function MamepAppContent({
     );
   }
 
-  return (
-    <ConfigProvider theme={effectiveThemeConfig}>
-      <AntApp>
-        <Layout style={{ height: "100vh" }}>
-          <Layout.Header className="mamep-header">
-            {/* 移动布局：表列表入口（左抽屉）；桌面由常驻侧栏承担同一职责。 */}
-            {isMobileLayout && (
+  const sidebarNav = (
+    <div
+      ref={isMobileLayout ? undefined : sidebarListRef}
+      className="sheet-sidebar__groups"
+    >
+      {tablesSection}
+      <Menu
+        className="sheet-sidebar__list sheet-sidebar__menu sheet-sidebar__sidebar-menu"
+        mode="inline"
+        expandIcon={() => <SidebarGlyph name="right" className="sheet-sidebar__disclosure" />}
+        selectable
+        selectedKeys={
+          activeTool === null && currentSheet !== undefined
+            ? [currentSheet.sheetId]
+            : []
+        }
+        openKeys={sheetGroupOpenKeys}
+        onOpenChange={handleGroupOpenChange}
+        onClick={({ key, domEvent }) => {
+          // Dropdown 弹层（右键/更多菜单项）在 React 树上是 Menu item 的后代，
+          // 点击弹层项会经 React 树冒泡到条目 onClick；但那是菜单动作（如 Duplicate）
+          // 而非“切换表”意图，忽略以免把 active 切回源表。
+          const target = domEvent.target as HTMLElement;
+          if (target.closest(".ant-dropdown") !== null) return;
+          // 已关闭的表：先重新打开再激活；已打开的表：仅切换。
+          toolWindows.activate(null);
+          openSheet(key as SheetId);
+          if (isMobileLayout) setMobileSidebarOpen(false);
+        }}
+        onDragStart={(event) => {
+          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
+            "li[data-sheet-index]",
+          );
+          if (li?.dataset.sheetIndex !== undefined) {
+            dragIndex.current = Number(li.dataset.sheetIndex);
+            dragGroup.current = li.dataset.sheetGroup ?? null;
+          }
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
+            "li[data-sheet-index]",
+          );
+          const fromIndex = dragIndex.current;
+          const fromGroup = dragGroup.current;
+          dragIndex.current = null;
+          dragGroup.current = null;
+          if (li?.dataset.sheetIndex === undefined) return;
+          if (fromIndex === null) return;
+          // 跨组禁拖：源/目标分组不同则忽略。
+          if (li.dataset.sheetGroup !== fromGroup) return;
+          const toIndex = Number(li.dataset.sheetIndex);
+          if (fromIndex === toIndex) return;
+          const source = sheetMeta[fromIndex];
+          if (source !== undefined) {
+            moveVisibleSheet(source.sheetId, toIndex);
+          }
+        }}
+        items={sidebarMenuItems}
+      />
+      {toolsSection}
+    </div>
+  );
+
+  const headerSection = t(
+    activeTool ? "sidebar.pluginFeatures" : "sidebar.registerTables",
+  );
+  const header = (
+    <Layout.Header className="mamep-header">
+      <div className="mamep-header__location">
+        <Button
+          size="small"
+          type="text"
+          className={
+            isMobileLayout ? "mamep-header__menu" : "sheet-sidebar__collapse"
+          }
+          aria-label={t(
+            isMobileLayout ? "mobile.openTables" : "topbar.toggleSidebar",
+          )}
+          aria-expanded={isMobileLayout ? mobileSidebarOpen : !sidebarCollapsed}
+          title={t(
+            isMobileLayout ? "mobile.openTables" : "topbar.toggleSidebar",
+          )}
+          icon={<SidebarGlyph name="sidebar" />}
+          onClick={() =>
+            isMobileLayout
+              ? setMobileSidebarOpen(true)
+              : setPanelLayout({ sidebarCollapsed: !sidebarCollapsed })
+          }
+        />
+        <span className="mamep-header__workspace">
+          {t("sidebar.workspace")}
+        </span>
+        <SidebarGlyph name="right" className="mamep-header__separator" />
+        <strong className="mamep-header__page" title={headerSection}>
+          {headerSection}
+        </strong>
+      </div>
+      {headerActionsReady && (
+        <div className="mamep-header__group">
+          <div className="mamep-header__connection">
+            <span
+              className="mamep-header__device"
+              title={deviceName || undefined}
+            >
+              {deviceName || t("connection.noDeviceSelected")}
+            </span>
+            <Tooltip title={connectionActionLabel} trigger={["hover", "focus"]}>
               <Button
                 size="small"
-                type="text"
-                className="mamep-header__menu"
-                aria-label={t("mobile.openTables")}
-                title={t("mobile.openTables")}
-                icon={<MenuOutlined />}
-                onClick={() => setMobileSidebarOpen(true)}
-              />
-            )}
-            <div className="mamep-header__brand">
-              {/* 品牌图标：内联 SVG 组件（颜色随主题：浅=黑、暗=白，见 assets/AppIcon.tsx） */}
-              <Avatar
-                shape="square"
-                size={22}
-                icon={<AppIcon />}
-                className="mamep-header__brand-icon"
-              />
-              <Typography.Text className="mamep-header__brand-title">
-                {t("app.title")}
-              </Typography.Text>
-              {host !== null && host !== undefined && host.isMockMode && (
-                <span className="mamep-header__protocol">
-                  {t("topbar.mock")}
-                </span>
-              )}
-            </div>
-            {headerActionsReady && (
-              <>
-                <Divider
-                  vertical
-                  style={{ height: 20, marginInline: 2, flex: "none" }}
+                className="connection-cluster__button"
+                onClick={handleConnectToggle}
+                onPointerEnter={() => void loadConnectionSettingsModalModule()}
+                onFocus={() => void loadConnectionSettingsModalModule()}
+                aria-label={connectionControlLabel}
+                aria-disabled={connSpec.action === null}
+                data-conn-state={connectionState}
+                data-conn-action={connSpec.action?.kind ?? "busy"}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`conn-btn__dot${connSpec.pulsing ? " conn-btn__dot--pulse" : ""}`}
+                  style={{ color: connSpec.dotColor }}
                 />
-                {/* 连接区只显示当前状态；点击仍复用既有连接/断开逻辑，
-                可访问名称和 data-conn-action 保留动作语义。 */}
-                <div className="connection-cluster">
-                  <Button
-                    size="small"
-                    className="connection-cluster__button"
-                    type="text"
-                    onClick={handleConnectToggle}
-                    onPointerEnter={() =>
-                      void loadConnectionSettingsModalModule()
-                    }
-                    onFocus={() => void loadConnectionSettingsModalModule()}
-                    aria-label={connectionControlLabel}
-                    title={connectionControlLabel}
-                    data-conn-state={connectionState}
-                    data-conn-action={connSpec.action?.kind ?? "busy"}
-                  >
-                    <span className="connection-cluster__content">
-                      <span
-                        className={`conn-btn__dot${connSpec.pulsing ? " conn-btn__dot--pulse" : ""}`}
-                        style={{ backgroundColor: connSpec.dotColor }}
-                      />
-                      <span
-                        className="connection-cluster__state"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        {connectionStateLabel}
-                      </span>
-                    </span>
-                  </Button>
-                </div>
-                <span className="mamep-header__spacer" />
-                <div className="mamep-header__group">
-                  {/* 连接设置入口始终可见（不收进 More）：配置语义，不复用连接动作图标。 */}
-                  <Button
-                    size="small"
-                    className="connection-settings-button"
-                    icon={<ControlOutlined />}
-                    aria-label={t("topbar.connectionSettings")}
-                    title={
-                      isMobileLayout
-                        ? t("topbar.connectionSettings")
-                        : undefined
-                    }
-                    onClick={openConnectionSettings}
-                    onPointerEnter={() =>
-                      void loadConnectionSettingsModalModule()
-                    }
-                    onFocus={() => void loadConnectionSettingsModalModule()}
-                  >
-                    {isMobileLayout
-                      ? undefined
-                      : t("topbar.connectionSettings")}
-                  </Button>
-                  {/* 移动布局：底部面板入口（底部抽屉）；桌面由常驻底部面板承担。 */}
-                  {isMobileLayout && (
-                    <Button
-                      size="small"
-                      icon={<MessageOutlined />}
-                      aria-label={t("mobile.openPanel")}
-                      title={t("mobile.openPanel")}
-                      onClick={() => setMobilePanelOpen(true)}
-                    />
-                  )}
-                  {narrow ? (
-                    <Dropdown
-                      menu={{ items: secondaryMenuItems }}
-                      trigger={["click"]}
-                    >
-                      <Button
-                        size="small"
-                        icon={<MoreOutlined />}
-                        aria-label={t("topbar.more")}
-                      >
-                        {t("topbar.more")}
-                      </Button>
-                    </Dropdown>
-                  ) : (
-                    <>
-                      <Button
-                        size="small"
-                        className="app-settings-button"
-                        icon={<SettingOutlined aria-hidden />}
-                        aria-label={t("topbar.settings")}
-                        onClick={openSettings}
-                        onPointerEnter={() => void loadSettingsDrawerModule()}
-                        onFocus={() => void loadSettingsDrawerModule()}
-                      >
-                        {t("topbar.settings")}
-                      </Button>
-                      <Button
-                        size="small"
-                        icon={<QuestionCircleOutlined />}
-                        onClick={() => setHelpOpen(true)}
-                      >
-                        {t("topbar.help")}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </Layout.Header>
+                <span
+                  className="connection-cluster__state"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {headerStateLabel}
+                </span>
+              </Button>
+            </Tooltip>
+          </div>
+          {isMobileLayout && (
+            <Tooltip title={t("mobile.openPanel")} trigger={["hover", "focus"]}>
+              <Button
+                type="text"
+                icon={<MessageOutlined />}
+                aria-label={t("mobile.openPanel")}
+                onClick={() => setMobilePanelOpen(true)}
+              />
+            </Tooltip>
+          )}
+          <Tooltip title={t("topbar.settings")} trigger={["hover", "focus"]}>
+            <Button
+              type="text"
+              className="app-settings-button"
+              icon={<SettingOutlined />}
+              aria-label={t("topbar.settings")}
+              onClick={openSettings}
+              onPointerEnter={() => void loadSettingsDrawerModule()}
+              onFocus={() => void loadSettingsDrawerModule()}
+            />
+          </Tooltip>
+        </div>
+      )}
+    </Layout.Header>
+  );
+
+  return (
+    <ConfigProvider
+      theme={effectiveThemeConfig}
+      drawer={{ focusable: { focusTriggerAfterClose: true } }}
+      modal={{ focusable: { focusTriggerAfterClose: true } }}
+    >
+      <AntApp>
+        <Layout className="workbench-shell">
           {shellBodyReady ? (
             <Splitter
               orientation="horizontal"
               className="mamep-main"
               style={{ flex: 1, minHeight: 0, minWidth: 0 }}
               classNames={{ dragger: "sidebar-panel__resize" }}
+              draggerIcon={<span className="sidebar-panel__grip" aria-hidden="true" />}
               onResize={(sizes) => {
                 const w = sizes[0];
                 if (w !== undefined) setDragSidebarWidth(Math.round(w));
@@ -1253,138 +1395,17 @@ function MamepAppContent({
                 }
               }}
             >
-              {!isMobileLayout && (
-                <Splitter.Panel
-                  className={`sheet-sidebar ant-layout-sider${sidebarCollapsed ? " ant-layout-sider-collapsed" : ""}`}
-                  size={
-                    sidebarCollapsed ? 36 : (dragSidebarWidth ?? sidebarWidth)
-                  }
-                  resizable={!sidebarCollapsed}
-                  {...(sidebarCollapsed ? {} : { min: 120, max: "40%" })}
-                >
-                  <div className="sheet-sidebar__head">
-                    <span className="sheet-sidebar__title">
-                      {t("sidebar.workspace")}
-                    </span>
-                    <Tooltip title={t("topbar.toggleSidebar")}>
-                      <Button
-                        type="text"
-                        size="small"
-                        className="sheet-sidebar__collapse"
-                        aria-label={t("topbar.toggleSidebar")}
-                        icon={
-                          sidebarCollapsed ? (
-                            <RightOutlined />
-                          ) : (
-                            <LeftOutlined />
-                          )
-                        }
-                        onClick={() =>
-                          setPanelLayout({
-                            sidebarCollapsed: !sidebarCollapsed,
-                          })
-                        }
-                      />
-                    </Tooltip>
-                  </div>
-                  {/* 分区标题保留（新建入口已移入各分组头右侧 +） */}
-                  <div className="sheet-sidebar__section">
-                    <span className="sheet-sidebar__section-title">
-                      {t("sidebar.registerTables")}
-                    </span>
-                  </div>
-                  <div ref={sidebarListRef} className="sheet-sidebar__groups">
-                    <Menu
-                      className="sheet-sidebar__list sheet-sidebar__menu sheet-sidebar__sidebar-menu"
-                      mode="inline"
-                      inlineCollapsed={sidebarCollapsed}
-                      selectable
-                      selectedKeys={
-                        activeTool === null && currentSheet !== undefined
-                          ? [currentSheet.sheetId]
-                          : []
-                      }
-                      {...(sidebarCollapsed
-                        ? {}
-                        : { openKeys: sheetGroupOpenKeys })}
-                      onOpenChange={handleGroupOpenChange}
-                      onClick={({ key, domEvent }) => {
-                        // Dropdown 弹层（右键/更多菜单项）在 React 树上是 Menu item 的后代，
-                        // 点击弹层项会经 React 树冒泡到条目 onClick；但那是菜单动作（如 Duplicate）
-                        // 而非“切换表”意图，忽略以免把 active 切回源表。
-                        const target = domEvent.target as HTMLElement;
-                        if (target.closest(".ant-dropdown") !== null) return;
-                        // 已关闭的表：先重新打开再激活；已打开的表：仅切换。
-                        toolWindows.activate(null);
-                        openSheet(key as SheetId);
-                      }}
-                      onDragStart={(event) => {
-                        const li = (
-                          event.target as HTMLElement
-                        ).closest<HTMLLIElement>("li[data-sheet-index]");
-                        if (li?.dataset.sheetIndex !== undefined) {
-                          dragIndex.current = Number(li.dataset.sheetIndex);
-                          dragGroup.current = li.dataset.sheetGroup ?? null;
-                        }
-                      }}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        const li = (
-                          event.target as HTMLElement
-                        ).closest<HTMLLIElement>("li[data-sheet-index]");
-                        const fromIndex = dragIndex.current;
-                        const fromGroup = dragGroup.current;
-                        dragIndex.current = null;
-                        dragGroup.current = null;
-                        if (li?.dataset.sheetIndex === undefined) return;
-                        if (fromIndex === null) return;
-                        // 跨组禁拖：源/目标分组不同则忽略。
-                        if (li.dataset.sheetGroup !== fromGroup) return;
-                        const toIndex = Number(li.dataset.sheetIndex);
-                        if (fromIndex === toIndex) return;
-                        const source = sheetMeta[fromIndex];
-                        if (source !== undefined) {
-                          moveVisibleSheet(source.sheetId, toIndex);
-                        }
-                      }}
-                      items={sidebarMenuItems}
-                    />
-                  </div>
-                  {availableTools.length > 0 && (
-                    <Menu
-                      mode="inline"
-                      inlineCollapsed={sidebarCollapsed}
-                      className="sheet-sidebar__tools sheet-sidebar__list sheet-sidebar__menu"
-                      selectedKeys={activeTool === null ? [] : [activeTool]}
-                      items={availableTools.map((item) => ({
-                        key: item.key,
-                        icon: <ToolOutlined />,
-                        label: toolTitle(item.tool),
-                        title: toolTitle(item.tool),
-                      }))}
-                      onClick={({ key }) => {
-                        toolWindows.activate(key);
-                        setMobileSidebarOpen(false);
-                      }}
-                    />
-                  )}
-                  <div className="sheet-sidebar__footer">
-                    {t(
-                      host?.platform === "electron"
-                        ? "sidebar.footerClient"
-                        : host?.platform === "vscode"
-                          ? "sidebar.footerExtension"
-                          : host?.platform === "android"
-                            ? "sidebar.footerAndroid"
-                            : "sidebar.footerBrowser",
-                      { version: host?.appVersion ?? "" },
-                    )}
-                  </div>
+              {!isMobileLayout && !sidebarCollapsed && (
+                <Splitter.Panel key="sidebar" className="sheet-sidebar ant-layout-sider"
+                  size={dragSidebarWidth ?? expandedSidebarWidth} min={120} max="40%">
+                  {sidebarBrand}
+                  {sidebarNav}
+                  {sidebarFooter}
                 </Splitter.Panel>
               )}
-              <Splitter.Panel>
+              <Splitter.Panel key="workspace">
                 <div className="mamep-body">
+                  {header}
                   {/* 浏览器兼容性提示（PRD §8.3 / §15.7）：不支持 Web Serial / 非安全上下文时展示 */}
                   {compatibilityBannerMounted && (
                     <Suspense fallback={null}>
@@ -1404,6 +1425,7 @@ function MamepAppContent({
                     orientation="vertical"
                     style={{ flex: 1, minHeight: 0 }}
                     classNames={{ dragger: "bottom-panel__resize" }}
+                    draggerIcon={<span className="bottom-panel__grip" aria-hidden="true" />}
                     onResize={(sizes) => {
                       const panelSize = sizes[1];
                       if (panelSize !== undefined) {
@@ -1482,11 +1504,12 @@ function MamepAppContent({
                                       ) : (
                                         <span
                                           className="sheet-tab__label"
+                                          title={sheet.name}
                                           onDoubleClick={() =>
                                             startTabRename(sheet.sheetId)
                                           }
                                         >
-                                          {sheet.name}
+                                          <TabName name={sheet.name} />
                                         </span>
                                       )}
                                     </Dropdown>
@@ -1559,16 +1582,16 @@ function MamepAppContent({
                         size={
                           bottomPanelCollapsed
                             ? COLLAPSED_BOTTOM_PANEL_HEIGHT
-                            : (dragPanelHeight ?? bottomPanelHeight)
+                            : Math.max(minPanelHeight, dragPanelHeight ?? bottomPanelHeight)
                         }
                         resizable={!bottomPanelCollapsed}
                         {...(bottomPanelCollapsed
                           ? {}
-                          : { min: 120, max: "60%" })}
+                          : { min: minPanelHeight, max: "60%" })}
                       >
                         {bottomPanelReady && (
                           <Suspense fallback={null}>
-                            <BottomPanel />
+                            <BottomPanel onMinHeightChange={setMinPanelHeight} />
                           </Suspense>
                         )}
                       </Splitter.Panel>
@@ -1606,76 +1629,26 @@ function MamepAppContent({
         {mobileSidebarMounted && (
           <Drawer
             placement="left"
+            aria-label={t("sidebar.workspace")}
+            closable={false}
+            rootClassName="sheet-sidebar-drawer"
             open={isMobileLayout && mobileSidebarOpen}
             onClose={() => setMobileSidebarOpen(false)}
-            size={280}
+            size={240}
             className="mamep-mobile-drawer mamep-mobile-drawer--sidebar"
             styles={{ body: { padding: 0 } }}
           >
             <div className="sheet-sidebar sheet-sidebar--drawer">
-              <div className="sheet-sidebar__section">
-                <span className="sheet-sidebar__section-title">
-                  {t("sidebar.registerTables")}
-                </span>
-              </div>
-              <div className="sheet-sidebar__groups">
-                <Menu
-                  className="sheet-sidebar__list sheet-sidebar__menu sheet-sidebar__sidebar-menu"
-                  mode="inline"
-                  selectable
-                  selectedKeys={
-                    activeTool === null && currentSheet !== undefined
-                      ? [currentSheet.sheetId]
-                      : []
-                  }
-                  openKeys={sheetGroupOpenKeys}
-                  onOpenChange={handleGroupOpenChange}
-                  onClick={({ key, domEvent }) => {
-                    const target = domEvent.target as HTMLElement;
-                    if (target.closest(".ant-dropdown") !== null) return;
-                    toolWindows.activate(null);
-                    openSheet(key as SheetId);
-                    // 选中表后自动收起抽屉（移动端没有常驻侧栏，避免遮挡表格）。
-                    setMobileSidebarOpen(false);
-                  }}
-                  items={sidebarMenuItems}
-                />
-              </div>
-              {availableTools.length > 0 && (
-                <Menu
-                  mode="inline"
-                  className="sheet-sidebar__tools sheet-sidebar__list sheet-sidebar__menu"
-                  selectedKeys={activeTool === null ? [] : [activeTool]}
-                  items={availableTools.map((item) => ({
-                    key: item.key,
-                    icon: <ToolOutlined />,
-                    label: toolTitle(item.tool),
-                    title: toolTitle(item.tool),
-                  }))}
-                  onClick={({ key }) => {
-                    toolWindows.activate(key);
-                    setMobileSidebarOpen(false);
-                  }}
-                />
-              )}
-              <div className="sheet-sidebar__footer">
-                {t(
-                  host?.platform === "electron"
-                    ? "sidebar.footerClient"
-                    : host?.platform === "vscode"
-                      ? "sidebar.footerExtension"
-                      : host?.platform === "android"
-                        ? "sidebar.footerAndroid"
-                        : "sidebar.footerBrowser",
-                  { version: host?.appVersion ?? "" },
-                )}
-              </div>
+              {sidebarBrand}
+              {sidebarNav}
+              {sidebarFooter}
             </div>
           </Drawer>
         )}
         {mobilePanelMounted && (
           <Drawer
             placement="bottom"
+            aria-label={t("mobile.panelTitle")}
             open={isMobileLayout && mobilePanelOpen}
             onClose={() => setMobilePanelOpen(false)}
             size="60vh"
@@ -1698,6 +1671,7 @@ function MamepAppContent({
         {settingsMounted && (
           <Suspense fallback={null}>
             <SettingsDrawer
+              documentationContributions={documentationContributions}
               host={host}
               performanceSettings={performanceSettings}
               showPerformanceSettings={showPerformanceSettings}
@@ -1751,15 +1725,6 @@ function MamepAppContent({
           </Modal>
         )}
 
-        {helpMounted && (
-          <Suspense fallback={null}>
-            <HelpDrawer
-              open={helpOpen}
-              onClose={() => setHelpOpen(false)}
-              documentationContributions={documentationContributions}
-            />
-          </Suspense>
-        )}
         <AppShortcutLayer onOpenHelp={() => setHelpOpen(true)} />
       </AntApp>
     </ConfigProvider>

@@ -17,13 +17,13 @@ async function openChineseApp(page: Page): Promise<void> {
   await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .locator(".settings-drawer.ant-drawer-open")
+    .locator(".settings-modal:visible")
     .waitFor({ state: "visible" });
-  await page.locator(".settings-drawer .ant-select").nth(1).click();
+  await page.locator(".settings-modal .ant-select").nth(1).click();
   await page.getByText("中文", { exact: true }).last().click();
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toBeHidden();
-  await expect(page.locator(".ant-drawer-mask")).toHaveCount(0);
+  await page.locator(".settings-modal .ant-modal-close").first().click();
+  await expect(page.locator(".settings-modal:visible")).toBeHidden();
+  await expect(page.locator(".settings-overlay .ant-modal-mask:visible")).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await expect(
     page.getByRole("button", { name: "设置", exact: true }),
@@ -386,10 +386,10 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
     true,
   );
   expect([...new Set(samples.flatMap((sample) => sample.rowHeights))]).toEqual([
-    29,
+    39,
   ]);
   expect([...new Set(samples.flatMap((sample) => sample.cellHeights))]).toEqual(
-    [29],
+    [39],
   );
   const visualSignatures = (visuals: ControlVisual[]): string[] =>
     [...new Set(visuals.map((visual) => JSON.stringify(visual)))].sort();
@@ -480,7 +480,7 @@ test("PageDown / PageUp 在表格内滚动并可往返", async ({ page }) => {
   await pageKeyTarget.focus();
   await expect(pageKeyTarget).toBeFocused();
   const pageDistance = await holder.evaluate(
-    (element) => element.clientHeight - 29,
+    (element) => element.clientHeight - 39,
   );
 
   await page.keyboard.press("PageDown");

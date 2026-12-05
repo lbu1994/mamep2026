@@ -38,7 +38,7 @@ async function openApp(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** 底部面板的「Plugins」页签（必须限定 `.bottom-panel`：Settings 抽屉内也有同名页签）。 */
+/** 底部面板的「Plugins」页签（必须限定 `.bottom-panel`：设置模态框内也有同名页签）。 */
 function bottomPluginsTab(page: Page) {
   return page.locator(".bottom-panel").getByRole("tab", { name: "Plugins" });
 }

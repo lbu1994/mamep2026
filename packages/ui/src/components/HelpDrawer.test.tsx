@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Contribution } from "@mamep2026/plugin-api";
 import { initI18n } from "../i18n";
-import { HelpDrawer } from "./HelpDrawer";
+import { HelpTabs } from "./HelpDrawer";
 import type { DocumentationContribution } from "./documentation-markdown";
 
 function clickTab(name: string): void {
@@ -27,16 +27,14 @@ beforeEach(() => {
 
 describe("HelpDrawer（PRD §8.3 完整用户帮助）", () => {
   it("渲染各页签标题，默认显示「快速上手」正文", () => {
-    render(
-      <HelpDrawer open onClose={() => {}} documentationContributions={[]} />,
-    );
+    render(<HelpTabs documentationContributions={[]} />);
     // 页签标题（role=tab，与正文标题区分，避免与内容 <h4> 重复匹配）。
     expect(screen.getByRole("tab", { name: "Getting Started" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Connection" })).toBeTruthy();
     expect(
       screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
     ).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "About" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Platform support" })).toBeTruthy();
     // 默认内容（markdown 渲染的 # 标题）。
     expect(
       screen.getByRole("heading", { name: "Getting Started" }),
@@ -44,19 +42,15 @@ describe("HelpDrawer（PRD §8.3 完整用户帮助）", () => {
   });
 
   it("点击页签切换正文", () => {
-    render(
-      <HelpDrawer open onClose={() => {}} documentationContributions={[]} />,
-    );
+    render(<HelpTabs documentationContributions={[]} />);
     clickTab("Table");
     expect(screen.getByRole("heading", { name: "Table" })).toBeTruthy();
-    clickTab("About");
-    expect(screen.getByRole("heading", { name: "About" })).toBeTruthy();
+    clickTab("Platform support");
+    expect(screen.getByRole("heading", { name: "Platform support" })).toBeTruthy();
   });
 
   it("键盘快捷键页签渲染快捷键总览（app/table 两组）", () => {
-    render(
-      <HelpDrawer open onClose={() => {}} documentationContributions={[]} />,
-    );
+    render(<HelpTabs documentationContributions={[]} />);
     clickTab("Keyboard Shortcuts");
     expect(document.querySelectorAll(".keyboard-shortcuts__table").length).toBe(
       2,
@@ -74,22 +68,14 @@ describe("HelpDrawer（PRD §8.3 完整用户帮助）", () => {
         },
       },
     ];
-    render(
-      <HelpDrawer
-        open
-        onClose={() => {}}
-        documentationContributions={contributions}
-      />,
-    );
+    render(<HelpTabs documentationContributions={contributions} />);
     clickTab("Plugin Documentation");
     expect(screen.getByRole("heading", { name: "Test Manual" })).toBeTruthy();
     expect(screen.getByText("Manual body.")).toBeTruthy();
   });
 
   it("无文档贡献时不渲染「插件文档」页签", () => {
-    render(
-      <HelpDrawer open onClose={() => {}} documentationContributions={[]} />,
-    );
+    render(<HelpTabs documentationContributions={[]} />);
     expect(screen.queryByText("Plugin Documentation")).toBeNull();
   });
 });

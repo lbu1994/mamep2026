@@ -80,6 +80,7 @@ test("移动布局：侧栏/底部面板改为抽屉，低频配置进 Table set
   await expect(
     toolbar.getByRole("button", { name: "Connect device" }),
   ).toBeVisible();
+  await expect(toolbar.getByRole("combobox", { name: "Slave Address" })).toBeVisible();
   await expect(toolbar.locator(".table-toolbar__radix")).toHaveCount(0);
 
   await toolbar
@@ -88,7 +89,9 @@ test("移动布局：侧栏/底部面板改为抽屉，低频配置进 Table set
   const panel = page.locator(".table-toolbar__settings");
   await expect(panel).toBeVisible();
   await expect(panel.locator(".table-toolbar__radix")).toBeVisible();
-  await expect(panel.locator(".table-toolbar__slave")).toBeVisible();
+  await expect(panel.locator(".table-toolbar__slave")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Redo" })).toBeVisible();
   await expect(panel.locator(".table-toolbar__verify")).toBeVisible();
 
   // 移动表格：固定最小横向宽度 + 行高 44（触摸目标）。

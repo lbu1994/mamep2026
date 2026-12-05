@@ -26,7 +26,7 @@ async function openSettings(page: Page) {
     .locator(".mamep-header")
     .getByRole("button", { name: /^Settings$/ })
     .click();
-  const drawer = page.locator(".settings-drawer.ant-drawer-open");
+  const drawer = page.locator(".settings-modal:visible");
   await expect(drawer).toBeVisible();
   return drawer;
 }
@@ -44,9 +44,9 @@ test("ordinary settings hide sampling controls without loading the sampler", asy
   await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
   await closeStartupConnectionModal(page);
   const drawer = await openSettings(page);
-  await expect(drawer.getByRole("tab", { name: "General" })).toBeVisible();
+  await expect(drawer.getByRole("tab", { name: "Appearance" })).toBeVisible();
   await expect(drawer.getByTestId("local-performance-settings")).toHaveCount(0);
-  await drawer.locator(".ant-drawer-close").first().click();
+  await drawer.locator(".ant-modal-close").first().click();
   await openSettings(page);
   expect(samplerRequests).toEqual([]);
   expect(
@@ -62,6 +62,7 @@ test("explicit production controls support sampling, hidden-state recovery, expo
   await closeStartupConnectionModal(page);
 
   const firstDrawer = await openSettings(page);
+  await firstDrawer.getByRole("tab", { name: "Performance", exact: true }).click();
   const section = firstDrawer.getByTestId("local-performance-settings");
   await expect(section).toBeVisible();
   const enabledSwitch = section.getByRole("switch", {
@@ -79,19 +80,20 @@ test("explicit production controls support sampling, hidden-state recovery, expo
   await expect(section.locator(".ant-segmented-item-selected")).toContainText(
     "Warm",
   );
-  await firstDrawer.locator(".ant-drawer-close").first().click();
+  await firstDrawer.locator(".ant-modal-close").first().click();
 
   await page.reload();
   await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
   await closeStartupConnectionModal(page);
 
   const secondDrawer = await openSettings(page);
+  await secondDrawer.getByRole("tab", { name: "Performance", exact: true }).click();
   const secondSection = secondDrawer.getByTestId("local-performance-settings");
   await expect(
     secondSection.getByRole("switch", { name: "Collect performance data" }),
   ).toBeChecked();
   await expect(secondSection.getByText("Warm", { exact: true })).toBeVisible();
-  await secondDrawer.locator(".ant-drawer-close").first().click();
+  await secondDrawer.locator(".ant-modal-close").first().click();
 
   await expect
     .poll(
@@ -155,6 +157,7 @@ test("explicit production controls support sampling, hidden-state recovery, expo
   await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
   await closeStartupConnectionModal(page);
   const drawer = await openSettings(page);
+  await drawer.getByRole("tab", { name: "Performance", exact: true }).click();
   const exportButton = drawer.getByRole("button", {
     name: "Export local report",
   });
@@ -209,6 +212,7 @@ test("explicit production controls support sampling, hidden-state recovery, expo
   await expect(page.locator(".mamep-header")).toBeVisible({ timeout: 15_000 });
   await closeStartupConnectionModal(page);
   const clearedDrawer = await openSettings(page);
+  await clearedDrawer.getByRole("tab", { name: "Performance", exact: true }).click();
   await expect(
     clearedDrawer.getByRole("switch", { name: "Collect performance data" }),
   ).not.toBeChecked();

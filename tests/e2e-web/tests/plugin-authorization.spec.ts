@@ -159,7 +159,7 @@ async function openPlugins(page: Page, baseURL?: string) {
   }
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   await expect(page.getByTestId("plugin-manager")).toBeVisible();

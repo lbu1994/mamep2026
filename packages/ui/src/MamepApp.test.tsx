@@ -24,7 +24,6 @@ import { buildTheme, mergeThemeConfig } from "@mamep2026/ui-theme";
 import { initI18n } from "./i18n";
 import { useAppStore } from "./app-store";
 import { MamepApp } from "./MamepApp";
-import type { AppHost } from "./host";
 import { makeHost } from "./test/make-app-host";
 
 function tabRenameInput(): HTMLInputElement | null {
@@ -278,7 +277,7 @@ describe("themeConfig（VSCode 完整主题注入 ConfigProvider，ADR-027）", 
     useAppStore.getState().setTheme("dark");
     render(<MamepApp />);
     // 暗色 base 的布局色来自 buildTheme(dark) 回退路径。
-    expect(document.head.innerHTML).toContain("--ant-color-bg-layout:#101014");
+    expect(document.head.innerHTML).toContain("--ant-color-bg-layout:#10151b");
   });
 });
 
@@ -353,14 +352,13 @@ describe("键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
   );
 
   it(
-    "Ctrl+, 打开设置抽屉（容器为 Drawer）",
+    "Ctrl+, 打开设置模态框",
     async () => {
       render(<MamepApp />);
       fireAppKey(",", { ctrl: true });
       await screen.findByText("Theme", undefined, LAZY_MOUNT_TIMEOUT);
       expect(useAppStore.getState().settingsModalOpen).toBe(true);
-      // 容器为 Drawer（store 字段名保留 settingsModalOpen）。
-      expect(document.querySelector(".settings-drawer")).not.toBeNull();
+      expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
     },
     LAZY_TEST_TIMEOUT_MS,
   );
@@ -380,43 +378,31 @@ describe("键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
     LAZY_TEST_TIMEOUT_MS,
   );
 
-  it("帮助弹窗打开后快捷键被抑制（Ctrl+, 不再触发）", () => {
+  it("帮助快捷键打开设置内的帮助页，Ctrl+, 不切走该页", () => {
     render(<MamepApp />);
     fireAppKey("/", { ctrl: true });
     expect(useAppStore.getState().helpModalOpen).toBe(true);
     fireAppKey(",", { ctrl: true });
-    expect(useAppStore.getState().settingsModalOpen).toBe(false);
+    expect(useAppStore.getState().settingsModalOpen).toBe(true);
+    expect(useAppStore.getState().helpModalOpen).toBe(true);
   });
 });
 
-describe("侧边栏 footer 按平台显示（bug 修复）", () => {
-  function footerText(): string {
-    return (
-      document.querySelector<HTMLElement>(".sheet-sidebar__footer")
-        ?.textContent ?? ""
-    );
-  }
+describe("侧边栏品牌区", () => {
+  it.each(["browser", "electron", "vscode", "android"] as const)(
+    "%s 显示产品名与工作台说明，侧栏不展示应用版本",
+    (platform) => {
+      const { host } = makeHost({}, { platform });
+      useAppStore.setState({ host, loaded: true });
+      render(<MamepApp />);
 
-  function renderWithPlatform(platform: AppHost["platform"]): void {
-    const { host } = makeHost({}, { platform });
-    useAppStore.setState({ host, loaded: true });
-    render(<MamepApp />);
-  }
-
-  it("浏览器端显示 Browser", () => {
-    renderWithPlatform("browser");
-    expect(footerText()).toBe("Browser v0.0.0-test");
-  });
-
-  it("Electron 端显示 Client", () => {
-    renderWithPlatform("electron");
-    expect(footerText()).toBe("Client v0.0.0-test");
-  });
-
-  it("VSCode 端显示 Extension", () => {
-    renderWithPlatform("vscode");
-    expect(footerText()).toBe("Extension v0.0.0-test");
-  });
+      const sidebar = document.querySelector(".sheet-sidebar");
+      const brand = sidebar?.querySelector(".sheet-sidebar__head");
+      expect(brand?.textContent).toContain("MAMEP 2026");
+      expect(brand?.textContent).toContain("Modbus workbench");
+      expect(sidebar?.textContent).not.toContain(host.appVersion);
+    },
+  );
 });
 
 describe("启动骨架（hostStatus，2026-09-13 装配按平台动态 import）", () => {

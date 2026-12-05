@@ -5,7 +5,7 @@
  * 本文件只导出接口与纯函数，不导出组件。
  *
  * 支持的子集：
- * - `#`/`##`/`###` 标题（antd Typography.Title 级别 4/5 + Paragraph strong）；
+ * - `#`/`##`/`###` 标题（依次对应 h4、h5、h6）；
  * - 段落文本（支持行内 `` `code` `` 与 `**bold**`）；
  * - `-`/`*` 无序列表；
  * - ` ``` ` 围栏代码块（等宽 pre）；
@@ -82,19 +82,9 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       flushList();
       const level = heading[1]?.length ?? 1;
       const text = heading[2] ?? "";
-      // exactOptionalPropertyTypes：仅在有值时传 level/style。
-      const titleProps: { level?: 4 | 5 } = {};
-      const styleProps: { fontSize?: number; marginTop?: number } = {};
-      if (level === 1) titleProps.level = 4;
-      if (level === 2) titleProps.level = 5;
-      if (level === 3) {
-        styleProps.fontSize = 14;
-        styleProps.marginTop = 12;
-      }
+      const Heading = level === 1 ? "h4" : level === 2 ? "h5" : "h6";
       nodes.push(
-        <Typography.Title key={`h-${key++}`} {...titleProps} style={styleProps}>
-          {renderInline(text, `h-${key}`)}
-        </Typography.Title>,
+        <Heading key={`h-${key++}`}>{renderInline(text, `h-${key}`)}</Heading>,
       );
       continue;
     }

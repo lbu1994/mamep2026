@@ -26,7 +26,8 @@ import { isCommunicationAvailable } from "../communication-gate";
 
 const TRACE_WINDOW_WIDTH = 360;
 const TRACE_WINDOW_TOP = 80;
-const TRACE_WINDOW_RIGHT_MARGIN = 24;
+// 为表格行菜单和拖拽入口保留右边距。
+const TRACE_WINDOW_RIGHT_MARGIN = 76;
 const DRAG_MIN_MOVE_PX = 3;
 
 interface TraceWindowProps {
@@ -243,9 +244,11 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
       className="trace-window"
       style={{
         position: "fixed",
-        left: position.x,
-        top: position.y,
-        width: TRACE_WINDOW_WIDTH,
+        left: `clamp(8px, ${position.x}px, max(8px, calc(100vw - ${TRACE_WINDOW_WIDTH + 8}px)))`,
+        top: `clamp(8px, ${position.y}px, max(8px, calc(100dvh - 160px)))`,
+        width: `min(${TRACE_WINDOW_WIDTH}px, calc(100vw - 16px))`,
+        maxHeight: `calc(100dvh - clamp(8px, ${position.y}px, max(8px, 100dvh - 160px)) - 8px)`,
+        overflow: "auto",
         zIndex: 1000,
       }}
       title={

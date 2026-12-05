@@ -50,7 +50,7 @@ test("mock startup skips Connection Settings and auto-connects", async ({
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
   // 自动连接 mock：MOCK 徽标、Online 状态、独立连接设置入口；动作文案不进入可见文本。
   const header = page.locator(".ant-layout-header");
-  await expect(header).toContainText("MOCK");
+  await expect(header).toContainText("Simulated device");
   await expect(header).toContainText("Online");
   await expect(header).not.toContainText("Disconnect");
   await expect(
@@ -58,7 +58,8 @@ test("mock startup skips Connection Settings and auto-connects", async ({
   ).toHaveAccessibleName("Online · Disconnect");
   await expect(
     header.getByRole("button", { name: "Connection settings" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  await expect(page.locator(".sheet-sidebar__port")).toHaveAccessibleName("Connection settings");
 });
 
 test("non-mock startup opens Connection Settings modal with RTU defaults", async ({
@@ -122,7 +123,7 @@ test("register table has the fixed column set and full READ/WRITE labels", async
   // No Status column.
   await expect(header).not.toContainText("Status");
   // Mock 模式下徽章显示 MOCK；不出现 Modbus TCP。
-  await expect(page.locator(".ant-layout-header")).toContainText("MOCK");
+  await expect(page.locator(".ant-layout-header")).toContainText("Simulated device");
   await expect(page.locator(".ant-layout-header")).not.toContainText(
     "Modbus TCP",
   );

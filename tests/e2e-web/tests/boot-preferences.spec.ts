@@ -41,26 +41,26 @@ async function openApp(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** 打开 Settings 抽屉（容器为 Drawer）。 */
+/** 打开 设置模态框。 */
 async function openSettings(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: "Settings", exact: true })
     .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toHaveCount(1);
+  await expect(page.locator(".settings-modal:visible")).toHaveCount(1);
 }
 
-/** 关闭 Settings 抽屉（等离场动画结束，避免后续点击落在仍在收起的遮罩上）。 */
+/** 关闭 设置模态框（等离场动画结束，避免后续点击落在仍在收起的遮罩上）。 */
 async function closeSettings(page: Page): Promise<void> {
-  await page.locator(".settings-drawer .ant-drawer-close").first().click();
+  await page.locator(".settings-modal .ant-modal-close").first().click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal"),
   ).toBeHidden();
 }
 
 /** 在 Settings 内切到深色主题（General 页签的 Light/Dark Segmented）。 */
 async function selectDarkTheme(page: Page): Promise<void> {
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -70,7 +70,7 @@ async function selectDarkTheme(page: Page): Promise<void> {
 /** 在 Settings 内切到中文（当前显示 English 的语言下拉）。 */
 async function selectChinese(page: Page): Promise<void> {
   await page
-    .locator(".settings-drawer .ant-select")
+    .locator(".settings-modal .ant-select")
     .filter({ hasText: "English" })
     .first()
     .click();
@@ -204,8 +204,8 @@ test("首次访问（无缓存）：首帧为默认明亮 + en-US", async ({ pag
 
 /** 应用模块脚本（生产构建的 `/assets/*.js`）；CSS 不在此列，保持样式可用。 */
 const APP_MODULE_URL = /\/assets\/[^?]*\.js(\?.*)?$/;
-/** `#0e0f13`（`--mamep-bg-app` 暗色）的 computed 形式。 */
-const DARK_APP_BACKGROUND = "rgb(14, 15, 19)";
+/** `#10151b`（`--mamep-bg-app` 暗色）的 computed 形式。 */
+const DARK_APP_BACKGROUND = "rgb(16, 21, 27)";
 
 test("模块脚本失败：前置脚本仍按缓存画出深色画布（无白帧）", async ({ page }) => {
   await openApp(page);

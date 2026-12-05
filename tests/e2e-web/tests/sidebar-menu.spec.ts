@@ -36,7 +36,7 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
   await expect(sider).toContainText(/Browser v\d+\.\d+\.\d+/);
 });
 
-test("top bar shows status chip, MOCK badge and Help", async ({ page }) => {
+test("top bar shows connection status and opens Help through Settings", async ({ page }) => {
   await openApp(page);
 
   const header = page.locator(".ant-layout-header");
@@ -45,16 +45,14 @@ test("top bar shows status chip, MOCK badge and Help", async ({ page }) => {
   // 从站地址已迁移为每表独立设置，Header 不再显示 Slave。
   await expect(header).toContainText("Online");
   await expect(header).not.toContainText("Slave");
-  await expect(header).toContainText("MOCK");
-  await expect(header).toContainText("Help");
-
-  await page
-    .getByRole("button", { name: "Help" })
-    .evaluate((el) => (el as HTMLElement).click());
-  const drawer = page.locator(".ant-drawer-section:visible");
-  await expect(drawer).toContainText("Help / About");
+  await expect(header).toContainText("Simulated device");
+  await expect(header.getByRole("button", { name: "Help" })).toHaveCount(0);
+  await header.getByRole("button", { name: "Settings", exact: true }).click();
+  const drawer = page.locator(".settings-modal:visible");
+  await drawer.getByRole("tab", { name: "Help", exact: true }).click();
+  await expect(drawer.getByRole("tab", { name: "About", exact: true })).toBeVisible();
   await drawer
-    .locator(".ant-drawer-close")
+    .locator(".ant-modal-close")
     .evaluate((el) => (el as HTMLElement).click());
 });
 

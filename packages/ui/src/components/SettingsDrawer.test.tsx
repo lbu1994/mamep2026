@@ -1,7 +1,7 @@
 /**
  * Settings 抽屉单测（jsdom 插件管理并入）。
  * 覆盖：
- * - 页签结构：`General` / `Plugins` 两个页签，默认停在 `General`（既有设置项可见）；
+ * - 页签结构与默认外观页；
  * - `Plugins` 页签内渲染插件管理区块（`PluginManagerSection`：插件列表 + Install Plugin）；
  * - 插件 settings 贡献分区归属 `Plugins` 页签，无贡献时不渲染。
  */
@@ -48,6 +48,8 @@ function clickTab(name: string): void {
 /** 注入 host 桩：能力矩阵 + 插件注册表（WorkspaceFileActions 仅在点击时才调用 host 方法）。 */
 function makeHost(registry: PluginRegistry | null): AppHost {
   return {
+    platform: "browser",
+    appVersion: "1.2.3-test",
     capabilities: {
       modbusRtu: true,
       modbusTcp: false,
@@ -134,6 +136,7 @@ describe("SettingsDrawer workspace reset", () => {
         <SettingsDrawer host={host} />
       </AntApp>,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset Workspace" }));
     expect(host.resetWorkspace).not.toHaveBeenCalled();
     const updates: number[] = [];
@@ -207,6 +210,7 @@ describe("SettingsDrawer workspace reset", () => {
         <SettingsDrawer host={host} />
       </AntApp>,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset Workspace" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Reset$/ }));
     await waitFor(() =>
@@ -249,13 +253,14 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     },
   );
 
-  it("渲染 General / Plugins 两个页签，默认停在 General", () => {
+  it("默认打开外观，工作区操作有独立页签，关于排在最后", () => {
     renderDrawer(null);
-    expect(screen.getByRole("tab", { name: "General" })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Appearance", "Workspace", "Plugins", "Help", "About"]);
     expect(screen.getByRole("tab", { name: "Plugins" })).toBeTruthy();
-    // 默认页签内容（既有设置项）：主题 / 主题色 / 语言 / 重置工作区 / 工作区导入导出。
+    // 外观控件位于默认页。
     expect(screen.getByText("Theme")).toBeTruthy();
     expect(screen.getByText("Accent color")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
     expect(
       screen.getByRole("button", { name: /Reset Workspace/i }),
     ).toBeTruthy();
@@ -264,6 +269,9 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     ).toBeTruthy();
     // 未切页签前插件管理区块不渲染（antd Tabs 面板按需挂载）。
     expect(screen.queryByTestId("plugin-manager")).toBeNull();
+    clickTab("About");
+    expect(screen.getByRole("heading", { name: "Mamep2026 Browser Edition" })).toBeTruthy();
+    expect(screen.getByText("1.2.3-test")).toBeTruthy();
   });
 
   it("切到 Plugins 页签显示插件管理区块（插件列表 + Install Plugin）", async () => {
@@ -325,6 +333,7 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     const settings = performanceSettings();
     renderDrawer(null, settings, true);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Performance" }));
     const section = screen.getByTestId("local-performance-settings");
     expect(section.textContent).toContain("Local performance sampling");
     expect(section.textContent).toContain("never uploads");
