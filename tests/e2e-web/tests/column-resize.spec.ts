@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -77,7 +77,7 @@ test("resizable columns expose a resize handle; fixed-width and flexible columns
   }
   // 固定宽列（No/WP/Read/Write/Drag，FIXED_WIDTH_COLUMNS）与弹性列（Comment）不提供手柄；
   // Comment 的宽度可通过拖其相邻列间接调整。
-  for (const label of ["No", "WP", "Read", "Write", "Comment"]) {
+  for (const label of ["No", "Poll", "Read", "Write", "Comment"]) {
     await expect(
       headerCell(page, label).locator(".react-resizable-handle"),
     ).toHaveCount(0);

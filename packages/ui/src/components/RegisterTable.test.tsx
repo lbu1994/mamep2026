@@ -1396,15 +1396,15 @@ describe("RegisterTable 位明细展开（ADR-052，2026-09-11）", () => {
     expect(bitToggle(14).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("未读取时开关内显示 —（替代 0）且仍可切换（按全 0 基准）", () => {
+  it("未读取时开关内留空且仍可切换（按全 0 基准）", () => {
     setupBinaryRow({ registerValues: null });
     render(<RegisterTable sheetId={sheetId()} />);
     expandBitRow();
-    // 未读取：未选中侧文字为 —（不再是 0），且不再使用开关外侧占位。
+    // 未读取：未选中侧文字为空，且不再使用开关外侧占位。
     const bit0 = bitToggle(0);
     expect(bit0.getAttribute("aria-checked")).toBe("false");
     expect(bit0.querySelector(".ant-switch-inner-unchecked")?.textContent).toBe(
-      "—",
+      "",
     );
     expect(
       document.querySelectorAll(".register-table__bit-value-placeholder")

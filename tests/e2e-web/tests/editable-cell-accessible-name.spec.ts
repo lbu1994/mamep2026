@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -92,9 +92,22 @@ test("editable cell names localize immediately and distinguish rows", async ({
   );
   await expect(first.locator('[data-register-cell="address"]')).toHaveAttribute(
     "aria-label",
-    "地址[DEC]，第 1 行，地址 1000，表类型：多个保持寄存器（读/写）",
+    "地址[十进制]，第 1 行，地址 1000，表类型：多个保持寄存器（读/写）",
   );
 
+  await expect(page.getByRole("columnheader", { name: "轮询", exact: true })).toBeVisible();
+  const settings = page.getByRole("button", { name: "表格设置", exact: true });
+  await settings.click();
+  const radix = page.getByRole("radiogroup", { name: "地址格式" });
+  await expect(radix.getByRole("radio", { name: "十进制" })).toBeChecked();
+  await radix.getByText("十六进制", { exact: true }).click();
+  await expect(page.getByText("地址[十六进制]", { exact: true })).toBeVisible();
+  await radix.getByText("十进制", { exact: true }).click();
+  await settings.click();
+  await page.locator(".ant-table-selection-extra:visible").hover();
+  for (const name of ["选择全部行", "反选当前页", "清除选择", "选择奇数行", "选择偶数行"]) {
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  }
   await first.locator('[data-register-cell="name"]').click();
   await expect(
     first.locator('input[data-register-cell="name"]'),

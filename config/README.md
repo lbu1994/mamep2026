@@ -25,8 +25,8 @@
       "parity": "none", // none|even|odd，默认 none
       "flowControl": "off", // off|rts-cts|xon-xoff，默认 off
       "slaveAddress": 1, // 该连接对象的默认从站地址 0~255，默认 1
-      "requestTimeoutMs": 50, // 单次请求响应超时，默认 50
-      "retryCount": 1, // 重试次数 0~10，默认 1
+      "requestTimeoutMs": 100, // 单次请求响应超时，默认 100
+      "retryCount": 0, // 重试次数 0~10，默认 0
     },
     {
       // TCP 连接对象

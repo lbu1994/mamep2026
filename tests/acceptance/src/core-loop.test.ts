@@ -194,6 +194,13 @@ describe("acceptance: browser RTU core loop", () => {
     const initial = await repository.load();
     expect(initial.ok).toBe(true);
     if (!initial.ok) return;
+    const profile = initial.value.connectionProfiles[0];
+    expect(profile?.protocol).toBe("rtu");
+    expect(profile?.requestTimeoutMs).toBe(100);
+    if (!profile) throw new Error("Missing default RTU profile");
+    expect(profile.retryCount).toBe(0);
+    profile.retryCount = 2;
+    profile.requestTimeoutMs = 50;
     autosave.scheduleSave(initial.value);
     await new Promise((resolve) => setTimeout(resolve, 80));
 
@@ -202,6 +209,7 @@ describe("acceptance: browser RTU core loop", () => {
     if (loaded.ok) {
       // 恢复后连接配置仍在（除串口号外的配置恢复）。
       expect(loaded.value.connectionProfiles[0]?.requestTimeoutMs).toBe(50);
+      expect(loaded.value.connectionProfiles[0]?.retryCount).toBe(2);
     }
   });
 });

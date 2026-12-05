@@ -13,7 +13,7 @@
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 /** 外壳快照读取表达式（**单一事实源**）：测试侧 `page.evaluate(string)`、记录器内嵌复用。 */
 const SHELL_SNAPSHOT_EXPRESSION = `(() => {
@@ -184,10 +184,7 @@ async function addHoldingSheet(page: Page): Promise<void> {
 }
 
 async function addRow(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: "Add Row" })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await page.keyboard.press("Control+i");
 }
 
 async function toggleSidebar(page: Page): Promise<void> {

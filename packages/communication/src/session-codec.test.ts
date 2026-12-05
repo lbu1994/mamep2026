@@ -155,6 +155,7 @@ class FakeMemobusCodec implements ProtocolCodec {
 }
 
 function makeCodecSession(opts?: {
+  retryCount?: number;
   onLog?: (e: CommunicationLogEvent) => void;
 }) {
   const clock = new ManualClock();
@@ -162,11 +163,13 @@ function makeCodecSession(opts?: {
   const registry = createCodecRegistry();
   const scope = registry.createScope("vendor");
   const codec = new FakeMemobusCodec();
+  const config = createDefaultRtuProfile();
+  if (opts?.retryCount !== undefined) config.retryCount = opts.retryCount;
   scope.register(codec);
   const session = new CommunicationSession({
     transport,
     clock,
-    config: createDefaultRtuProfile(),
+    config,
     protocol: "yaskawa-memobus",
     codecRegistry: registry,
     ...(opts?.onLog !== undefined ? { onLog: opts.onLog } : {}),
@@ -380,20 +383,21 @@ describe("CommunicationSession codec path (ADR-040)", () => {
   });
 
   it("times out on the codec path when no response arrives (retries then fails)", async () => {
-    const { session, transport, clock } = makeCodecSession();
+    const { session, transport, clock } = makeCodecSession({ retryCount: 1 });
     await session.connect();
 
     const promise = session.readRegistersAt([0x0024], {
       source: "manual-read",
     });
     await advanceUntil(clock, () => transport.sentFrames.length === 1);
-    // 默认 profile：requestTimeoutMs=50、retryCount=1 → 2 次尝试各超时。
+    // 显式允许一次重试，两次尝试均超时。
     // advanceUntil 步进 + flush microtask，让重试链路能注册下一次超时定时器。
     let settled = false;
     void promise.then(() => {
       settled = true;
     });
     await advanceUntil(clock, () => settled, 100, 80);
+    expect(transport.sentFrames).toHaveLength(2);
     const result = await promise;
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("REQUEST_TIMEOUT");

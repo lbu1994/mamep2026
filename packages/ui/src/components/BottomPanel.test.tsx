@@ -44,7 +44,7 @@ describe("BottomPanel messages", () => {
       ],
     });
     renderPanel();
-    expect(screen.getByText("Application started (offline).")).toBeTruthy();
+    expect(screen.getByText("Application started.")).toBeTruthy();
     expect(screen.queryByText("messages.appStarted")).toBeNull();
   });
 

@@ -18,9 +18,9 @@ describe("defaultConfig (docs/AGENTS.md §42 集中默认值)", () => {
     expect(defaultConfig.registerTable.addressRadix).toBe("dec");
   });
 
-  it("uses request timeout 50 ms and retry count 1", () => {
-    expect(defaultConfig.rtu.requestTimeoutMs).toBe(50);
-    expect(defaultConfig.rtu.retryCount).toBe(1);
+  it("defaults to 100 ms for RTU, zero retries for RTU and 50 ms for TCP", () => {
+    expect(defaultConfig.rtu.requestTimeoutMs).toBe(100);
+    expect(defaultConfig.rtu.retryCount).toBe(0);
     expect(defaultConfig.tcp.requestTimeoutMs).toBe(50);
   });
 

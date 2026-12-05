@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 /** 测试门控下 App 暴露的公共 UI store（见 App.tsx 的 __mamepAppStore）。 */
 type CommLogStoreHandle = {
@@ -200,9 +200,7 @@ function row1AddressCell(page: Page): Locator {
 }
 
 async function addEligibleRow(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: "Add Row" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await page.keyboard.press("Control+i");
   const addressInput = row1AddressCell(page);
   await addressInput.click();
   await addressInput.fill("1");

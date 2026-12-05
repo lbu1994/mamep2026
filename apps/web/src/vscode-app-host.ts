@@ -571,7 +571,7 @@ export class VscodeAppHost
       parity: rtu?.parity ?? "none",
       flowControl: rtu?.flowControl ?? "off",
       timeoutMs: rtu?.requestTimeoutMs ?? defaultConfig.rtu.requestTimeoutMs,
-      retryCount: rtu?.retryCount ?? 1,
+      retryCount: rtu?.retryCount ?? defaultConfig.rtu.retryCount,
       connectionState: this.connectionState,
     };
   }

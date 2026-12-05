@@ -139,9 +139,20 @@ describe("CommunicationSession readRegister", () => {
     expect(logs[1]?.status).toBe("success");
   });
 
+  it("sends only one request on timeout with default RTU settings", async () => {
+    const { session, transport, clock } = makeSession();
+    await session.connect();
+    const result = session.readRegister(1, { source: "manual-read" });
+    await advanceUntil(clock, () => transport.sentFrames.length === 1);
+    clock.advance(createDefaultRtuProfile().requestTimeoutMs);
+    expect(await result).toMatchObject({ ok: false, error: { code: "REQUEST_TIMEOUT" } });
+    expect(transport.sentFrames).toHaveLength(1);
+  });
+
   it("retries on timeout and succeeds on the second attempt", async () => {
     const logs: CommunicationLogEvent[] = [];
     const { session, transport, clock } = makeSession({
+      profile: { ...createDefaultRtuProfile(), retryCount: 1 },
       onLog: (e) => logs.push(e),
     });
     await session.connect();
@@ -166,7 +177,9 @@ describe("CommunicationSession readRegister", () => {
   });
 
   it("fails with timeout after retries are exhausted", async () => {
-    const { session, transport, clock } = makeSession();
+    const { session, transport, clock } = makeSession({
+      profile: { ...createDefaultRtuProfile(), retryCount: 1 },
+    });
     await session.connect();
 
     const promise = session.readRegister(0x0001, { source: "manual-read" });
@@ -199,7 +212,9 @@ describe("CommunicationSession readRegister", () => {
   });
 
   it("retries on CRC errors and succeeds when a valid frame arrives", async () => {
-    const { session, transport, clock } = makeSession();
+    const { session, transport, clock } = makeSession({
+      profile: { ...createDefaultRtuProfile(), retryCount: 1 },
+    });
     await session.connect();
 
     const promise = session.readRegister(0x0001, { source: "manual-read" });
@@ -218,6 +233,7 @@ describe("CommunicationSession readRegister", () => {
   it("discards late responses arriving after timeout", async () => {
     const logs: CommunicationLogEvent[] = [];
     const { session, transport, clock } = makeSession({
+      profile: { ...createDefaultRtuProfile(), retryCount: 1 },
       onLog: (e) => logs.push(e),
     });
     await session.connect();

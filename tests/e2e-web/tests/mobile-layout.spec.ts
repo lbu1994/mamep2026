@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { installExecutablePlugin } from "./helpers/manual-plugins";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 /** 移动布局视口（断点 1023px 之下）。 */
 const MOBILE_VIEWPORT = { width: 900, height: 800 };
@@ -184,7 +184,7 @@ test("移动工具栏：低频配置收进 Table settings，主操作仍在工�
 
   const toolbar = page.locator(".table-toolbar");
   // 主操作保持直接可达（一步到位，不进面板）。
-  await expect(toolbar.getByRole("button", { name: "Add Row" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
   await expect(toolbar.getByRole("button", { name: "Read All" })).toBeVisible();
   await expect(toolbar.getByRole("button", { name: "Undo" })).toBeVisible();
   // 次要控件不在工具栏内（未展开时）。

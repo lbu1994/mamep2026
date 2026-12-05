@@ -13,13 +13,13 @@ import { ManualClock, advanceUntil } from "./testing/manual-clock";
 
 const RTU_BROADCAST: RequestRoute = { unitAddress: 0, protocol: "rtu" };
 
-function makeRtuSession() {
+function makeRtuSession(profile = createDefaultRtuProfile()) {
   const clock = new ManualClock();
   const transport = new FakeTransport();
   const session = new CommunicationSession({
     transport,
     clock,
-    config: createDefaultRtuProfile(),
+    config: profile,
   });
   return { clock, transport, session };
 }
@@ -74,7 +74,7 @@ describe("RTU broadcast write (slave address 0)", () => {
   });
 
   it("never retries a broadcast write even when retryCount allows it", async () => {
-    const { clock, transport, session } = makeRtuSession();
+    const { clock, transport, session } = makeRtuSession({ ...createDefaultRtuProfile(), retryCount: 1 });
     await session.connect();
 
     const pending = session.writeRegisters(0x0001, [0x0001], {

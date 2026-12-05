@@ -24,6 +24,7 @@ import {
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  defaultConfig,
   createDefaultRtuProfile,
   createDefaultTcpProfile,
   type RtuConnectionProfile,
@@ -400,13 +401,18 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     label: t("connection.protocolRtu"),
                     value: "rtu",
                     disabled: !supportsRtu,
-                    // 可见文字已足够：置空 title，关闭 Segmented 默认写入的原生提示。
+                    ...(!supportsRtu && { tooltip: t("connection.rtuUnavailable") }),
                     title: "",
                   },
                   {
                     label: t("connection.protocolTcp"),
                     value: "tcp",
                     disabled: !supportsTcp,
+                    ...(!supportsTcp && {
+                      tooltip: t(host?.platform === "browser"
+                        ? "connection.browserTcpUnavailable"
+                        : "errors.tcpUnsupported"),
+                    }),
                     title: "",
                   },
                 ]}
@@ -414,11 +420,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
             </ConnectionField>
           )}
         />
-        {!supportsRtu || !supportsTcp ? (
-          <Typography.Paragraph type="secondary">
-            {t("connection.protocolUnsupported")}
-          </Typography.Paragraph>
-        ) : null}
         {protocol === "rtu" ? (
           <ConfigProvider
             componentDisabled={
@@ -551,7 +552,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     render={({ field }) => (
                       <ConnectionField
                         label={t("connection.stopBits")}
-                        hint={t("connection.stopBitsUnsupported")}
                       >
                         <Select
                           aria-label={t("connection.stopBits")}
@@ -607,11 +607,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     render={({ field }) => (
                       <ConnectionField
                         label={t("connection.flowControl")}
-                        hint={t(
-                          serialSupport.flowControl.includes("xon-xoff")
-                            ? "connection.driverParametersHint"
-                            : "connection.flowControlUnsupported",
-                        )}
                       >
                         <Select
                           aria-label={t("connection.flowControl")}
@@ -685,11 +680,12 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     render={({ field }) => (
                       <ConnectionField label={t("connection.retry")}>
                         <InputNumber
+                          aria-label={t("connection.retry")}
                           style={{ width: "100%" }}
                           min={0}
                           max={10}
                           value={field.value}
-                          onChange={(v) => field.onChange(v ?? 1)}
+                          onChange={(v) => field.onChange(v ?? defaultConfig.rtu.retryCount)}
                         />
                       </ConnectionField>
                     )}

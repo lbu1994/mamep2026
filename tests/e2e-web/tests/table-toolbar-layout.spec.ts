@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const DESKTOP_WIDTHS = [1024, 1280, 1366, 1440];
 
 async function openApp(page: Page): Promise<void> {
@@ -18,10 +18,10 @@ for (const width of DESKTOP_WIDTHS) {
     await openApp(page);
 
     const toolbar = page.locator(".table-toolbar").first();
+    await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
     for (const name of [
       "Undo",
       "Redo",
-      "Add Row",
       "Read All",
       "Table settings",
     ]) {

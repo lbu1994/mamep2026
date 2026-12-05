@@ -247,8 +247,7 @@ async function setWriteVerify(frame: Frame, optionText: string): Promise<void> {
 }
 
 /**
- * 把 RTU 超时 Select 设为固定档位。真实端口 e2e 稳定连接：应用默认超时为 50ms
- * 对 com0com 虚拟串口偏紧，测试连接显式设为 100ms（应用默认维持 50ms）。
+ * 真实端口用例显式选择 RTU 超时档位，保证每次连接使用相同参数。
  *  增补长档位后键入 "100" 会同时匹配 "100 ms" 与 "1000 ms"，Enter 落点不保证 →
  * 使用「键入收窄列表（antd 下拉为虚拟列表）+ 精确点选 <值> ms」。
  *  两处修正：
@@ -490,7 +489,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
     // 会把迟到的 0x0700 响应当作新读的响应，污染 0x0000 的新读。两次重试
     // （attempt1/attempt2）均在 ~100ms 内超时，两帧迟到响应各在其请求
     // 后 ~2500ms 到达（~2500 / ~2550ms）。等两帧迟到响应都在无活动请求时（pendingExchange
-    // 为空）到达并被丢弃，再读回正常区（默认超时改 50ms，等待 3000ms 覆盖）。
+    // 为空）到达并被丢弃，再读回正常区（本用例超时 100ms，等待 3000ms 覆盖）。
     await setRowAddress(frame, "0000");
     await readRow(frame);
     await expect(

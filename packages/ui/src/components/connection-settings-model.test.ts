@@ -84,7 +84,7 @@ describe("connection-settings-model persistence mapping", () => {
       stopBits: 1,
       parity: "none",
       flowControl: "off",
-      rtuTimeout: 50,
+      rtuTimeout: 100,
       retry: 2,
       host: "192.168.1.10",
       port: 502,

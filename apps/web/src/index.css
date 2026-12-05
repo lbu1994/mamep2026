@@ -1658,11 +1658,6 @@ body {
   }
 }
 
-/* Data 空值占位「—」：区分「尚未读取/无值」与「有值」（辅助色） */
-.register-table__editable-cell-value-placeholder {
-  color: var(--mamep-text-tertiary);
-}
-
 /* 寄存器行操作结果状态点（Data 列，三态：成功/失败/编辑完成）。
    纯颜色区分（§25.5 配 Tooltip 文字与 aria-label，非纯颜色状态）；
    编辑态不显示（由 EditableCellValue 控制 trailing 仅在非编辑态渲染）；
@@ -1960,7 +1955,7 @@ body {
 .log-row__level {
   flex: none;
   margin-inline-end: 0;
-  text-transform: capitalize;
+  text-transform: uppercase;
 }
 
 /* Warning/Error 行权重高于 Info：左侧强调条 + 级别 Tag（颜色 + 文字） */
@@ -2565,6 +2560,7 @@ textarea:focus-visible {
 /* Status 读数：与顶栏连接按钮同语义（柔和浅底 + 圆点 + 边框），
    data-conn-state 按连接态着色 */
 .comm-props__status {
+  text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   gap: 5px;

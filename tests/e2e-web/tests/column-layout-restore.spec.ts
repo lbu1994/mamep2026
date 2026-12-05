@@ -1,14 +1,14 @@
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 /** 默认业务列顺序（selection 列是 antd 内置第一列、无文本，不参与）。 */
 const DEFAULT_ORDER = [
   "No",
   "Name",
   "Address[DEC]",
-  "WP",
+  "Poll",
   "Read",
   "Data",
   "Write",
@@ -21,7 +21,7 @@ const HEADER_TO_KEY: Record<string, string> = {
   No: "no",
   Name: "name",
   "Address[DEC]": "address",
-  WP: "wp",
+  Poll: "wp",
   Read: "read",
   Data: "data",
   Write: "write",
@@ -183,7 +183,7 @@ test("clicking restore resets column order and widths for the current sheet", as
       "Name",
       "No",
       "Address[DEC]",
-      "WP",
+      "Poll",
       "Read",
       "Data",
       "Write",

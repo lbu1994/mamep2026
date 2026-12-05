@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 /** 默认业务列顺序（selection 列是 antd 内置第一列、无文本，不参与）。 */
 const DEFAULT_ORDER = [
   "No",
   "Name",
   "Address[DEC]",
-  "WP",
+  "Poll",
   "Read",
   "Data",
   "Write",

@@ -1312,7 +1312,7 @@ export class BrowserAppHost
       flowControl: profile?.flowControl ?? "off",
       timeoutMs:
         profile?.requestTimeoutMs ?? defaultConfig.rtu.requestTimeoutMs,
-      retryCount: profile?.retryCount ?? 1,
+      retryCount: profile?.retryCount ?? defaultConfig.rtu.retryCount,
       connectionState: this.getConnectionState(),
     };
   }

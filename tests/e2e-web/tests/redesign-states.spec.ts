@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -17,9 +17,7 @@ test("empty-address rows disable Read/Write/WP with an explanatory tooltip", asy
   await openApp(page);
 
   // mock 模式默认表已预填分类寄存器（前 N 行有地址）；新增一行保证为空地址行。
-  await page
-    .getByRole("button", { name: "Add Row" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await page.keyboard.press("Control+i");
   await page
     .locator(
       ".register-table-tabs .ant-tabs-content-active .ant-table-tbody-virtual-holder",

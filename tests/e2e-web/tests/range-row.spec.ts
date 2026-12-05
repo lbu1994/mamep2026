@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -54,13 +54,14 @@ test("范围行：输入范围→展开子行→多寄存器读→多值写→�
   await address.fill("0-1");
   await address.press("Enter");
 
-  // 展开箭头出现；点击展开 → 2 个只读子行（地址 0/1，Data「—」）。
+  // 展开箭头出现；点击展开 → 2 个只读子行（地址 0/1，Data 留空）。
   await expect(first.locator('button[aria-label="Expand row"]')).toBeVisible();
   await first.locator('button[aria-label="Expand row"]').click();
   const childRows = page.locator(
     ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key*=':c']",
   );
   await expect(childRows).toHaveCount(2);
+  await expect(childRows.locator('[data-register-cell="data"]')).toHaveText(["", ""]);
   await expect(childRows.nth(0)).toContainText("0");
   await expect(childRows.nth(1)).toContainText("1");
   // 子行只读：无 Read/Write 按钮、无拖拽手柄、复选框禁用。

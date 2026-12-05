@@ -13,8 +13,8 @@
       "parity": "none",
       "flowControl": "off",
       "slaveAddress": 1,
-      "requestTimeoutMs": 50,
-      "retryCount": 1
+      "requestTimeoutMs": 100,
+      "retryCount": 0
     },
     {
       "id": "tcp-local-slave",

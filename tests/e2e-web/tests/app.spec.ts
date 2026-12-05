@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -64,14 +64,17 @@ test("mock startup skips Connection Settings and auto-connects", async ({
 test("non-mock startup opens Connection Settings modal with RTU defaults", async ({
   page,
 }) => {
-  await page.goto("http://localhost:5173/");
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/`);
   await page.waitForSelector(".ant-modal-container:visible", {
     timeout: 15000,
   });
 
   const modal = page.locator(".ant-modal-container:visible");
   await expect(modal).toContainText("Connection Settings");
-  // Defaults: Timeout=50, Retry=1.（Rx Delay 已移除）
+  await expect(modal.getByRole("spinbutton", { name: "Retry Counter" })).toHaveValue("0");
+  await expect(modal.getByText("100 ms", { exact: true })).toBeVisible();
+  await expect(modal.getByText("Stop Bit", { exact: true })).toBeVisible();
+  await expect(modal.getByText("Flow Control", { exact: true })).toBeVisible();
   // 从站地址已迁移为每表独立设置，不再属于连接设置。
   await expect(modal).not.toContainText("Slave Address");
   // 全局 Address Adjust 已移出核心：Connection Settings 不再有该选项。
@@ -84,8 +87,17 @@ test("non-mock startup opens Connection Settings modal with RTU defaults", async
   await expect(
     modal.getByRole("region", { name: "Modbus TCP" }),
   ).toHaveCount(0);
+  await expect(modal).not.toContainText("Unavailable protocols stay visible");
+  await modal.getByText("Modbus TCP", { exact: true }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Browsers cannot open a direct TCP connection.");
   await expect(modal).not.toContainText("Host / IP");
   await closeModal(page);
+  await expect(page.getByRole("button", { name: /^Data, row 1,/ })).toHaveText("");
+  await page.getByRole("tab", { name: "Messages" }).click();
+  const started = page.locator(".log-row").filter({ hasText: "Application started." });
+  await expect(started.locator(".log-row__level")).toHaveCSS("text-transform", "uppercase");
+  await page.getByRole("tab", { name: "Comm Properties" }).click();
+  await expect(page.locator(".comm-props__status")).toHaveCSS("text-transform", "uppercase");
 });
 
 test("register table has the fixed column set and full READ/WRITE labels", async ({
@@ -98,7 +110,7 @@ test("register table has the fixed column set and full READ/WRITE labels", async
     "No",
     "Name",
     "Address[DEC]",
-    "WP",
+    "Poll",
     "Read",
     "Data",
     "Write",
@@ -146,9 +158,7 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
 
   // Add a row and enter an address.
   // 虚拟行按 key 错开落定，`.first()` 会在点击与填写之间漂移到其他行；全程按行号 1 定位。
-  await page
-    .getByRole("button", { name: "Add Row" })
-    .evaluate((el) => (el as HTMLElement).click());
+  await page.keyboard.press("Control+i");
   const addressInput = page.locator(
     '[data-register-cell="address"][aria-label*=", row 1, "]',
   );

@@ -543,8 +543,6 @@ interface EditableCellValueProps {
   error?: boolean;
   /** 错误提示文案（error 时 Tooltip 内容）。 */
   errorTip?: string;
-  /** 值为空且非编辑态时的占位文本（辅助色，不进入编辑草稿）。 */
-  emptyText?: string;
   /** 非编辑态值右侧的附加节点（如 Data 列状态点）；编辑态不显示。 */
   trailing?: React.ReactNode;
   /** 只读（位明细行）：禁用进入编辑，仅展示文本。 */
@@ -561,7 +559,6 @@ function EditableCellValue({
   ariaLabel,
   error = false,
   errorTip,
-  emptyText,
   trailing,
   disabled = false,
   onCommit,
@@ -752,13 +749,7 @@ function EditableCellValue({
       data-committed-value={value}
     >
       <span className="register-table__editable-cell-value-wrap__text">
-        {displayedValue === "" && emptyText !== undefined ? (
-          <span className="register-table__editable-cell-value-placeholder">
-            {emptyText}
-          </span>
-        ) : (
-          displayedValue
-        )}
+        {displayedValue}
       </span>
       {trailing}
     </div>
@@ -1392,13 +1383,7 @@ const DataCell = memo(function DataCell(props: DataCellProps) {
       }`}
     >
       <span className="register-table__editable-cell-value-wrap__text">
-        {props.cellText === "" ? (
-          <span className="register-table__editable-cell-value-placeholder">
-            —
-          </span>
-        ) : (
-          props.cellText
-        )}
+        {props.cellText}
       </span>
       {status === null ? null : (
         <span
@@ -1463,8 +1448,6 @@ function DataControl({
       readRowId={rowId}
       columnKey="data"
       ariaLabel={ariaLabel}
-      // 空值占位「—」：区分「尚未读取/无值」与「有值」，纯 UI 派生，不进入草稿。
-      emptyText="—"
       error={error !== undefined}
       {...(errorTip !== undefined ? { errorTip } : {})}
       trailing={dot}
@@ -1934,8 +1917,6 @@ const ChildDataCell = memo(function ChildDataCell({
       readRowId={row.__virtualChild.parentRowId}
       columnKey="data"
       ariaLabel={ariaLabel}
-      // 空值占位「—」：区分「尚未读取/无值」与「有值」。
-      emptyText="—"
       onCommit={(value) =>
         commitChildCellText(
           row.__virtualChild.parentRowId,
@@ -2058,7 +2039,7 @@ const ChildCommentCell = memo(function ChildCommentCell({
 // ---- 位明细虚拟行----
 // 位行 = 一个 16 位寄存器展开出的 16 行之一（bit15 → bit0）：Name 列位名称（可编辑，同 Comment 列），
 // Address 列显示「寄存器地址 + Bit 序号」（掩码作为 hover 提示），Data 列**只有开关 1/0**
-// （未读取时开关内显示 `—` 代替 `0`；只改当前值、**不写设备**），Comment 列可编辑位注释（入撤销栈）。
+// （未读取时开关内留空 代替 `0`；只改当前值、**不写设备**），Comment 列可编辑位注释（入撤销栈）。
 // 其余列（No/WP/Read/Write/Type/Scale/拖拽/多选/右键菜单）维持不可用；
 // 只读表（discrete-input/input-register）可展开查看但开关与 Name/注释编辑禁用。
 
@@ -2119,7 +2100,7 @@ const BitRegisterCell = memo(function BitRegisterCell({
 
 /**
  * 位行 Data 列：仅一个开关（`1`/`0`），不再提供输入框（交互简化）。
- * 未读取（值为 null）时开关**内部**显示「—」代替 `0`（与「读到 0」区分）；开关仍可切换
+ * 未读取（值为 null）时开关**内部**留空（与「读到 0」区分）；开关仍可切换
  * （按「cellText 派生、失败即全 0」基准）。
  * 只改当前值、**不写设备**、不入撤销栈；只读表的开关禁用。
  */
@@ -2140,8 +2121,8 @@ const BitDataCell = memo(function BitDataCell({
       <Switch
         className="register-table__bit-toggle"
         checkedChildren="1"
-        // 未读取：未选中侧显示「—」而非 `0`（读到 0 时仍为 `0`）。
-        unCheckedChildren={value === null ? "—" : "0"}
+        // 未读取：未选中侧留空而非 `0`（读到 0 时仍为 `0`）。
+        unCheckedChildren={value === null ? "" : "0"}
         disabled={!writable}
         checked={value === 1}
         data-register-cell="data"
@@ -4324,27 +4305,25 @@ const RegisterTableContent = memo(function RegisterTableContent({
           {t("table.settingsAddress")}
         </div>
         <div className="table-toolbar__settings-row">
-          <Tooltip title={t("table.addressFormatHint")}>
-            <span className="table-toolbar__radix">
-              <span className="table-toolbar__radix-label">
-                {t("table.addressRadixLabel")}
-              </span>
-              <Segmented
-                size="small"
-                aria-label={t("table.addressFormat")}
-                options={[
-                  { label: "DEC", value: "dec", title: "" },
-                  { label: "HEX", value: "hex", title: "" },
-                ]}
-                value={registerRadix}
-                onChange={(value) => {
-                  if (value === "hex" || value === "dec") {
-                    setSheetRegisterRadix(sheetId, value);
-                  }
-                }}
-              />
+          <span className="table-toolbar__radix">
+            <span className="table-toolbar__radix-label">
+              {t("table.addressRadixLabel")}
             </span>
-          </Tooltip>
+            <Segmented
+              size="small"
+              aria-label={t("table.addressFormat")}
+              options={[
+                { label: t("table.radixDec"), value: "dec", title: "" },
+                { label: t("table.radixHex"), value: "hex", title: "" },
+              ]}
+              value={registerRadix}
+              onChange={(value) => {
+                if (value === "hex" || value === "dec") {
+                  setSheetRegisterRadix(sheetId, value);
+                }
+              }}
+            />
+          </span>
           <span className="table-toolbar__slave">
             <span className="table-toolbar__slave-label">
               {activeProtocol === "tcp"
@@ -4497,38 +4476,36 @@ const RegisterTableContent = memo(function RegisterTableContent({
         >
           {t("table.settingsWriting")}
         </div>
-        <Tooltip title={t("table.writeVerifyHint")}>
-          <span className="table-toolbar__verify">
-            <span className="table-toolbar__verify-label">
-              {t("table.writeVerifyLabel")}
-            </span>
-            <DeferredSelect
-              size="small"
-              aria-label={t("table.writeVerify")}
-              title=""
-              style={{ width: 132 }}
-              value={writeVerifyValue}
-              onChange={(value) => {
-                const option = WRITE_VERIFY_OPTIONS.find(
-                  (o) => o.value === value,
-                );
-                if (option !== undefined) {
-                  setSheetWriteVerify(sheetId, option.settings);
-                }
-              }}
-              options={WRITE_VERIFY_OPTIONS.map((o) => ({
-                value: o.value,
-                label:
-                  o.value === "off" || o.value === "immediate"
-                    ? t(writeVerifyOptionLabel(o.value))
-                    : t(writeVerifyOptionLabel(o.value), {
-                        ms: writeVerifyOptionMs(o.value),
-                      }),
-                title: "",
-              }))}
-            />
+        <span className="table-toolbar__verify">
+          <span className="table-toolbar__verify-label">
+            {t("table.writeVerifyLabel")}
           </span>
-        </Tooltip>
+          <DeferredSelect
+            size="small"
+            aria-label={t("table.writeVerify")}
+            title=""
+            style={{ width: 132 }}
+            value={writeVerifyValue}
+            onChange={(value) => {
+              const option = WRITE_VERIFY_OPTIONS.find(
+                (o) => o.value === value,
+              );
+              if (option !== undefined) {
+                setSheetWriteVerify(sheetId, option.settings);
+              }
+            }}
+            options={WRITE_VERIFY_OPTIONS.map((o) => ({
+              value: o.value,
+              label:
+                o.value === "off" || o.value === "immediate"
+                  ? t(writeVerifyOptionLabel(o.value))
+                  : t(writeVerifyOptionLabel(o.value), {
+                      ms: writeVerifyOptionMs(o.value),
+                    }),
+              title: "",
+            }))}
+          />
+        </span>
       </section>
 
       <section
@@ -4662,18 +4639,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 </span>
               </Button>
             </Tooltip>
-          </div>
-          <span className="table-toolbar__sep" aria-hidden="true" />
-          <div className="table-toolbar__group">
-            {rows.length > 0 ? (
-              <Button
-                size="small"
-                icon={<PlusOutlined />}
-                onClick={handleAddRow}
-              >
-                {t("table.addRow")}
-              </Button>
-            ) : null}
           </div>
           <span className="table-toolbar__sep" aria-hidden="true" />
           <div className="table-toolbar__group">
@@ -4888,6 +4853,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
                       _colOrder: columnOrderSignature,
                     })}
                     locale={{
+                      selectionAll: t("table.selectAllRows"),
+                      selectInvert: t("table.invertRows"),
+                      selectNone: t("table.clearSelection"),
                       emptyText: (
                         <Empty
                           image={Empty.PRESENTED_IMAGE_SIMPLE}

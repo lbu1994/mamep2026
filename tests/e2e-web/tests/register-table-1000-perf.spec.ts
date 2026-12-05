@@ -17,7 +17,7 @@ import { expect, test } from "./fixtures";
 
 test.describe.configure({ timeout: 90_000 });
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const ROW_COUNT = 1000;
 const DESKTOP_ROW_HEIGHT = 29;
 const CELL_COMMIT_BUDGET_MS = 100;
@@ -778,11 +778,11 @@ test("1000 行普通表：虚拟滚动下编辑、选择、新增、切页与自
   await expect(firstCheckbox).toBeChecked();
   await expect(secondCheckbox).toBeChecked();
 
-  // 新增：追加到末尾后，行总数与自动保存事实源都必须为 1001。
+  // Ctrl+I 在有选区时插入到选区后；清除选区以验证表尾追加。
+  await firstCheckbox.uncheck();
+  await secondCheckbox.uncheck();
   const addStarted = await pageNow(page);
-  await page
-    .getByRole("button", { name: /Add Row/ })
-    .evaluate((element) => (element as HTMLElement).click());
+  await page.keyboard.press("Control+i");
   await expect(page.locator(".table-toolbar__info").last()).toContainText(
     "1001",
     {

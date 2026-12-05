@@ -84,14 +84,10 @@ export const en = {
     flowOff: "OFF",
     flowRtsCts: "RTS/CTS",
     flowXonXoff: "XON/XOFF",
+    browserTcpUnavailable: "Browsers cannot open a direct TCP connection.",
+    rtuUnavailable: "This platform does not support RTU serial connections.",
     protocolUnsupported:
-      "Unavailable protocols stay visible but cannot be selected or edited on this platform.",
-    stopBitsUnsupported:
-      "1.5 stop bits are not supported by the current connection format.",
-    flowControlUnsupported:
-      "Web Serial does not support XON/XOFF. RTS/CTS still requires device and driver support.",
-    driverParametersHint:
-      "The selected device and driver must support these parameters. Open failures are reported without changing them.",
+      "This platform does not support the selected protocol.",
     parityNone: "None",
     parityEven: "Even",
     parityOdd: "Odd",
@@ -148,7 +144,9 @@ export const en = {
     addressHex: "Address[HEX]",
     addressFormat: "Address format",
     addressRadixLabel: "Address:",
-    wp: "WP",
+    radixDec: "DEC",
+    radixHex: "HEX",
+    wp: "Poll",
     pollAction: "Poll",
     openTrace: "Open Trace",
     traceStringUnsupported: "Trace does not support multi-register strings.",
@@ -186,8 +184,6 @@ export const en = {
       "Connect the device before reading, writing, or polling.",
     typeCountMismatchTooltip:
       "The row range length does not match the selected data type.",
-    addressFormatHint:
-      "Sets the address display and input format; does not affect the Data value format.",
     addRow: "Add Row",
     dragHandle: "Drag to reorder",
     deleteRow: "Delete Row",
@@ -200,6 +196,9 @@ export const en = {
     cut: "Cut",
     paste: "Paste",
     rowsSelected: "{{count}} selected",
+    selectAllRows: "Select all rows",
+    invertRows: "Invert selection on this page",
+    clearSelection: "Clear selection",
     selectOddRows: "Select Odd Rows",
     selectEvenRows: "Select Even Rows",
     readAll: "Read All",
@@ -264,8 +263,6 @@ export const en = {
     // 写后回读：每表独立配置。
     writeVerify: "Write verification",
     writeVerifyLabel: "Verify:",
-    writeVerifyHint:
-      "Read back after a write for this table. ON = read back immediately; ON 100/200/500 ms = wait before reading back.",
     // 表级 Address Adjust：每表独立 OFF/ON。
     addressAdjust: "Address Adjust",
     addressAdjustOff: "OFF",
@@ -570,7 +567,7 @@ export const en = {
       "Workspace restore failed; started with an empty workspace.",
   },
   messages: {
-    appStarted: "Application started (offline).",
+    appStarted: "Application started.",
     connected: "Connected via {{port}}.",
     connectFailed: "Connection failed: {{detail}}",
     disconnected: "Disconnected.",
@@ -785,12 +782,9 @@ export const zh: TranslationResources = {
     flowOff: "OFF",
     flowRtsCts: "RTS/CTS",
     flowXonXoff: "XON/XOFF",
-    protocolUnsupported: "当前平台不支持的协议仍显示，但不可选择或填写。",
-    stopBitsUnsupported: "当前连接格式不支持 1.5 停止位。",
-    flowControlUnsupported:
-      "Web Serial 不支持 XON/XOFF。RTS/CTS 还需设备和驱动支持。",
-    driverParametersHint:
-      "参数还需所选设备和驱动支持。打开失败时会报告错误，不自动修改参数。",
+    browserTcpUnavailable: "浏览器无法直接建立 TCP 连接。",
+    rtuUnavailable: "当前平台不支持 RTU 串口连接。",
+    protocolUnsupported: "当前平台不支持所选协议。",
     parityNone: "无",
     parityEven: "偶校验",
     parityOdd: "奇校验",
@@ -838,11 +832,13 @@ export const zh: TranslationResources = {
     // ROM/RAM Enter（安川插件工具栏动作）。
     confirm: "确认",
     // 列头/工具栏「地址」文案（与 en 同步）。
-    addressDec: "地址[DEC]",
-    addressHex: "地址[HEX]",
+    addressDec: "地址[十进制]",
+    addressHex: "地址[十六进制]",
     addressFormat: "地址格式",
     addressRadixLabel: "地址：",
-    wp: "WP",
+    radixDec: "十进制",
+    radixHex: "十六进制",
+    wp: "轮询",
     pollAction: "轮询",
     openTrace: "打开追踪",
     traceStringUnsupported: "追踪不支持多寄存器字符串。",
@@ -876,7 +872,6 @@ export const zh: TranslationResources = {
     connectDevice: "连接设备",
     connectBeforeCommunication: "请先连接设备，再进行读取、写入或轮询。",
     typeCountMismatchTooltip: "行范围长度与所选数据类型不匹配。",
-    addressFormatHint: "仅影响地址的显示与输入进制，不影响数据值格式。",
     addRow: "新增行",
     dragHandle: "拖拽排序",
     deleteRow: "删除行",
@@ -889,6 +884,9 @@ export const zh: TranslationResources = {
     cut: "剪切",
     paste: "粘贴",
     rowsSelected: "已选 {{count}} 行",
+    selectAllRows: "选择全部行",
+    invertRows: "反选当前页",
+    clearSelection: "清除选择",
     selectOddRows: "选择奇数行",
     selectEvenRows: "选择偶数行",
     readAll: "读取全表",
@@ -949,8 +947,6 @@ export const zh: TranslationResources = {
     // 写后回读：每表独立配置。
     writeVerify: "写后回读",
     writeVerifyLabel: "回读：",
-    writeVerifyHint:
-      "本表写入后回读校验。开启 = 写入后立即回读；开启 100/200/500 ms = 等待后再回读。",
     // 表级 Address Adjust：每表独立 OFF/ON。
     addressAdjust: "地址调整",
     addressAdjustOff: "OFF",
@@ -1242,7 +1238,7 @@ export const zh: TranslationResources = {
     recoveredFresh: "工作区恢复失败，已重置为空工作区。",
   },
   messages: {
-    appStarted: "应用已启动（离线）。",
+    appStarted: "应用已启动。",
     connected: "已通过 {{port}} 连接。",
     connectFailed: "连接失败：{{detail}}",
     disconnected: "已断开。",

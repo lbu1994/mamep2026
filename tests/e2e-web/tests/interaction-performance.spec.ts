@@ -7,7 +7,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const INTERACTION_BUDGET_MS = 200;
 
 interface EventTimingSample {
@@ -252,7 +252,7 @@ test("Settings / Connection / Add Row / 1000 行导入的 Event Timing ≤200ms"
 
   // Add Row 在导入后的 1000 行表上验收，覆盖整表快照/重编号的最坏常见路径。
   const addRowStart = await interactionMark(page);
-  await page.getByRole("button", { name: "Add Row" }).click();
+  await page.keyboard.press("Control+i");
   await expect(page.locator(".table-toolbar__info").last()).toContainText(
     "1001",
     { timeout: 10_000 },
