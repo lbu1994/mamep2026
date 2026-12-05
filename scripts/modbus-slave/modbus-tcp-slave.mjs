@@ -28,8 +28,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ASCII_STRING_REGION,
-  CUSTOM_READ_FUNCTION,
-  CUSTOM_WRITE_FUNCTION,
+  holdingFixtures,
   DEFAULT_RULES,
   EXCEPTION_ILLEGAL_DATA_ADDRESS,
   EXCEPTION_ILLEGAL_DATA_VALUE,
@@ -594,18 +593,17 @@ class ModbusTcpSlave {
       return;
     }
 
-    // 自定义功能码：0x65 读 / 0x66 写连续寄存器（走通用 holding 规则）。
-    if (
-      functionCode === CUSTOM_READ_FUNCTION ||
-      functionCode === CUSTOM_WRITE_FUNCTION
-    ) {
+    const extension = holdingFixtures.find(
+      ({ read, write }) => read === functionCode || write === functionCode,
+    );
+    if (extension) {
       const behavior =
-        functionCode === CUSTOM_READ_FUNCTION
+        functionCode === extension.read
           ? (rule?.read ?? { kind: "normal" })
           : (rule?.write ?? { kind: "normal" });
       if (behavior.kind === "no-response") {
         this.log.info(
-          `no-response：${functionCode === CUSTOM_READ_FUNCTION ? "读" : "写"} ${addrHex} 不回帧`,
+          `no-response：${functionCode === extension.read ? "读" : "写"} ${addrHex} 不回帧`,
         );
         return;
       }
@@ -621,7 +619,7 @@ class ModbusTcpSlave {
         return;
       }
       const quantity = ((pdu[3] ?? 0) << 8) | (pdu[4] ?? 0);
-      if (functionCode === CUSTOM_READ_FUNCTION) {
+      if (functionCode === extension.read) {
         const values = [];
         for (let i = 0; i < quantity; i++) {
           values.push(this.getRegister(address + i));
@@ -663,7 +661,7 @@ class ModbusTcpSlave {
           tid,
           unitId,
           Uint8Array.from([
-            CUSTOM_WRITE_FUNCTION,
+            functionCode,
             (address >> 8) & 0xff,
             address & 0xff,
             (quantity >> 8) & 0xff,
@@ -784,20 +782,6 @@ function encodeWriteCoilsPdu(address, values) {
     }
   }
   return pdu;
-}
-
-/** FC66 自定义写请求 PDU（与 FC10 同构）。 */
-function encodeCustomWritePdu(address, value) {
-  return Uint8Array.from([
-    CUSTOM_WRITE_FUNCTION,
-    (address >> 8) & 0xff,
-    address & 0xff,
-    0x00,
-    0x01,
-    0x02,
-    (value >> 8) & 0xff,
-    value & 0xff,
-  ]);
 }
 
 /** 构造主站请求函数：发送请求并等待一条完整 MBAP 应答帧（按 TID + Length 识别），
@@ -1087,19 +1071,12 @@ async function runSelfTest() {
     encodeReadBitsPdu(FUNCTION_READ_INPUT_REGISTERS, 0x0002),
     "04 02 12 34",
   );
-  // ⑱ FC65 读保持寄存器 0x0001（此前 FC10 写 0x1234）→ 0x1234
-  await run(
-    "FC65 读保持寄存器 0x0001 → 0x1234",
-    encodeReadBitsPdu(CUSTOM_READ_FUNCTION, 0x0001),
-    "65 02 12 34",
-  );
-  // ⑲ FC66 写保持寄存器 0x0003=0xABCD → 回执；FC03 重读回 0xABCD
-  await run(
-    "FC66 写保持寄存器 0x0003=0xABCD → 回执",
-    encodeCustomWritePdu(0x0003, 0xabcd),
-    "66 00 03 00 01",
-  );
-  await run("FC03 重读 0x0003 → 0xABCD", encodeReadPdu(0x0003), "03 02 AB CD");
+  for (const fixture of holdingFixtures) {
+    for (const test of fixture.cases) {
+      const pdu = Buffer.from(test.request, "hex");
+      await run(test.name, pdu, test.response);
+    }
+  }
   // ⑳ ASCII 字符串区（0x0010–0x001F，16 寄存器 = 32 字符）：一次连续读回正常 ASCII 字符串
   //    该区间未命中任何规则 → 回退正常行为（无需新增规则）。
   await run(
@@ -1149,7 +1126,7 @@ function printHelp() {
   基础表（ADR-043 E-1，靠 tableType 区分，地址空间与 0x0000–0x000f 重叠）:
     coil（FC01 读/FC0F 写正常）、discrete-input（FC02 只读，写异常 0x02）、
     input-register（FC04 只读，写异常 0x02）
-  自定义功能码（ADR-043 E-4）: 0x65 读 / 0x66 写连续寄存器（走保持寄存器通用规则）
+  插件测试夹具可声明额外的保持寄存器读写功能码。
   规则外地址回退为正常行为。
 
 扩展行为（配置文件规则可选，真实从站验证用，与 dev Mock 无关）:

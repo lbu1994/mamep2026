@@ -41,32 +41,49 @@ export const customFunctionManifest: PluginManifest = {
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },
+  translations: {
+    "en-US": {
+      customZero: "Zero All (example)",
+      customScaled: "Scaled (x0.1, example)",
+      customFunctionTitle: "Custom FC 65H/66H (example plugin)",
+    },
+    "zh-CN": {
+      customZero: "全部清零（示例）",
+      customScaled: "缩放（x0.1，示例）",
+      customFunctionTitle: "自定义 65H/66H（示例插件）",
+    },
+  },
   requiredCapabilities: ["modbus-rtu"],
   permissions: ["communication", "device-write", "ui-contribution"],
   contributes: {
     protocolExtension: {
       protocolId: CUSTOM_FUNCTION_PROTOCOL_ID,
-      titleKey: "plugins.customFunctionTitle",
+      titleKey: "plugin-custom-function-code:customFunctionTitle",
     },
     tableType: {
       id: "holding-register",
       protocolId: CUSTOM_FUNCTION_PROTOCOL_ID,
-      titleKey: "plugins.customFunctionTitle",
+      titleKey: "plugin-custom-function-code:customFunctionTitle",
     },
     toolbarAction: [
       {
         id: "custom-function.zero",
-        titleKey: "table.customZero",
+        titleKey: "plugin-custom-function-code:customZero",
         icon: "ClearOutlined",
         scope: "table-toolbar",
         targetTableType: "holding-register",
         requiresConfirm: true,
       },
     ],
-    command: [{ id: "custom-function.zero", titleKey: "table.customZero" }],
+    command: [
+      {
+        id: "custom-function.zero",
+        titleKey: "plugin-custom-function-code:customZero",
+      },
+    ],
     dataType: {
       id: CUSTOM_PLUGIN_DATA_TYPE,
-      titleKey: "table.customScaled",
+      titleKey: "plugin-custom-function-code:customScaled",
     },
   },
 };

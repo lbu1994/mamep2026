@@ -11,6 +11,7 @@
  * RTU 与浏览器一致经 Web Serial API，主进程配合 select-serial-port 权限处理；
  * TCP 与文件持久化经主进程承载。
  */
+import { parseWorkspace } from "@mamep2026/workspace";
 import {
   app,
   BrowserWindow,
@@ -31,6 +32,7 @@ import {
   type HostPluginRuntime,
 } from "@mamep2026/platform-node/plugin";
 import {
+  electronCapabilities,
   HOST_MESSAGE_PROTOCOL_VERSION,
   MAMEP_IPC_EVENT_CHANNEL,
   MAMEP_IPC_INVOKE_CHANNEL,
@@ -116,6 +118,8 @@ function ensureHostPlugins(): HostPluginRuntime {
   if (hostPlugins === null) {
     hostPlugins = createHostPluginRuntime({
       store: ensurePluginStore(),
+      capabilities: electronCapabilities,
+      onRegistrationsChanged: () => electronSessionHost?.getSession()?.reconcilePluginContributions(),
       onState: (snapshot) =>
         postSessionEvent({
           protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
@@ -298,10 +302,21 @@ const ipcDeps: IpcDeps = {
   // 保存成功即同步宿主侧插件执行面：新增/卸载/启停插件后，
   // 主进程会话内的插件同步能力（codec / addressTransform）随之更新。
   onPluginStoreSaved: () => ensureHostPlugins().sync(),
-  hostPluginState: async () => {
+  hostPluginState: async (check) => {
     const runtime = ensureHostPlugins();
     await runtime.sync();
-    return runtime.getSnapshot();
+    const snapshot = runtime.getSnapshot();
+    if (check) {
+      const workspace = parseWorkspace(check.workspace);
+      const sheet =
+        workspace.ok && workspace.value.sheets.length === 1
+          ? workspace.value.sheets[0]
+          : undefined;
+      snapshot.storedSheetAccepted = sheet
+        ? runtime.checkStoredSheet(check.pluginId, check.generation, sheet)
+        : null;
+    }
+    return snapshot;
   },
   reloadHostPlugin: async (pluginId) => {
     const runtime = ensureHostPlugins();

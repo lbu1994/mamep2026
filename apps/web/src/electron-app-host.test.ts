@@ -942,13 +942,17 @@ describe("host plugin state bridge", () => {
         "failed",
       ),
     );
-    expect(host.capabilities.protocolExtensions).toContain("vendor-protocol");
+    expect(host.capabilities.protocolExtensions).not.toContain(
+      "vendor-protocol",
+    );
     expect((await host.reloadHostPlugin("bridge-vendor")).ok).toBe(true);
     expect(host.pluginRegistry.getHostState("bridge-vendor")?.stage).toBe(
       "active",
     );
     expect(bridge.reloadHostPlugin).toHaveBeenCalledWith("bridge-vendor");
-    expect(host.capabilities.protocolExtensions).toContain("vendor-protocol");
+    expect(host.capabilities.protocolExtensions).not.toContain(
+      "vendor-protocol",
+    );
     await host.dispose();
   });
 });

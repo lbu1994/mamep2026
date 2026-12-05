@@ -199,8 +199,9 @@ export function PluginManagerSection({
   /** Confirm a validated manifest-only package before registering contributions. */
   const handleManifestText = (manifest: PluginManifest): void => {
     if (registry === null) return;
-    if (!manifest.platform.web) {
-      message.error(t("errors.pluginPlatformUnsupported"));
+    const supported = registry.checkExecutionSupport(manifest);
+    if (!supported.ok) {
+      message.error(t(supported.error.userMessageKey));
       return;
     }
     void modal.confirm({

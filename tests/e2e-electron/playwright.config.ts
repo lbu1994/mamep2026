@@ -1,3 +1,4 @@
+import { discoverPluginProjects } from "@mamep2026/e2e-fixtures/plugin-projects";
 import { defineConfig } from "@playwright/test";
 
 // Electron E2E：直接启动生产构建（dist-electron/main.js + apps/web/dist-electron/），
@@ -6,10 +7,7 @@ export default defineConfig({
   testDir: "./tests",
   projects: [
     { name: "application" },
-    {
-      name: "crc-calculator",
-      testDir: "../../plugins/crc-calculator/tests/e2e/electron",
-    },
+    ...discoverPluginProjects("electron", import.meta.dirname),
   ],
   timeout: 60_000,
   fullyParallel: false,

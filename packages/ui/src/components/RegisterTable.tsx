@@ -143,7 +143,7 @@ import {
 } from "../keyboard/guards";
 import { matchesShortcut, tableShortcut } from "../keyboard/shortcuts";
 import { readRowById, writeRowById } from "../row-io";
-import { requestRouteForSheet } from "../request-route";
+import { requestRouteForSheet, sheetRouteError } from "../request-route";
 import { runPluginToolbarAction } from "../plugin-toolbar-actions";
 import { isCommunicationAvailable } from "../communication-gate";
 
@@ -2524,7 +2524,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   sheetId,
   deferBody = false,
 }: RegisterTableProps): React.ReactNode {
-  const { t } = useTableTranslation();
+  const { t, i18n } = useTableTranslation();
   // antd 全局 message（App.useApp）：Read All 完成结果富内容提示；
   // modal：ROM/RAM 确定指令安全确认（EEPROM 寿命提示）。
   // 应用已在 MamepApp 用 <AntApp> 包裹（测试须包 <AntApp>，见 BottomPanel.test.tsx）。
@@ -2539,11 +2539,16 @@ const RegisterTableContent = memo(function RegisterTableContent({
       "holding-register",
   );
   // 本表可写（位明细）：只读表（discrete-input/input-register）位切换与位注释编辑禁用。
-  const sheetWritable = sheetTypeWritable(sheetType);
   const dataTypeResolver = useAppStore((s) => s.dataTypeResolver);
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
     "tableType",
+  );
+  const sheetWritable = sheetTypeWritable(
+    sheetType,
+    tableTypeContributions.some(
+      ({ pluginId, payload }) => sheetType === `${pluginId}:${payload.id}`,
+    ),
   );
   const tableTypeTitle = useMemo(() => {
     const core = coreTableTypeMeta(sheetType);
@@ -2567,6 +2572,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
       })),
     )
     .filter((action) => {
+      if (action.payload.targetTableTypes)
+        return action.payload.targetTableTypes.includes(sheetType);
       const target = action.payload.targetTableType;
       if (target === undefined) return true;
       if (sheetType === "holding-register")
@@ -2615,14 +2622,13 @@ const RegisterTableContent = memo(function RegisterTableContent({
     scheduleAfterInput(() => addRow(sheetId));
   }, [addRow, sheetId]);
   const appendMessage = useAppStore((s) => s.appendMessage);
-  // 插件工具栏动作执行（插件外部化）：requiresConfirm 先弹
-  // 安全确认（文案经贡献点 confirmKey，安川 ROM/RAM 确定指令 EEPROM 寿命提示，决策③），
-  // 确认后经 PluginRegistry 委托插件同进程 runtime（handleToolbarAction → 通信面写
-  // 0900H/0910H，不回读、不触发轮询刷新，语义由插件承担）；无 handler 的动作按钮置灰。
+  // 确认说明由动作所属插件提供，执行前复核当前表与激活身份。
   const handlePluginToolbarAction = useCallback(
     (action: { pluginId: string; payload: ToolbarActionContribution }) => {
       const actionId = action.payload.id;
-      const run = () => {
+      const selectedAtClick = useAppStore.getState().activeSheetId;
+      const current = host?.pluginRegistry.captureRegistration(action.pluginId) ?? (() => false);
+      const run = (confirmed: boolean) => {
         if (
           host === null ||
           host === undefined ||
@@ -2630,23 +2636,51 @@ const RegisterTableContent = memo(function RegisterTableContent({
         ) {
           return;
         }
+        const state = useAppStore.getState();
+        const sheet = state.workspace.sheets.find(
+          (item) => item.sheetId === sheetId,
+        );
+        if (
+          !sheet ||
+          state.activeSheetId !== selectedAtClick ||
+          state.unavailablePluginSheetIds.has(sheetId) || !sheet.open ||
+          !current() ||
+          !host.pluginRegistry.canHandleToolbarAction(
+            action.pluginId,
+            actionId,
+            sheet.type,
+          ) ||
+          !requestRouteForSheet(host, sheet).protocol ||
+          (sheet.addressTransform?.enabled &&
+            !host.pluginRegistry
+              .getContributions<AddressTransformContribution>(
+                "addressTransform",
+              )
+              .some(
+                ({ payload }) =>
+                  payload.id === sheet.addressTransform?.transformId,
+              ))
+        )
+          return;
         void runPluginToolbarAction(host, action.pluginId, actionId, {
+          invocation: { sheetType: sheet.type, confirmed, route: requestRouteForSheet(host, sheet) },
           appendMessage,
         });
       };
-      if (action.payload.requiresConfirm) {
+      if (host?.pluginRegistry.toolbarActionNeedsConfirmation(action.pluginId, actionId)) {
+        if (!action.payload.confirmKey || !i18n.exists(action.payload.confirmKey)) return;
         modal.confirm({
           title: t(action.payload.titleKey),
-          content: t(action.payload.confirmKey ?? action.payload.titleKey),
+          content: t(action.payload.confirmKey),
           okText: t("table.confirm"),
           cancelText: t("connection.cancel"),
-          onOk: run,
+          onOk: () => run(true),
         });
       } else {
-        run();
+        run(false);
       }
     },
-    [appendMessage, host, modal, t],
+    [appendMessage, host, i18n, modal, sheetId, t],
   );
   const setSheetRegisterRadix = useAppStore((s) => s.setSheetRegisterRadix);
   const setSheetColumnWidths = useAppStore((s) => s.setSheetColumnWidths);
@@ -3023,7 +3057,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const setSheetAddressTransform = useAppStore(
     (s) => s.setSheetAddressTransform,
   );
-  // 地址变换贡献：内置 builtin.address-adjust 恒在；工具栏按贡献渲染 OFF/ON。
+  // 地址变换贡献：按当前表的协议列出已激活的实现。
   const addressTransformContributions =
     usePluginContributions<AddressTransformContribution>(
       host,
@@ -3035,12 +3069,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
     host !== null && host !== undefined && connectionState === "connected"
       ? host.getCommProperties().protocol
       : "rtu";
-  const tcpTransforms = addressTransformContributions.filter(({ payload }) => {
+  const availableTransforms = addressTransformContributions.filter(({ payload }) => {
     const sheet = useAppStore
       .getState()
       .workspace.sheets.find((entry) => entry.sheetId === sheetId);
     return (
-      payload.protocol === "tcp" ||
+      payload.protocol === activeProtocol ||
       (sheet !== undefined &&
         host != null &&
         payload.protocol === requestRouteForSheet(host, sheet).protocol)
@@ -3058,7 +3092,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     const sheet = useAppStore
       .getState()
       .workspace.sheets.find((candidate) => candidate.sheetId === sheetId);
-    if (sheet === undefined) return;
+    if (sheet === undefined || sheetRouteError(host, sheet)) return;
     const seq = ++readAllSeqRef.current;
     setReadAllRunning(true);
     const handle = host.readAllRows(
@@ -4336,13 +4370,21 @@ const RegisterTableContent = memo(function RegisterTableContent({
             </Suspense>
           </span>
         </div>
-        {activeProtocol === "tcp" &&
-        host?.platform === "electron" &&
-        (tcpTransforms.length > 0 || sheetAddressTransform?.enabled) ? (
+        {availableTransforms.length > 0 || sheetAddressTransform?.enabled ? (
           <span className="table-toolbar__adjust">
             <span className="table-toolbar__adjust-label">
               {t("table.addressAdjust")}
             </span>
+            {sheetAddressTransform?.enabled &&
+              !availableTransforms.some(
+                ({ payload }) =>
+                  payload.id === sheetAddressTransform.transformId,
+              ) && (
+                <span role="alert">
+                  {t("errors.addressTransformInvalid")} (
+                  {sheetAddressTransform.transformId})
+                </span>
+              )}
             <DeferredSelect
               aria-label={t("table.addressAdjust")}
               style={{ minWidth: 140 }}
@@ -4353,13 +4395,13 @@ const RegisterTableContent = memo(function RegisterTableContent({
               }
               options={[
                 { value: "", label: t("table.addressAdjustOff"), title: "" },
-                ...tcpTransforms.map(({ payload }) => ({
+                ...availableTransforms.map(({ payload }) => ({
                   value: payload.id,
                   label: payload.titleKey ? t(payload.titleKey) : payload.id,
                 })),
               ]}
               onChange={(id) => {
-                const transform = tcpTransforms.find(
+                const transform = availableTransforms.find(
                   ({ payload }) => payload.id === id,
                 )?.payload;
                 setSheetAddressTransform(
@@ -4442,47 +4484,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 )
               : null}
           </span>
-        ) : null}
-        {/* 表级 Address Adjust：每表独立 OFF/ON；
-            选项来自 addressTransform 贡献（内置恒在），仅 RTU 显示。 */}
-        {activeProtocol === "rtu" &&
-        addressTransformContributions.length > 0 ? (
-          <Tooltip title={t("table.addressAdjustHint")}>
-            <span className="table-toolbar__adjust">
-              <span className="table-toolbar__adjust-label">
-                {t("table.addressAdjust")}
-              </span>
-              <Segmented
-                size="small"
-                aria-label={t("table.addressAdjust")}
-                value={sheetAddressTransform?.enabled ? "on" : "off"}
-                onChange={(value) => {
-                  const transform = addressTransformContributions[0]?.payload;
-                  setSheetAddressTransform(
-                    sheetId,
-                    value === "on" && transform !== undefined
-                      ? {
-                          transformId: transform.id,
-                          enabled: true,
-                        }
-                      : null,
-                  );
-                }}
-                options={[
-                  {
-                    value: "off",
-                    label: t("table.addressAdjustOff"),
-                    title: "",
-                  },
-                  {
-                    value: "on",
-                    label: t("table.addressAdjustOn"),
-                    title: "",
-                  },
-                ]}
-              />
-            </span>
-          </Tooltip>
         ) : null}
       </section>
 
@@ -4570,17 +4571,27 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 host?.pluginRegistry.canHandleToolbarAction(
                   action.pluginId,
                   action.payload.id,
+                  sheetType,
                 ) ?? false;
               const disabledReason = !communicationAvailable
                 ? t("table.connectBeforeCommunication")
-                : !canHandle
-                  ? t("plugins.toolbarActionPlaceholder")
-                  : null;
+                : host?.pluginRegistry.toolbarActionNeedsConfirmation(
+                      action.pluginId,
+                      action.payload.id,
+                    ) &&
+                    (!action.payload.confirmKey ||
+                      !i18n.exists(action.payload.confirmKey))
+                  ? t("plugins.missingConfirmation")
+                  : !canHandle
+                    ? t("plugins.toolbarActionPlaceholder")
+                    : null;
               const disabledReasonId = !communicationAvailable
                 ? communicationReasonId
                 : `${communicationReasonId}-plugin-${index}`;
               return (
-                <span key={action.payload.id}>
+                <span
+                  key={JSON.stringify([action.pluginId, action.payload.id])}
+                >
                   <Tooltip title={disabledReason ?? undefined}>
                     <span>
                       <Button

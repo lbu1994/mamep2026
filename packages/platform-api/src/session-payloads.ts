@@ -9,6 +9,7 @@
  * 不反向依赖 host-message.ts，避免循环导入。
  */
 import { z } from "zod";
+import { PLUGIN_API_VERSION, pluginManifestSchema } from "@mamep2026/plugin-api";
 import {
   RawRegisterValue,
   RegisterAddress,
@@ -448,49 +449,8 @@ export function toAppMessagePayload(
 // VSCode Extension Host globalState。manifest 投影与 @mamep2026/plugin-api 的
 // PluginManifest v2 结构一致（结构收窄，非蒙混），由消费层做 FromPayload 重建。
 
-export const pluginManifestPayloadSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  version: z.string().min(1),
-  apiVersion: z.string().refine((version): boolean => version === "0.0", "Unsupported plugin API version"),
-  description: z.string(),
-  author: z.string().optional(),
-  license: z.string().optional(),
-  executionRequirements: z
-    .object({
-      version: z.literal(1),
-      requiredExecution: z.enum(["isolated", "same-process"]),
-      reason: z.string().trim().min(1).max(1000).optional(),
-    })
-    .strict()
-    .optional(),
-  entry: z
-    .object({
-      web: z.string().min(1).optional(),
-      node: z.string().min(1).optional(),
-    })
-    .optional(),
-  requiredCapabilities: z.array(z.string()).default([]),
-  platform: z.object({
-    web: z.boolean(),
-    node: z.boolean(),
-  }),
-  permissions: z
-    .array(
-      z.enum([
-        "communication",
-        "device-write",
-        "workspace-read",
-        "workspace-write",
-        "file-read",
-        "file-write",
-        "network",
-        "ui-contribution",
-        "theme",
-      ]),
-    )
-    .default([]),
-  contributes: z.record(z.string(), z.unknown()).default({}),
+export const pluginManifestPayloadSchema = pluginManifestSchema.extend({
+  apiVersion: z.string().refine((version): boolean => version === PLUGIN_API_VERSION, "Unsupported plugin API version"),
 });
 export type PluginManifestPayload = z.infer<typeof pluginManifestPayloadSchema>;
 

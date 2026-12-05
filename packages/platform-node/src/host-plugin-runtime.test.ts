@@ -7,7 +7,13 @@ import { createHash } from "node:crypto";
  * entrySource 为真实单文件 JS（`data:text/javascript;base64` 同进程 import，与生产同路径）。
  */
 import { describe, expect, it, vi } from "vitest";
-import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
+import {
+  createMamepError,
+  createRegisterSheet,
+  fail,
+  ok,
+  type Result,
+} from "@mamep2026/domain";
 import {
   createCodecRegistry,
   registerBasicTablesCodecs,
@@ -168,6 +174,41 @@ function activations(): string[] {
 }
 
 describe("host execution snapshots", () => {
+  it("evaluates a stored sheet only for its active owner and generation", async () => {
+    const store = new MemoryPluginStore();
+    const pluginId = "node-owner";
+    const source =
+      entrySource({ pluginId }) +
+      '\nexport function acceptsStoredSheet(sheet) { return sheet.name === "Accepted"; }';
+    store.setPlugins([storedPlugin({ pluginId, source })]);
+    const runtime = createHostPluginRuntime({ store });
+    try {
+      await runtime.sync();
+      const state = runtime.getSnapshot().plugins[0];
+      if (!state) throw new Error("Missing Node plugin state");
+      expect(state.checksStoredSheets).toBe(true);
+      const good = createRegisterSheet("Accepted", 0, "node-owner:words");
+      const old = createRegisterSheet("Old", 1, "node-owner:words");
+      const other = createRegisterSheet("Old", 2, "different-owner:words");
+      expect(runtime.checkStoredSheet(pluginId, state.generation, good)).toBe(
+        true,
+      );
+      expect(runtime.checkStoredSheet(pluginId, state.generation, old)).toBe(
+        false,
+      );
+      expect(
+        runtime.checkStoredSheet(pluginId, state.generation, other),
+      ).toBeNull();
+      store.setPlugins([]);
+      await runtime.sync();
+      expect(
+        runtime.checkStoredSheet(pluginId, state.generation, old),
+      ).toBeNull();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it("does not report core or another plugin's codec as an effective contribution", async () => {
     const codecs = createCodecRegistry();
     registerBasicTablesCodecs(codecs);

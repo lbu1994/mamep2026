@@ -510,12 +510,12 @@ describe("MockTransport 基础表（ADR-043 E-1: FC01/FC02/FC04/FC0F）", () => 
   });
 });
 
-describe("MockTransport 自定义功能码（ADR-043 E-4：0x65 读 / 0x66 写）", () => {
+describe("MockTransport 自定义功能码（ADR-043 E-4：0x61 读 / 0x62 写）", () => {
   async function openTransport(): Promise<{
     transport: MockTransport;
     received: Uint8Array[];
   }> {
-    const transport = new MockTransport();
+    const transport = new MockTransport(undefined, [{ read: 0x61, write: 0x62 }]);
     await transport.open();
     const received: Uint8Array[] = [];
     transport.onData((chunk) => received.push(chunk));
@@ -527,35 +527,35 @@ describe("MockTransport 自定义功能码（ADR-043 E-4：0x65 读 / 0x66 写�
     return Array.from(frame.slice(0, frame.length - 2));
   }
 
-  it("0x65 读（与 FC03 同构）", async () => {
+  it("0x61 读（与 FC03 同构）", async () => {
     const { transport, received } = await openTransport();
     transport.setRegister(0x0001, 0x1234);
     await transport.write(
-      appendCrc(Uint8Array.from([0x01, 0x65, 0x00, 0x01, 0x00, 0x01])),
+      appendCrc(Uint8Array.from([0x01, 0x61, 0x00, 0x01, 0x00, 0x01])),
     );
     await flush();
-    expect(body(received[0])).toEqual([0x01, 0x65, 0x02, 0x12, 0x34]);
+    expect(body(received[0])).toEqual([0x01, 0x61, 0x02, 0x12, 0x34]);
   });
 
-  it("0x66 写（与 FC10 同构）", async () => {
+  it("0x62 写（与 FC10 同构）", async () => {
     const { transport, received } = await openTransport();
     await transport.write(
       appendCrc(
-        Uint8Array.from([0x01, 0x66, 0x00, 0x01, 0x00, 0x01, 0x02, 0xab, 0xcd]),
+        Uint8Array.from([0x01, 0x62, 0x00, 0x01, 0x00, 0x01, 0x02, 0xab, 0xcd]),
       ),
     );
     await flush();
     expect(transport.getRegister(0x0001)).toBe(0xabcd);
-    expect(body(received[0])).toEqual([0x01, 0x66, 0x00, 0x01, 0x00, 0x01]);
+    expect(body(received[0])).toEqual([0x01, 0x62, 0x00, 0x01, 0x00, 0x01]);
   });
 
-  it("0x65 异常区返回异常响应", async () => {
+  it("0x61 异常区返回异常响应", async () => {
     const { transport, received } = await openTransport();
     // 0x0300（NotExist 区）读异常 0x02。
     await transport.write(
-      appendCrc(Uint8Array.from([0x01, 0x65, 0x03, 0x00, 0x00, 0x01])),
+      appendCrc(Uint8Array.from([0x01, 0x61, 0x03, 0x00, 0x00, 0x01])),
     );
     await flush();
-    expect(body(received[0])).toEqual([0x01, 0xe5, 0x02]);
+    expect(body(received[0])).toEqual([0x01, 0xe1, 0x02]);
   });
 });

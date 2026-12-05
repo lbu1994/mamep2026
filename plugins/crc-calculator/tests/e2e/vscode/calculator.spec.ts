@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createDesktopHarness } from "@mamep2026/e2e-fixtures/desktop-app";
@@ -33,6 +35,22 @@ test("production VSCode reviews the package, calculates and restores after resta
       });
     }, bundle);
     expect(saved.ok).toBe(true);
+    // VSCode acknowledges globalState.update before its delayed SQLite write.
+    // Relaunch only after the isolated profile contains the unapproved fixture.
+    const stateFile = path.join(harness.directory, "user-data/User/globalStorage/state.vscdb");
+    await expect.poll(() => {
+      const database = new DatabaseSync(stateFile, { readOnly: true });
+      try {
+        const row = database.prepare("SELECT value FROM ItemTable WHERE key = ?")
+          .get("mamep2026.mamep2026");
+        if (typeof row?.value !== "string") return null;
+        return JSON.parse(row.value)["mamep2026.plugins.v0"];
+      } finally {
+        database.close();
+      }
+    }, { timeout: 15000 }).toMatchObject({
+      plugins: [{ manifest: { id: bundle.manifest.id }, enabled: false }],
+    });
     const second = await harness.launch();
     await openSettings(second.ui);
     await second.ui

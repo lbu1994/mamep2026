@@ -555,6 +555,11 @@ test("approved isolated plugin restores, disables and re-enables through a fresh
   await row.getByRole("switch").click();
   await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
+  await expect
+    .poll(async () => (await readApplicationStorage(page)).plugins)
+    .toMatchObject({
+      plugins: [{ manifest: { id: lifecycleManifest.id }, enabled: true, approval: { version: 1 } }],
+    });
   await openPlugins(page, baseURL);
   await expect(row).toBeVisible();
   await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");

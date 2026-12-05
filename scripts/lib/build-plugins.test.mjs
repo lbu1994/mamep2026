@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -16,42 +17,10 @@ import { before, describe, it } from "node:test";
 import { buildPlugins, discoverPluginBuilds } from "./build-plugins.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const PLUGINS = [
-  { directory: "crc-calculator", id: "crc-calculator", executable: true },
-  {
-    directory: "address-adjust",
-    id: "builtin-address-adjust",
-    executable: true,
-  },
-  {
-    directory: "custom-function-code",
-    id: "custom-function-code",
-    executable: true,
-  },
-  {
-    directory: "yaskawa-memobus-non-contiguous-rw",
-    id: "yaskawa-memobus-non-contiguous-rw",
-    executable: true,
-  },
-  { directory: "example-panel", id: "example-panel", executable: false },
-  { directory: "example-theme", id: "example-theme", executable: false },
-  {
-    directory: "schneider-green-theme",
-    id: "schneider-green-theme",
-    executable: false,
-  },
-  {
-    directory: "technopro-blue-theme",
-    id: "technopro-blue-theme",
-    executable: false,
-  },
-  {
-    directory: "yaskawa-blue-theme",
-    id: "yaskawa-blue-theme",
-    executable: false,
-  },
-];
-
+// Private build scripts own their output format and API version. Validate package contracts for tracked plugins.
+const tracked = new Set(execFileSync("git", ["ls-files", "--", "plugins"], { cwd: ROOT, encoding: "utf8" })
+  .split("\n").map((file) => file.split("/")[1]));
+const builds = discoverPluginBuilds(ROOT).filter(({ kind, directory }) => kind !== "skip" && tracked.has(path.basename(directory)));
 describe("plugin distribution build", () => {
   let output;
 
@@ -68,44 +37,57 @@ describe("plugin distribution build", () => {
     );
   });
 
-  for (const { directory, id, executable } of PLUGINS) {
-    it(`writes ${id} into plugins/${directory}/release with its package contract intact`, () => {
+  for (const build of builds) {
+    const directory = path.basename(build.directory);
+    it(`writes its distribution into plugins/${directory}/release with its package contract intact`, () => {
       const release = path.join(ROOT, "plugins", directory, "release");
-      const fileName = executable ? `${id}.json` : "manifest.json";
-      assert.deepEqual(readdirSync(release), [fileName]);
-      assert.ok(
-        output.includes(path.relative(ROOT, path.join(release, fileName))),
-      );
-
-      const distribution = JSON.parse(
-        readFileSync(path.join(release, fileName), "utf8"),
-      );
-      assert.equal(distribution.format, "mamep-plugin");
-      assert.equal(distribution.schemaVersion, 0);
-      assert.equal(distribution.manifest.id, id);
-      assert.equal(distribution.manifest.apiVersion, "0.0");
-      if (executable) {
-        assert.equal(typeof distribution.entrySource, "string");
-        assert.ok(distribution.entrySource.length > 0);
-        assert.deepEqual(distribution.integrity, {
-          algorithm: "SHA-256",
-          encoding: "utf-8",
-          digest: createHash("sha256")
-            .update(distribution.entrySource, "utf8")
-            .digest("hex"),
-        });
-      } else {
-        assert.equal(Object.hasOwn(distribution, "entrySource"), false);
-        assert.equal(Object.hasOwn(distribution, "integrity"), false);
-        assert.deepEqual(
-          distribution.manifest,
-          JSON.parse(
-            readFileSync(
-              path.join(ROOT, "plugins", directory, "manifest.json"),
-              "utf8",
-            ),
+      const packages = readdirSync(release)
+        .filter((file) => file.endsWith(".json"))
+        .map((file) => ({
+          file,
+          distribution: JSON.parse(
+            readFileSync(path.join(release, file), "utf8"),
           ),
-        );
+        }))
+        .filter(({ distribution }) => distribution.format === "mamep-plugin");
+      assert.ok(packages.length > 0);
+      for (const { file, distribution } of packages) {
+        const id = distribution.manifest.id;
+        const executable = distribution.entrySource !== undefined;
+        if (build.kind !== "custom") {
+          assert.equal(executable, build.kind === "executable");
+          assert.equal(file, executable ? `${id}.json` : "manifest.json");
+          assert.ok(
+            output.includes(path.relative(ROOT, path.join(release, file))),
+          );
+        }
+        assert.equal(distribution.format, "mamep-plugin");
+        assert.equal(distribution.schemaVersion, 0);
+        assert.equal(distribution.manifest.id, id);
+        assert.equal(distribution.manifest.apiVersion, "0.0");
+        if (executable) {
+          assert.equal(typeof distribution.entrySource, "string");
+          assert.ok(distribution.entrySource.length > 0);
+          assert.deepEqual(distribution.integrity, {
+            algorithm: "SHA-256",
+            encoding: "utf-8",
+            digest: createHash("sha256")
+              .update(distribution.entrySource, "utf8")
+              .digest("hex"),
+          });
+        } else {
+          assert.equal(Object.hasOwn(distribution, "entrySource"), false);
+          assert.equal(Object.hasOwn(distribution, "integrity"), false);
+          assert.deepEqual(
+            distribution.manifest,
+            JSON.parse(
+              readFileSync(
+                path.join(ROOT, "plugins", directory, "manifest.json"),
+                "utf8",
+              ),
+            ),
+          );
+        }
       }
     });
   }
@@ -161,7 +143,7 @@ describe("dynamic plugin discovery", () => {
     const { root, put } = fixture(context);
     put(
       "custom plugin/src/build.mjs",
-      'import {mkdirSync, writeFileSync} from "node:fs"; mkdirSync("release"); writeFileSync("release/custom.txt", process.cwd());',
+      'import {mkdirSync, writeFileSync} from "node:fs"; mkdirSync("release", {recursive:true}); writeFileSync("release/custom.txt", process.cwd());',
     );
     put("custom plugin/manifest.json", "invalid JSON");
     put("custom plugin/src/plugin.ts", "invalid TypeScript");
@@ -179,6 +161,11 @@ describe("dynamic plugin discovery", () => {
       readFileSync(path.join(customDirectory, "release/custom.txt"), "utf8"),
       customDirectory,
     );
+    put(".gitignore", "renamed-local/\n");
+    const renamed = path.join(root, "plugins/renamed-local");
+    renameSync(customDirectory, renamed);
+    await buildPlugins(root);
+    assert.equal(readFileSync(path.join(renamed, "release/custom.txt"), "utf8"), renamed);
     const manifest = JSON.parse(
       readFileSync(
         path.join(root, "plugins/declarative/release/manifest.json"),

@@ -124,9 +124,7 @@ export class VscodeSessionHost {
       ...(options?.protocol !== undefined && options.protocol !== "rtu"
         ? { protocol: options.protocol }
         : {}),
-      ...(options?.protocol !== undefined &&
-      options.protocol !== "rtu" &&
-      this.codecRegistry !== null
+      ...(this.codecRegistry !== null
         ? { codecRegistry: this.codecRegistry }
         : {}),
     });

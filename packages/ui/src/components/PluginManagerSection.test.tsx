@@ -340,16 +340,19 @@ describe("PluginManagerSection", () => {
 
   it("marks user-installed plugins with an Installed tag (builtin without)", () => {
     const registry = new PluginRegistry();
-    registry.register({
-      id: "builtin-x",
-      name: "Builtin Plugin",
-      version: "1.0.0",
-      apiVersion: "0.0",
-      description: "Builtin.",
-      platform: { web: true, node: false },
-      permissions: [],
-      contributes: { panels: [] },
-    });
+    registry.register(
+      {
+        id: "builtin-x",
+        name: "Builtin Plugin",
+        version: "1.0.0",
+        apiVersion: "0.0",
+        description: "Builtin.",
+        platform: { web: true, node: false },
+        permissions: [],
+        contributes: { panels: [] },
+      },
+      { source: "builtin" },
+    );
     registry.register(
       {
         id: "installed-x",
@@ -535,7 +538,7 @@ describe("PluginManagerSection", () => {
     });
 
     it("browser (upload): node-only plugin rejected before confirm (platform guard)", async () => {
-      const registry = new PluginRegistry();
+      const registry = new PluginRegistry({ executionPlatform: "web" });
       setHostWithPlugin(registry);
       renderSection();
 
@@ -691,16 +694,19 @@ describe("PluginManagerSection", () => {
   describe("插件卸载（2026-09-01，ADR-044 Phase F-1）", () => {
     it("installed 插件显示卸载按钮，builtin 不显示", () => {
       const registry = new PluginRegistry();
-      registry.register({
-        id: "builtin-x",
-        name: "Builtin Plugin",
-        version: "1.0.0",
-        apiVersion: "0.0",
-        description: "Builtin.",
-        platform: { web: true, node: false },
-        permissions: [],
-        contributes: { panels: [] },
-      });
+      registry.register(
+        {
+          id: "builtin-x",
+          name: "Builtin Plugin",
+          version: "1.0.0",
+          apiVersion: "0.0",
+          description: "Builtin.",
+          platform: { web: true, node: false },
+          permissions: [],
+          contributes: { panels: [] },
+        },
+        { source: "builtin" },
+      );
       registry.register(
         {
           id: "installed-x",

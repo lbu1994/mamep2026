@@ -7,6 +7,7 @@
  *   ID，value = 该点 payload（单对象或数组，按贡献点 schema 校验）；
  * - `permissions`：类型化 PermissionId[]。
  */
+import type { PlatformCapabilities } from "@mamep2026/domain";
 import { z } from "zod";
 import { PERMISSION_IDS } from "./permissions";
 
@@ -16,6 +17,30 @@ import { PERMISSION_IDS } from "./permissions";
  * （codec/dataType/addressTransform 注册）。
  */
 export const PLUGIN_API_VERSION = "0.0" as const;
+
+/** Resolve required capabilities against the executing host's advertised matrix. */
+export function supportsPluginCapability(
+  capabilities: PlatformCapabilities,
+  id: string,
+): boolean {
+  if (
+    capabilities.protocolExtensions.includes(id) ||
+    capabilities.tableTypes.includes(id)
+  )
+    return true;
+  const entries: [string, unknown][] = Object.entries(capabilities);
+  for (const [name, value] of entries) {
+    const manifestName = name.replace(
+      /[A-Z]/g,
+      (letter) => `-${letter.toLowerCase()}`,
+    );
+    if (id !== manifestName && id !== name) continue;
+    return (
+      value === true || (typeof value === "string" && value !== "unsupported")
+    );
+  }
+  return false;
+}
 
 /** Versioned execution requirements describe the runtime; they never grant consent. */
 export const pluginExecutionRequirementsSchema = z
@@ -46,6 +71,17 @@ export const pluginManifestSchema = z.object({
     web: z.boolean(),
     node: z.boolean(),
   }),
+  translations: z
+    .object({
+      "en-US": z.record(
+        z.string().regex(/^[a-zA-Z0-9_-]+$/),
+        z.string().min(1),
+      ),
+      "zh-CN": z
+        .record(z.string().regex(/^[a-zA-Z0-9_-]+$/), z.string().min(1))
+        .optional(),
+    })
+    .optional(),
   permissions: z.array(z.enum(PERMISSION_IDS)).default([]),
   contributes: z.record(z.string(), z.unknown()).default({}),
 });

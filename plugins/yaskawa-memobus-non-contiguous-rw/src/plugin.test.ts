@@ -171,6 +171,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
     const rom = await registry.invokeToolbarAction(
       YASKAWA_MEMOBUS_PLUGIN_ID,
       "yaskawa.enter-rom",
+      { confirmed: true },
     );
     expect(rom.ok).toBe(true);
     expect(writes).toEqual([{ address: 0x0900, values: [0] }]);
@@ -178,6 +179,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
     const ram = await registry.invokeToolbarAction(
       YASKAWA_MEMOBUS_PLUGIN_ID,
       "yaskawa.enter-ram",
+      { confirmed: true },
     );
     expect(ram.ok).toBe(true);
     expect(writes[1]).toEqual({ address: 0x0910, values: [0] });
@@ -188,6 +190,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
         await registry.invokeToolbarAction(
           YASKAWA_MEMOBUS_PLUGIN_ID,
           "yaskawa.enter-rom",
+          { confirmed: true },
         )
       ).ok,
     ).toBe(false);
@@ -198,6 +201,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
         await registry.invokeToolbarAction(
           YASKAWA_MEMOBUS_PLUGIN_ID,
           "yaskawa.enter-ram",
+          { confirmed: true },
         )
       ).ok,
     ).toBe(false);
@@ -221,7 +225,11 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
       });
       for (const action of ["yaskawa.enter-rom", "yaskawa.enter-ram"]) {
         expect(
-          await registry.invokeToolbarAction(YASKAWA_MEMOBUS_PLUGIN_ID, action),
+          await registry.invokeToolbarAction(
+            YASKAWA_MEMOBUS_PLUGIN_ID,
+            action,
+            { confirmed: true },
+          ),
         ).toMatchObject({
           ok: false,
           error: { code: "PLUGIN_PERMISSION_DENIED" },

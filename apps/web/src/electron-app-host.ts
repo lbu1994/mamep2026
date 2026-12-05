@@ -1,3 +1,4 @@
+import { hostStoredSheetCheck } from "./host-stored-sheet";
 import {
   deviceTransferRequestSchema,
   deviceTransferReplySchema,
@@ -193,6 +194,7 @@ export class ElectronAppHost
     // 转发端口列表 → serial-ports-available 事件 → 用户选择 → selectSerialPort 回传）。
     this.platformHost = new BrowserPlatformHost({ serial: this.serial });
     this.inner = new BrowserAppHost({
+      capabilities: electronCapabilities,
       platform: this.platformHost,
       // 工作区持久化：主进程文件仓储薄桥（userData 目录版本化 JSON）。
       repository: options.repository ?? new FileWorkspaceRepository(bridge),
@@ -206,6 +208,7 @@ export class ElectronAppHost
       resolveAddressTransform: options.resolveAddressTransform,
     });
     this.pluginRegistry = this.inner.pluginRegistry;
+    this.pluginRegistry.configureStoredSheetCheck(hostStoredSheetCheck(bridge));
     // RTU 本地会话事件（inner）转发到本 Host 的合并订阅集合（TCP 远程事件同样转发）。
     this.inner.subscribeConnectionState((state) => {
       for (const listener of this.connectionListeners) listener(state);

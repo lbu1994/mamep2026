@@ -52,6 +52,7 @@ import {
 import type { SaveStatus } from "@mamep2026/workspace";
 import type { AppHost, HostStatus } from "@mamep2026/ui";
 import { hasPlatformCapability, requestRouteForSheet } from "@mamep2026/ui";
+import { bindPluginTranslations } from "@mamep2026/ui/runtime";
 import { BrowserAppHost } from "./AppHost";
 import { loadPlatformHostFactory as loadHostFactoryForBuildTarget } from "./host-factories/loader";
 import {
@@ -216,6 +217,7 @@ function wireHost(
   };
   refreshDataTypes();
   backgroundCleanups.add(host.pluginRegistry.subscribe(refreshDataTypes));
+  backgroundCleanups.add(bindPluginTranslations(host.pluginRegistry));
   sinks.setHost(host);
   sinks.setActiveHost(host);
 

@@ -67,7 +67,7 @@ export class WriteVerifyCoordinator {
     const resolvedRoute = snapshotRequestRoute(
       meta.route ?? this.session.getCurrentRoute(),
     );
-    const beforeSend = this.session.captureAddressTransformGuard(resolvedRoute);
+    const beforeSend = this.session.captureRequestGuard(resolvedRoute);
     // 阶段 1：写入（FC0x10，多值）。
     const writeResult = await this.session.writeRegisters(sentAddress, values, {
       source: "manual-write",

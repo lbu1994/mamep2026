@@ -1,3 +1,4 @@
+import type { AddressTransformConfig } from "@mamep2026/domain";
 import {
   deviceTransferRequestSchema,
   decodeToolBytes,
@@ -7,6 +8,8 @@ import {
 import {
   hostPluginSnapshotSchema,
   type HostPluginSnapshot,
+  type StoredSheetCheckRequest,
+  storedSheetCheckRequestSchema,
 } from "@mamep2026/plugin-api";
 /**
  * 跨边界 Host 消息协议 v2（docs/TECH_DESIGN.md §22.2、docs/AGENTS.md §23）。
@@ -433,10 +436,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
     ...requestBase,
     // 表级 Address Adjust：host 端会话同步活动表地址变换配置。
     kind: z.literal("session-set-address-transform"),
-    payload: z.object({
-      transformId: z.string().min(1),
-      enabled: z.boolean(),
-    }),
+    payload: requestRoutePayloadSchema.shape.addressTransform.unwrap(),
   }),
   z.object({
     ...requestBase,
@@ -589,7 +589,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
   z.object({
     ...requestBase,
     kind: z.literal("plugin-host-state"),
-    payload: z.object({}),
+    payload: z.object({check: storedSheetCheckRequestSchema.optional()}),
   }),
   z.object({
     ...requestBase,
@@ -845,7 +845,7 @@ export interface MamepHostApi {
    */
   pluginStoreSave(data: PluginStoreDataPayload): Promise<Result<null>>;
   /** Optional for older bridges; missing support must not advertise host contributions. */
-  hostPluginState?(): Promise<Result<HostPluginSnapshot>>;
+  hostPluginState?(check?: StoredSheetCheckRequest): Promise<Result<HostPluginSnapshot>>;
   reloadHostPlugin?(pluginId: string): Promise<Result<HostPluginSnapshot>>;
 
   /**
@@ -872,10 +872,9 @@ export interface MamepHostApi {
   /** TCP Unit ID 会话内动态修改（session-set-unit-id）：对后续请求生效。 */
   sessionSetUnitId(unitId: number): Promise<Result<null>>;
   /** 表级 Address Adjust（session-set-address-transform）：host 端会话同步活动表地址变换配置。 */
-  sessionSetAddressTransform(config: {
-    transformId: string;
-    enabled: boolean;
-  }): Promise<Result<null>>;
+  sessionSetAddressTransform(
+    config: AddressTransformConfig | null,
+  ): Promise<Result<null>>;
   /** 单行读（session-read-row）：经主进程统一调度器 FC03（多寄存器行返回 values[]）。 */
   sessionReadRow(
     row: RegisterRowPayload,
@@ -959,16 +958,15 @@ export interface VscodeHostApi extends Omit<
   /** TCP Unit ID 会话内动态修改（session-set-unit-id）：对后续请求生效。 */
   sessionSetUnitId(unitId: number): Promise<Result<null>>;
   /** 表级 Address Adjust（session-set-address-transform）：host 端会话同步活动表地址变换配置。 */
-  sessionSetAddressTransform(config: {
-    transformId: string;
-    enabled: boolean;
-  }): Promise<Result<null>>;
+  sessionSetAddressTransform(
+    config: AddressTransformConfig | null,
+  ): Promise<Result<null>>;
   /** 加载插件存储（plugin-store-load）：返回已安装插件 + 启用状态。 */
   pluginStoreLoad(): Promise<Result<PluginStoreDataResponse>>;
   /** 保存插件存储（plugin-store-save）：持久化已安装插件清单。 */
   pluginStoreSave(data: PluginStoreDataPayload): Promise<Result<null>>;
   /** Optional for older bridges; missing support must not advertise host contributions. */
-  hostPluginState?(): Promise<Result<HostPluginSnapshot>>;
+  hostPluginState?(check?: StoredSheetCheckRequest): Promise<Result<HostPluginSnapshot>>;
   reloadHostPlugin?(pluginId: string): Promise<Result<HostPluginSnapshot>>;
   /** 单行读（session-read-row）：经 Extension Host 统一调度器 FC03（多寄存器行返回 values[]）。 */
   sessionReadRow(

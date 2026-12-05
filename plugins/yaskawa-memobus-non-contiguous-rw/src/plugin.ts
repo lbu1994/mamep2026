@@ -42,47 +42,83 @@ export const yaskawaMemobusManifest: PluginManifest = {
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },
+  translations: {
+    "en-US": {
+      enterRom: "Enter ROM (EEPROM)",
+      enterRam: "Enter RAM",
+      enterRomConfirm:
+        "Write parameter data to EEPROM (persists after power off) via register 0900H? EEPROM endurance is limited to ~100,000 writes.",
+      enterRamConfirm:
+        "Update parameters in RAM only (lost after power off) via register 0910H?",
+      yaskawaTableTypeTitle: "Read/write via 67H 010DH/010EH",
+      yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
+      yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
+    },
+    "zh-CN": {
+      enterRom: "Enter ROM（EEPROM）",
+      enterRam: "Enter RAM",
+      enterRomConfirm:
+        "将参数数据写入 EEPROM（断电后仍保留，寄存器 0900H）？EEPROM 写入寿命约 10 万次，请勿频繁执行。",
+      enterRamConfirm: "仅更新 RAM 中的参数（断电后失效，寄存器 0910H）？",
+      yaskawaTableTypeTitle: "用 67H 010DH/010EH 读写寄存器",
+      yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
+      yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
+    },
+  },
   requiredCapabilities: ["modbus-rtu"],
   permissions: ["communication", "device-write", "ui-contribution"],
   contributes: {
     protocolExtension: {
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
-      titleKey: "plugins.yaskawaMemobusTitle",
+      titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaMemobusTitle",
     },
     tableType: {
       id: "holding-register",
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
-      titleKey: "plugins.yaskawaTableTypeTitle",
+      titleKey:
+        "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaTableTypeTitle",
     },
     toolbarAction: [
       {
         id: "yaskawa.enter-rom",
-        titleKey: "table.enterRom",
+        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRom",
         icon: "SaveOutlined",
         scope: "table-toolbar",
-        targetTableType: "holding-register",
+        targetTableTypes: [
+          "holding-register",
+          `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
+        ],
         requiresConfirm: true,
         // 确认文案 i18n key（插件外部化：确认弹窗文案由插件贡献声明）。
-        confirmKey: "table.enterRomConfirm",
+        confirmKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRomConfirm",
       },
       {
         id: "yaskawa.enter-ram",
-        titleKey: "table.enterRam",
+        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRam",
         icon: "SaveOutlined",
         scope: "table-toolbar",
-        targetTableType: "holding-register",
+        targetTableTypes: [
+          "holding-register",
+          `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
+        ],
         requiresConfirm: true,
-        confirmKey: "table.enterRamConfirm",
+        confirmKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRamConfirm",
       },
     ],
     command: [
-      { id: "yaskawa.enter-rom", titleKey: "table.enterRom" },
-      { id: "yaskawa.enter-ram", titleKey: "table.enterRam" },
+      {
+        id: "yaskawa.enter-rom",
+        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRom",
+      },
+      {
+        id: "yaskawa.enter-ram",
+        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRam",
+      },
     ],
     // 寄存器手册：documentation 贡献点，Help 弹窗轻量渲染。
     documentation: {
       id: "yaskawa.register-manual",
-      titleKey: "plugins.yaskawaManualTitle",
+      titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaManualTitle",
       markdown: [
         "# Yaskawa MEMOBUS 67H/010DH/010EH",
         "",

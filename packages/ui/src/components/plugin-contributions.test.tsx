@@ -83,7 +83,7 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
   it("无 title 时回退应用 i18n 的 titleKey", () => {
     const registry = makeRegistry();
     registerExamplePanel(registry, [
-      { id: "no-title", titleKey: "plugins.examplePanelTitle" },
+      { id: "no-title", titleKey: "table.addressAdjust" },
     ]);
 
     render(
@@ -93,7 +93,7 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
     );
 
     // titleKey 命中应用 i18n（en-US 兜底文案）。
-    expect(screen.getByText("Example Panel")).toBeTruthy();
+    expect(screen.getByText("Address Adjust")).toBeTruthy();
   });
 
   it("host 为空时返回 null（不渲染面板容器）", () => {

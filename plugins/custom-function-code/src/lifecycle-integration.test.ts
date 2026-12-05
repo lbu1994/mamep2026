@@ -76,6 +76,7 @@ describe("custom-function-code installation and lifecycle integration", () => {
       expect(
         fixture.registry.register(manifest, {
           source: "installed",
+          runtime: entry,
           entrySource: source,
           integrity: await createPluginIntegrity(source, hash),
           executionMode: "same-process",

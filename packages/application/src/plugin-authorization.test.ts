@@ -55,7 +55,16 @@ async function setup(
         apiVersion: PLUGIN_API_VERSION,
         platform: { web: true, node: false },
         permissions,
-        contributes: {},
+        contributes: {
+          toolbarAction: [
+            {
+              id: "write",
+              titleKey: "Write",
+              confirmKey: "confirmWrite",
+              requiresConfirm: true,
+            },
+          ],
+        },
       },
       {
         source: "installed",
@@ -246,6 +255,7 @@ describe("plugin communication authorization at the device boundary", () => {
         const written = await fixture.registry.invokeToolbarAction(
           "authorized",
           "write",
+          { confirmed: true },
         );
         expect(written.ok).toBe(write);
         if (!written.ok)
@@ -287,7 +297,11 @@ describe("plugin communication authorization at the device boundary", () => {
       false,
     );
     expect(
-      (await fixture.registry.invokeToolbarAction("authorized", "write")).ok,
+      (
+        await fixture.registry.invokeToolbarAction("authorized", "write", {
+          confirmed: true,
+        })
+      ).ok,
     ).toBe(true);
     expect((await fixture.captured.command?.writeRegisters(request))?.ok).toBe(
       false,
@@ -350,6 +364,7 @@ describe("plugin communication authorization at the device boundary", () => {
     const queuedWrite = fixture.registry.invokeToolbarAction(
       "authorized",
       "write",
+      { confirmed: true },
     );
     fixture.registry.setEnabled("authorized", false);
     expect(await queuedRead).toMatchObject({

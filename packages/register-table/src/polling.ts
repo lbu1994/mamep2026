@@ -1,12 +1,13 @@
 /**
  * 轮询纯函数（docs/TECH_DESIGN.md §13、docs/AGENTS.md §17/§12.5）。
  * - 轮询目标：仅含 WP 开关且地址合法的行；表级地址变换启用时发送地址 = 变换 apply
- *   （内置 builtin.address-adjust = 用户地址 − 1），变换校验失败（地址 0）跳过；
+ *   ，缺失或无效的变换阻止发包；
  * - 结果应用：generation 校验（结果地址必须仍是该行当前的轮询发送地址，避免旧地址迟到结果覆盖）；
  *   全表读取结果（address = 0）不参与轮询 generation 校验。
  * - 每表独立应用各自 addressTransform 配置（非活动表轮询同样按各行所属 sheet 配置）。
  * 本模块为纯函数，供 Application/Host 消费，不触碰 React 或平台 API。
  */
+import { basicTablesProtocolId, isCoreSheetType } from "@mamep2026/domain";
 import type {
   AddressTransform,
   PollResultContext,
@@ -56,21 +57,40 @@ export function buildPollingTargets(
   },
 ): PollingTarget[] {
   const resolve = options?.resolveAddressTransform;
-  const resolveProtocol = options?.resolveProtocol ?? (() => "rtu");
+  const resolveProtocol =
+    options?.resolveProtocol ??
+    ((type: string) =>
+      !isCoreSheetType(type)
+        ? ""
+        : type === "holding-register"
+          ? "rtu"
+          : basicTablesProtocolId(type));
   const targets: PollingTarget[] = [];
   for (const sheet of sheets) {
     const route = options?.resolveRoute?.(sheet);
+    const protocol = route?.protocol ?? resolveProtocol(sheet.type);
+    if (!protocol) continue;
     const transform =
       route?.addressTransform !== undefined
         ? null
         : sheetTransform(sheet, resolve);
+    if (
+      route?.addressTransform === undefined &&
+      sheet.addressTransform?.enabled &&
+      !transform
+    )
+      continue;
     for (const row of sheet.rows) {
       if (!row.pollingEnabled) continue;
       if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver) !== null)
         continue;
       const address = row.addressValue?.value;
       if (address === undefined) continue;
-      const sent = applyAddressTransform(address, transform);
+      const sent = applyAddressTransform(
+        address,
+        transform,
+        sheet.addressTransform?.parameters,
+      );
       if (!sent.ok) continue;
       targets.push({
         key: row.rowId,
@@ -80,7 +100,7 @@ export function buildPollingTargets(
         quantity: row.registerCount,
         route: route ?? {
           unitAddress: sheet.slaveAddress,
-          protocol: resolveProtocol(sheet.type),
+          protocol,
         },
       });
     }
@@ -98,7 +118,12 @@ export function pollResultAddressMatches(
   const rowAddress = row.addressValue?.value;
   if (rowAddress === undefined) return false;
   const transform = sheetTransform(sheet, resolve);
-  const sent = applyAddressTransform(rowAddress, transform);
+  if (sheet.addressTransform?.enabled && !transform) return false;
+  const sent = applyAddressTransform(
+    rowAddress,
+    transform,
+    sheet.addressTransform?.parameters,
+  );
   if (!sent.ok) return false;
   return address === sent.value;
 }

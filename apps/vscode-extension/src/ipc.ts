@@ -1,6 +1,9 @@
 import { fail } from "@mamep2026/domain";
-import { authorizeStoredDeviceTool } from "@mamep2026/platform-node/device-tool-access";
-import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
+import { captureStoredDeviceToolAccess, reconcileStoredDeviceGrants } from "@mamep2026/platform-node/device-tool-access";
+import type {
+  HostPluginSnapshot,
+  StoredSheetCheckRequest,
+} from "@mamep2026/plugin-api";
 import type { VscodeWorkspaceRepository } from "./workspace-repository";
 /**
  * VSCode 扩展宿主 RPC 处理核心（可测纯函数，docs/TECH_DESIGN.md §22.2、§22.4、docs/AGENTS.md §23）。
@@ -183,7 +186,9 @@ export interface IpcDeps {
    * （codec / addressTransform）在宿主会话中生效。同步不阻塞保存响应。
    */
   onPluginStoreSaved?: (() => void | Promise<void>) | undefined;
-  hostPluginState?: () => Promise<HostPluginSnapshot>;
+  hostPluginState?: (
+    check?: StoredSheetCheckRequest,
+  ) => Promise<HostPluginSnapshot>;
   reloadHostPlugin?: (pluginId: string) => Promise<HostPluginSnapshot>;
 }
 
@@ -358,7 +363,7 @@ export async function handleVscodeRequest(
       );
     case "device-transfer":
       return sessionResult(message, async () => {
-        const allowed = await authorizeStoredDeviceTool(
+        const allowed = await captureStoredDeviceToolAccess(
           deps.pluginStore,
           message.payload.pluginId,
         );
@@ -376,7 +381,7 @@ export async function handleVscodeRequest(
               technicalMessage: "Connect a device before reading.",
             }),
           );
-        return session.deviceRequest(message.payload, () => allowed);
+        return session.deviceRequest(message.payload, allowed.value);
       });
     case "session-read-row": {
       const { row, route } = message.payload;
@@ -503,21 +508,24 @@ export async function handleVscodeRequest(
       // Read metadata and source files through the Extension Host store.
       return sessionResult(message, () => deps.pluginStore.load());
     case "plugin-store-save": {
-      deps.session.getSession?.()?.releaseDeviceTransfer();
+      reconcileStoredDeviceGrants(deps.pluginStore, message.payload.data);
+      deps.session.getSession?.()?.revalidateDeviceTransfer();
       // Validate the full snapshot before publishing source files and metadata.
       return sessionResult(message, async () => {
         const saved = await deps.pluginStore.save(message.payload.data);
-        deps.session.getSession?.()?.releaseDeviceTransfer();
+        if (saved.ok) reconcileStoredDeviceGrants(deps.pluginStore, message.payload.data);
+        deps.session.getSession?.()?.revalidateDeviceTransfer();
         if (saved.ok) await deps.onPluginStoreSaved?.();
         return saved;
       });
     }
     case "plugin-host-state":
     case "plugin-host-reload": {
+      const query = deps.hostPluginState;
       const reload = deps.reloadHostPlugin;
       const operation =
         message.kind === "plugin-host-state"
-          ? deps.hostPluginState
+          ? query && (() => query(message.payload.check))
           : reload === undefined
             ? undefined
             : () => reload(message.payload.pluginId);

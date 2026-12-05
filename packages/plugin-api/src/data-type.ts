@@ -25,7 +25,9 @@ export interface DataTypeRegistry {
 }
 
 /** 建注册表（Map 存储，注册顺序保留）。 */
-export function createDataTypeRegistry(): DataTypeRegistry {
+export function createDataTypeRegistry(): DataTypeRegistry & {
+  remove(id: string): void;
+} {
   const types = new Map<string, PluginDataTypeHandlers>();
   return {
     register(id, handlers) {
@@ -43,6 +45,9 @@ export function createDataTypeRegistry(): DataTypeRegistry {
       }
       types.set(id, handlers);
       return ok(undefined);
+    },
+    remove(id) {
+      types.delete(id);
     },
     get(id) {
       return types.get(id);

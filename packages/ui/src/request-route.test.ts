@@ -50,6 +50,7 @@ describe("requestRouteForSheet", () => {
     ).toEqual({
       unitAddress: 7,
       protocol: "modbus-basic-tables:coil",
+      addressTransform: null,
     });
   });
 
@@ -60,7 +61,7 @@ describe("requestRouteForSheet", () => {
         type: "holding-register",
         slaveAddress: 3,
       }),
-    ).toEqual({ unitAddress: 3, protocol: "rtu" });
+    ).toEqual({ unitAddress: 3, protocol: "rtu", addressTransform: null });
   });
 
   it("uses the active TCP protocol for the core holding-register table", () => {
@@ -72,7 +73,7 @@ describe("requestRouteForSheet", () => {
         type: "holding-register",
         slaveAddress: 9,
       }),
-    ).toEqual({ unitAddress: 9, protocol: "tcp" });
+    ).toEqual({ unitAddress: 9, protocol: "tcp", addressTransform: null });
     expect(requestProtocolResolver(host)("holding-register")).toBe("tcp");
   });
 
@@ -90,6 +91,7 @@ describe("requestRouteForSheet", () => {
     ).toEqual({
       unitAddress: 4,
       protocol: "modbus-basic-tables:coil",
+      addressTransform: null,
     });
   });
 });

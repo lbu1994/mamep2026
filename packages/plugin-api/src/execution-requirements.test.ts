@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { getRequiredPluginExecution, pluginManifestSchema } from "./manifest";
+import { browserCapabilities } from "@mamep2026/domain";
+import {
+  getRequiredPluginExecution,
+  pluginManifestSchema,
+  supportsPluginCapability,
+} from "./manifest";
 import { createPluginApproval, matchesPluginApproval } from "./plugin-approval";
 import { parsePluginStoreData, type StoredPlugin } from "./plugin-store";
+
+it("resolves requirements from the execution platform rather than a universal browser default", () => {
+  expect(supportsPluginCapability(browserCapabilities, "modbus-rtu")).toBe(
+    true,
+  );
+  expect(supportsPluginCapability(browserCapabilities, "modbus-tcp")).toBe(
+    false,
+  );
+  expect(
+    supportsPluginCapability(
+      { ...browserCapabilities, modbusTcp: true },
+      "modbus-tcp",
+    ),
+  ).toBe(true);
+  expect(
+    supportsPluginCapability(browserCapabilities, "unregistered-capability"),
+  ).toBe(false);
+});
 
 const manifest = pluginManifestSchema.parse({
   id: "execution",
@@ -72,7 +95,10 @@ describe("declared plugin execution requirements", () => {
         schemaVersion,
         plugins: [executable, { manifest, enabled: true }],
       });
-      expect(result).toMatchObject({ ok: false, error: { code: "PLUGIN_STORE_SCHEMA_INVALID" } });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "PLUGIN_STORE_SCHEMA_INVALID" },
+      });
     },
   );
 });

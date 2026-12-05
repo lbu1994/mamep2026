@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { appendCrc } from "@mamep2026/protocol-modbus";
 import {
   createDefaultRtuProfile,
+  createDefaultTcpProfile,
   createMamepError,
   fail,
   ok,
@@ -400,6 +401,79 @@ describe("CommunicationSession codec path (ADR-040)", () => {
 });
 
 describe("codec generation revocation", () => {
+  it("rejects an RTU codec on a shared TCP connection before sending", async () => {
+    const transport = new FakeTransport();
+    const registry = createCodecRegistry();
+    const codec = new FakeMemobusCodec();
+    registry.createScope("vendor").register(codec);
+    const session = new CommunicationSession({
+      transport,
+      clock: new ManualClock(),
+      config: createDefaultTcpProfile(),
+      protocol: "tcp",
+      codecRegistry: registry,
+    });
+    await session.connect();
+    const route = { protocol: codec.protocolId, unitAddress: 1 };
+    expect(session.supportsProtocol(route.protocol)).toBe(false);
+    expect(await session.readRegistersAt([1000], { source: "manual-read", route })).toMatchObject({
+      ok: false,
+      error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" },
+    });
+    expect(transport.sentFrames).toHaveLength(0);
+    await session.disconnect();
+  });
+
+  it("shares a live RTU port while keeping queued and in-flight reads bound to their original registration", async () => {
+    const clock = new ManualClock();
+    const transport = new FakeTransport();
+    const registry = createCodecRegistry();
+    const session = new CommunicationSession({
+      transport,
+      clock,
+      config: createDefaultRtuProfile(),
+      codecRegistry: registry,
+    });
+    const codec = new FakeMemobusCodec();
+    const route = { protocol: codec.protocolId, unitAddress: 1 };
+    const read = () =>
+      session.readRegistersAt([1000], { source: "manual-read", route });
+    await session.connect();
+    expect((await read()).ok).toBe(false);
+    expect(transport.sentFrames).toHaveLength(0);
+    const original = registry.createScope("vendor");
+    original.register(codec);
+    const first = read();
+    await advanceUntil(clock, () => transport.sentFrames.length === 1);
+    const queued = read();
+    const parse = vi.spyOn(codec, "decodeResponse");
+    original.dispose();
+    registry.createScope("vendor").register(new FakeMemobusCodec());
+    session.reconcilePluginContributions();
+    expect(await queued).toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED" },
+    });
+    transport.simulateData(readResponse(1, [22]));
+    let finished = false;
+    void first.then(() => {
+      finished = true;
+    });
+    await advanceUntil(clock, () => finished);
+    expect(await first).toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED" },
+    });
+    expect(parse).not.toHaveBeenCalled();
+    expect(transport.sentFrames).toHaveLength(1);
+    const replacement = read();
+    await advanceUntil(clock, () => transport.sentFrames.length === 2);
+    transport.simulateData(readResponse(1, [33]));
+    expect(await replacement).toEqual(ok([33]));
+    expect(session.getState()).toBe("connected");
+    await session.disconnect();
+  });
+
   it("allows a new session to use a reinstalled codec while the old session stays revoked", async () => {
     const { session, scope, registry, codec } = makeCodecSession();
     await session.connect();

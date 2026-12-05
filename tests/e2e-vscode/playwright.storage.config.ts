@@ -1,17 +1,15 @@
+import { discoverPluginProjects } from "@mamep2026/e2e-fixtures/plugin-projects";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // Run real VSCode processes without requiring a serial device or a TCP slave.
 export default defineConfig({
   testDir: path.join(__dirname, "real"),
+  globalSetup: "./scripts/prepare-storage-vscode.mjs",
   testMatch: "plugin-storage.spec.ts",
   projects: [
     { name: "application" },
-    {
-      name: "crc-calculator",
-      testDir: "../../plugins/crc-calculator/tests/e2e/vscode",
-      testMatch: "*.spec.ts",
-    },
+    ...discoverPluginProjects("vscode", __dirname),
   ],
   timeout: 300_000,
   expect: { timeout: 15_000 },

@@ -36,6 +36,7 @@ export interface DataTypeResolver {
   /** 类型是否已知（内置或已注册插件）。 */
   isKnown(type: string): boolean;
   /** 注册插件类型处理函数；同 id 重复注册返回错误（不覆盖）。 */
+  remove(id: string): void;
   register(type: string, handlers: PluginDataTypeHandlers): Result<void>;
   /**
    * 取已注册插件类型处理函数：使本解析器结构上满足 plugin-api
@@ -117,8 +118,12 @@ export function createDataTypeResolver(): DataTypeResolver {
     isKnown(type) {
       return isBuiltinDataType(type) || plugins.has(type);
     },
+    remove(id) {
+      plugins.delete(id);
+    },
     register(type, handlers) {
-      if (plugins.has(type)) return fail(alreadyRegisteredError(type));
+      if (isBuiltinDataType(type) || plugins.has(type))
+        return fail(alreadyRegisteredError(type));
       plugins.set(type, handlers);
       return ok(undefined);
     },

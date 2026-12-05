@@ -25,11 +25,13 @@ function setup() {
   const codecs = createCodecRegistry();
   registerBasicTablesCodecs(codecs);
   const coreIds = codecs.list();
+  const dataTypes = createDataTypeResolver();
+  const transforms = createAddressTransformRegistry();
   const registry = new PluginRegistry({
     syncRegistries: createPluginSyncRegistries({
       codecRegistry: codecs,
-      dataTypeResolver: createDataTypeResolver(),
-      addressTransformRegistry: createAddressTransformRegistry(),
+      dataTypeResolver: dataTypes,
+      addressTransformRegistry: transforms,
     }),
   });
   const contexts: PluginContext[] = [];
@@ -51,25 +53,111 @@ function setup() {
           activate(ctx) {
             contexts.push(ctx);
             expect(ctx.registries.codec.register(codec).ok).toBe(true);
+            expect(
+              ctx.registries.dataType.register("sample", {
+                parse: () => ({ ok: true, value: 1 }),
+                format: String,
+              }).ok,
+            ).toBe(true);
+            expect(
+              ctx.registries.addressTransform.register({
+                id: "mapped",
+                protocol: "rtu",
+                apply: (value) => ({ ok: true, value }),
+              }).ok,
+            ).toBe(true);
             if (fail) throw new Error("activation failed after registration");
           },
         },
       },
     );
-  return { codecs, coreIds, registry, contexts, install };
+  return {
+    dataTypes,
+    transforms,
+    codecs,
+    coreIds,
+    registry,
+    contexts,
+    install,
+  };
 }
 
 describe("plugin codec scopes in the shared host adapter", () => {
+  it("keeps pending registrations private and preserves the first owner on collision", async () => {
+    const { registry, codecs, dataTypes, transforms, install } = setup();
+    install();
+    const original = transforms.get("mapped");
+    let finish: () => void = () => {
+      throw new Error("activation gate was not initialized");
+    };
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const result = registry.register(
+      {
+        id: "second-owner",
+        name: "Second",
+        version: "1.0.0",
+        apiVersion: "0.0",
+        description: "",
+        platform: { web: true, node: true },
+        permissions: [],
+        contributes: {},
+      },
+      {
+        runtime: {
+          async activate(ctx) {
+            expect(ctx.registries.codec.register(codec).ok).toBe(false);
+            expect(
+              ctx.registries.addressTransform.register({
+                id: "mapped",
+                protocol: "rtu",
+                apply: (value) => ({ ok: true, value }),
+              }).ok,
+            ).toBe(false);
+            expect(
+              ctx.registries.dataType.register("pending", {
+                parse: () => ({ ok: true, value: 2 }),
+                format: String,
+              }).ok,
+            ).toBe(true);
+            await gate;
+            throw new Error("discard staged registration");
+          },
+        },
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(dataTypes.get("pending")).toBeUndefined();
+    finish();
+    await registry.waitForActivation("second-owner");
+    expect(registry.getLifecycleState("second-owner")).toBe("failed");
+    expect(dataTypes.get("pending")).toBeUndefined();
+    expect(transforms.get("mapped")).toBe(original);
+    expect(codecs.list()).toContain("vendor");
+    await registry.dispose();
+  });
+
   it.each(["disable", "uninstall", "dispose"] as const)(
     "revokes codecs on %s without removing core codecs",
     async (action) => {
-      const { codecs, coreIds, registry, contexts, install } = setup();
+      const {
+        dataTypes,
+        transforms,
+        codecs,
+        coreIds,
+        registry,
+        contexts,
+        install,
+      } = setup();
       expect(install().ok).toBe(true);
       const lease = codecs.capture("vendor");
       if (action === "disable") await registry.setEnabled("vendor", false);
       else if (action === "uninstall") registry.unregister("vendor");
       else await registry.dispose();
       expect(codecs.list()).toEqual(coreIds);
+      expect(dataTypes.isKnown("sample")).toBe(false);
+      expect(transforms.get("mapped")).toBeUndefined();
       expect(lease?.isCurrent()).toBe(false);
       expect(contexts[0]?.registries.codec.register(codec)).toMatchObject({
         ok: false,
@@ -104,10 +192,20 @@ describe("plugin codec scopes in the shared host adapter", () => {
   );
 
   it("removes partially registered codecs after activation failure", async () => {
-    const { codecs, coreIds, registry, contexts, install } = setup();
+    const {
+      dataTypes,
+      transforms,
+      codecs,
+      coreIds,
+      registry,
+      contexts,
+      install,
+    } = setup();
     install(true);
     expect(registry.getLifecycleState("vendor")).toBe("failed");
     expect(codecs.list()).toEqual(coreIds);
+    expect(dataTypes.isKnown("sample")).toBe(false);
+    expect(transforms.get("mapped")).toBeUndefined();
     expect(contexts[0]?.registries.codec.register(codec)).toMatchObject({
       ok: false,
     });

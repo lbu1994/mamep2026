@@ -5,7 +5,7 @@
  * （web Worker / Node worker_threads）执行，经 PluginCommunicationApi 代理桥与主线程通信。
  * activate 抛错 → PLUGIN_HOOK_FAILED → 禁用故障贡献点 → 核心保持可用。
  */
-import type { MamepError, Result } from "@mamep2026/domain";
+import type { MamepError, RegisterSheet, Result } from "@mamep2026/domain";
 import type { PluginCommunicationApi } from "./plugin-communication-api";
 import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
@@ -20,6 +20,7 @@ export type PluginLifecycleState =
 
 /** 内置/预装同进程插件运行时（最小执行面；第三方代码隔离见 PluginRemoteRuntime）。 */
 export interface PluginRuntime {
+  acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Process bounded, user-driven tool events without access to UI state. */
   handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   activate(ctx: PluginContext): void | Promise<void>;
@@ -64,6 +65,7 @@ export interface PluginRemoteRuntime {
  * 加载器由平台侧提供（platform-web `loadWebPluginEntry` / platform-node `loadNodePluginEntry`）。
  */
 export interface PluginLocalEntry {
+  acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Optional tool controller; the host owns form rendering and file selection. */
   handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   /** 插件清单（未校验；由 PluginRegistry.register 走 pluginManifestSchema）。 */
@@ -125,6 +127,7 @@ export interface PluginFrameParser {
  * 于 `pnpm typecheck` 阶段暴露。
  */
 export interface PluginProtocolCodec {
+  transport?: "rtu" | "tcp";
   /** 协议唯一 ID（即会话 codecId）。 */
   protocolId: string;
   maxRead?: number;
@@ -163,6 +166,10 @@ export interface PluginSyncRegistries {
 
 /** Host-only factory. Each activation receives a fresh, revocable codec scope. */
 export interface PluginHostSyncRegistries extends PluginSyncRegistries {
+  readonly dataType: DataTypeRegistry & { remove(id: string): void };
+  readonly addressTransform: AddressTransformRegistry & {
+    remove(id: string): void;
+  };
   createCodecScope(pluginId: string): PluginSyncRegistries["codec"] & {
     dispose(): void;
   };
@@ -187,6 +194,9 @@ export const PLUGIN_HOOK_FAILED = "PLUGIN_HOOK_FAILED";
 export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
   return {
     activate: (ctx) => entry.activate(ctx),
+    ...(entry.acceptsStoredSheet
+      ? { acceptsStoredSheet: entry.acceptsStoredSheet }
+      : {}),
     ...(entry.handleToolRequest !== undefined
       ? {
           handleToolRequest: (request: ToolRequest) =>

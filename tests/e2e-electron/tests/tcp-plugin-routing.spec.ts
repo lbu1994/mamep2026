@@ -1,3 +1,4 @@
+import { connectDesktopTcp } from "@mamep2026/e2e-fixtures/desktop-app";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -22,7 +23,7 @@ async function plugins(page: Page) {
   return page.getByTestId("plugin-manager");
 }
 
-test("Electron TCP consumes an installed codec and table transform through the production bridge", async () => {
+test("Electron TCP consumes a hot-installed codec and table transform through the production bridge", async () => {
   const received: number[][] = [];
   const values = new Map<number, number>([
     [15, 42],
@@ -83,7 +84,8 @@ test("Electron TCP consumes an installed codec and table transform through the p
     const page = await app.firstWindow();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.locator(".ant-modal-container:visible .ant-modal-close").click();
+    await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
+    await connectDesktopTcp(page, endpoint.port);
     const fixturePath = path.join(
       root,
       "tests/e2e-electron/fixtures/tcp-plugin.mjs",
@@ -130,27 +132,6 @@ test("Electron TCP consumes an installed codec and table transform through the p
     await page
       .getByRole("button", { name: "TCP fixture", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Connection settings", exact: true })
-      .click();
-    const modal = page.locator(".ant-modal-container:visible");
-    await expect(page.locator(".ant-modal:visible")).not.toHaveClass(
-      /(?:zoom|fade)-(?:appear|enter)/,
-    );
-    await modal
-      .locator(".ant-segmented-item")
-      .filter({ hasText: "Modbus TCP" })
-      .click();
-    await modal.getByPlaceholder("192.168.1.10").fill("127.0.0.1");
-    await modal
-      .getByRole("spinbutton", { name: "TCP Port", exact: true })
-      .fill(String(endpoint.port));
-    await page
-      .locator(".ant-modal:visible")
-      .getByRole("button", { name: /connect/i })
-      .click({ timeout: 10000 });
-    await expect(modal).toHaveCount(0);
-    await expect(page.locator(".ant-layout-header")).toContainText("Online");
     await page.evaluate(() => {
       const logs: unknown[] = [];
       Reflect.set(window, "tcpPluginLogs", logs);
@@ -172,10 +153,9 @@ test("Electron TCP consumes an installed codec and table transform through the p
     await page
       .getByRole("button", { name: "Table settings", exact: true })
       .click();
-    const address = page
-      .locator('[data-register-cell="address"]:visible')
-      .first();
-    await address.click();
+    const addressName = /^Address.*row 1,/;
+    await page.getByRole("button", { name: addressName }).click();
+    const address = page.getByRole("textbox", { name: addressName });
     await address.fill("10");
     await address.press("Enter");
     await page
@@ -186,8 +166,9 @@ test("Electron TCP consumes an installed codec and table transform through the p
     await expect(data).toHaveText("002A");
     expect(received[0]?.slice(2, 12)).toEqual([0, 0, 0, 6, 1, 65, 0, 15, 0, 1]);
     await data.click();
-    await data.fill("1234");
-    await data.press("Enter");
+    const dataInput = page.getByRole("textbox", { name: /^Data, row 1,/ });
+    await dataInput.fill("1234");
+    await dataInput.press("Enter");
     await page
       .getByRole("button", { name: /^Write row / })
       .first()
@@ -242,10 +223,7 @@ test("Electron TCP consumes an installed codec and table transform through the p
           id: string,
           rows: { key: string; sheetId: string; address: number }[],
           route: { unitAddress: number; protocol: string },
-        ): Promise<{
-          ok: boolean;
-          value?: { summary: { failureCount: number; cancelledCount: number } };
-        }>;
+        ): Promise<unknown>;
       };
       return bridge.sessionBatchRead(
         "revoked",
@@ -253,8 +231,7 @@ test("Electron TCP consumes an installed codec and table transform through the p
         { unitAddress: 1, protocol: "fixture-tcp" },
       );
     });
-    expect(rejected.ok).toBe(true);
-    expect(rejected.value?.summary.cancelledCount).toBe(1);
+    expect(rejected).toMatchObject({ ok: false, error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" } });
     expect(received).toHaveLength(sentBefore);
     await test.info().attach("tcp-plugin-evidence.json", {
       body: JSON.stringify({ received, logs, rejected }, null, 2),

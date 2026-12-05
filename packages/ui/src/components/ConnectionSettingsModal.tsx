@@ -198,8 +198,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
   const serialBlocked =
     !isMock && !supportsSerial && !isEnumerated && protocol === "rtu";
 
-  // 连接协议由活动表类型决定：核心表 → rtu；安川表 → codec 协议。
-  // tableType 贡献（插件声明）提供 表类型 → protocolId 映射；协议不在平台能力矩阵内回退 rtu。
+  // Android 串口连接使用活动表协议；桌面和浏览器在发起表请求时选择协议。
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
     "tableType",

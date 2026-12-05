@@ -9,10 +9,7 @@
  */
 import type { CodecRegistry } from "@mamep2026/communication";
 import type { DataTypeResolver } from "@mamep2026/data-conversion";
-import type {
-  AddressTransformRegistry,
-  PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+import type { PluginHostSyncRegistries } from "@mamep2026/plugin-api";
 import { createUnavailableSyncRegistries } from "@mamep2026/plugin-api";
 
 /**
@@ -23,7 +20,7 @@ import { createUnavailableSyncRegistries } from "@mamep2026/plugin-api";
 export function createPluginSyncRegistries(options: {
   codecRegistry: CodecRegistry;
   dataTypeResolver: DataTypeResolver;
-  addressTransformRegistry: AddressTransformRegistry;
+  addressTransformRegistry: PluginHostSyncRegistries["addressTransform"];
 }): PluginHostSyncRegistries {
   return {
     codec: createUnavailableSyncRegistries().codec,

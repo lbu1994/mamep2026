@@ -115,28 +115,22 @@ describe("canDirectConnect（关键字段已就绪判定）", () => {
 });
 
 describe("runConnect（与连接设置弹窗同源）", () => {
-  it("passes an Electron TCP codec separately from the transport and clears it for core tables", async () => {
-    const { host, connectTcp } = makeHost({}, { platform: "electron" });
-    const profile = { ...createDefaultTcpProfile(), codecId: "previous" };
-    const options = {
-      protocol: "tcp" as const,
-      profile,
-      sheetProtocol: "vendor-tcp",
-      handle: null,
-      isMock: false,
-    };
-    await runConnect(host, options);
-    expect(connectTcp).toHaveBeenLastCalledWith({
-      ...profile,
-      codecId: "vendor-tcp",
-    });
-    await runConnect(host, {
-      ...options,
-      sheetProtocol: "modbus-basic-tables:coil",
-    });
-    expect(connectTcp.mock.calls.at(-1)?.[0]).not.toHaveProperty("codecId");
-    expect(profile.codecId).toBe("previous");
-  });
+  it.each(["electron", "vscode"] as const)(
+    "%s opens the transport independently of installed and missing table protocols",
+    async (platform) => {
+      const { host, connectTcp } = makeHost({}, { platform });
+      const tcp = createDefaultTcpProfile();
+      const profile = { ...tcp, codecId: "retired-codec" };
+      for (const sheetProtocol of ["vendor-tcp", ""]) {
+        await runConnect(host, { protocol: "tcp", profile, sheetProtocol, handle: null, isMock: false });
+        expect(connectTcp.mock.calls.at(-1)?.[0]).toEqual(tcp);
+        const rtu = createDefaultRtuProfile();
+        await runConnect(host, { protocol: "rtu", profile: rtu, sheetProtocol, handle, isMock: false });
+        expect(host.connect).toHaveBeenLastCalledWith(rtu, handle, { protocol: "rtu" });
+      }
+      expect(profile.codecId).toBe("retired-codec");
+    },
+  );
   it("TCP → 调 host.connectTcp（携带 profile）", async () => {
     const { host, connectTcp } = makeHost();
     const profile = createDefaultTcpProfile();

@@ -336,11 +336,21 @@ export class SessionHostCore {
     this.session?.setUnitId(unitId);
   }
 
+  private withActiveTransform(route?: RequestRoute): RequestRoute | undefined {
+    if (
+      route?.addressTransform !== undefined ||
+      !this.addressTransform?.enabled
+    )
+      return route;
+    const base = route ?? this.session?.getCurrentRoute();
+    return base ? { ...base, addressTransform: this.addressTransform } : route;
+  }
+
   readRow(
     row: RegisterRow,
     route?: RequestRoute,
   ): Promise<Result<number | number[]>> {
-    return this.tableService.readRow(row, route);
+    return this.tableService.readRow(row, this.withActiveTransform(route));
   }
 
   /**
@@ -355,7 +365,11 @@ export class SessionHostCore {
     route?: RequestRoute,
   ): Promise<Result<WriteOutcome>> {
     this.polling?.defer(row.rowId);
-    const promise = this.tableService.writeRow(row, options, route);
+    const promise = this.tableService.writeRow(
+      row,
+      options,
+      this.withActiveTransform(route),
+    );
     void promise.finally(() => this.polling?.resume(row.rowId));
     return promise;
   }
@@ -396,7 +410,7 @@ export class SessionHostCore {
         this.events.onPollResult({ ...event, connectionGeneration });
       },
       batchId,
-      route,
+      this.withActiveTransform(route),
       requestGeneration,
     );
     if (batchId !== undefined) {

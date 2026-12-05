@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createRegisterSheet } from "@mamep2026/domain";
 import { PluginRegistry } from "./registry";
 import { ContributionPointRegistry } from "./contributions";
 import { BUILTIN_CONTRIBUTION_POINTS } from "./builtin-contribution-points";
@@ -7,7 +8,7 @@ import {
   type HostPluginSnapshot,
 } from "./host-plugin-state";
 
-function setup() {
+function setup(web = true) {
   const contributions = new ContributionPointRegistry();
   for (const point of BUILTIN_CONTRIBUTION_POINTS)
     contributions.registerPoint(point);
@@ -19,7 +20,7 @@ function setup() {
       version: "1.0.0",
       apiVersion: "0.0",
       description: "State fixture",
-      platform: { web: true, node: true },
+      platform: { web, node: true },
       permissions: [],
       contributes: {
         protocolExtension: { protocolId: "vendor-codec", titleKey: "Vendor" },
@@ -58,6 +59,44 @@ function setup() {
 }
 
 describe("host contribution results", () => {
+  it("waits for the active Node owner to decide and ignores a superseded verdict", async () => {
+    const { registry, snapshot } = setup(false);
+    registry.configureHostContributions(true);
+    const publish = (generation: number) =>
+      registry.applyHostSnapshot({
+        ...snapshot,
+        revision: generation,
+        plugins: snapshot.plugins.map((plugin) => ({
+          ...plugin,
+          generation,
+          checksStoredSheets: true,
+        })),
+      });
+    const sheet = createRegisterSheet("Saved", 0, "vendor:registers");
+    const checks: Array<(value: boolean | null) => void> = [];
+    const check = vi.fn(
+      () => new Promise<boolean | null>((resolve) => checks.push(resolve)),
+    );
+    registry.configureStoredSheetCheck(check);
+    const status = () => registry.storedSheetStatus(sheet, structuredClone);
+    publish(1);
+    expect(status()).toBe("unavailable");
+    publish(2);
+    expect(status()).toBe("unavailable");
+    expect(check).toHaveBeenCalledTimes(2);
+    checks[0]?.(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(status()).toBe("unavailable");
+    checks[1]?.(true);
+    await vi.waitFor(() => expect(status()).toBe("available"));
+    publish(3);
+    expect(status()).toBe("unavailable");
+    checks[2]?.(false);
+    await vi.waitFor(() => expect(status()).toBe("incompatible"));
+    await registry.dispose();
+  });
+
   it("keeps changed content unavailable while its save is still synchronizing", () => {
     const { registry, snapshot } = setup();
     registry.configureHostContributions(true);
@@ -79,7 +118,6 @@ describe("host contribution results", () => {
       "tableType",
       "addressTransform",
       "panels",
-      "dataType",
     ])
       expect(registry.getContributions(point)).toHaveLength(1);
     registry.applyHostSnapshot({
@@ -93,9 +131,9 @@ describe("host contribution results", () => {
     for (const point of ["protocolExtension", "tableType", "addressTransform"])
       expect(registry.getContributions(point)).toEqual([]);
     expect(registry.getContributions("panels")).toHaveLength(1);
-    expect(registry.getContributions("dataType")).toHaveLength(1);
+    expect(registry.getContributions("dataType")).toEqual([]);
     registry.configureHostContributions(false);
-    expect(registry.getContributions("protocolExtension")).toHaveLength(1);
+    expect(registry.getContributions("protocolExtension")).toEqual([]);
   });
 
   it("rejects late, malformed and mismatched content results and clears removed states", () => {

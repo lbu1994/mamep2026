@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { globSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 /**
  * Modbus 从站共享核心（RTU / TCP 从站单一事实源）。
  *
@@ -25,9 +28,22 @@ export const FUNCTION_READ_HOLDING = 0x03;
 export const FUNCTION_READ_INPUT_REGISTERS = 0x04;
 export const FUNCTION_WRITE_MULTIPLE_COILS = 0x0f;
 export const FUNCTION_WRITE_MULTIPLE = 0x10;
-/** 自定义功能码（示例插件）：0x65 读 / 0x66 写连续寄存器。 */
-export const CUSTOM_READ_FUNCTION = 0x65;
-export const CUSTOM_WRITE_FUNCTION = 0x66;
+export const holdingFixtures = globSync(
+  "*/tests/fixtures/holding-functions.json",
+  {
+    cwd: new URL("../../../plugins/", import.meta.url),
+  },
+).map((file) =>
+  JSON.parse(
+    readFileSync(
+      path.resolve(
+        fileURLToPath(new URL("../../../plugins/", import.meta.url)),
+        file,
+      ),
+      "utf8",
+    ),
+  ),
+);
 
 /** FC01/FC02 单次请求最大读取位（Modbus 规范 2000）。 */
 export const MAX_READ_BITS_QUANTITY = 2000;

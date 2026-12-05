@@ -78,6 +78,7 @@ import {
   pluginPackageError,
   getRequiredPluginExecution,
   runtimeFromLocalEntry,
+  supportsPluginCapability,
   createPluginApproval,
   matchesPluginApproval,
   pluginApprovalContent,
@@ -307,14 +308,20 @@ export class BrowserAppHost
       this.contributionRegistry.registerPoint(point);
     }
     this.pluginRegistry = new PluginRegistry({
+      executionPlatform: (manifest) =>
+        !manifest.platform.web && this.baseCapabilities.hostPlugins
+          ? "node"
+          : "web",
+      supportsCapability: (id) =>
+        supportsPluginCapability(this.baseCapabilities, id),
       contributionRegistry: this.contributionRegistry,
       // 同进程 runtime 的插件通信面按 pluginId 绑定（插件外部化）：
       // 请求经统一调度器执行，日志携带来源插件 id。
-      communicationApiFactory: (pluginId, authorization) =>
+      communicationApiFactory: (pluginId, authorization, route) =>
         createPluginCommunicationApi({
           getSession: () => this.rtu.getSession(),
           getRoute: () =>
-            this.rtu.getSession()?.getCurrentRoute() ?? {
+            route ?? this.rtu.getSession()?.getCurrentRoute() ?? {
               unitAddress: this.currentSlaveAddress,
               protocol: "rtu",
             },
@@ -327,7 +334,7 @@ export class BrowserAppHost
         : {}),
     });
     this.pluginRegistry.subscribe(() =>
-      this.rtu.getSession()?.releaseDeviceTransfer(),
+      this.rtu.getSession()?.reconcilePluginContributions(),
     );
     this.clock = options.platform?.clock ?? {
       now: () => Date.now(),
@@ -337,7 +344,25 @@ export class BrowserAppHost
       },
     };
     this.mockTransportInstance = options.mockTransport
-      ? new MockTransport()
+      ? new MockTransport(
+          undefined,
+          import.meta.env.DEV || import.meta.env.MODE === "e2e"
+            ? Object.values(
+                import.meta.glob<{ read: number; write: number }>(
+                  "../../../plugins/*/tests/fixtures/holding-functions.json",
+                  { eager: true, import: "default" },
+                ),
+              )
+            : [],
+          import.meta.env.DEV || import.meta.env.MODE === "e2e"
+            ? Object.values(
+                import.meta.glob<{ request: number[]; response: number[] }[]>(
+                  "../../../plugins/*/tests/fixtures/rtu-exchanges.json",
+                  { eager: true, import: "default" },
+                ),
+              ).flat()
+            : [],
+        )
       : null;
     if (this.mockTransportInstance !== null) {
       // dev-only E2E 钩子：连接前即可预置/断言模拟设备寄存器。
@@ -449,7 +474,14 @@ export class BrowserAppHost
     try {
       const parsed = parsePluginJson(entrySource);
       if (!parsed.ok) return parsed;
-      if (parsed.value.entrySource === undefined || parsed.value.integrity === undefined)
+      const support = this.pluginRegistry.checkExecutionSupport(
+        parsed.value.manifest,
+      );
+      if (!support.ok) return support;
+      if (
+        parsed.value.entrySource === undefined ||
+        parsed.value.integrity === undefined
+      )
         return fail(
           pluginPackageError("executable package requires entrySource"),
         );
@@ -469,7 +501,8 @@ export class BrowserAppHost
       };
       return ok(structuredClone(parsed.value.manifest));
     } finally {
-      if (this.pendingPluginPreview === request) this.pendingPluginPreview = null;
+      if (this.pendingPluginPreview === request)
+        this.pendingPluginPreview = null;
     }
   }
 
@@ -512,7 +545,7 @@ export class BrowserAppHost
     const loaded = await this.loadEntryExecutable(
       entrySource,
       executionMode,
-      preview.manifest.id,
+      preview.manifest,
     );
     if (!loaded.ok) return loaded;
     const { manifest, localEntry, remoteRuntime } = loaded.value;
@@ -598,7 +631,7 @@ export class BrowserAppHost
   private async loadEntryExecutable(
     entrySource: string,
     executionMode: PluginExecutionMode,
-    pluginId: string,
+    expectedManifest: PluginManifest,
   ): Promise<
     Result<{
       manifest: PluginManifest;
@@ -606,6 +639,17 @@ export class BrowserAppHost
       remoteRuntime?: PluginRemoteRuntime;
     }>
   > {
+    const pluginId = expectedManifest.id;
+    if (!expectedManifest.platform.web && this.baseCapabilities.hostPlugins) {
+      if (executionMode !== "same-process")
+        return fail(
+          pluginPermissionDenied(
+            "This executable requires an unavailable Node isolation host.",
+          ),
+        );
+      // The Node host verifies the approved manifest and content before importing its own entry.
+      return ok({ manifest: expectedManifest });
+    }
     if (executionMode === "same-process") {
       const entryResult = await loadWebPluginEntry(entrySource);
       if (!entryResult.ok) return entryResult;
@@ -665,6 +709,14 @@ export class BrowserAppHost
     replace = false,
   ): Promise<boolean> {
     if (this.hostDisposed || !isCurrent()) return false;
+    const support = this.pluginRegistry.checkExecutionSupport(stored.manifest);
+    if (!support.ok) {
+      this.appendPluginMessage(
+        support.error.userMessageKey,
+        support.error.technicalMessage ?? support.error.code,
+      );
+      return false;
+    }
     const { entrySource, executionMode } = stored;
     if (entrySource === undefined) {
       this.registerStoredManifest(stored.manifest, stored.enabled);
@@ -674,7 +726,13 @@ export class BrowserAppHost
     const approved =
       verified.ok && (await matchesPluginApproval(stored, hashPluginContent));
     if (this.hostDisposed || !isCurrent()) return false;
-    if (!stored.enabled || !approved || executionMode === undefined) {
+    const retainDisabled = (keepApproval: boolean) => {
+      if (
+        this.hostDisposed ||
+        !isCurrent() ||
+        this.pluginRegistry.getSource(stored.manifest.id)
+      )
+        return;
       this.pluginRegistry.register(stored.manifest, {
         source: "installed",
         entrySource,
@@ -683,10 +741,13 @@ export class BrowserAppHost
           : {}),
         enabled: false,
         ...(executionMode !== undefined ? { executionMode } : {}),
-        ...(approved && stored.approval !== undefined
+        ...(keepApproval && stored.approval !== undefined
           ? { approval: stored.approval }
           : {}),
       });
+    };
+    if (!stored.enabled || !approved || executionMode === undefined) {
+      retainDisabled(approved);
       if (!verified.ok)
         this.appendPluginMessage(
           verified.error.userMessageKey,
@@ -702,9 +763,10 @@ export class BrowserAppHost
     const loaded = await this.loadEntryExecutable(
       entrySource,
       executionMode,
-      stored.manifest.id,
+      stored.manifest,
     );
     if (!loaded.ok) {
+      retainDisabled(approved);
       this.appendPluginMessage("errors.pluginLoadFailed", loaded.error.code);
       return false;
     }
@@ -716,6 +778,7 @@ export class BrowserAppHost
         pluginApprovalContent(stored.manifest, entrySource, executionMode)
     ) {
       await this.releasePluginRuntime(remoteRuntime);
+      retainDisabled(false);
       this.appendPluginMessage(
         "errors.pluginPermissionDenied",
         "plugin manifest changed during restore",
@@ -1013,16 +1076,17 @@ export class BrowserAppHost
       transport = openResult.value;
     }
 
-    // 协议路由：缺省 rtu；活动表为安川表时 protocol=codecId，
-    // 需 codecRegistry 已装配（内置安川插件 activate 填充），否则返回能力错误而非崩溃。
+    // The settings dialog opens a shared RTU connection. Explicit codec connections
+    // remain supported for callers that need an implicit default request route.
     const protocol = options?.protocol ?? "rtu";
-    if (protocol !== "rtu" && this.codecRegistry === null) {
+    const codec = this.codecRegistry?.get(protocol);
+    if (protocol !== "rtu" && (!codec || codec.transport === "tcp")) {
       return fail(
         createMamepError({
-          code: "CODEC_NOT_FOUND",
+          code: codec ? "REQUEST_ROUTE_PROTOCOL_MISMATCH" : "CODEC_NOT_FOUND",
           category: "capability",
-          userMessageKey: "errors.internal",
-          technicalMessage: `codec not available for protocol: ${protocol}`,
+          userMessageKey: "errors.requestRouteProtocolMismatch",
+          technicalMessage: `RTU codec unavailable or incompatible: ${protocol}`,
         }),
       );
     }
@@ -1034,7 +1098,7 @@ export class BrowserAppHost
       slaveAddress: this.currentSlaveAddress,
       portLabel: this.isMockMode ? "Mock Device" : this.portLabel,
       ...(protocol !== "rtu" ? { protocol } : {}),
-      ...(protocol !== "rtu" && this.codecRegistry !== null
+      ...(this.codecRegistry !== null
         ? { codecRegistry: this.codecRegistry }
         : {}),
     });

@@ -136,7 +136,11 @@ describe("basic table UI routes", () => {
       await waitFor(() => expect(cell("data").textContent).toBe(text));
       expect(host.readRow).toHaveBeenCalledWith(
         expect.objectContaining({ rowId: row.rowId }),
-        { protocol: `modbus-basic-tables:${type}`, unitAddress: 1 },
+        {
+          protocol: `modbus-basic-tables:${type}`,
+          unitAddress: 1,
+          addressTransform: null,
+        },
       );
       fireEvent.click(read);
       await waitFor(() =>
@@ -179,7 +183,11 @@ describe("basic table UI routes", () => {
           expect(host.writeRow).toHaveBeenCalledWith(
             expect.objectContaining({ cellText: "0" }),
             expect.anything(),
-            { protocol: "modbus-basic-tables:coil", unitAddress: 1 },
+            {
+              protocol: "modbus-basic-tables:coil",
+              unitAddress: 1,
+              addressTransform: null,
+            },
           ),
         );
       }

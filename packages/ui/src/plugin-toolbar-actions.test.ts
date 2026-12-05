@@ -67,7 +67,7 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
     expect(messages.at(-1)?.messageKey).toBe("plugins.actionSucceeded");
   });
 
-  it("插件执行失败：提示 writeFailed 携带错误码", async () => {
+  it("插件执行失败：展示返回的错误说明", async () => {
     const { host, messages } = makeHost({
       invokeResult: {
         ok: false as const,
@@ -85,7 +85,7 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
       "yaskawa.enter-ram",
       appendDeps(messages),
     );
-    expect(messages.at(-1)?.messageKey).toBe("messages.writeFailed");
+    expect(messages.at(-1)?.messageKey).toBe("errors.modbusException");
     expect(messages.at(-1)?.level).toBe("error");
   });
 });

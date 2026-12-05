@@ -15,6 +15,7 @@ import {
 import {
   BUILTIN_CONTRIBUTION_POINTS,
   ContributionPointRegistry,
+  createUnavailableSyncRegistries,
   PluginRegistry,
   pluginApprovalContent,
   pluginManifestSchema,
@@ -24,7 +25,7 @@ import {
 } from "@mamep2026/plugin-api";
 import { createHostPluginRuntime } from "@mamep2026/platform-node/plugin";
 import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
-import { yaskawaMemobusManifest } from "./plugin";
+import { activate, yaskawaMemobusManifest } from "./plugin";
 
 const protocol = yaskawaMemobusManifest.id;
 const request = [1, 0x67, 1, 0x0d, 0, 2, 0, 0x24, 0, 0x28, 0x8b, 0x29];
@@ -120,7 +121,14 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
     const points = new ContributionPointRegistry();
     for (const point of BUILTIN_CONTRIBUTION_POINTS)
       points.registerPoint(point);
-    const renderer = new PluginRegistry({ contributionRegistry: points });
+    const rendererCodecs = createCodecRegistry();
+    const renderer = new PluginRegistry({
+      contributionRegistry: points,
+      syncRegistries: {
+        ...createUnavailableSyncRegistries(),
+        createCodecScope: (id) => rendererCodecs.createScope(id),
+      },
+    });
     const record = approved();
     const fixture = setup(record);
     const register = (entry: StoredPlugin) => {
@@ -128,6 +136,7 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
         throw new Error("Approved vendor source missing");
       expect(
         renderer.register(entry.manifest, {
+          runtime: { activate },
           source: "installed",
           entrySource: entry.entrySource,
           executionMode: "same-process",

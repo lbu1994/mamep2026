@@ -97,6 +97,79 @@ describe("Address Adjust through the unified session", () => {
         error: { code: "ADDRESS_ADJUST_UNDERFLOW" },
       });
       expect(transport.sentFrames).toHaveLength(3);
+      const second = {
+        ...entry.manifest,
+        id: "offset-owner",
+        contributes: {
+          addressTransform: {
+            id: "parameter-offset",
+            protocol: "rtu",
+            titleKey: "Offset",
+          },
+        },
+      };
+      fixture.registry.register(second, {
+        runtime: {
+          activate(ctx) {
+            ctx.registries.addressTransform.register({
+              id: "parameter-offset",
+              protocol: "rtu",
+              titleKey: "Offset",
+              apply: (address, parameters) =>
+                ok(address + Number(parameters?.offset ?? 0)),
+            });
+          },
+        },
+      });
+      const routed = {
+        unitAddress: 2,
+        protocol: "rtu",
+        addressTransform: {
+          transformId: "parameter-offset",
+          enabled: true,
+          parameters: { offset: 7 },
+        },
+      };
+      const read = session.readRow(row(1), routed);
+      await untilSent(4);
+      expect(transport.sentFrames[3]).toEqual(
+        appendCrc(Uint8Array.from([2, 3, 0, 8, 0, 1])),
+      );
+      transport.simulateData(appendCrc(Uint8Array.from([2, 3, 2, 0, 9])));
+      expect(await read).toEqual(ok(9));
+      const rawSession = session.getSession();
+      if (!rawSession) throw new Error("Missing connected session");
+      const untransformed = { ...routed, addressTransform: null };
+      const blockingRead = session.readRow(row(1), untransformed);
+      await untilSent(5);
+      const pending = session.readRow(row(1), routed);
+      const stopWatching = fixture.registry.subscribe(() =>
+        rawSession.reconcilePluginContributions(),
+      );
+      await fixture.registry.setEnabled(second.id, false);
+      stopWatching();
+      expect(await pending).toMatchObject({
+        ok: false,
+        error: { code: "CANCELLED" },
+      });
+      expect(transport.sentFrames).toHaveLength(5);
+      transport.simulateData(appendCrc(Uint8Array.from([2, 3, 2, 0, 9])));
+      expect(await blockingRead).toEqual(ok(9));
+      expect(await session.readRow(row(1), routed)).toMatchObject({
+        ok: false,
+        error: { code: "ADDRESS_TRANSFORM_INVALID" },
+      });
+      expect(transport.sentFrames).toHaveLength(5);
+      const plain = session.readRow(row(1), {
+        ...routed,
+        addressTransform: null,
+      });
+      await untilSent(6);
+      expect(transport.sentFrames[5]).toEqual(
+        appendCrc(Uint8Array.from([2, 3, 0, 1, 0, 1])),
+      );
+      transport.simulateData(appendCrc(Uint8Array.from([2, 3, 2, 0, 9])));
+      expect(await plain).toEqual(ok(9));
     } finally {
       await session.disconnect();
       await fixture.dispose();

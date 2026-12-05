@@ -97,7 +97,6 @@ export const en = {
     parityOdd: "Odd",
     adjustOff: "OFF",
     adjustOn: "ON",
-    adjustHint: "ON: sent address = user address − 1",
     unsupportedWebSerial:
       "Web Serial is not supported in this browser. The workspace is still available.",
     unsupportedWebSerialHint:
@@ -142,13 +141,7 @@ export const en = {
     no: "No",
     name: "Name",
     // ROM/RAM Enter（安川插件工具栏动作）。
-    enterRom: "Enter ROM (EEPROM)",
-    enterRam: "Enter RAM",
     confirm: "Confirm",
-    enterRomConfirm:
-      "Write parameter data to EEPROM (persists after power off) via register 0900H? EEPROM endurance is limited to ~100,000 writes.",
-    enterRamConfirm:
-      "Update parameters in RAM only (lost after power off) via register 0910H?",
     // 列头/工具栏「地址」文案：对线圈 / 离散输入 / 输入寄存器等表类型，
     // 「Register」不再准确，统一泛化为 Address。进制后缀沿用。
     addressDec: "Address[DEC]",
@@ -235,8 +228,6 @@ export const en = {
       inputRegister: "INPUT REGISTERS (R)",
     },
     // 自定义功能码示例插件。
-    customZero: "Zero All (example)",
-    customScaled: "Scaled (x0.1, example)",
     sheet: "Sheet",
     renameSheet: "Rename",
     closeSheet: "Close",
@@ -279,7 +270,6 @@ export const en = {
     addressAdjust: "Address Adjust",
     addressAdjustOff: "OFF",
     addressAdjustOn: "ON",
-    addressAdjustHint: "ON: sent address = user address − 1 for this table.",
     writeVerifyOff: "OFF",
     writeVerifyOn: "ON",
     writeVerifyOnDelay: "ON {{ms}} ms",
@@ -360,10 +350,7 @@ export const en = {
     enabled: "Enabled",
     loadErrors: "Load errors",
     empty: "No plugins installed.",
-    exampleTitle: "Example Plugin",
-    exampleThemeColor: "Indigo",
     // panels 贡献示例插件：插件自带翻译优先（方案 A），本键作 i18n 兜底。
-    examplePanelTitle: "Example Panel",
     author: "Author",
     platform: "Platform",
     permissions: "Permissions",
@@ -385,11 +372,7 @@ export const en = {
       "Plugin settings will be provided by the plugin runtime.",
     toolbarActionPlaceholder: "This plugin action is not available yet.",
     // 安川插件：表类型标题（侧边栏分组头/新建表类型名）与协议标题。
-    yaskawaTableTypeTitle: "Read/write via 67H 010DH/010EH",
-    yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
-    yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
     // 自定义功能码示例插件。
-    customFunctionTitle: "Custom FC 65H/66H (example plugin)",
     permission: {
       uiPanel: "UI Panel",
       communication: "Communication",
@@ -432,6 +415,8 @@ export const en = {
       "This will remove the plugin and its contributions from this environment. This cannot be undone.",
     uninstallConfirmOk: "Uninstall",
     uninstallSuccess: "Plugin uninstalled.",
+    missingConfirmation:
+      "The plugin has not supplied confirmation text for this action.",
     actionSucceeded: "Plugin action completed.",
     // 单文件 JS 可执行插件（插件一律手动安装）。
     executableUnsupported:
@@ -656,8 +641,6 @@ export const en = {
     addressTooLong: "Address has more than 4 hex digits.",
     addressOutOfRange: "Address is out of range (0..65535).",
     addressRangeReversed: "Range end is before range start.",
-    addressAdjustUnderflow:
-      "Address 0 cannot be adjusted with Address Adjust ON.",
     dataTooManyDecimals: "Too many decimal places for this type.",
     dataInvalidNumber: "Invalid number.",
     dataOutOfRange:
@@ -813,7 +796,6 @@ export const zh: TranslationResources = {
     parityOdd: "奇校验",
     adjustOff: "OFF",
     adjustOn: "ON",
-    adjustHint: "ON：发送地址 = 用户地址 − 1",
     unsupportedWebSerial: "当前浏览器不支持 Web Serial。工作区仍可查看。",
     unsupportedWebSerialHint:
       "替代方案：请使用 Chromium 内核浏览器（Chrome / Edge），或使用 Electron / VSCode 桌面版。工作区仍可查看。",
@@ -854,12 +836,7 @@ export const zh: TranslationResources = {
     no: "No",
     name: "名称",
     // ROM/RAM Enter（安川插件工具栏动作）。
-    enterRom: "Enter ROM（EEPROM）",
-    enterRam: "Enter RAM",
     confirm: "确认",
-    enterRomConfirm:
-      "将参数数据写入 EEPROM（断电后仍保留，寄存器 0900H）？EEPROM 写入寿命约 10 万次，请勿频繁执行。",
-    enterRamConfirm: "仅更新 RAM 中的参数（断电后失效，寄存器 0910H）？",
     // 列头/工具栏「地址」文案（与 en 同步）。
     addressDec: "地址[DEC]",
     addressHex: "地址[HEX]",
@@ -936,8 +913,6 @@ export const zh: TranslationResources = {
       inputRegister: "输入寄存器（只读）",
     },
     // 自定义功能码示例插件。
-    customZero: "全部清零（示例）",
-    customScaled: "缩放（x0.1，示例）",
     sheet: "标签页",
     renameSheet: "重命名",
     closeSheet: "关闭",
@@ -980,7 +955,6 @@ export const zh: TranslationResources = {
     addressAdjust: "地址调整",
     addressAdjustOff: "OFF",
     addressAdjustOn: "ON",
-    addressAdjustHint: "ON：本表发送地址 = 用户地址 − 1。",
     writeVerifyOff: "关闭",
     writeVerifyOn: "开启",
     writeVerifyOnDelay: "开启 {{ms}} ms",
@@ -1061,10 +1035,7 @@ export const zh: TranslationResources = {
     enabled: "启用",
     loadErrors: "加载错误",
     empty: "尚未安装插件。",
-    exampleTitle: "示例插件",
-    exampleThemeColor: "靛蓝",
     // panels 贡献示例插件：插件自带翻译优先（方案 A），本键作 i18n 兜底。
-    examplePanelTitle: "示例面板",
     author: "作者",
     platform: "平台能力",
     permissions: "权限",
@@ -1083,11 +1054,7 @@ export const zh: TranslationResources = {
     panelPlaceholder: "插件面板内容将由插件运行时提供。",
     settingsPlaceholder: "插件设置内容将由插件运行时提供。",
     toolbarActionPlaceholder: "此插件动作暂不可用。", // 安川插件：表类型标题与协议标题。
-    yaskawaTableTypeTitle: "用 67H 010DH/010EH 读写寄存器",
-    yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
-    yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     // 自定义功能码示例插件。
-    customFunctionTitle: "自定义 65H/66H（示例插件）",
     permission: {
       uiPanel: "界面面板",
       communication: "通信",
@@ -1129,6 +1096,7 @@ export const zh: TranslationResources = {
       "这将从当前环境中移除该插件及其贡献。此操作不可撤销。",
     uninstallConfirmOk: "卸载",
     uninstallSuccess: "插件已卸载。",
+    missingConfirmation: "插件缺少此操作的确认说明。",
     actionSucceeded: "插件动作执行完成。",
     // 单文件 JS 可执行插件（插件一律手动安装）。
     executableUnsupported: "当前环境不支持可执行插件。",
@@ -1336,7 +1304,6 @@ export const zh: TranslationResources = {
     addressTooLong: "地址超过 4 位十六进制。",
     addressOutOfRange: "地址超出范围（0..65535）。",
     addressRangeReversed: "范围终点小于起点。",
-    addressAdjustUnderflow: "Address Adjust 为 ON 时地址 0 无法调整。",
     dataTooManyDecimals: "小数位数超过该类型精度。",
     dataInvalidNumber: "数字格式无效。",
     dataOutOfRange: "数据超出所选类型和寄存器数量允许的范围或长度。",

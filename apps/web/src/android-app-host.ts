@@ -218,11 +218,14 @@ export class AndroidAppHost
     this.pluginRegistry = this.inner.pluginRegistry;
     this.pluginRegistry.subscribe(() => {
       if (this.activeProtocol === "tcp")
-        this.tcp.getSession()?.releaseDeviceTransfer();
+        this.tcp.getSession()?.reconcilePluginContributions();
     });
 
     // TCP 会话（本地）：传输经平台宿主打开；自动重连复用同一工厂。
     this.tcp = new TcpSessionHost({
+      ...(options.resolveAddressTransform
+        ? { resolveAddressTransform: options.resolveAddressTransform }
+        : {}),
       clock: options.clock ?? this.platformHost.clock,
       events: {
         onLog: (event) => {

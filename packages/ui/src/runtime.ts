@@ -42,3 +42,5 @@ export {
   type FieldPerformanceSettings,
   type FieldPerformanceZoomPercent,
 } from "./local-performance-settings";
+
+export { bindPluginTranslations } from "./i18n/plugin-resources";

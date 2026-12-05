@@ -246,12 +246,17 @@ export default function App(): React.ReactNode {
         // 插件外部化：变换经插件注册表解析）。等插件恢复完成后才首次装配，
         // 确保 codec/地址变换贡献不会在启动阶段缺失。
         host.updatePollingTargets(
-          buildPollingTargets(state.workspace.sheets, {
-            dataTypeResolver: state.dataTypeResolver,
-            resolveAddressTransform: resolveTransformRef.current,
-            resolveProtocol: requestProtocolResolver(host),
-            resolveRoute: (sheet) => requestRouteForSheet(host, sheet),
-          }),
+          buildPollingTargets(
+            state.workspace.sheets.filter(
+              (sheet) => !state.unavailablePluginSheetIds.has(sheet.sheetId),
+            ),
+            {
+              dataTypeResolver: state.dataTypeResolver,
+              resolveAddressTransform: resolveTransformRef.current,
+              resolveProtocol: requestProtocolResolver(host),
+              resolveRoute: (sheet) => requestRouteForSheet(host, sheet),
+            },
+          ),
         );
       });
     };
@@ -282,6 +287,8 @@ export default function App(): React.ReactNode {
         state.pluginsReady &&
         (workspaceChanged ||
           pluginsBecameReady ||
+          state.unavailablePluginSheetIds !==
+            prevState.unavailablePluginSheetIds ||
           state.dataTypeResolver !== prevState.dataTypeResolver)
       ) {
         schedulePollingSync();

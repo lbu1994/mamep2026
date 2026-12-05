@@ -52,7 +52,7 @@ Main、Preload、Renderer 都不得把当前协议判断散落到业务组件。
 
 - 只加载已启用、`executionMode: "same-process"` 且带 `entrySource` 的插件；
 - 启动时同步一次，插件存储保存成功后再次同步；
-- 启用插件集合或其 entrySource 变化时，以新建的 dataType、addressTransform 注册表全量重建；
+- 宿主按插件 ID、批准内容与入口摘要增量同步，撤销受影响插件本次激活的 codec、数据类型和地址变换；
 - 保存失败不触发同步；
 - Main 退出时注销宿主插件并释放可重建注册表；
 - 加载和激活错误只影响对应插件，并上报宿主诊断。
@@ -63,10 +63,10 @@ Main、Preload、Renderer 都不得把当前协议判断散落到业务组件。
 
 **Current behavior**：[Main 装配](../../../../apps/electron/src/main/main.ts)将宿主 codec
 注册表及地址变换解析器注入 [ElectronSessionHost](../../../../apps/electron/src/main/session-host.ts)。
-Renderer 通过 TCP profile 的可选 `codecId` 选择协议，通过请求路由携带表级变换及参数。
+Renderer 打开 TCP 连接后，每笔请求通过路由携带表协议、变换及参数。连接期间激活的新 TCP codec 可直接用于下一笔请求。
 Main 统一执行变换、调度和编解码。插件停用、卸载或替换后，旧注册实例失效；
 宿主状态仍经既有快照回传。完整契约见
-[TCP 插件路由](../../application/communication/会话与连接.md#5-electron-tcp-插件路由与表级地址变换)。
+[TCP 插件路由](../../application/communication/会话与连接.md#5-桌面-tcp-插件路由与表级地址变换)。
 RTU 会话仍位于 Renderer。插件继续通过用户安装和宿主运行时加载，不使用静态插件 import。
 
 ### preload

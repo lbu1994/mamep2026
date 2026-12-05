@@ -160,7 +160,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     const coordinator = new PluginPersistenceCoordinator(registry, store);
     coordinator.start();
 
-    registry.register(manifest({ id: "builtin-x" })); // 默认 builtin
+    registry.register(manifest({ id: "builtin-x" }), { source: "builtin" });
     await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
     const lastSave = (store.save as ReturnType<typeof vi.fn>).mock
       .calls[0]?.[0] as PluginStoreData;

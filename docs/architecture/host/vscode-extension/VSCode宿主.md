@@ -47,11 +47,9 @@ Extension Host 使用：
 4. Webview 暂存端口标识并发送 `session-connect`；
 5. Extension Host 使用不可变 RTU profile 快照打开 Transport。
 
-`session-connect` 可携带可选 `protocol`。Extension Host 将协议 ID 和宿主
-`CodecRegistry` 一起传给 RTU 会话；基础表、插件 codec 与 Webview 的能力声明
-必须走同一注册表。未知协议返回 `CODEC_NOT_FOUND`，不能静默回退为 FC03。
-协议字段只需在非默认 RTU 路径出现，但 payload Schema、IPC 穷尽分发和 AppHost
-透传必须保持同一条链路。
+连接设置打开普通串口或 TCP 连接。Extension Host 为两种连接提供当前宿主的 codec 注册表。每笔请求携带表协议，连接期间新激活的插件即可使用。目标 codec 缺失或承载不符时，宿主在发包前拒绝该请求。工作区保留的隐藏表不会阻止用户重新连接。
+
+显式调用 `session-connect` 时仍可用 `protocol` 指定固定协议；该 ID 未注册时返回 `CODEC_NOT_FOUND`。
 
 VSCode 不经过浏览器授权手势，也不调用 Electron 的 `select-serial-port` 授权 kind。TCP 连接使用 `session-tcp-connect` 和 TCP profile；主机、端口和初始 Unit ID 随工作区 profile 恢复，但恢复后仍保持离线。
 
@@ -96,7 +94,7 @@ Promise，等待会话释放；宿主插件在扩展停用时注销。完整规�
 
 Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记录，通过 Node 宿主插件运行时装配宿主侧 codec 与地址变换。基础表 codec 仍由核心注册；插件 codec 覆盖在宿主插件注册表上。
 
-宿主只加载已启用、`executionMode: "same-process"` 且带 `entrySource` 的插件。RTU 会话在 Extension Host 中承载，因此插件 codec 和表级地址变换可沿真实 RPC 路径生效。插件集合变化必须全量重建 dataType 与 addressTransform 注册表，卸载或禁用后不得继续解析其贡献。
+宿主只加载已启用、`executionMode: "same-process"` 且带 `entrySource` 的插件。RTU 会话在 Extension Host 中承载，因此插件 codec 和表级地址变换可沿真实 RPC 路径生效。插件集合变化只撤销发生变化的插件本次激活的贡献。其他插件的传输继续运行，卸载或禁用的插件立即失效。
 
 插件 Webview 保存成功后触发宿主同步；保存失败不得同步。扩展停用时注销宿主插件并释放可重建注册表。Webview 不直接加载或执行 Node Host 插件，也不取得插件 entry 或注册表对象。
 

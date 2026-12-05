@@ -4,7 +4,8 @@
  */
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
-import { requestRouteForSheet } from "./request-route";
+import { requestRouteForSheet, sheetRouteError } from "./request-route";
+import { discardLegacyStorage } from "@mamep2026/domain";
 import { traceUnavailableReason } from "./trace-availability";
 import { combineRadixScale } from "./type-split";
 import type {
@@ -282,6 +283,8 @@ export interface AppStoreState {
     options?: WorkspaceImportApplyOptions,
   ) => void;
   /** Complete startup with all core sheet types in the same state update. */
+  unavailablePluginSheetIds: ReadonlySet<SheetId>;
+  reconcilePluginSheets: () => void;
   setLoaded: () => void;
   setConnectionState: (state: ConnectionState) => void;
   setConnectionModalOpen: (open: boolean) => void;
@@ -821,7 +824,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       correctedActiveSheetId === workspace.activeSheetId
         ? workspace
         : { ...workspace, activeSheetId: correctedActiveSheetId };
-    return set((state) => ({
+    set((state) => ({
       workspace: nextWorkspace,
       // 会话态活动表让位给新加载的工作区（否则导入后可能残留指向旧表的 id）。
       activeSheetId: null,
@@ -835,6 +838,71 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       pollingOutcomes: {},
       rowReadCompletions: {},
     }));
+    get().reconcilePluginSheets();
+  },
+  unavailablePluginSheetIds: new Set(),
+  reconcilePluginSheets: () => {
+    const state = get();
+    const registry = state.host?.pluginRegistry;
+    if (!registry || !state.pluginsReady || !state.loaded) return;
+    const transforms = registry.getContributions<{ id: string }>(
+      "addressTransform",
+    );
+    const stopped = new Set<RowId>();
+    const unavailable = new Set<SheetId>();
+    const discardIncompatible = discardLegacyStorage(state.host?.appVersion);
+    let changed = false;
+    const sheets = state.workspace.sheets.flatMap((sheet) => {
+      const status = registry.storedSheetStatus(sheet, (value) =>
+        structuredClone(value),
+      );
+      const transformMissing =
+        sheet.addressTransform?.enabled &&
+        !transforms.some(
+          ({ payload }) => payload.id === sheet.addressTransform?.transformId,
+        );
+      if (status === "available" && !transformMissing) return [sheet];
+      for (const row of sheet.rows) stopped.add(row.rowId);
+      if (status === "incompatible" && discardIncompatible) {
+        changed = true;
+        return [];
+      }
+      if (status !== "available") unavailable.add(sheet.sheetId);
+      if (!sheet.rows.some((row) => row.pollingEnabled)) return [sheet];
+      changed = true;
+      return [
+        {
+          ...sheet,
+          rows: sheet.rows.map((row) =>
+            row.pollingEnabled ? { ...row, pollingEnabled: false } : row,
+          ),
+        },
+      ];
+    });
+    for (const id of stopped) {
+      if (state.traceWindows[id]) state.closeTraceWindow(id);
+    }
+    const visibilityChanged =
+      unavailable.size !== state.unavailablePluginSheetIds.size ||
+      [...unavailable].some((id) => !state.unavailablePluginSheetIds.has(id));
+    if (changed || visibilityChanged)
+      set({
+        ...(visibilityChanged
+          ? { unavailablePluginSheetIds: unavailable }
+          : {}),
+        ...(changed
+          ? {
+              workspace: {
+                ...state.workspace,
+                sheets,
+                activeSheetId: fixActiveSheetId(
+                  sheets,
+                  state.workspace.activeSheetId,
+                ),
+              },
+            }
+          : {}),
+      });
   },
   setLoaded: () =>
     set((state) => ({
@@ -2227,6 +2295,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       state.host === null ||
       sheet === undefined ||
       row?.addressValue == null ||
+      state.unavailablePluginSheetIds.has(sheet.sheetId) ||
+      sheetRouteError(state.host, sheet) !== null ||
       rowDataTypeError(sheet.type, row, state.dataTypeResolver) !== null
     )
       return null;

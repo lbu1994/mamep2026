@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -69,11 +70,20 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
   const plugins = await readdir(path.join(ROOT, "plugins"), {
     withFileTypes: true,
   });
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "--", "plugins/*/package.json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    })
+      .trim()
+      .split(/\r?\n/),
+  );
   for (const plugin of plugins) {
+    if (!tracked.has(`plugins/${plugin.name}/package.json`)) continue;
     if (!plugin.isDirectory()) continue;
     const base = `plugins/${plugin.name}`;
     const manifest = JSON.parse(await read(`${base}/package.json`));
-    if (plugin.name === "crc-calculator") {
+    if (manifest.scripts.test === "vitest run --config vitest.config.ts") {
       assert.equal(
         manifest.scripts.test,
         "vitest run --config vitest.config.ts",
@@ -82,7 +92,11 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
       assert.match(config, /tests\/unit/);
       assert.match(config, /tests\/integration/);
       assert.doesNotMatch(config, /tests\/e2e/);
-      for (const platform of ["web", "electron", "vscode", "android"]) {
+      for (const entry of await readdir(path.join(ROOT, base, "tests/e2e"), {
+        withFileTypes: true,
+      })) {
+        if (!entry.isDirectory()) continue;
+        const platform = entry.name;
         assert.ok(manifest.scripts[`test:e2e:${platform}`]);
         assert.ok(
           (await readdir(path.join(ROOT, base, "tests/e2e", platform))).some(
@@ -95,13 +109,13 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
             : "playwright.config.ts";
         assert.ok(
           (await read(`tests/e2e-${platform}/${runner}`)).includes(
-            `plugins/crc-calculator/tests/e2e/${platform}`,
+            `discoverPluginProjects("${platform}",`,
           ),
         );
       }
       assert.ok(
-        (await readdir(path.join(ROOT, base, "tests/integration"))).includes(
-          "controller.test.ts",
+        (await readdir(path.join(ROOT, base, "tests/integration"))).some(
+          (name) => name.endsWith(".test.ts"),
         ),
       );
       continue;

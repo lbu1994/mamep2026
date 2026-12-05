@@ -309,46 +309,6 @@ async function addBasicSheet(p: Page, groupTitle: string): Promise<void> {
 }
 
 /**
- * 以当前活动表协议重新连接（真实串口，自动枚举并选中 config/connections.json 的
- * rtu-com4-master.port，无系统 picker）。用于切换到基础表/自定义表 codec 后重连。
- */
-async function reconnectAsActiveSheet(p: Page): Promise<void> {
-  // 1) 断开（已连接时弹窗按钮是 Disconnect）。
-  await p
-    .getByRole("button", { name: /Disconnect/i })
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(p.locator(".ant-layout-header")).not.toContainText(
-    "Disconnect",
-    {
-      timeout: CONNECTED_TIMEOUT,
-    },
-  );
-  // 2) 打开 Connection Settings → 端口下拉枚举 → 选择 COM4 → Connect。
-  await p
-    .getByRole("button", { name: "Connection settings" })
-    .evaluate((el) => (el as HTMLElement).click());
-  await p.waitForSelector(".ant-modal-container:visible", { timeout: 8000 });
-  const modal = p.locator(".ant-modal-container:visible");
-  const rtu = rtuConfig();
-  await modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Port" })
-    .locator(".ant-select")
-    .first()
-    .click();
-  const option = p
-    .locator(".ant-select-dropdown:visible .ant-select-item-option")
-    .filter({ hasText: rtu.port });
-  await option.waitFor({ state: "visible", timeout: 15_000 });
-  await option.click();
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(p.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: CONNECTED_TIMEOUT,
-  });
-  await expect(p.locator(".ant-modal-container:visible")).toHaveCount(0);
-}
-
-/**
  * 经 Settings → Plugins 安装 custom-function-code 插件产物（插件一律手动安装）。
  * 生产构建下「Install Plugin」走主进程 `open-text-file` → `dialog.showOpenDialog`
  * （系统对话框无法自动化），故与 `plugin-host-execution.spec.ts` 同法用 `app.evaluate`
@@ -753,7 +713,6 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   // 线圈表：FC01 读 coil0（配置预置 1）→ 位值 "1"；FC0F 写 0 → 读回 "0"。
   await addBasicSheet(page, "COILS (R/W)");
   await setRadixHex(page);
-  await reconnectAsActiveSheet(page);
   await setRowAddress(page, "0000");
   await readRow(page);
   await expect(dataCell()).toHaveText("1", {
@@ -769,7 +728,6 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   // 离散输入表（只读）：FC02 读 input1（配置预置 1）→ Bool "1"（离散输入默认 Bool，Data 只显示 0/1，见 PRD）。
   await addBasicSheet(page, "DISCRETE INPUTS (R)");
   await setRadixHex(page);
-  await reconnectAsActiveSheet(page);
   await setRowAddress(page, "0001");
   await readRow(page);
   await expect(dataCell()).toHaveText("1", {
@@ -779,7 +737,6 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   // 输入寄存器表（只读）：FC04 读 inputReg2（配置预置 0x1234）→ "1234"。
   await addBasicSheet(page, "INPUT REGISTERS (R)");
   await setRadixHex(page);
-  await reconnectAsActiveSheet(page);
   await setRowAddress(page, "0002");
   await readRow(page);
   await expect(dataCell()).toHaveText("1234", {
@@ -791,7 +748,6 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   // 前置：custom-function-code 插件已在前一用例经 Settings → Plugins 安装。
   await addBasicSheet(page, CUSTOM_FC_GROUP_LABEL);
   await setRadixHex(page);
-  await reconnectAsActiveSheet(page);
   await setRowAddress(page, "0001");
   await readRow(page);
   await expect(dataCell()).toHaveText("12AB", {
@@ -823,12 +779,11 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   await page.waitForTimeout(300);
   await expect(list).toContainText("01 66 00 03 00 01", { timeout: 5000 });
 
-  // 恢复保持寄存器表（HOLDING REGISTERS Sheet 1）连接，避免后续「断开连接/重连」用例以自定义功能码协议重连。
+  // 回到保持寄存器表，后续用例继续使用同一串口。
   await page
     .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
-  await reconnectAsActiveSheet(page);
 });
 
 test("断开连接 → Offline，可重连 → Online（稳定性）", async () => {

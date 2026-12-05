@@ -341,10 +341,14 @@ test.beforeAll(async () => {
   const serialPortField = modal
     .locator(".connection-settings__field")
     .filter({ has: page.getByRole("button", { name: /Select serial port/i }) });
+  // 区分同时打开的同名开发窗口，确保原生选择器属于本次测试的 Edge。
+  const originalTitle = await page.title();
+  const pickerTitle = `${originalTitle} serial-test-${process.pid}`;
+  await page.evaluate((title) => { document.title = title; }, pickerTitle);
   let label: string | null = null;
   for (let attempt = 1; attempt <= 3 && label === null; attempt += 1) {
     await modal.getByRole("button", { name: /Select serial port/i }).click();
-    const selection = selectSerialPortWithFlaUi(await page.title(), port);
+    const selection = selectSerialPortWithFlaUi(pickerTitle, port);
     console.log(`[real-serial] FlaUI picker attempt ${attempt}: ${selection}`);
     try {
       // Web Serial 不保证暴露 COM 名；系统 picker 的目标选择是身份来源，页面侧
@@ -362,6 +366,7 @@ test.beforeAll(async () => {
   if (label === null) {
     throw new Error(`Serial picker did not select ${port}.`);
   }
+  await page.evaluate((title) => { document.title = title; }, originalTitle);
   console.log(`[real-serial] 已选择串口: ${label}`);
 
   // 记录到 localStorage（后续运行对照 + 运行内复用）。

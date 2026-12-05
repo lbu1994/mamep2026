@@ -6,6 +6,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
@@ -40,9 +41,15 @@ export function timestamp(d = new Date()) {
 
 /** 在报告根目录下创建一个新的 run 目录并返回其绝对路径。 */
 export function createRunDir(root = REPORTS_ROOT) {
-  const dir = path.join(root, `run-${timestamp()}`);
-  mkdirSync(dir, { recursive: true });
-  return dir;
+  mkdirSync(root, { recursive: true });
+  const prefix = path.join(root, `run-${timestamp()}`);
+  try {
+    mkdirSync(prefix);
+    return prefix;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    return mkdtempSync(prefix + "-");
+  }
 }
 
 /** 读取 run 目录下的 summary.json（步骤结果数组）；不存在或损坏时返回空数组。 */

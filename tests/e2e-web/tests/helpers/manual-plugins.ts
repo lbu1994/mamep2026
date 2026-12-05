@@ -1,3 +1,4 @@
+import { findPluginArtifact } from "@mamep2026/e2e-fixtures/plugin-projects";
 /**
  * Helpers for manual plugin installation in E2E tests.
  *
@@ -16,9 +17,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 /** Resolve build output by source directory while preserving the plugin ID. */
 export function pluginArtifact(pluginId: string, fileName: string): string {
-  const directory =
-    pluginId === "builtin-address-adjust" ? "address-adjust" : pluginId;
-  return path.resolve(REPO_ROOT, "plugins", directory, "release", fileName);
+  return findPluginArtifact(REPO_ROOT, pluginId, fileName);
 }
 
 /** 打开 Settings 抽屉的 Plugins 页签，返回插件管理区块定位器。 */

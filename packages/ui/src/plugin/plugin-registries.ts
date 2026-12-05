@@ -30,8 +30,9 @@ export interface ToolbarActionContribution {
   icon?: string;
   scope?: "table-toolbar";
   targetTableType?: string;
+  targetTableTypes?: string[];
   requiresConfirm?: boolean;
-  /** 安全确认文案键（插件外部化：缺省回退 titleKey）。 */
+  /** 设备写动作必须提供可解析的确认文案。 */
   confirmKey?: string;
 }
 
@@ -68,7 +69,7 @@ export interface AddressTransformContribution {
  * - 核心基础表 "coil"/"discrete-input"/"input-register" → 基础表 codec 协议 ID
  *   ("modbus-basic-tables:<tableType>", carried by the active RTU/TCP session);
  * - 插件表类型 "<pluginId>:<tableTypeId>" → 查 tableType 贡献的 protocolId；
- * - 目标协议不在平台能力矩阵 protocolExtensions 内 → 回退 "rtu"（能力门控）。
+ * - 目标协议不在平台能力矩阵 protocolExtensions 内 → 返回空协议并阻止通信。
  */
 export function protocolForSheetType(
   sheetType: string,
@@ -78,7 +79,7 @@ export function protocolForSheetType(
   if (sheetType === "holding-register") return "rtu";
   if (isBasicSheetType(sheetType)) {
     const protocol = basicTablesProtocolId(sheetType);
-    return supportedProtocols.includes(protocol) ? protocol : "rtu";
+    return supportedProtocols.includes(protocol) ? protocol : "";
   }
   for (const contribution of tableTypes) {
     if (
@@ -86,10 +87,10 @@ export function protocolForSheetType(
       sheetType === `${contribution.pluginId}:${contribution.payload.id}`
     ) {
       const protocol = contribution.payload.protocolId;
-      return supportedProtocols.includes(protocol) ? protocol : "rtu";
+      return supportedProtocols.includes(protocol) ? protocol : "";
     }
   }
-  return "rtu";
+  return "";
 }
 
 /** 命令分发注册表：把插件 command 贡献（数组）聚合为 id → 元数据映射。 */

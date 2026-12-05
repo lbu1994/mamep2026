@@ -1,3 +1,4 @@
+import { findPluginArtifact } from "@mamep2026/e2e-fixtures/plugin-projects";
 /**
  * Helpers for Android plugin E2E tests.
  *
@@ -10,7 +11,7 @@
  *
  * Run `pnpm build:plugins` first; the root `test:e2e:android` command does this.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 
@@ -19,22 +20,16 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 
 /** Resolve build output by source directory while preserving the plugin ID. */
 export function pluginArtifact(pluginId: string, fileName: string): string {
-  const directory =
-    pluginId === "builtin-address-adjust" ? "address-adjust" : pluginId;
-  return path.resolve(REPO_ROOT, "plugins", directory, "release", fileName);
+  return findPluginArtifact(REPO_ROOT, pluginId, fileName);
 }
 
 /** 读取插件清单（构建产物，与安装时用户选择的是同一份文件）。 */
 export function pluginManifest(pluginId: string): Record<string, unknown> {
-  const executable = pluginArtifact(pluginId, `${pluginId}.json`);
-  return JSON.parse(
-    readFileSync(
-      existsSync(executable)
-        ? executable
-        : pluginArtifact(pluginId, "manifest.json"),
-      "utf8",
-    ),
-  ).manifest as Record<string, unknown>;
+  const artifact = findPluginArtifact(REPO_ROOT, pluginId, [
+    `${pluginId}.json`,
+    "manifest.json",
+  ]);
+  return JSON.parse(readFileSync(artifact, "utf8")).manifest as Record<string, unknown>;
 }
 
 /** 读取插件存储（断言持久化用；无记录返回 null）。 */

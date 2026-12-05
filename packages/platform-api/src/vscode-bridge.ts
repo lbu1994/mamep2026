@@ -1,3 +1,4 @@
+import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
   DeviceTransferRequest,
   DeviceTransferReply,
@@ -98,7 +99,7 @@ export function createVscodeBridge(
 
   function postRequest<T>(
     kind: HostRequestKind,
-    payload: Record<string, unknown>,
+    payload: Record<string, unknown> | AddressTransformConfig | null,
   ): Promise<Result<T>> {
     const messageId = nextMessageId();
     const envelope = {
@@ -175,10 +176,8 @@ export function createVscodeBridge(
       postRequest<null>("session-set-slave-address", { slave }),
     sessionSetUnitId: (unitId: number) =>
       postRequest<null>("session-set-unit-id", { unitId }),
-    sessionSetAddressTransform: (config: {
-      transformId: string;
-      enabled: boolean;
-    }) => postRequest<null>("session-set-address-transform", config),
+    sessionSetAddressTransform: (config: AddressTransformConfig | null) =>
+      postRequest<null>("session-set-address-transform", config),
     sessionReadRow: (row: RegisterRowPayload, route) =>
       postRequest<number>("session-read-row", { row, route }),
     sessionWriteRow: (
@@ -250,7 +249,8 @@ export function createVscodeBridge(
     // Workspace storage and recovery use the host state or its selected shared file.
     workspaceRecovery: (action: "restore" | "export") =>
       postRequest<WorkspaceLoadResponse>("workspace-recovery", { action }),
-    workspaceLoad: () => postRequest<WorkspaceLoadResponse>("workspace-load", {}),
+    workspaceLoad: () =>
+      postRequest<WorkspaceLoadResponse>("workspace-load", {}),
     workspaceSave: (content: string) =>
       postRequest<null>("workspace-save", { content }),
     workspaceClear: () => postRequest<null>("workspace-clear", {}),
@@ -260,8 +260,8 @@ export function createVscodeBridge(
     // 经 plugin-store-load/save 转发。----
     pluginStoreLoad: () =>
       postRequest<PluginStoreDataResponse>("plugin-store-load", {}),
-    hostPluginState: () =>
-      postRequest<unknown>("plugin-host-state", {}).then(parseHostPluginResult),
+    hostPluginState: (check) =>
+      postRequest<unknown>("plugin-host-state", check ? {check} : {}).then(parseHostPluginResult),
     reloadHostPlugin: (pluginId: string) =>
       postRequest<unknown>("plugin-host-reload", { pluginId }).then(
         parseHostPluginResult,

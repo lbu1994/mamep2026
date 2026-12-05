@@ -23,6 +23,19 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../../..");
 const require = createRequire(import.meta.url);
 
+/** Open a normal loopback connection through the desktop connection settings. */
+export async function connectDesktopTcp(ui: Page | Frame, port: number) {
+  const dialog = ui.getByRole("dialog", { name: "Connection Settings" });
+  if (!(await dialog.isVisible()))
+    await ui.getByRole("button", { name: "Connection settings", exact: true }).click();
+  await dialog.locator(".ant-segmented-item").filter({ hasText: "Modbus TCP" }).click();
+  await dialog.getByPlaceholder("192.168.1.10").fill("127.0.0.1");
+  await dialog.getByRole("spinbutton", { name: "TCP Port", exact: true }).fill(String(port));
+  await dialog.getByRole("button", { name: /^(api )?CONNECT$/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(ui.locator(".connection-cluster__button")).toHaveAttribute("data-conn-state", "connected");
+}
+
 /** Locate the production UI without depending on a particular plugin. */
 export async function desktopUi(
   page: Page,
@@ -195,6 +208,9 @@ export async function createDesktopHarness(platform: "electron" | "vscode") {
       await expect(ui.locator(".register-table-tabs")).toBeVisible({
         timeout: 30000,
       });
+      await expect.poll(() =>
+        ui.evaluate(() => performance.getEntriesByName("mamep:startup:plugins-settled").length),
+      ).toBeGreaterThan(0);
       const connection = ui
         .locator(".ant-modal-container")
         .filter({ hasText: "Connection Settings" });

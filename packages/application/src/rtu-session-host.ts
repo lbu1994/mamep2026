@@ -43,16 +43,16 @@ export interface RtuConnectInput {
   slaveAddress: number;
   /** 端口显示标签（UI 通信属性展示用；mock 模式由调用方传入 "Mock Device"）。 */
   portLabel: string | null;
-  /** 会话协议：缺省 rtu；安川表 = "yaskawa-memobus-non-contiguous-rw"（codec 会话）。 */
+  /** 会话协议：缺省 rtu，插件表使用其贡献的 codec 协议 ID。 */
   protocol?: string;
-  /** codec 注册表（protocol 为 codecId 时必填）：会话按 codecId 解析 codec。 */
+  /** 活动 codec 注册表，供共享串口按请求协议选择编解码器。 */
   codecRegistry?: CodecRegistry;
 }
 
 export interface RtuSessionHostOptions {
   clock: Clock;
   events: RtuSessionHostEvents;
-  /** 地址变换解析：缺省仅内置 builtin.address-adjust。 */
+  /** 从本次激活的地址变换注册表解析。 */
   resolveAddressTransform?: (transformId: string) => AddressTransform | null;
 }
 
@@ -60,7 +60,9 @@ export class RtuSessionHost {
   private readonly core: SessionHostCore;
   private currentProfile: RtuConnectionProfile | null = null;
 
+  private readonly options: RtuSessionHostOptions;
   constructor(options: RtuSessionHostOptions) {
+    this.options = options;
     this.core = new SessionHostCore({
       clock: options.clock,
       events: options.events,
@@ -78,7 +80,9 @@ export class RtuSessionHost {
       transport: input.transport,
       clock: this.core.clock,
       config: input.profile,
-      // 协议路由：缺省 rtu；codecId 时注入 codec 注册表（内置安川插件 activate 已填充）。
+      ...(this.options.resolveAddressTransform
+        ? { resolveAddressTransform: this.options.resolveAddressTransform }
+        : {}),
       ...(input.protocol !== undefined ? { protocol: input.protocol } : {}),
       ...(input.codecRegistry !== undefined
         ? { codecRegistry: input.codecRegistry }

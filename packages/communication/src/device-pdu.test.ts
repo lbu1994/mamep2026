@@ -142,6 +142,70 @@ describe("bounded device PDU exchanges", () => {
     ).toMatchObject({ done: true, outcome: { ok: false } });
   });
 
+  it("keeps a device reservation across unrelated registry updates and releases a revoked owner immediately", async () => {
+    const clock = new ManualClock();
+    const transport = new FakeTransport();
+    const session = new CommunicationSession({
+      transport,
+      clock,
+      config: createDefaultRtuProfile(),
+    });
+    await session.connect();
+    let active = true;
+    const authorize = () =>
+      active
+        ? ok(undefined)
+        : fail(
+            createMamepError({
+              code: "PLUGIN_PERMISSION_DENIED",
+              category: "plugin",
+              userMessageKey: "errors.pluginPermissionDenied",
+              technicalMessage: "owner disabled",
+            }),
+          );
+    const open = {
+      version: 1 as const,
+      action: "open" as const,
+      pluginId: "owner",
+      unitAddress: 1,
+    };
+    const first = await session.deviceRequest(open, authorize);
+    if (!first.ok || !first.value.token)
+      throw new Error("Expected reservation");
+    session.reconcilePluginContributions();
+    expect((await session.deviceRequest(open, authorize)).ok).toBe(false);
+    expect(
+      (
+        await session.deviceRequest(
+          { ...open, action: "close", token: first.value.token },
+          authorize,
+        )
+      ).ok,
+    ).toBe(true);
+    const second = await session.deviceRequest(open, authorize);
+    if (!second.ok || !second.value.token)
+      throw new Error("Expected second reservation");
+    active = false;
+    session.reconcilePluginContributions();
+    expect(
+      (
+        await session.deviceRequest(
+          { ...open, action: "exchange", token: second.value.token, request },
+          () => ok(undefined),
+        )
+      ).ok,
+    ).toBe(false);
+    expect(transport.sentFrames).toHaveLength(0);
+    expect(
+      (
+        await session.deviceRequest({ ...open, pluginId: "another" }, () =>
+          ok(undefined),
+        )
+      ).ok,
+    ).toBe(true);
+    await session.disconnect();
+  });
+
   it("pins the selected address, owns the scheduler, and never retries a timeout", async () => {
     const clock = new ManualClock();
     const transport = new FakeTransport();

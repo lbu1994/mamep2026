@@ -1,3 +1,5 @@
+import { hostStoredSheetCheck } from "./host-stored-sheet";
+import type { AddressTransformConfig } from "@mamep2026/domain";
 import {
   deviceTransferRequestSchema,
   deviceTransferReplySchema,
@@ -196,6 +198,7 @@ export class VscodeAppHost
     this.bridge = bridge;
     // 工作区/剪贴板/插件注册表复用浏览器路径；通信不走 inner（经 RPC 到 Extension Host）。
     this.inner = new BrowserAppHost({
+      capabilities: vscodeCapabilities,
       platform: new BrowserPlatformHost({}),
       repository: options.repository ?? new FileWorkspaceRepository(bridge),
       mockTransport: false,
@@ -206,6 +209,7 @@ export class VscodeAppHost
       resolveAddressTransform: options.resolveAddressTransform,
     });
     this.pluginRegistry = this.inner.pluginRegistry;
+    this.pluginRegistry.configureStoredSheetCheck(hostStoredSheetCheck(bridge));
     this.pluginRegistry.configureHostContributions(true);
     this.cssVarSource = options.cssVarSource ??
       // 惰性委托：构造时不触碰 DOM（测试 node 环境安全），读取时才访问 document。
@@ -593,21 +597,8 @@ export class VscodeAppHost
   }
 
   /** 更新活动表地址变换配置：VSCode 会话在 Extension Host，经 session-set-address-transform RPC。 */
-  setAddressTransform(
-    config: {
-      transformId: string;
-      enabled: boolean;
-    } | null,
-  ): void {
-    // TCP 无地址变换（恒不调整）：仍同步 null 使宿主复位。
-    if (config === null) {
-      void this.bridge.sessionSetAddressTransform({
-        transformId: "builtin.address-adjust",
-        enabled: false,
-      });
-    } else {
-      void this.bridge.sessionSetAddressTransform(config);
-    }
+  setAddressTransform(config: AddressTransformConfig | null): void {
+    void this.bridge.sessionSetAddressTransform(config);
   }
 
   // ---- 寄存器读写 / 轮询 / Trace（远程会话 RPC）----

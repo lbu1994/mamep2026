@@ -34,6 +34,7 @@ interface Task {
   priority: RequestPriority;
   group: string | null;
   cancelToken: CancellationToken | null;
+  isCurrent?: (() => boolean) | undefined;
   createdAt: number;
   run: () => Promise<Result<unknown>>;
   resolve: (result: Result<unknown>) => void;
@@ -43,6 +44,7 @@ export interface EnqueueOptions {
   priority: RequestPriority;
   group?: string | undefined;
   cancelToken?: CancellationToken | undefined;
+  isCurrent?: (() => boolean) | undefined;
 }
 
 export interface RequestSchedulerOptions {
@@ -104,6 +106,7 @@ export class RequestScheduler {
         priority: options.priority,
         group: options.group ?? null,
         cancelToken: options.cancelToken ?? null,
+        isCurrent: options.isCurrent,
         createdAt: this.clock.now(),
         run: run as () => Promise<Result<unknown>>,
         resolve: (result) => resolve(result as Result<T>),
@@ -134,8 +137,12 @@ export class RequestScheduler {
 
   /** Remove cancelled queued tasks even while an unrelated exchange is running. */
   removeCancelled(): void {
-    const cancelled = this.queue.filter((task) => task.cancelToken?.cancelled);
-    this.queue = this.queue.filter((task) => !task.cancelToken?.cancelled);
+    const cancelled = this.queue.filter(
+      (task) => task.cancelToken?.cancelled || task.isCurrent?.() === false,
+    );
+    if (!cancelled.length) return;
+    const removed = new Set(cancelled);
+    this.queue = this.queue.filter((task) => !removed.has(task));
     for (const task of cancelled) {
       task.resolve(
         fail(
@@ -160,7 +167,7 @@ export class RequestScheduler {
         const task = this.pickNext();
         if (task === null) break;
 
-        if (task.cancelToken?.cancelled) {
+        if (task.cancelToken?.cancelled || task.isCurrent?.() === false) {
           task.resolve(
             fail(
               createMamepError({
@@ -169,7 +176,7 @@ export class RequestScheduler {
                 severity: "info",
                 retryable: false,
                 userMessageKey: "errors.cancelled",
-                technicalMessage: task.cancelToken.reason ?? "task cancelled",
+                technicalMessage: task.cancelToken?.reason ?? "task cancelled",
               }),
             ),
           );
@@ -214,7 +221,7 @@ export class RequestScheduler {
               severity: "info",
               retryable: false,
               userMessageKey: "errors.cancelled",
-              technicalMessage: task.cancelToken.reason ?? "task cancelled",
+              technicalMessage: task.cancelToken?.reason ?? "task cancelled",
             }),
           ),
         );

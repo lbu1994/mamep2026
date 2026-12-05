@@ -166,13 +166,13 @@ describe("startAppHost", () => {
     const contributions = new ContributionPointRegistry();
     for (const point of BUILTIN_CONTRIBUTION_POINTS)
       contributions.registerPoint(point);
+    const deps = makeDeps({ loadHostFactory: async () => () => asHost(host) });
     host.pluginRegistry = new PluginRegistry({
       contributionRegistry: contributions,
-    });
-    const deps = makeDeps({ loadHostFactory: async () => () => asHost(host) });
-    deps.context.dataTypeResolver.register("example:word", {
-      parse: () => ({ ok: true, value: 1 }),
-      format: (value) => String(value),
+      syncRegistries: {
+        ...deps.context.syncRegistries,
+        dataType: deps.context.dataTypeResolver,
+      },
     });
     expect(
       host.pluginRegistry.register(
@@ -189,7 +189,17 @@ describe("startAppHost", () => {
             dataType: { id: "example:word", titleKey: "example.word" },
           },
         },
-        { source: "installed" },
+        {
+          source: "installed",
+          runtime: {
+            activate(ctx) {
+              ctx.registries.dataType.register("example:word", {
+                parse: () => ({ ok: true, value: 1 }),
+                format: String,
+              });
+            },
+          },
+        },
       ).ok,
     ).toBe(true);
     const controller = new AbortController();
@@ -198,7 +208,7 @@ describe("startAppHost", () => {
       vi.mocked(deps.sinks.setDataTypeResolver).mock.lastCall?.[0];
     expect(latestResolver()?.isKnown("example:word")).toBe(true);
     await host.pluginRegistry.setEnabled("example-word", false);
-    expect(deps.context.dataTypeResolver.isKnown("example:word")).toBe(true);
+    expect(deps.context.dataTypeResolver.isKnown("example:word")).toBe(false);
     expect(latestResolver()?.isKnown("example:word")).toBe(false);
     await host.pluginRegistry.setEnabled("example-word", true);
     expect(latestResolver()?.isKnown("example:word")).toBe(true);

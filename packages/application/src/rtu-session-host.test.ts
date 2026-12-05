@@ -67,30 +67,28 @@ function createHarness(): Harness {
     onTraceSample: vi.fn<(sample: TraceSample) => void>(),
     onMessage: vi.fn<(message: ApplicationMessage) => void>(),
   };
+  const offset = {
+    id: "fixture.offset",
+    protocol: "rtu" as const,
+    titleKey: "table.addressAdjust",
+    apply: (v: number) =>
+      v === 0
+        ? fail(
+            createMamepError({
+              code: "ADDRESS_ADJUST_UNDERFLOW",
+              category: "validation",
+              userMessageKey: "errors.addressAdjustUnderflow",
+              technicalMessage: "address 0 cannot be adjusted by -1",
+            }),
+          )
+        : { ok: true as const, value: v - 1 },
+    validate: () => ok(null),
+  };
   const host = new RtuSessionHost({
     clock,
     events: events as RtuSessionHostEvents,
     // 地址变换解析（插件外部化）：模拟随包 address-adjust 插件提供的 resolver。
-    resolveAddressTransform: (id) =>
-      id === "builtin.address-adjust"
-        ? {
-            id,
-            protocol: "rtu",
-            titleKey: "table.addressAdjust",
-            apply: (v: number) =>
-              v === 0
-                ? fail(
-                    createMamepError({
-                      code: "ADDRESS_ADJUST_UNDERFLOW",
-                      category: "validation",
-                      userMessageKey: "errors.addressAdjustUnderflow",
-                      technicalMessage: "address 0 cannot be adjusted by -1",
-                    }),
-                  )
-                : { ok: true as const, value: v - 1 },
-            validate: () => ok(null),
-          }
-        : null,
+    resolveAddressTransform: (id) => (id === offset.id ? offset : null),
   });
   return { host, clock, transport, device, events };
 }
@@ -267,7 +265,7 @@ describe("RtuSessionHost 读/写", () => {
     const h = createHarness();
     await connect(h);
     h.host.setAddressTransform({
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     h.device.setRegister(0, 0x00aa);
@@ -280,7 +278,7 @@ describe("RtuSessionHost 读/写", () => {
     const h = createHarness();
     await connect(h);
     h.host.setAddressTransform({
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     const result = await h.host.readRow(makeRow(0));

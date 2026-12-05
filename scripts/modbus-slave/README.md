@@ -10,7 +10,7 @@
 
 两者行为与仓库 dev Mock 模拟设备（`packages/platform-web/src/mock-transport.ts` +
 `mock-scenarios.ts`）**完全一致**（保持寄存器默认地址区间 + 基础表 `coil`/`discrete-input`/
-`input-register`；含自定义功能码 FC65/FC66），并额外支持扩展行为
+`input-register`；插件功能码与预期报文来自各插件的 `tests/fixtures/holding-functions.json`），并额外支持扩展行为
 （分片/延迟，见下），供真实端口 e2e 验证半包/粘包与迟到响应路径。
 
 ## 共享核心

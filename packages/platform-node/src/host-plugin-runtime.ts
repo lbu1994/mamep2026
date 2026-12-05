@@ -11,11 +11,7 @@ import { createHash } from "node:crypto";
  *   隔离线程插件无法向宿主会话贡献同步 codec/transform，故宿主跳过；纯清单插件无执行面，
  *   同样跳过（其贡献点由渲染端消费）；**已禁用插件同样卸载**（不在宿主侧残留同步能力）。
  * - 触发：宿主启动时一次 + 渲染端每次 `plugin-store-save` 后一次。
- * - Compare enabled same-process plugin IDs and approved content digests; rebuild on change.
- *   （先注销全部宿主插件，再以**新建的** dataType / addressTransform 注册表重新加载并激活）。
- *   全量重建是必要的：`DataTypeRegistry` / `AddressTransformRegistry` 没有注销 API，
- *   复用旧注册表会让**已卸载 / 已禁用插件的变换在宿主侧继续生效**（地址被静默 −1），
- *   与渲染端（能力矩阵已移除）不一致。插件数量极少、同步很稀疏，重建成本可忽略。
+ * - 按插件 ID、批准内容与源码摘要增量同步，只撤销发生变化的插件注册。
  * - Codec scopes are revoked before unregister/dispose hooks run. Existing sessions
  *   retain a lease to the old registration and cannot use a replacement generation.
  * - `ctx.registries` 由宿主提供：codec（宿主会话 codec 注册表）、dataType（Node 侧
@@ -32,8 +28,13 @@ import {
   createCodecRegistry,
   type CodecRegistry,
 } from "@mamep2026/communication";
-import type { AddressTransform } from "@mamep2026/domain";
+import type {
+  AddressTransform,
+  PlatformCapabilities,
+  RegisterSheet,
+} from "@mamep2026/domain";
 import {
+  supportsPluginCapability,
   PluginRegistry,
   createUnavailableSyncRegistries,
   matchesPluginApproval,
@@ -43,7 +44,6 @@ import {
   createAddressTransformRegistry,
   pluginManifestSchema,
   runtimeFromLocalEntry,
-  type AddressTransformRegistry,
   type PluginManifest,
   type PluginStorePort,
   type PluginHostSyncRegistries,
@@ -63,11 +63,13 @@ export interface HostPluginIssue {
 export interface HostPluginRuntimeDeps {
   /** 插件存储（宿主侧实现：Electron 主进程 plugins.json / VSCode globalState）。 */
   store: PluginStorePort;
+  capabilities?: PlatformCapabilities;
   /** 宿主会话 codec 注册表（可选；缺省内部新建；基础表 codec 由装配点自行注册）。 */
   codecRegistry?: CodecRegistry;
   /** 问题上报（宿主日志 / 应用消息）。 */
   onIssue?: (issue: HostPluginIssue) => void;
   onState?: (snapshot: HostPluginSnapshot) => void;
+  onRegistrationsChanged?: () => void;
 }
 
 /** 安全提取清单 id（清单可能坏到不是对象，上报时不能抛错）。 */
@@ -80,14 +82,6 @@ function manifestIdOf(manifest: unknown): string {
 }
 
 /** Compare approved content, including the manifest and execution mode, before rebuilding. */
-function setSignature(
-  desired: Map<string, { entrySource: string; approval: PluginApproval }>,
-): string {
-  return [...desired.entries()]
-    .map(([id, value]) => `${id}@${value.approval.contentDigest}`)
-    .sort()
-    .join("|");
-}
 
 export class HostPluginRuntime {
   private readonly deps: HostPluginRuntimeDeps;
@@ -95,12 +89,13 @@ export class HostPluginRuntime {
   /** Stable lookup shared with sessions; plugin generations own revocable entries. */
   private readonly codecRegistry: CodecRegistry;
   private readonly syncRegistries: PluginHostSyncRegistries;
-  /** 当前 dataType / addressTransform 注册表（集合变化时整体重建）。 */
+  /** 当前 dataType / addressTransform 注册表（按插件撤销）。 */
   private dataTypeResolver: DataTypeResolver;
-  private addressTransformRegistry: AddressTransformRegistry;
+  private addressTransformRegistry: ReturnType<
+    typeof createAddressTransformRegistry
+  >;
   /** 已加载插件（id → { entrySource }）与集合签名（均只含已启用 same-process 插件）。 */
-  private loaded = new Map<string, { entrySource: string }>();
-  private signature: string | null = null;
+  private loaded = new Map<string, { digest: string }>();
   private syncPending = false;
   private syncPromise: Promise<void> | null = null;
   private disposed = false;
@@ -108,8 +103,19 @@ export class HostPluginRuntime {
   private generation = 0;
   private states = new Map<string, HostPluginState>();
   private storeError: HostPluginSnapshot["error"] = null;
-  private readonly transforms = new Map<string, AddressTransformRegistry>();
+
   private readonly retryIds = new Set<string>();
+
+  checkStoredSheet(
+    owner: string,
+    generation: number,
+    sheet: RegisterSheet,
+  ): boolean | null {
+    const state = this.states.get(owner);
+    if (state?.generation !== generation || state.stage !== "active")
+      return null;
+    return this.registry.checkLocalStoredSheet(owner, sheet, structuredClone);
+  }
 
   /** Return a detached snapshot; callers cannot change runtime state. */
   getSnapshot(): HostPluginSnapshot {
@@ -139,24 +145,20 @@ export class HostPluginRuntime {
     this.codecRegistry = deps.codecRegistry ?? createCodecRegistry();
     this.dataTypeResolver = createDataTypeResolver();
     this.addressTransformRegistry = createAddressTransformRegistry();
-    // 委托式同步注册面：dataType / addressTransform 读**当前**注册表（支持重建后替换）。
+    // 委托式同步注册面：dataType / addressTransform 读**当前**注册表。
     this.syncRegistries = {
       codec: createUnavailableSyncRegistries().codec,
       createCodecScope: (pluginId) => this.codecRegistry.createScope(pluginId),
-      dataType: {
-        register: (id, handlers) =>
-          this.dataTypeResolver.register(id, handlers),
-        get: (id) => this.dataTypeResolver.get(id),
-        list: () => this.dataTypeResolver.list(),
-      },
-      addressTransform: {
-        register: (transform) =>
-          this.addressTransformRegistry.register(transform),
-        get: (id) => this.addressTransformRegistry.get(id),
-        list: () => this.addressTransformRegistry.list(),
-      },
+      dataType: this.dataTypeResolver,
+      addressTransform: this.addressTransformRegistry,
     };
-    this.registry = new PluginRegistry({ syncRegistries: this.syncRegistries });
+    this.registry = new PluginRegistry({
+      executionPlatform: "node",
+      supportsCapability: (id) =>
+        !deps.capabilities || supportsPluginCapability(deps.capabilities, id),
+      syncRegistries: this.syncRegistries,
+    });
+    if (deps.onRegistrationsChanged) this.registry.subscribe(deps.onRegistrationsChanged);
   }
 
   /** 宿主会话用 codec 注册表（含插件注册的 codec）。 */
@@ -166,19 +168,12 @@ export class HostPluginRuntime {
 
   /**
    * 地址变换解析（宿主会话注入用）：读**当前**注册表，未注册返回 null。
-   * 该闭包可长期持有（宿主会话构造时注入一次），重建后自动指向新注册表。
+   * 该闭包可长期持有（宿主会话构造时注入一次），根据当前激活状态解析。
    */
   resolveAddressTransform = (transformId: string): AddressTransform | null => {
-    for (const [pluginId, registry] of this.transforms) {
-      if (
-        this.states.get(pluginId)?.stage === "active" &&
-        this.registry.isEnabled(pluginId)
-      ) {
-        const transform = registry.get(transformId);
-        if (transform !== undefined) return transform;
-      }
-    }
-    return null;
+    return this.storeError
+      ? null
+      : (this.addressTransformRegistry.get(transformId) ?? null);
   };
 
   /** 已由宿主加载的插件 id（诊断 / 测试用）。 */
@@ -279,6 +274,15 @@ export class HostPluginRuntime {
         );
         continue;
       }
+      const support = this.registry.checkExecutionSupport(parsed.data);
+      if (!support.ok) {
+        this.report(
+          pluginId,
+          support.error.code,
+          support.error.technicalMessage ?? support.error.code,
+        );
+        continue;
+      }
       const verified = await verifyPluginIntegrity(entry, async (content) =>
         createHash("sha256").update(content, "utf8").digest("hex"),
       );
@@ -311,24 +315,20 @@ export class HostPluginRuntime {
       });
     }
 
-    const nextSignature = setSignature(desired);
-    if (nextSignature === this.signature) {
-      for (const pluginId of this.retryIds) {
-        const next = desired.get(pluginId);
-        if (next !== undefined) {
-          this.registry.unregister(pluginId);
-          this.loaded.delete(pluginId);
-          this.transforms.delete(pluginId);
-          await this.loadPlugin(pluginId, next);
-        }
-      }
-      this.retryIds.clear();
-      this.publish();
-      return;
+    for (const [id, previous] of this.loaded) {
+      if (
+        desired.get(id)?.approval.contentDigest === previous.digest &&
+        !this.retryIds.has(id)
+      )
+        continue;
+      this.registry.unregister(id);
+      this.loaded.delete(id);
     }
     this.retryIds.clear();
-    await this.rebuild(desired);
-    if (!this.disposed) this.signature = nextSignature;
+    for (const [id, next] of desired) {
+      if (this.disposed) return;
+      if (!this.loaded.has(id)) await this.loadPlugin(id, next);
+    }
     this.publish();
   }
 
@@ -337,48 +337,9 @@ export class HostPluginRuntime {
     this.disposed = true;
     void this.registry.dispose();
     this.loaded.clear();
-    this.transforms.clear();
     this.states.clear();
-    this.signature = null;
     this.dataTypeResolver = createDataTypeResolver();
     this.addressTransformRegistry = createAddressTransformRegistry();
-  }
-
-  /** 全量重建：注销全部 → 新建 dataType / addressTransform 注册表 → 重新加载并激活。 */
-  private async rebuild(
-    desired: Map<
-      string,
-      {
-        manifest: PluginManifest;
-        entrySource: string;
-        approval: PluginApproval;
-      }
-    >,
-  ): Promise<void> {
-    for (const pluginId of [...this.loaded.keys()]) {
-      this.registry.unregister(pluginId);
-    }
-    this.loaded.clear();
-    this.dataTypeResolver = createDataTypeResolver();
-    this.addressTransformRegistry = createAddressTransformRegistry();
-
-    this.transforms.clear();
-    for (const pluginId of desired.keys()) {
-      const state = this.states.get(pluginId);
-      if (state !== undefined) {
-        state.stage = "loading";
-        state.contributions = {
-          protocolIds: [],
-          dataTypeIds: [],
-          addressTransformIds: [],
-        };
-      }
-    }
-    this.publish();
-    for (const [pluginId, next] of desired) {
-      if (this.disposed) return;
-      await this.loadPlugin(pluginId, next);
-    }
   }
 
   private async loadPlugin(
@@ -430,56 +391,12 @@ export class HostPluginRuntime {
     }
     state.stage = "activating";
     this.publish();
-    const dataTypes = createDataTypeResolver();
-    const transforms = createAddressTransformRegistry();
-    const runtime = runtimeFromLocalEntry(entryResult.value);
-    const codecIds = new Set<string>();
     const errorStart = this.registry.getLoadErrors().length;
     const registered = this.registry.register(parsed.data, {
       approval: next.approval,
       approvedPermissions: next.approval.permissions,
       source: "installed",
-      runtime: {
-        ...runtime,
-        activate: async (ctx) => {
-          await runtime.activate({
-            ...ctx,
-            registries: {
-              codec: {
-                list: () => ctx.registries.codec.list(),
-                register: (codec) => {
-                  const result = ctx.registries.codec.register(codec);
-                  if (result.ok) codecIds.add(codec.protocolId);
-                  return result;
-                },
-              },
-              dataType: {
-                register: (id, handlers) =>
-                  this.dataTypeResolver.get(id) === undefined
-                    ? dataTypes.register(id, handlers)
-                    : this.dataTypeResolver.register(id, handlers),
-                get: (id) => dataTypes.get(id) ?? this.dataTypeResolver.get(id),
-                list: () => [
-                  ...this.dataTypeResolver.list(),
-                  ...dataTypes.list(),
-                ],
-              },
-              addressTransform: {
-                register: (transform) =>
-                  this.addressTransformRegistry.get(transform.id) === undefined
-                    ? transforms.register({ ...transform, pluginId })
-                    : this.addressTransformRegistry.register(transform),
-                get: (id) =>
-                  transforms.get(id) ?? this.addressTransformRegistry.get(id),
-                list: () => [
-                  ...this.addressTransformRegistry.list(),
-                  ...transforms.list(),
-                ],
-              },
-            },
-          });
-        },
-      },
+      runtime: runtimeFromLocalEntry(entryResult.value),
       entrySource: next.entrySource,
       executionMode: "same-process",
     });
@@ -492,7 +409,7 @@ export class HostPluginRuntime {
       this.publish();
       return;
     }
-    this.loaded.set(pluginId, { entrySource: next.entrySource });
+    this.loaded.set(pluginId, { digest: next.approval.contentDigest });
     await this.registry.waitForActivation(pluginId);
     if (this.disposed) return;
     for (const issue of this.registry.getLoadErrors().slice(errorStart)) {
@@ -503,19 +420,9 @@ export class HostPluginRuntime {
       state.stage = "failed";
     } else {
       state.stage = "active";
-      for (const id of dataTypes.list()) {
-        const handlers = dataTypes.get(id);
-        if (handlers !== undefined)
-          this.dataTypeResolver.register(id, handlers);
-      }
-      for (const transform of transforms.list())
-        this.addressTransformRegistry.register(transform);
-      state.contributions = {
-        protocolIds: [...codecIds],
-        dataTypeIds: dataTypes.list(),
-        addressTransformIds: transforms.list().map((item) => item.id),
-      };
-      this.transforms.set(pluginId, transforms);
+      state.contributions = this.registry.registeredContributions(pluginId);
+      if (entryResult.value.acceptsStoredSheet) state.checksStoredSheets = true;
+      else delete state.checksStoredSheets;
     }
     this.publish();
   }

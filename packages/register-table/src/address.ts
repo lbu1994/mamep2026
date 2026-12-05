@@ -5,10 +5,7 @@
  * - 成功提交后按进制规范化：HEX 4 位大写补零；DEC 去前导零（不再保留
  *   用户原文）；范围行两端各自规范化；空输入归一为 ""；
  * - 范围行：draft 支持 `start-end`，提交后更新 registerCount（覆盖寄存器数）；
- * - Address Adjust（插件插件外部化）：表级 addressTransform 配置
- *   → 运行时变换 apply，ON 时发送地址 = 用户地址 − 1（0 下溢报错），日志记录双地址。
- *   变换本身由随应用分发的 `@mamep2026/address-adjust` 插件提供（经应用装配点注入 resolver；
- *   核心不再内置任何厂商/适配变换）。
+ * - 每张表的地址变换由该表选中的已激活插件提供。
  */
 import {
   RegisterAddress,
@@ -104,6 +101,7 @@ export function resolveSheetAddressTransform(
 export function applyAddressTransform(
   userAddress: number,
   transform: AddressTransform | null,
+  parameters?: AddressTransformConfig["parameters"],
 ): Result<number> {
-  return transform === null ? ok(userAddress) : transform.apply(userAddress);
+  return transform === null ? ok(userAddress) : transform.apply(userAddress, parameters);
 }

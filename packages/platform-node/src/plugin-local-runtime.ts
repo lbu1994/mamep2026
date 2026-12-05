@@ -55,6 +55,7 @@ export async function loadNodePluginEntry(
       );
     }
     const deactivate = module.deactivate;
+    const acceptsStoredSheet = module.acceptsStoredSheet;
     const handleToolbarAction = module.handleToolbarAction;
     const handleToolRequest = module.handleToolRequest;
     // 结构化收窄：只保留已知执行面（不把任意导出带出加载边界）。
@@ -73,6 +74,15 @@ export async function loadNodePluginEntry(
             handleToolRequest: (
               handleToolRequest as NonNullable<
                 PluginLocalEntry["handleToolRequest"]
+              >
+            ).bind(module),
+          }
+        : {}),
+      ...(typeof acceptsStoredSheet === "function"
+        ? {
+            acceptsStoredSheet: (
+              acceptsStoredSheet as NonNullable<
+                PluginLocalEntry["acceptsStoredSheet"]
               >
             ).bind(module),
           }

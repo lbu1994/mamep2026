@@ -368,7 +368,7 @@ function MamepAppContent({
   const sheetTypes = useAppStore(
     useShallow((s) => s.workspace.sheets.map((sh) => sh.type)),
   );
-  const sheetMeta = useMemo(
+  const allSheetMeta = useMemo(
     () =>
       sheetIds.map((sheetId, index) => ({
         sheetId,
@@ -381,12 +381,6 @@ function MamepAppContent({
   );
   // 当前活动表的 Slave Address（每表独立）：切换表/修改当前表值时
   // 同步到 host（会话请求使用当前表的值）。原语订阅不触发级联重渲染。
-  const activeSheetSlaveAddress = useAppStore(
-    (s) =>
-      s.workspace.sheets.find(
-        (sh) => sh.sheetId === (s.activeSheetId ?? s.workspace.activeSheetId),
-      )?.slaveAddress ?? defaultConfig.registerTable.slaveAddress,
-  );
   const connectionState = useAppStore((s) => s.connectionState);
   const setConnectionState = useAppStore((s) => s.setConnectionState);
   const activeSheetId = useAppStore(
@@ -503,6 +497,29 @@ function MamepAppContent({
     }
     return groups;
   }, [host, tableTypeContributions]);
+  const unavailableSheets = useAppStore((s) => s.unavailablePluginSheetIds);
+  const sheetMeta = useMemo(() => {
+    const available = new Set(sheetGroups.map((group) => group.sheetType));
+    return allSheetMeta.filter(
+      (sheet) =>
+        available.has(sheet.type) && !unavailableSheets.has(sheet.sheetId),
+    );
+  }, [allSheetMeta, sheetGroups, unavailableSheets]);
+  // 当前活动表：仅在「打开」的表中寻找（关闭的表不在页签栏，也不应成为活动表）。
+  const currentSheet = useMemo(
+    () =>
+      sheetMeta.find(
+        (sheet) => sheet.sheetId === activeSheetId && sheet.open,
+      ) ?? sheetMeta.find((sheet) => sheet.open),
+    [sheetMeta, activeSheetId],
+  );
+
+  const activeSheetSlaveAddress = useAppStore(
+    (s) =>
+      s.workspace.sheets.find(
+        (sh) => sh.sheetId === currentSheet?.sheetId,
+      )?.slaveAddress ?? defaultConfig.registerTable.slaveAddress,
+  );
   // 分组折叠状态：受控 openKeys + 记忆用户手动折叠的组。
   // 不用 defaultOpenKeys——插件贡献晚于 Menu 挂载加载时，新组会默认折叠、
   // 用户看不到「67H 组」入口；这里对未手动折叠的组恒展开（新组加入即展开）。
@@ -689,7 +706,7 @@ function MamepAppContent({
   const activeSheetAddressTransform = useAppStore(
     (s) =>
       s.workspace.sheets.find(
-        (sh) => sh.sheetId === (s.activeSheetId ?? s.workspace.activeSheetId),
+        (sh) => sh.sheetId === currentSheet?.sheetId,
       )?.addressTransform ?? null,
   );
   useEffect(() => {
@@ -757,15 +774,6 @@ function MamepAppContent({
     });
   }, [host, appendTraceSample]);
 
-  // 当前活动表：仅在「打开」的表中寻找（关闭的表不在页签栏，也不应成为活动表）。
-  const currentSheet = useMemo(
-    () =>
-      sheetMeta.find(
-        (sheet) => sheet.sheetId === activeSheetId && sheet.open,
-      ) ?? sheetMeta.find((sheet) => sheet.open),
-    [sheetMeta, activeSheetId],
-  );
-
   const connected = connectionState === "connected";
   // 连接状态规格：视觉只显示状态；action 仅用于可访问名称、标题和展示数据属性。
   const connSpec = connectionButtonSpec(connectionState);
@@ -777,7 +785,7 @@ function MamepAppContent({
       ? connectionStateLabel
       : `${connectionStateLabel} · ${connectionActionLabel}`;
 
-  // Header 直连 codec 协议：与连接设置弹窗同源（活动表类型 → 协议）。
+  // Android 串口直连与连接设置弹窗使用同一个表协议。
   const directSheetProtocol = protocolForSheetType(
     currentSheet?.type ?? "holding-register",
     tableTypeContributions,
@@ -914,6 +922,10 @@ function MamepAppContent({
               ),
           );
 
+  const moveVisibleSheet = (id: SheetId, visibleIndex: number) => {
+    const target = sheetMeta[visibleIndex];
+    if (target) moveSheetTo(id, allSheetMeta.findIndex((sheet) => sheet.sheetId === target.sheetId));
+  };
   const sheetMenu = (
     sheetId: SheetId,
     index: number,
@@ -927,8 +939,8 @@ function MamepAppContent({
       },
       onCloseOthers: handleCloseOthers,
       onCloseToRight: handleCloseToRight,
-      onMoveUp: (id) => moveSheetTo(id, index - 1),
-      onMoveDown: (id) => moveSheetTo(id, index + 1),
+      onMoveUp: (id) => moveVisibleSheet(id, index - 1),
+      onMoveDown: (id) => moveVisibleSheet(id, index + 1),
       onDelete: handleDeleteSheet,
     });
 
@@ -1333,7 +1345,7 @@ function MamepAppContent({
                         if (fromIndex === toIndex) return;
                         const source = sheetMeta[fromIndex];
                         if (source !== undefined) {
-                          moveSheetTo(source.sheetId, toIndex);
+                          moveVisibleSheet(source.sheetId, toIndex);
                         }
                       }}
                       items={sidebarMenuItems}

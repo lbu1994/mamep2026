@@ -10,6 +10,7 @@
  * - 颜色主题：activeColorTheme 变化经 color-theme-changed 事件推送 Webview；
  * - 资源释放：onDidReceiveMessage / 主题订阅 / panel dispose 全部随 context.subscriptions 管理。
  */
+import { parseWorkspace } from "@mamep2026/workspace";
 import * as fs from "node:fs";
 import * as vscode from "vscode";
 import { createMamepError, fail, ok } from "@mamep2026/domain";
@@ -263,9 +264,24 @@ function createDeps(
     // 保存成功即同步宿主侧插件执行面：插件安装/卸载/启停后，
     // 宿主会话内的插件同步能力（codec / addressTransform）随之更新。
     onPluginStoreSaved: () => hostPlugins.sync(),
-    hostPluginState: async () => {
+    hostPluginState: async (check) => {
       await hostPlugins.sync();
-      return hostPlugins.getSnapshot();
+      const snapshot = hostPlugins.getSnapshot();
+      if (check) {
+        const workspace = parseWorkspace(check.workspace);
+        const sheet =
+          workspace.ok && workspace.value.sheets.length === 1
+            ? workspace.value.sheets[0]
+            : undefined;
+        snapshot.storedSheetAccepted = sheet
+          ? hostPlugins.checkStoredSheet(
+              check.pluginId,
+              check.generation,
+              sheet,
+            )
+          : null;
+      }
+      return snapshot;
     },
     reloadHostPlugin: async (pluginId) => {
       await hostPlugins.reload(pluginId);
@@ -307,6 +323,8 @@ export function activate(context: vscode.ExtensionContext): void {
     context.globalStorageUri.fsPath, undefined, undefined, appVersion,
   );
   const hostPlugins = createHostPluginRuntime({
+    capabilities: vscodeCapabilities,
+    onRegistrationsChanged: () => activeDeps.session.getSession?.()?.reconcilePluginContributions(),
     store: pluginStore,
     codecRegistry: createCodecRegistry(),
     onState: (snapshot) =>

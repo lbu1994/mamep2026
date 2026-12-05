@@ -7,7 +7,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { connectDesktopTcp } from "@mamep2026/e2e-fixtures/desktop-app";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
@@ -276,9 +276,7 @@ class VSCodeStorageRun {
     });
     await page.setViewportSize({ width: 1600, height: 1000 });
     const command = page.locator(".quick-input-widget input");
-    await expect(
-      page.getByRole("menuitem", { name: "View", exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
     const action = page
       .locator(".quick-input-list .monaco-list-row")
       .filter({ hasText: "打开主面板" })
@@ -503,12 +501,8 @@ class VSCodeStorageRun {
 const storageTest = test.extend<{ run: VSCodeStorageRun }>({
   // eslint-disable-next-line no-empty-pattern -- This fixture creates its own VSCode processes.
   run: async ({}, provide, info) => {
-    const executable =
-      process.env.MAMEP_VSCODE_EXECUTABLE ??
-      (await downloadAndUnzipVSCode({
-        version: process.env.MAMEP_VSCODE_VERSION ?? "stable",
-        cachePath: path.join(ROOT, ".vscode-test"),
-      }));
+    const executable = process.env.MAMEP_VSCODE_EXECUTABLE;
+    if (!executable) throw new Error("VSCode executable was not prepared");
     const directory = await mkdtemp(
       path.join(tmpdir(), "mamep-vscode-storage-"),
     );
@@ -789,7 +783,7 @@ storageTest(
               0,
               5,
               request[6] ?? 0,
-              65,
+              request[7] ?? 0,
               2,
               0x12,
               0x34,
@@ -810,36 +804,21 @@ storageTest(
       await saveStore(frame, { schemaVersion: 0, plugins: [record] });
       await run.close();
       frame = await run.launch();
+      const closeDrawer = (ui: Frame) => ui.locator(".settings-drawer .ant-drawer-close").click();
+      const openPlugins = async (ui: Frame) => {
+        await ui.getByRole("button", { name: "Settings", exact: true }).click();
+        await ui.locator(".settings-drawer").getByRole("tab", { name: "Plugins" }).click();
+      };
+      await closeDrawer(frame);
+      await connectDesktopTcp(frame, endpoint.port);
+      await openPlugins(frame);
       await approve(frame, record.manifest.name, "same-process");
       await expect(
         frame.getByTestId(`host-plugin-state-${record.manifest.id}`),
       ).toContainText("Host: active");
-      const connected = await frame.evaluate(async (port) => {
-        const profile = {
-          id: "tcp-plugin",
-          name: "TCP plugin",
-          protocol: "tcp" as const,
-          codecId: "fixture-tcp",
-          host: "127.0.0.1",
-          port,
-          unitId: 1,
-          connectTimeoutMs: 1000,
-          requestTimeoutMs: 1000,
-          retryCount: 0,
-          autoReconnect: false,
-        };
-        const bridge = (
-          window as unknown as {
-            mamepHost: {
-              sessionTcpConnect(payload: {
-                profile: typeof profile;
-              }): Promise<Result<null>>;
-            };
-          }
-        ).mamepHost;
-        return bridge.sessionTcpConnect({ profile });
-      }, endpoint.port);
-      expect(connected).toEqual({ ok: true, value: null });
+      await closeDrawer(frame);
+      await frame.getByRole("button", { name: "TCP fixture", exact: true }).click();
+      await openPlugins(frame);
       const read = (target: Frame) =>
         target.evaluate(async () => {
           const rows = [
@@ -906,9 +885,26 @@ storageTest(
       ).toContainText("Host: disabled");
       const revoked = await read(frame);
       expect(revoked).toMatchObject({
-        response: { ok: true, value: { summary: { cancelledCount: 1 } } },
+        response: { ok: false, error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" } },
       });
       expect(received).toHaveLength(1);
+      await pluginRow(frame, record.manifest.name).getByRole("button", { name: "Uninstall", exact: true }).click();
+      await frame.getByRole("dialog", { name: "Uninstall this plugin?" }).getByRole("button", { name: "Uninstall", exact: true }).click();
+      await expect(pluginRow(frame, record.manifest.name)).toHaveCount(0);
+      await run.close();
+      frame = await run.launch();
+      await closeDrawer(frame);
+      await connectDesktopTcp(frame, endpoint.port);
+      await frame.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1", exact: true }).click();
+      const address = /^Address.*row 1,/;
+      await frame.getByRole("button", { name: address }).click();
+      const input = frame.getByRole("textbox", { name: address });
+      await input.fill("1000");
+      await input.press("Enter");
+      await frame.getByRole("button", { name: /^Read row 1(,|$)/ }).click();
+      await expect(frame.getByRole("button", { name: /^Data, row 1,/ })).toHaveText("1234");
+      expect(received).toHaveLength(2);
+      expect(received[1]?.slice(2)).toEqual([0, 0, 0, 6, 1, 3, 3, 232, 0, 1]);
       await info.attach("tcp-plugin-requests", {
         body: JSON.stringify({ received, result, revoked }, null, 2),
         contentType: "application/json",

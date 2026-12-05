@@ -40,18 +40,8 @@ process.env.MAMEP_FAKE_DIALOG_SAVE_PATH = path.join(
   os.tmpdir(),
   "mamep-e2e-dialog-save.json",
 );
-// 宿主侧插件执行面 e2e：插件产物路径经环境变量暴露给用例（需先 `pnpm build:plugins`，
-// 根 test:e2e:vscode 已自动执行）。测试宿主与扩展宿主为同一进程外的两个世界，用例不猜路径。
-const PLUGIN_DIR = path.join(
-  ROOT,
-  "plugins",
-  "address-adjust",
-  "release",
-);
-process.env.MAMEP_PLUGIN_ENTRY_PATH = path.join(
-  PLUGIN_DIR,
-  "builtin-address-adjust.json",
-);
+// 把磁盘插件目录传给宿主集成测试，由各业务用例选择自己的产物。
+process.env.MAMEP_E2E_PLUGIN_ROOT = path.join(ROOT, "plugins");
 
 try {
   const code = await runTests({

@@ -4,18 +4,19 @@
  * 语义：ON 时发送地址 = 用户地址 − 1，0 下溢报错（决策）。
  */
 import {
-  BUILTIN_ADDRESS_ADJUST_TRANSFORM_ID,
   createMamepError,
   fail,
   ok,
   type AddressTransform,
 } from "@mamep2026/domain";
 
+export const ADDRESS_ADJUST_TRANSFORM_ID = "builtin.address-adjust";
+
 /** 表级 Address Adjust 变换（发送 = 用户 − 1，0 下溢报错）。 */
 export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
-  id: BUILTIN_ADDRESS_ADJUST_TRANSFORM_ID,
+  id: ADDRESS_ADJUST_TRANSFORM_ID,
   protocol: "rtu",
-  titleKey: "table.addressAdjust",
+  titleKey: "plugin-builtin-address-adjust:transformTitle",
   defaultConfig: { enabled: false },
   apply(userAddress) {
     if (userAddress === 0) {
@@ -23,7 +24,8 @@ export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
         createMamepError({
           code: "ADDRESS_ADJUST_UNDERFLOW",
           category: "validation",
-          userMessageKey: "errors.addressAdjustUnderflow",
+          userMessageKey:
+            "plugin-builtin-address-adjust:addressAdjustUnderflow",
           technicalMessage: "address 0 cannot be adjusted by -1",
         }),
       );
@@ -36,7 +38,8 @@ export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
         createMamepError({
           code: "ADDRESS_ADJUST_UNDERFLOW",
           category: "validation",
-          userMessageKey: "errors.addressAdjustUnderflow",
+          userMessageKey:
+            "plugin-builtin-address-adjust:addressAdjustUnderflow",
           technicalMessage: "address 0 cannot be adjusted by -1",
         }),
       );
@@ -49,7 +52,7 @@ export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
 export function resolveAddressAdjustTransform(
   transformId: string,
 ): AddressTransform | null {
-  return transformId === BUILTIN_ADDRESS_ADJUST_TRANSFORM_ID
+  return transformId === ADDRESS_ADJUST_TRANSFORM_ID
     ? ADDRESS_ADJUST_TRANSFORM
     : null;
 }

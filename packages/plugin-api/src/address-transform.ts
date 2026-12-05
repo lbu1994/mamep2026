@@ -3,10 +3,7 @@
  *
  * addressTransform 贡献点 payload 为声明式数据（id/protocol/titleKey/defaultConfig，
  * 可 JSON 序列化）；`apply`/`validate` 是函数，不能进 payload，由插件 `activate`
- * 时经本注册表注册（仿 codec 注册模式）。核心开箱即用的内置变换
- * `builtin.address-adjust`（发送地址 = 用户地址 − 1）的逻辑定义于 register-table/address.ts，
- * 由应用装配点
- * （apps/web App.tsx）注册进本注册表。
+ * 时经本注册表注册，并随该次激活撤销。
  */
 import {
   createMamepError,
@@ -26,7 +23,9 @@ export interface AddressTransformRegistry {
 }
 
 /** 建注册表（Map 存储，注册顺序保留）。 */
-export function createAddressTransformRegistry(): AddressTransformRegistry {
+export function createAddressTransformRegistry(): AddressTransformRegistry & {
+  remove(id: string): void;
+} {
   const transforms = new Map<string, AddressTransform>();
   return {
     register(transform) {
@@ -44,6 +43,9 @@ export function createAddressTransformRegistry(): AddressTransformRegistry {
       }
       transforms.set(transform.id, transform);
       return ok(undefined);
+    },
+    remove(id) {
+      transforms.delete(id);
     },
     get(id) {
       return transforms.get(id);

@@ -50,7 +50,11 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
       );
       return sheet === undefined
         ? null
-        : { type: sheet.type, slaveAddress: sheet.slaveAddress };
+        : {
+            type: sheet.type,
+            slaveAddress: sheet.slaveAddress,
+            addressTransform: sheet.addressTransform,
+          };
     }),
   );
   const windowModel = useAppStore((s) => s.traceWindows[rowId]);
@@ -109,6 +113,7 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
     row?.registerCount,
     sheetRoute?.type,
     sheetRoute?.slaveAddress,
+    sheetRoute?.addressTransform,
   ]);
 
   // 窗口位置（拖动标题栏移动）；默认右上角，重新打开后回到默认位置。

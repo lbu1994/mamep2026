@@ -7,7 +7,11 @@ import {
   type PluginStorePort,
   type StoredPlugin,
 } from "@mamep2026/plugin-api";
-import { authorizeStoredDeviceTool } from "./device-tool-access";
+import {
+  authorizeStoredDeviceTool,
+  captureStoredDeviceToolAccess,
+  reconcileStoredDeviceGrants,
+} from "./device-tool-access";
 
 it("requires saved approval and rejects disabled, modified or unapproved device tools", async () => {
   const record: StoredPlugin = {
@@ -40,6 +44,30 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
   expect(await authorizeStoredDeviceTool(store, "unknown")).toMatchObject({
     ok: false,
   });
+  const opened = await captureStoredDeviceToolAccess(store, record.manifest.id);
+  if (!opened.ok) throw new Error("Expected a valid device grant");
+  const unrelated = {
+    ...record,
+    manifest: { ...record.manifest, id: "unrelated" },
+  };
+  reconcileStoredDeviceGrants(store, {
+    schemaVersion: 0,
+    plugins: [unrelated, structuredClone(record)],
+  });
+  expect(opened.value()).toEqual(ok(undefined));
+  const replacement = {
+    ...record,
+    entrySource: record.entrySource + "\n// replaced",
+  };
+  replacement.approval = await createPluginApproval(
+    replacement,
+    async (source) => createHash("sha256").update(source).digest("hex"),
+  );
+  reconcileStoredDeviceGrants(store, {
+    schemaVersion: 0,
+    plugins: [replacement],
+  });
+  expect(opened.value().ok).toBe(false);
   record.enabled = false;
   expect(
     await authorizeStoredDeviceTool(store, "device-fixture"),

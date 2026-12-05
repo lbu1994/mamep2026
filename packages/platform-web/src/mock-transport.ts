@@ -39,9 +39,20 @@ export class MockTransport implements TransportPort {
   private readonly closeListeners = new Set<() => void>();
   private responseDelayMs = 0;
   private readonly responseTimers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly traffic: Array<{ direction: "request" | "response"; timestamp: number }> = [];
+  private readonly traffic: Array<{
+    direction: "request" | "response";
+    timestamp: number;
+  }> = [];
 
-  constructor(rules: readonly MockRangeRule[] = DEFAULT_MOCK_RULES) {
+  private readonly holdingFunctions: readonly { read: number; write: number }[];
+  private readonly exchanges: readonly { request: number[]; response: number[] }[];
+  constructor(
+    rules: readonly MockRangeRule[] = DEFAULT_MOCK_RULES,
+    holdingFunctions: readonly { read: number; write: number }[] = [],
+    exchanges: readonly { request: number[]; response: number[] }[] = [],
+  ) {
+    this.exchanges = exchanges;
+    this.holdingFunctions = holdingFunctions;
     this.rules = rules;
   }
 
@@ -86,7 +97,9 @@ export class MockTransport implements TransportPort {
     }
     this.recordTraffic("request");
     if (this.responseDelayMs === 0) {
-      queueMicrotask(() => { if (this.openFlag) this.handleFrame(bytes); });
+      queueMicrotask(() => {
+        if (this.openFlag) this.handleFrame(bytes);
+      });
     } else {
       const timer = setTimeout(() => {
         this.responseTimers.delete(timer);
@@ -104,7 +117,10 @@ export class MockTransport implements TransportPort {
     this.responseDelayMs = delayMs;
   }
 
-  getTraffic(): Array<{ direction: "request" | "response"; timestamp: number }> {
+  getTraffic(): Array<{
+    direction: "request" | "response";
+    timestamp: number;
+  }> {
     return this.traffic.map((event) => ({ ...event }));
   }
 
@@ -178,6 +194,13 @@ export class MockTransport implements TransportPort {
   }
 
   private handleFrame(bytes: Uint8Array): void {
+    const match = this.exchanges.find(({ request }) =>
+      request.length === bytes.length - 2 && request.every((byte, index) => byte === bytes[index]),
+    );
+    if (match) {
+      this.respond(Uint8Array.from(match.response));
+      return;
+    }
     if (bytes.length < 8) return;
     const slave = bytes[0] ?? 0;
     const functionCode = bytes[1] ?? 0;
@@ -275,10 +298,12 @@ export class MockTransport implements TransportPort {
       );
       return;
     }
-    // 自定义功能码示例：0x65 读 / 0x66 写，与 FC03/FC10 同构（registers map）。
-    if (functionCode === 0x65 || functionCode === 0x66) {
+    const extension = this.holdingFunctions.find(
+      ({ read, write }) => read === functionCode || write === functionCode,
+    );
+    if (extension) {
       const behavior =
-        functionCode === 0x65
+        functionCode === extension.read
           ? (rule?.read ?? { kind: "normal" })
           : (rule?.write ?? { kind: "normal" });
       if (behavior.kind === "no-response") return;
@@ -289,7 +314,7 @@ export class MockTransport implements TransportPort {
         return;
       }
       const quantity = ((bytes[4] ?? 0) << 8) | (bytes[5] ?? 0);
-      if (functionCode === 0x65) {
+      if (functionCode === extension.read) {
         const values: number[] = [];
         for (let i = 0; i < quantity; i += 1) {
           values.push(this.registers.get((address + i) & 0xffff) ?? 0);
@@ -297,7 +322,7 @@ export class MockTransport implements TransportPort {
         this.respond(
           Uint8Array.from([
             slave,
-            0x65,
+            functionCode,
             quantity * 2,
             ...values.flatMap((v) => [(v >> 8) & 0xff, v & 0xff]),
           ]),
@@ -317,7 +342,7 @@ export class MockTransport implements TransportPort {
         this.respond(
           Uint8Array.from([
             slave,
-            0x66,
+            functionCode,
             (address >> 8) & 0xff,
             address & 0xff,
             (quantity >> 8) & 0xff,

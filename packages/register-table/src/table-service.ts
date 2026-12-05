@@ -42,7 +42,7 @@ export interface TableServiceDeps {
   getSession: () => CommunicationSession | null;
   /**
    * 活动表配置解析出的地址变换：null=不调整；
-   * ON（内置 builtin.address-adjust）时发送地址 = 用户地址 − 1。
+   * 启用时使用表配置的地址变换。
    */
   getAddressTransform: () => AddressTransform | null;
   /** 时钟（写后回读延迟用）：由调用方注入（测试用 Virtual Clock）。 */
@@ -184,7 +184,7 @@ export class RegisterTableService {
     const sheetType = sheetTypeForProtocol(
       route?.protocol ?? session.getProtocol(),
     );
-    if (!sheetTypeWritable(sheetType))
+    if (!sheetTypeWritable(sheetType, !!sheetType && session.supportsProtocol(sheetType)))
       return fail(
         createMamepError({
           code: "BASIC_TABLES_READ_ONLY",

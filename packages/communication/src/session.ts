@@ -42,6 +42,7 @@ import type {
   CodecExpect,
   CodecReadRequest,
   CodecRegistry,
+  CodecLease,
   CodecWriteEntry,
   CodecWriteRequest,
   FrameParser,
@@ -132,8 +133,10 @@ export interface WriteRegistersMeta {
 }
 
 interface ExchangeMeta {
+  /** Raw device exchanges use a host parser that can consume and discard late frames. */
+  codecIsCurrent?: (() => boolean) | undefined;
   attempts?: number;
-  /** RTU table protocol captured with the request; TCP keeps its connection protocol. */
+  /** Protocol used to encode this request. */
   protocol?: string;
   beforeSend?: (() => Result<void>) | undefined;
   source: RequestSource;
@@ -146,7 +149,10 @@ interface ExchangeMeta {
   pluginId: string | null;
 }
 
-type ResolvedRequestRoute = Readonly<RequestRoute>;
+type ResolvedRequestRoute = Readonly<RequestRoute> & {
+  readonly lease?: CodecLease;
+  readonly codecIsCurrent: () => boolean;
+};
 
 /** 会话协议：rtu（默认）/ tcp（TCP 接线）。 */
 export type SessionProtocol = "rtu" | "tcp";
@@ -398,7 +404,7 @@ export interface SessionOptions {
   config: RtuConnectionProfile | TcpConnectionProfile;
   /** 协议：rtu（默认）/ tcp / 注册表 codecId（插件）。 */
   protocol?: SessionProtocol | string;
-  /** codec 注册表：protocol 为 codecId 时用于解析 codec。 */
+  /** Pins an explicit codec session or resolves per-request codecs on a shared transport. */
   codecRegistry?: CodecRegistry;
   /** Resolve TCP table transforms in the process that owns the transport. */
   resolveAddressTransform?: (id: string) => AddressTransform | null;
@@ -605,8 +611,29 @@ export class CommunicationSession {
     return this.protocol;
   }
 
-  /** Accept core table routes on one connection and scheduler. */
+  private captureRouteCodec(protocol: string): CodecLease | undefined {
+    const transport = this.options.config.protocol;
+    if (
+      this.protocol !== transport ||
+      protocol === "rtu" ||
+      protocol === "tcp" ||
+      this.supportsFixedProtocol(protocol)
+    )
+      return undefined;
+    const lease = this.options.codecRegistry?.capture(protocol);
+    if (!lease || (lease.codec.transport ?? "rtu") !== transport) return undefined;
+    return lease;
+  }
+
+  /** Accept compatible routes on one connection and scheduler. */
   supportsProtocol(protocol: string): boolean {
+    return (
+      this.supportsFixedProtocol(protocol) ||
+      this.captureRouteCodec(protocol) !== undefined
+    );
+  }
+
+  private supportsFixedProtocol(protocol: string): boolean {
     return (
       protocol === this.protocol ||
       (this.options.config.protocol === "rtu" &&
@@ -621,6 +648,7 @@ export class CommunicationSession {
 
   /** Select the codec from the captured route; plugin sessions keep their leased codec. */
   private requestCodec(route: ResolvedRequestRoute): ProtocolCodec | null {
+    if (route.lease) return route.lease.codec;
     if (
       this.options.config.protocol === "rtu" &&
       (this.protocol === "rtu" ||
@@ -655,36 +683,43 @@ export class CommunicationSession {
       return fail(requestRouteInvalidError(unitAddress));
     }
     const protocol = route?.protocol ?? this.protocol;
-    if (!this.supportsProtocol(protocol)) {
+    const lease = this.captureRouteCodec(protocol);
+    if (!lease && !this.supportsFixedProtocol(protocol)) {
       return fail(requestRouteProtocolMismatchError(protocol, this.protocol));
     }
-    return ok(
-      snapshotRequestRoute({
-        unitAddress,
-        protocol,
-        ...(route?.addressTransform !== undefined
-          ? { addressTransform: route.addressTransform }
-          : {}),
-      }),
-    );
+    const snapshot = snapshotRequestRoute({
+      unitAddress,
+      protocol,
+      ...(route?.addressTransform !== undefined
+        ? { addressTransform: route.addressTransform }
+        : {}),
+    });
+    return ok({
+      ...snapshot,
+      ...(lease ? { lease } : {}),
+      codecIsCurrent: lease?.isCurrent ?? this.isCodecCurrent,
+    });
   }
 
   getConfig(): RtuConnectionProfile | TcpConnectionProfile {
     return this.options.config;
   }
 
-  /** Keep delayed write verification bound to the transform used for the write. */
-  captureAddressTransformGuard(route: RequestRoute): () => Result<void> {
+  /** Bind delayed write verification to the same codec and transform as the write. */
+  captureRequestGuard(route: RequestRoute): () => Result<void> {
     const config = route.addressTransform;
-    if (this.options.config.protocol !== "tcp" || !config?.enabled)
-      return () => ok(undefined);
+    const codec = this.captureRouteCodec(route.protocol);
+    const isCurrent = codec?.isCurrent ?? this.isCodecCurrent;
+    const checkCodec = () =>
+      isCurrent() ? ok(undefined) : fail(cancelledError("codec-revoked"));
+    if (!config?.enabled) return checkCodec;
     const transform = this.options.resolveAddressTransform?.(
       config.transformId,
     );
     return () =>
       transform != null &&
       this.options.resolveAddressTransform?.(config.transformId) === transform
-        ? ok(undefined)
+        ? checkCodec()
         : fail(cancelledError("address-transform-revoked"));
   }
 
@@ -731,6 +766,7 @@ export class CommunicationSession {
   }
 
   private deviceTransfer: {
+    authorize: () => Result<void>;
     pluginId: string;
     token: string;
     unit: number;
@@ -745,6 +781,17 @@ export class CommunicationSession {
   onDeviceTransfer(listener: (active: boolean) => void): () => void {
     this.transferListeners.add(listener);
     return () => this.transferListeners.delete(listener);
+  }
+
+  /** Settle queued work whose codec or transform has been revoked. */
+  reconcilePluginContributions(): void {
+    this.scheduler.removeCancelled();
+    this.revalidateDeviceTransfer();
+  }
+
+  revalidateDeviceTransfer(): void {
+    if (this.deviceTransfer && !this.deviceTransfer.authorize().ok)
+      this.releaseDeviceTransfer(this.deviceTransfer.pluginId);
   }
 
   /** Release queue ownership on cancellation, disconnect, revocation or idle expiry. */
@@ -766,6 +813,7 @@ export class CommunicationSession {
     request: DeviceTransferRequest,
     authorize: () => Result<void>,
   ): Promise<Result<DeviceTransferReply>> {
+    this.revalidateDeviceTransfer();
     const allowed = authorize();
     if (!allowed.ok) {
       this.releaseDeviceTransfer(request.pluginId);
@@ -779,6 +827,7 @@ export class CommunicationSession {
       if (!this.scheduler.reserve(token))
         return fail(cancelledError("Device is busy."));
       this.deviceTransfer = {
+        authorize,
         pluginId: request.pluginId,
         token,
         unit: request.unitAddress,
@@ -841,6 +890,7 @@ export class CommunicationSession {
             }),
             {
               attempts: 1,
+              codecIsCurrent: () => true,
               source: "plugin",
               pluginId: request.pluginId,
               protocol: tcp ? "tcp" : "rtu",
@@ -850,14 +900,14 @@ export class CommunicationSession {
               userAddress: null,
               sentAddress: null,
               beforeSend: () =>
-                this.deviceTransfer !== current
+                this.deviceTransfer !== current || !current.authorize().ok
                   ? fail(cancelledError("Transfer was released."))
                   : authorize(),
             },
           ),
         { priority: "plugin-background", group: current.token },
       );
-      if (this.deviceTransfer !== current)
+      if (this.deviceTransfer !== current || !current.authorize().ok)
         return fail(cancelledError("Transfer was released."));
       if (!result.ok) return result;
       if (result.value.kind === "exception")
@@ -916,8 +966,8 @@ export class CommunicationSession {
     ) {
       return Promise.resolve(fail(quantityOutOfRangeError("read", quantity)));
     }
-    const prepared = this.prepareTcpAddresses(
-      this.requestAddresses(sentAddress, quantity),
+    const prepared = this.prepareAddresses(
+      this.requestAddresses(sentAddress, quantity, route.value),
       meta,
       route.value,
     );
@@ -929,9 +979,7 @@ export class CommunicationSession {
             this.executeCodecRead(request.addresses, request.meta, route.value)
         : () =>
             this.executeRead(
-              this.options.config.protocol === "tcp"
-                ? (request.addresses[0] ?? sentAddress)
-                : sentAddress,
+              request.addresses[0] ?? sentAddress,
               quantity,
               request.meta,
               route.value,
@@ -940,11 +988,12 @@ export class CommunicationSession {
       .enqueue(run, {
         priority: meta.priority ?? "manual-read",
         group: meta.group,
+        isCurrent: () => route.value.codecIsCurrent() && request.isCurrent(),
         cancelToken: meta.cancelToken,
       })
       .then((result) =>
         request.isCurrent()
-          ? this.codecResult(result)
+          ? this.codecResult(result, route.value)
           : fail(cancelledError("address-transform-revoked")),
       );
   }
@@ -960,30 +1009,43 @@ export class CommunicationSession {
     if (!this.isCodecCurrent()) {
       return Promise.resolve(fail(cancelledError("codec-revoked")));
     }
-    if (this.codec === null) {
+    const route = this.resolveRequestRoute(meta.route);
+    if (!route.ok) return Promise.resolve(route);
+    const codec = this.requestCodec(route.value);
+    if (codec === null) {
       return Promise.resolve(fail(codecRequiredError()));
     }
     if (this.stateMachine.getState() !== "connected") {
       return Promise.resolve(fail(notConnectedError()));
     }
-    const maxRead = this.codec.maxRead ?? MAX_READ_QUANTITY;
+    const maxRead = codec.maxRead ?? MAX_READ_QUANTITY;
     if (addresses.length < 1 || addresses.length > maxRead) {
       return Promise.resolve(
         fail(quantityOutOfRangeError("read", addresses.length)),
       );
     }
-    const route = this.resolveRequestRoute(meta.route);
-    if (!route.ok) return Promise.resolve(route);
+    const prepared = this.prepareAddresses(addresses, meta, route.value);
+    if (!prepared.ok) return Promise.resolve(prepared);
+    const request = prepared.value;
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
       return Promise.resolve(fail(broadcastReadNotAllowedError()));
     }
     return this.scheduler
-      .enqueue(() => this.executeCodecRead(addresses, meta, route.value), {
-        priority: meta.priority ?? "manual-read",
-        group: meta.group,
-        cancelToken: meta.cancelToken,
-      })
-      .then((result) => this.codecResult(result));
+      .enqueue(
+        () =>
+          this.executeCodecRead(request.addresses, request.meta, route.value),
+        {
+          priority: meta.priority ?? "manual-read",
+          group: meta.group,
+          isCurrent: () => route.value.codecIsCurrent() && request.isCurrent(),
+          cancelToken: meta.cancelToken,
+        },
+      )
+      .then((result) =>
+        request.isCurrent()
+          ? this.codecResult(result, route.value)
+          : fail(cancelledError("address-transform-revoked")),
+      );
   }
 
   writeRegister(
@@ -1024,8 +1086,8 @@ export class CommunicationSession {
         fail(quantityOutOfRangeError("write", values.length)),
       );
     }
-    const prepared = this.prepareTcpAddresses(
-      this.requestAddresses(sentAddress, values.length),
+    const prepared = this.prepareAddresses(
+      this.requestAddresses(sentAddress, values.length, route.value),
       meta,
       route.value,
     );
@@ -1043,25 +1105,30 @@ export class CommunicationSession {
               this.buildCodecWriteAttempt(codec, broadcastEntries, route.value)
                 .frame
           : () =>
-              this.buildWriteAttempt(sentAddress, writeValues, route.value)
-                .frame,
+              this.buildWriteAttempt(
+                request.addresses[0] ?? sentAddress,
+                writeValues,
+                route.value,
+              ).frame,
         {
           source: request.meta.source,
           protocol: route.value.protocol,
           unitAddress: route.value.unitAddress,
           userAddress: request.meta.userAddress ?? null,
-          sentAddress,
+          sentAddress: request.addresses[0] ?? sentAddress,
           functionCode:
             getBasicTablesRtuCodec(route.value.protocol)?.writeFunction ??
             (codec === null ? FUNCTION_WRITE_MULTIPLE : null),
           quantity: writeValues.length,
-          pluginId: request.meta.pluginId ?? this.codecPluginId,
+          pluginId: request.meta.pluginId ?? route.value.lease?.pluginId ?? this.codecPluginId,
+          codecIsCurrent: route.value.codecIsCurrent,
           beforeSend: request.meta.beforeSend,
         },
         meta,
+        request.isCurrent,
       ).then((result) =>
         request.isCurrent()
-          ? this.codecResult(result)
+          ? this.codecResult(result, route.value)
           : fail(cancelledError("address-transform-revoked")),
       );
     }
@@ -1078,9 +1145,7 @@ export class CommunicationSession {
             )
         : () =>
             this.executeWrite(
-              this.options.config.protocol === "tcp"
-                ? (request.addresses[0] ?? sentAddress)
-                : sentAddress,
+              request.addresses[0] ?? sentAddress,
               writeValues,
               request.meta,
               route.value,
@@ -1088,11 +1153,12 @@ export class CommunicationSession {
     return this.scheduler
       .enqueue(run, {
         priority: meta.priority ?? "manual-write",
+        isCurrent: () => route.value.codecIsCurrent() && request.isCurrent(),
         cancelToken: meta.cancelToken,
       })
       .then((result) =>
         request.isCurrent()
-          ? this.codecResult(result)
+          ? this.codecResult(result, route.value)
           : fail(cancelledError("address-transform-revoked")),
       );
   }
@@ -1108,62 +1174,91 @@ export class CommunicationSession {
     if (!this.isCodecCurrent()) {
       return Promise.resolve(fail(cancelledError("codec-revoked")));
     }
-    if (this.codec === null) {
+    const route = this.resolveRequestRoute(meta.route);
+    if (!route.ok) return Promise.resolve(route);
+    const codec = this.requestCodec(route.value);
+    if (codec === null) {
       return Promise.resolve(fail(codecRequiredError()));
     }
     if (this.stateMachine.getState() !== "connected") {
       return Promise.resolve(fail(notConnectedError()));
     }
-    const maxWrite = this.codec.maxWrite ?? MAX_WRITE_QUANTITY;
+    const maxWrite = codec.maxWrite ?? MAX_WRITE_QUANTITY;
     if (entries.length < 1 || entries.length > maxWrite) {
       return Promise.resolve(
         fail(quantityOutOfRangeError("write", entries.length)),
       );
     }
-    const route = this.resolveRequestRoute(meta.route);
-    if (!route.ok) return Promise.resolve(route);
+    const prepared = this.prepareAddresses(
+      entries.map((entry) => entry.address),
+      meta,
+      route.value,
+    );
+    if (!prepared.ok) return Promise.resolve(prepared);
+    const request = prepared.value;
+    const mapped = entries.map((entry, index) => ({
+      ...entry,
+      address: request.addresses[index] ?? entry.address,
+    }));
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
-      const codec = this.codec;
-      if (codec === null) return Promise.resolve(fail(codecRequiredError()));
       return this.enqueueBroadcastWrite(
-        () => this.buildCodecWriteAttempt(codec, entries, route.value).frame,
+        () => this.buildCodecWriteAttempt(codec, mapped, route.value).frame,
         {
           source: meta.source,
           protocol: route.value.protocol,
           unitAddress: route.value.unitAddress,
           userAddress: meta.userAddress ?? null,
-          sentAddress: entries[0]?.address ?? null,
+          sentAddress: mapped[0]?.address ?? null,
           functionCode: null,
           quantity: entries.length,
-          pluginId: meta.pluginId ?? this.codecPluginId,
-          beforeSend: meta.beforeSend,
+          pluginId: meta.pluginId ?? route.value.lease?.pluginId ?? this.codecPluginId,
+          codecIsCurrent: route.value.codecIsCurrent,
+          beforeSend: request.meta.beforeSend,
         },
-        meta,
-      ).then((result) => this.codecResult(result));
+        request.meta,
+        request.isCurrent,
+      ).then((result) =>
+        request.isCurrent()
+          ? this.codecResult(result, route.value)
+          : fail(cancelledError("address-transform-revoked")),
+      );
     }
     return this.scheduler
-      .enqueue(() => this.executeCodecWrite(entries, meta, route.value), {
-        priority: meta.priority ?? "manual-write",
-        cancelToken: meta.cancelToken,
-      })
-      .then((result) => this.codecResult(result));
+      .enqueue(
+        () => this.executeCodecWrite(mapped, request.meta, route.value),
+        {
+          priority: meta.priority ?? "manual-write",
+          isCurrent: () => route.value.codecIsCurrent() && request.isCurrent(),
+          cancelToken: meta.cancelToken,
+        },
+      )
+      .then((result) =>
+        request.isCurrent()
+          ? this.codecResult(result, route.value)
+          : fail(cancelledError("address-transform-revoked")),
+      );
   }
 
   /** Preserve TCP range overflow for validation instead of wrapping to address zero. */
-  private requestAddresses(start: number, quantity: number): number[] {
-    return this.options.config.protocol === "tcp"
+  private requestAddresses(
+    start: number,
+    quantity: number,
+    route: ResolvedRequestRoute,
+  ): number[] {
+    return this.options.config.protocol === "tcp" ||
+      route.addressTransform?.enabled
       ? Array.from({ length: quantity }, (_, index) => start + index)
       : contiguousAddresses(start, quantity);
   }
 
-  /** Capture TCP address mapping and reject a missing or replaced transform. */
-  private prepareTcpAddresses<T extends ReadRegistersMeta | WriteRegistersMeta>(
+  /** Capture the request address mapping and reject a missing or replaced transform. */
+  private prepareAddresses<T extends ReadRegistersMeta | WriteRegistersMeta>(
     addresses: number[],
     meta: T,
     route: ResolvedRequestRoute,
   ): Result<{ addresses: number[]; meta: T; isCurrent: () => boolean }> {
     const config = route.addressTransform;
-    if (this.options.config.protocol !== "tcp") {
+    if (this.options.config.protocol !== "tcp" && !config?.enabled) {
       return ok({ addresses, meta, isCurrent: () => true });
     }
     const invalid = (detail: string) =>
@@ -1182,7 +1277,7 @@ export class CommunicationSession {
           !Number.isInteger(address) || address < 0 || address > 65535,
       )
     ) {
-      return invalid("TCP address range must stay within 0..65535");
+      return invalid("Address range must stay within 0..65535");
     }
     if (!config?.enabled) return ok({ addresses, meta, isCurrent: () => true });
     const transform = this.options.resolveAddressTransform?.(
@@ -1190,11 +1285,10 @@ export class CommunicationSession {
     );
     if (
       transform == null ||
-      (transform.protocol !== "tcp" && transform.protocol !== route.protocol)
+      (transform.protocol !== this.options.config.protocol &&
+        transform.protocol !== route.protocol)
     ) {
-      return invalid(
-        `TCP address transform unavailable: ${config.transformId}`,
-      );
+      return invalid(`Address transform unavailable: ${config.transformId}`);
     }
     const parameters = config.parameters;
     const mapped: number[] = [];
@@ -1212,12 +1306,12 @@ export class CommunicationSession {
           return invalid(`transformed address out of range: ${result.value}`);
         }
         if (
-          this.codec === null &&
+          !route.lease && this.codec === null &&
           mapped.length > 0 &&
           result.value !== (mapped[0] ?? 0) + mapped.length
         ) {
           return invalid(
-            "built-in TCP codecs require contiguous transformed addresses",
+            "Built-in codecs require contiguous transformed addresses",
           );
         }
         mapped.push(result.value);
@@ -1236,7 +1330,7 @@ export class CommunicationSession {
         ...meta,
         userAddress: meta.userAddress ?? addresses[0],
         pluginId:
-          meta.pluginId ?? this.codecPluginId ?? transform.pluginId ?? null,
+          meta.pluginId ?? route.lease?.pluginId ?? this.codecPluginId ?? transform.pluginId ?? null,
         beforeSend: () =>
           isCurrent()
             ? (meta.beforeSend?.() ?? ok(undefined))
@@ -1246,8 +1340,8 @@ export class CommunicationSession {
   }
 
   /** Recheck after the scheduler resolves, before exposing a result to callers. */
-  private codecResult<T>(result: Result<T>): Result<T> {
-    return this.isCodecCurrent()
+  private codecResult<T>(result: Result<T>, route?: ResolvedRequestRoute): Result<T> {
+    return (route?.codecIsCurrent() ?? this.isCodecCurrent())
       ? result
       : fail(cancelledError("codec-revoked"));
   }
@@ -1362,20 +1456,18 @@ export class CommunicationSession {
       {
         source: meta.source,
         unitAddress: route.unitAddress,
-        protocol:
-          this.options.config.protocol === "rtu"
-            ? route.protocol
-            : this.protocol,
+        protocol: route.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress: addresses[0] ?? null,
         functionCode:
           getBasicTablesRtuCodec(route.protocol)?.readFunction ?? null,
         quantity: addresses.length,
-        pluginId: meta.pluginId ?? this.codecPluginId,
+        pluginId: meta.pluginId ?? route.lease?.pluginId ?? this.codecPluginId,
+        codecIsCurrent: route.codecIsCurrent,
         beforeSend: meta.beforeSend,
       },
     );
-    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+    if (!route.codecIsCurrent()) return fail(cancelledError("codec-revoked"));
     if (!decoded.ok) return decoded;
     if (decoded.value.kind === "exception") {
       return fail(this.mapCodecException(codec, decoded.value.exceptionCode));
@@ -1399,20 +1491,18 @@ export class CommunicationSession {
       {
         source: meta.source,
         unitAddress: route.unitAddress,
-        protocol:
-          this.options.config.protocol === "rtu"
-            ? route.protocol
-            : this.protocol,
+        protocol: route.protocol,
         userAddress: meta.userAddress ?? null,
         sentAddress: entries[0]?.address ?? null,
         functionCode:
           getBasicTablesRtuCodec(route.protocol)?.writeFunction ?? null,
         quantity: entries.length,
-        pluginId: meta.pluginId ?? this.codecPluginId,
+        pluginId: meta.pluginId ?? route.lease?.pluginId ?? this.codecPluginId,
+        codecIsCurrent: route.codecIsCurrent,
         beforeSend: meta.beforeSend,
       },
     );
-    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+    if (!route.codecIsCurrent()) return fail(cancelledError("codec-revoked"));
     if (!decoded.ok) return decoded;
     if (decoded.value.kind === "exception") {
       return fail(this.mapCodecException(codec, decoded.value.exceptionCode));
@@ -1431,12 +1521,14 @@ export class CommunicationSession {
     buildFrame: () => Uint8Array,
     exchange: ExchangeMeta,
     meta: WriteRegistersMeta,
+    isTransformCurrent: () => boolean,
   ): Promise<Result<WriteOutcome>> {
     return this.scheduler.enqueue(
       () => this.executeBroadcastWrite(buildFrame, exchange),
       {
         priority: meta.priority ?? "manual-write",
         cancelToken: meta.cancelToken,
+        isCurrent: () => (exchange.codecIsCurrent?.() ?? this.isCodecCurrent()) && isTransformCurrent(),
       },
     );
   }
@@ -1449,14 +1541,14 @@ export class CommunicationSession {
     if (this.stateMachine.getState() !== "connected") {
       return fail(notConnectedError());
     }
-    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+    if (!(meta.codecIsCurrent?.() ?? this.isCodecCurrent())) return fail(cancelledError("codec-revoked"));
     const authorized = meta.beforeSend?.();
     if (authorized !== undefined && !authorized.ok) return authorized;
     const frame = buildFrame();
     const stillAuthorized = meta.beforeSend?.();
     if (stillAuthorized !== undefined && !stillAuthorized.ok)
       return stillAuthorized;
-    if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+    if (!(meta.codecIsCurrent?.() ?? this.isCodecCurrent())) return fail(cancelledError("codec-revoked"));
 
     const startedAt = this.options.clock.now();
     this.emitLog({
@@ -1477,6 +1569,7 @@ export class CommunicationSession {
       pluginId: meta.pluginId,
       durationMs: null,
     });
+    if (!(meta.codecIsCurrent?.() ?? this.isCodecCurrent())) return fail(cancelledError("codec-revoked"));
     const writeResult = await this.options.transport.write(frame);
     if (!writeResult.ok) {
       this.emitExchangeLog(
@@ -1578,20 +1671,21 @@ export class CommunicationSession {
     const maxAttempts = meta.attempts ?? this.options.config.retryCount + 1;
     let lastResult: Result<TDecoded> | null = null;
 
+    const isCurrent = meta.codecIsCurrent ?? this.isCodecCurrent;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       if (this.stateMachine.getState() !== "connected") {
         return fail(notConnectedError());
       }
 
-      if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+      if (!isCurrent()) return fail(cancelledError("codec-revoked"));
       const authorized = meta.beforeSend?.();
       if (authorized !== undefined && !authorized.ok) return authorized;
-      if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+      if (!isCurrent()) return fail(cancelledError("codec-revoked"));
       const attemptBundle = buildAttempt();
       const stillAuthorized = meta.beforeSend?.();
       if (stillAuthorized !== undefined && !stillAuthorized.ok)
         return stillAuthorized;
-      if (!this.isCodecCurrent()) return fail(cancelledError("codec-revoked"));
+      if (!isCurrent()) return fail(cancelledError("codec-revoked"));
       const { frame } = attemptBundle;
       const startedAt = this.options.clock.now();
       this.emitLog({
@@ -1618,13 +1712,13 @@ export class CommunicationSession {
         attemptBundle.parser !== undefined
           ? attemptBundle.parser
           : builtinParserFor(attemptBundle.expect);
-      const exchange = this.startExchange(parser);
+      const exchange = this.startExchange(parser, isCurrent);
       const sendAuthorization = meta.beforeSend?.();
       if (sendAuthorization !== undefined && !sendAuthorization.ok) {
         exchange.cancel("authorization-revoked-before-send");
         return sendAuthorization;
       }
-      if (!this.isCodecCurrent()) {
+      if (!isCurrent()) {
         exchange.cancel("codec-revoked");
         return fail(cancelledError("codec-revoked"));
       }
@@ -1647,7 +1741,7 @@ export class CommunicationSession {
       exchange.startTimeout();
 
       const single = await exchange.promise;
-      if (!this.isCodecCurrent()) {
+      if (!isCurrent()) {
         this.emitExchangeLog(
           new Uint8Array(0),
           attempt,
@@ -1826,7 +1920,10 @@ export class CommunicationSession {
       : this.slaveAddress;
   }
 
-  private startExchange(parser: SessionFrameParser): PendingExchange {
+  private startExchange(
+    parser: SessionFrameParser,
+    isCurrent: () => boolean,
+  ): PendingExchange {
     const cancelToken = createCancellationToken();
     let settled = false;
     let timeoutHandle: { cancel(): void } | null = null;
@@ -1856,7 +1953,7 @@ export class CommunicationSession {
 
     unsubscribeData = this.options.transport.onData((chunk) => {
       // Keep the serial exchange bounded, but never call a revoked plugin parser.
-      if (!this.isCodecCurrent()) return;
+      if (!isCurrent()) return;
       const parsed = parser.push(chunk);
       if (!parsed.done) return;
       if (parsed.outcome.ok) {

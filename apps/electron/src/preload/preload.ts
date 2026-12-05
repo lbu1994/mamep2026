@@ -1,3 +1,4 @@
+import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
   DeviceTransferRequest,
   DeviceTransferReply,
@@ -62,7 +63,7 @@ type InvokeResult<T> =
 
 async function invoke<T>(
   kind: HostRequestKind,
-  payload: Record<string, unknown>,
+  payload: Record<string, unknown> | AddressTransformConfig | null,
 ): Promise<InvokeResult<T>> {
   const response = (await ipcRenderer.invoke(MAMEP_IPC_INVOKE_CHANNEL, {
     protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
@@ -162,8 +163,10 @@ const api: MamepHostApi = {
     return invoke<PluginStoreDataResponse>("plugin-store-load", {});
   },
   /** 保存插件存储（plugin-store-save）。 */
-  hostPluginState() {
-    return invoke<unknown>("plugin-host-state", {}).then(parseHostPluginResult);
+  hostPluginState(check) {
+    return invoke<unknown>("plugin-host-state", check ? { check } : {}).then(
+      parseHostPluginResult,
+    );
   },
   reloadHostPlugin(pluginId: string) {
     return invoke<unknown>("plugin-host-reload", { pluginId }).then(
@@ -207,10 +210,9 @@ const api: MamepHostApi = {
   },
   // 表级 Address Adjust：Electron RTU 会话在 Renderer，本桥保留契约；
   // 主进程返回 SESSION_NOT_AVAILABLE 能力错误（穷尽守卫）。
-  sessionSetAddressTransform(config: {
-    transformId: string;
-    enabled: boolean;
-  }): Promise<Result<null>> {
+  sessionSetAddressTransform(
+    config: AddressTransformConfig | null,
+  ): Promise<Result<null>> {
     return invoke<null>("session-set-address-transform", config);
   },
   sessionReadRow(

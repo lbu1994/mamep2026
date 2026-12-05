@@ -20,7 +20,7 @@ import {
 } from "@mamep2026/register-table";
 import { useAppStore } from "./app-store";
 import type { CommunicationHost, HostIdentity, PluginHost } from "./host";
-import { requestRouteForSheet } from "./request-route";
+import { requestRouteForSheet, sheetRouteError } from "./request-route";
 import type { ApplyManualResultOptions } from "./row-result";
 
 export interface RowIoDeps {
@@ -37,7 +37,9 @@ export interface RowIoDeps {
 function findSheetAndRow(
   rowId: RowId,
 ): { sheet: RegisterSheet; row: RegisterRow } | null {
-  for (const sheet of useAppStore.getState().workspace.sheets) {
+  const state = useAppStore.getState();
+  for (const sheet of state.workspace.sheets) {
+    if (state.unavailablePluginSheetIds.has(sheet.sheetId)) continue;
     const row = sheet.rows.find((candidate) => candidate.rowId === rowId);
     if (row !== undefined) return { sheet, row };
   }
@@ -56,11 +58,9 @@ export async function readRowById(
   const found = findSheetAndRow(rowId);
   if (found === null) return;
   const { sheet, row } = found;
-  const typeError = rowDataTypeError(
-    sheet.type,
-    row,
-    useAppStore.getState().dataTypeResolver,
-  );
+  const typeError =
+    sheetRouteError(host, sheet) ??
+    rowDataTypeError(sheet.type, row, useAppStore.getState().dataTypeResolver);
   const result =
     typeError === null
       ? await host.readRow(row, requestRouteForSheet(host, sheet))
@@ -84,7 +84,11 @@ export async function readRowById(
 /** Reject results for removed, reconfigured or currently invalid rows. */
 function canApplyResult(sheet: RegisterSheet, row: RegisterRow): boolean {
   const current = findSheetAndRow(row.rowId);
-  if (current === null) return false;
+  if (
+    current === null ||
+    useAppStore.getState().unavailablePluginSheetIds.has(sheet.sheetId)
+  )
+    return false;
   return (
     current.sheet.sheetId === sheet.sheetId &&
     current.sheet.type === sheet.type &&
@@ -137,8 +141,16 @@ export async function writeRowById(
     mode: "off" as const,
     delayMs: null,
   };
-  const typeError = rowDataTypeError(sheet.type, row, state.dataTypeResolver);
-  if (typeError !== null || !sheetTypeWritable(sheet.type)) {
+  const typeError =
+    sheetRouteError(host, sheet) ??
+    rowDataTypeError(sheet.type, row, state.dataTypeResolver);
+  if (
+    typeError !== null ||
+    !sheetTypeWritable(
+      sheet.type,
+      requestRouteForSheet(host, sheet).protocol.length > 0,
+    )
+  ) {
     deps.recordManualResult(
       rowId,
       fail(

@@ -89,3 +89,85 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
     contentType: "application/json",
   });
 });
+
+test("an online browser reads register 1000 after install and reconnects after the active plugin is removed", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto(
+    new URL("/?mockTransport=1", baseURL ?? "http://localhost:5173").href,
+  );
+  const online = page.getByRole("button", { name: "Online · Disconnect" });
+  await expect(online).toBeVisible();
+  await installExecutablePlugin(page, {
+    pluginId: "yaskawa-memobus-non-contiguous-rw",
+    pluginName: "Memobus Non-contiguous R/W",
+    executionMode: "same-process",
+  });
+  const table = "Read/write via 67H 010DH/010EH";
+  await page.getByRole("button", { name: table, exact: true }).click();
+  const address = `Address[DEC], row 1, table type ${table}`;
+  await page.getByRole("button", { name: address }).click();
+  await page.getByRole("textbox", { name: address }).fill("1000");
+  await page.getByRole("textbox", { name: address }).press("Enter");
+  const verifyRead = async () => {
+    await page
+      .getByRole("button", { name: "Read row 1, address 1000", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: `Data, row 1, address 1000, table type ${table}`,
+      }),
+    ).toHaveText("1234");
+    await page.getByRole("tab", { name: "Comm Log" }).click();
+    const log = page.getByRole("tabpanel", { name: "Comm Log" });
+    await expect(log).toContainText("01 67 01 0D 00 01 03 E8 EA 6F");
+    await expect(log).toContainText("01 67 01 0D 00 02 12 34 17 A6");
+  };
+  await verifyRead();
+  await expect
+    .poll(async () => (await readApplicationStorage(page)).workspace)
+    .toMatchObject({
+      sheets: expect.arrayContaining([
+        expect.objectContaining({
+          type: "yaskawa-memobus-non-contiguous-rw:holding-register",
+          open: true,
+          rows: expect.arrayContaining([
+            expect.objectContaining({ addressValue: 1000 }),
+          ]),
+        }),
+      ]),
+    });
+  await page.reload();
+  await verifyRead();
+  const manager = await openPluginsSection(page);
+  await manager.getByRole("button", { name: "Uninstall" }).click();
+  await page
+    .getByRole("dialog", { name: "Uninstall this plugin?" })
+    .getByRole("button", { name: "Uninstall" })
+    .click();
+  await expect
+    .poll(async () => (await readApplicationStorage(page)).plugins)
+    .toMatchObject({ plugins: [] });
+  await page.reload();
+  await expect(online).toBeVisible();
+  await expect(page.getByRole("tab", { name: `${table} Sheet 1` })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole("button", { name: "Connection settings", exact: true })
+    .click();
+  const settings = page.getByRole("dialog", { name: "Connection Settings" });
+  await settings.getByRole("button", { name: /DISCONNECT$/ }).click();
+  await settings.getByRole("button", { name: /api CONNECT$/ }).click();
+  await expect(settings).toBeHidden();
+  await expect(online).toBeVisible();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page
+    .getByRole("button", { name: "Read row 1, address 0", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Comm Log" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Comm Log" })).toContainText(
+    "01 03 00 00 00 01 84 0A",
+  );
+});

@@ -71,7 +71,7 @@ describe("PluginRegistry", () => {
   });
 
   it("rejects node-only plugins on the web platform", () => {
-    const registry = new PluginRegistry();
+    const registry = new PluginRegistry({ executionPlatform: "web" });
     const result = registry.register(
       manifest({ platform: { web: false, node: true } }),
     );
@@ -108,20 +108,20 @@ describe("PluginRegistry", () => {
 });
 
 describe("PluginRegistry 来源标记与持久化（2026-08-30，ADR-038）", () => {
-  it("register 默认 source 为 builtin；可指定 installed", () => {
+  it("register 默认来源为 installed，内置来源须明确指定", () => {
     const registry = new PluginRegistry();
     registry.register(manifest());
     registry.register(manifest({ id: "installed-panel" }), {
       source: "installed",
     });
-    expect(registry.getSource("example-panel")).toBe("builtin");
+    expect(registry.getSource("example-panel")).toBe("installed");
     expect(registry.getSource("installed-panel")).toBe("installed");
     expect(registry.getSource("unknown")).toBeNull();
   });
 
   it("snapshot 只包含 installed 来源插件与启用状态", () => {
     const registry = new PluginRegistry();
-    registry.register(manifest());
+    registry.register(manifest(), { source: "builtin" });
     registry.register(manifest({ id: "installed-a" }), { source: "installed" });
     registry.register(manifest({ id: "installed-b" }), { source: "installed" });
     registry.setEnabled("installed-b", false);
@@ -142,7 +142,7 @@ describe("PluginRegistry 来源标记与持久化（2026-08-30，ADR-038）", ()
 
   it("hydrate 恢复 installed 插件与启用状态；内置同 id 跳过不报错", () => {
     const registry = new PluginRegistry();
-    registry.register(manifest());
+    registry.register(manifest(), { source: "builtin" });
 
     registry.hydrate({
       schemaVersion: 0,
@@ -188,7 +188,7 @@ describe("PluginRegistry 卸载（2026-09-01，ADR-044 Phase F-1）", () => {
 
   it("builtin 插件不可卸载（PLUGIN_BUILTIN_NOT_REMOVABLE）", () => {
     const registry = new PluginRegistry();
-    registry.register(manifest());
+    registry.register(manifest(), { source: "builtin" });
     const result = registry.unregister("example-panel");
     expect(result.ok).toBe(false);
     if (!result.ok)
@@ -222,6 +222,7 @@ describe("PluginRegistry 隔离线程运行时（2026-09-01，ADR-044 Phase F-2�
       entrySource: "export const manifest = {}",
     });
     expect(result.ok).toBe(true);
+    await registry.waitForActivation("installed-exec");
     expect(registry.getLifecycleState("installed-exec")).toBe("active");
     // 激活为异步调用（注册后触发）。
     await vi.waitFor(() => {
@@ -232,6 +233,7 @@ describe("PluginRegistry 隔离线程运行时（2026-09-01，ADR-044 Phase F-2�
   it("builtin 不可携带 remoteRuntime（仅 installed）", () => {
     const registry = new PluginRegistry();
     const result = registry.register(manifest(), {
+      source: "builtin",
       remoteRuntime: fakeRemoteRuntime(),
     });
     expect(result.ok).toBe(false);
@@ -307,6 +309,7 @@ describe("PluginRegistry 隔离线程运行时（2026-09-01，ADR-044 Phase F-2�
     await vi.waitFor(() => {
       expect(remote.activate).toHaveBeenCalledTimes(1);
     });
+    await registry.waitForActivation("installed-exec");
     expect(registry.getLifecycleState("installed-exec")).toBe("active");
     expect(registry.getExecutionMode("installed-exec")).toBe("isolated");
     const stored = registry.snapshot().plugins[0];
@@ -356,7 +359,11 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     const registry = new PluginRegistry();
     const handle = vi.fn();
     registry.register(
-      manifest({ id: "acts", platform: { web: true, node: true } }),
+      manifest({
+        id: "acts",
+        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        platform: { web: true, node: true },
+      }),
       {
         source: "installed",
         runtime: { activate() {}, handleToolbarAction: handle },
@@ -366,6 +373,43 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     registry.setEnabled("acts", false);
     expect(registry.canHandleToolbarAction("acts", "a.b")).toBe(false);
     expect(registry.canHandleToolbarAction("unknown", "a.b")).toBe(false);
+  });
+
+  it("dispatches identically named actions by owner, target and current handler", async () => {
+    const registry = new PluginRegistry();
+    const a = vi.fn(),
+      b = vi.fn();
+    for (const [owner, handle] of [
+      ["first", a],
+      ["second", b],
+    ] as const) {
+      registry.register(
+        manifest({
+          id: owner,
+          contributes: {
+            toolbarAction: [
+              { id: "run", titleKey: "Run", targetTableType: "words" },
+            ],
+          },
+        }),
+        { runtime: { activate() {}, handleToolbarAction: handle } },
+      );
+    }
+    expect(
+      registry.canHandleToolbarAction("first", "run", "second:words"),
+    ).toBe(false);
+    expect(registry.canHandleToolbarAction("first", "run", "first:words")).toBe(
+      true,
+    );
+    expect(registry.canHandleToolbarAction("first", "undeclared")).toBe(false);
+    expect((await registry.invokeToolbarAction("first", "run")).ok).toBe(true);
+    expect(a).toHaveBeenCalledOnce();
+    expect(b).not.toHaveBeenCalled();
+    await registry.setEnabled("second", false);
+    expect((await registry.invokeToolbarAction("second", "run")).ok).toBe(
+      false,
+    );
+    expect(b).not.toHaveBeenCalled();
   });
 
   it("invokeToolbarAction：委托 runtime handler，ctx.communication 按 pluginId 经工厂绑定", async () => {
@@ -386,7 +430,11 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
       },
     );
     registry.register(
-      manifest({ id: "acts", platform: { web: true, node: true } }),
+      manifest({
+        id: "acts",
+        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        platform: { web: true, node: true },
+      }),
       {
         source: "installed",
         runtime: { activate() {}, handleToolbarAction: handle },
@@ -407,7 +455,11 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
   it("invokeToolbarAction：无 handler → PLUGIN_ACTION_NOT_HANDLED；handler 抛错 → PLUGIN_HOOK_FAILED", async () => {
     const registry = new PluginRegistry();
     registry.register(
-      manifest({ id: "acts", platform: { web: true, node: true } }),
+      manifest({
+        id: "acts",
+        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        platform: { web: true, node: true },
+      }),
       { source: "installed", runtime: { activate() {} } },
     );
     const missing = await registry.invokeToolbarAction("acts", "a.b");
@@ -416,7 +468,11 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
       expect(missing.error.code).toBe("PLUGIN_ACTION_NOT_HANDLED");
 
     registry.register(
-      manifest({ id: "throws", platform: { web: true, node: true } }),
+      manifest({
+        id: "throws",
+        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        platform: { web: true, node: true },
+      }),
       {
         source: "installed",
         runtime: {
@@ -463,16 +519,18 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
         codec: { register: codecRegister, list: () => ["custom"] },
         createCodecScope: () => ({
           register: codecRegister,
-          list: () => ["custom"],
+          list: () => [],
           dispose: () => {},
         }),
         dataType: {
           register: dataTypeRegister,
+          remove: vi.fn(),
           get: () => undefined,
           list: () => [],
         },
         addressTransform: {
           register: transformRegister,
+          remove: vi.fn(),
           get: () => undefined,
           list: () => [],
         },

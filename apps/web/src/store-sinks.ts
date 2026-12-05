@@ -17,14 +17,24 @@ export interface StoreSinksDeps {
 /** 用 store 动作实现装配写入端口。 */
 export function createStoreSinks(deps: StoreSinksDeps): HostAssemblySinks {
   const store = () => useAppStore.getState();
+  const reconcile = () => store().reconcilePluginSheets();
   return {
     setHostStatus: (status) => store().setHostStatus(status),
-    setPluginsReady: (ready) => store().setPluginsReady(ready),
+    setPluginsReady: (ready) => {
+      store().setPluginsReady(ready);
+      reconcile();
+    },
     setHost: (host) => store().setHost(host),
     setActiveHost: deps.setActiveHost,
-    setDataTypeResolver: (resolver) => store().setDataTypeResolver(resolver),
+    setDataTypeResolver: (resolver) => {
+      store().setDataTypeResolver(resolver);
+      reconcile();
+    },
     setWorkspace: (workspace) => store().setWorkspace(workspace),
-    setLoaded: () => store().setLoaded(),
+    setLoaded: () => {
+      store().setLoaded();
+      reconcile();
+    },
     setConnectionModalOpen: (open) => store().setConnectionModalOpen(open),
     setSaveStatus: (status) => store().setSaveStatus(status),
     setConnectionState: (state) => store().setConnectionState(state),

@@ -74,12 +74,6 @@ export type AddressAdjustMode = "off" | "on";
 export type RegisterRadix = "dec" | "hex";
 
 /**
- * 内置 Address Adjust 变换 ID（插件）：核心开箱即用的唯一变换
- * （发送地址 = 用户地址 − 1）。迁移 v5→v6 与内置插件注册共用该 ID。
- */
-export const BUILTIN_ADDRESS_ADJUST_TRANSFORM_ID = "builtin.address-adjust";
-
-/**
  * 表级地址变换配置（插件）：随工作区持久化，每表独立。
  * null=不调整；transformId 指向 addressTransform 贡献点注册的变换（默认内置）。
  */
@@ -323,17 +317,20 @@ export function coreTableTypeMeta(type: string): CoreTableTypeMeta | null {
   return null;
 }
 
-/** 表类型是否可写（核心按元数据；未知插件类型缺省可写）。 */
-export function sheetTypeWritable(type: string): boolean {
+/** 表类型是否可写（核心按元数据；插件表须经注册确认）。 */
+export function sheetTypeWritable(
+  type: string,
+  pluginAvailable = false,
+): boolean {
   const meta = coreTableTypeMeta(type);
   if (meta !== null) return meta.writable;
-  return true;
+  return pluginAvailable;
 }
 
 export interface RegisterSheet {
   sheetId: SheetId;
   name: string;
-  /** 表类型：核心 holding-register 或插件表类型（安川表 = "yaskawa-memobus-non-contiguous-rw:holding-register"）。 */
+  /** 表类型：核心表类型或插件贡献的 <pluginId>:<tableTypeId>。 */
   type: SheetType;
   order: number;
   /** 打开/关闭状态：关闭的表仍在工作区中（侧边栏保留），仅从页签栏隐藏；默认打开。 */

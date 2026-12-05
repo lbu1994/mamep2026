@@ -7,7 +7,14 @@
  * 经贡献点注册表登记 contributes（逐点错误隔离）、可选内置同进程 runtime 激活
  * （activate/deactivate + PLUGIN_HOOK_FAILED 错误隔离，贡献随状态过滤）。
  */
-import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
+import {
+  createMamepError,
+  fail,
+  ok,
+  type RegisterSheet,
+  type RequestRoute,
+  type Result,
+} from "@mamep2026/domain";
 import {
   toolRequestSchema,
   toolReplySchema,
@@ -32,6 +39,10 @@ import {
   type HostPluginSnapshot,
   type HostPluginState,
 } from "./host-plugin-state";
+import {
+  TABLE_TYPE_CONTRIBUTION_SCHEMA,
+  TOOLBAR_ACTION_CONTRIBUTION_SCHEMA,
+} from "./builtin-contribution-points";
 import { pluginManifestSchema, type PluginManifest } from "./manifest";
 import {
   checkCompatibility,
@@ -63,6 +74,34 @@ import {
   createUnavailableCommunicationApi,
   type PluginCommunicationApi,
 } from "./plugin-communication-api";
+
+function messageKeyForPlugin(manifest: PluginManifest, key: string): string {
+  return manifest.translations &&
+    Object.hasOwn(manifest.translations["en-US"], key)
+    ? `plugin-${encodeURIComponent(manifest.id)}:${key}`
+    : key;
+}
+
+/** Resolve plugin-owned text only within its owner's language bundle. Existing host keys stay usable. */
+function localizeContribution(
+  value: unknown,
+  manifest: PluginManifest,
+): unknown {
+  if (Array.isArray(value))
+    return value.map((item) => localizeContribution(item, manifest));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([field, item]) => {
+      if (
+        (field === "titleKey" || field === "confirmKey") &&
+        typeof item === "string"
+      ) {
+        return [field, messageKeyForPlugin(manifest, item)];
+      }
+      return [field, localizeContribution(item, manifest)];
+    }),
+  );
+}
 
 /** 插件来源：builtin=内置（随应用构建，不持久化）；installed=用户安装（持久化）。 */
 export type PluginSource = "builtin" | "installed";
@@ -98,12 +137,16 @@ export interface PluginRegistryOptions {
   communicationApiFactory?: (
     pluginId: string,
     authorization: PluginAuthorization,
+    route?: RequestRoute,
   ) => PluginCommunicationApi;
   /**
    * 同步贡献注册面：插件 `activate(ctx)` 经 `ctx.registries` 注册
    * codec/dataType/addressTransform。未提供则用「不可用」兜底（注册返回能力错误）。
    */
   syncRegistries?: PluginHostSyncRegistries;
+  executionPlatform?:
+    "web" | "node" | ((manifest: PluginManifest) => "web" | "node");
+  supportsCapability?: (id: string) => boolean;
 }
 
 /** 同步注册面不可用时的兜底（未注入注册表的宿主 / 测试）。 */
@@ -125,8 +168,14 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries {
       list: () => [],
       dispose: () => {},
     }),
-    dataType: { register: unavailable, get: () => undefined, list: () => [] },
+    dataType: {
+      remove: () => {},
+      register: unavailable,
+      get: () => undefined,
+      list: () => [],
+    },
     addressTransform: {
+      remove: () => {},
       register: unavailable,
       get: () => undefined,
       list: () => [],
@@ -151,6 +200,12 @@ interface RegisteredPlugin {
   grantedPermissions: readonly PermissionId[];
   generation: object;
   syncRegistries?: PluginSyncRegistries;
+  registeredIds?: {
+    protocols: Set<string>;
+    dataTypes: Set<string>;
+    transforms: Set<string>;
+  };
+  publishRegistrations?: () => void;
   revokeListeners: Set<() => void>;
   stopping?: Promise<void>;
   disposing?: Promise<void>;
@@ -164,30 +219,59 @@ export class PluginRegistry {
   private readonly contributionRegistry: ContributionPointRegistry | undefined;
   private readonly communicationApi: PluginCommunicationApi;
   /** 按插件 id 动态通信面工厂（插件外部化）：优先于 communicationApi。 */
-  private readonly communicationApiFactory:
-    | ((
-        pluginId: string,
-        authorization: PluginAuthorization,
-      ) => PluginCommunicationApi)
-    | undefined;
+  private readonly communicationApiFactory: PluginRegistryOptions["communicationApiFactory"];
   /** 同步贡献注册面：注入到插件 `ctx.registries`。 */
   private readonly syncRegistries: PluginHostSyncRegistries;
   /** 变更版本号（注册/启停/生命周期变化时自增）：UI 消费方响应式订阅用。 */
   private version = 0;
   private disposed = false;
+  private checkHostSheet?: (
+    owner: string,
+    generation: number,
+    sheet: RegisterSheet,
+  ) => Promise<boolean | null>;
+  private readonly checkedSheets = new WeakMap<
+    RegisterSheet,
+    { generation: number; verdict: boolean | null }
+  >();
+
   private hostSnapshot: HostPluginSnapshot | null = null;
   private hostQueryError: HostPluginSnapshot["error"] = null;
   private requireHostContributions = false;
   private readonly pendingHostPlugins = new Set<string>();
   private readonly cleanupTasks = new Set<Promise<void>>();
 
+  private readonly options: PluginRegistryOptions;
   constructor(options: PluginRegistryOptions = {}) {
+    this.options = options;
     this.contributionRegistry = options.contributionRegistry;
     this.communicationApi =
       options.communicationApi ?? createUnavailableCommunicationApi();
     this.communicationApiFactory = options.communicationApiFactory;
     this.syncRegistries =
       options.syncRegistries ?? createUnavailableSyncRegistries();
+  }
+
+  checkExecutionSupport(manifest: PluginManifest): Result<void> {
+    const setting = this.options.executionPlatform;
+    const platform =
+      typeof setting === "function" ? setting(manifest) : setting;
+    if (
+      (platform && !manifest.platform[platform]) ||
+      manifest.requiredCapabilities.some(
+        (id) => this.options.supportsCapability?.(id) === false,
+      )
+    ) {
+      return fail(
+        createMamepError({
+          code: "PLUGIN_PLATFORM_UNSUPPORTED",
+          category: "capability",
+          userMessageKey: "errors.pluginPlatformUnsupported",
+          technicalMessage: `plugin ${manifest.id} is unsupported on this execution host`,
+        }),
+      );
+    }
+    return ok(undefined);
   }
 
   register(
@@ -210,7 +294,7 @@ export class PluginRegistry {
     if (this.disposed)
       return fail(pluginPermissionDenied("plugin registry disposed"));
     const enabled = options?.enabled ?? true;
-    const source = options?.source ?? "builtin";
+    const source = options?.source ?? "installed";
     const runtime = options?.runtime;
     const remoteRuntime = options?.remoteRuntime;
     const entrySource = options?.entrySource ?? null;
@@ -241,22 +325,14 @@ export class PluginRegistry {
     }
     const manifest = validated.data;
 
-    // 平台能力过滤：浏览器不接受 node-only 插件。
-    if (manifest.platform.node && !manifest.platform.web) {
-      const error: PluginLoadError = {
+    const support = this.checkExecutionSupport(manifest);
+    if (!support.ok) {
+      this.loadErrors.push({
         pluginId: manifest.id,
-        errorCode: "PLUGIN_PLATFORM_UNSUPPORTED",
-        message: `plugin ${manifest.id} requires the node platform`,
-      };
-      this.loadErrors.push(error);
-      return fail(
-        createMamepError({
-          code: "PLUGIN_PLATFORM_UNSUPPORTED",
-          category: "capability",
-          userMessageKey: "errors.pluginPlatformUnsupported",
-          technicalMessage: `plugin ${manifest.id} requires the node platform`,
-        }),
-      );
+        errorCode: support.error.code,
+        message: support.error.technicalMessage ?? support.error.code,
+      });
+      return support;
     }
 
     if (this.plugins.has(manifest.id)) {
@@ -324,7 +400,14 @@ export class PluginRegistry {
     if (this.contributionRegistry) {
       const contribErrors = this.contributionRegistry.addContributions(
         manifest.id,
-        manifest.contributes,
+        manifest.translations
+          ? Object.fromEntries(
+              Object.entries(manifest.contributes).map(([point, payload]) => [
+                point,
+                localizeContribution(payload, manifest),
+              ]),
+            )
+          : manifest.contributes,
       );
       for (const e of contribErrors) {
         this.loadErrors.push({
@@ -521,10 +604,47 @@ export class PluginRegistry {
   /**
    * 插件是否可处理工具栏动作（插件外部化）：runtime 声明了 handler 且已注册。
    */
-  canHandleToolbarAction(pluginId: string, _actionId: string): boolean {
+  toolbarActionNeedsConfirmation(pluginId: string, actionId: string): boolean {
+    const plugin = this.plugins.get(pluginId);
+    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
+      plugin?.manifest.contributes.toolbarAction,
+    );
+    const action = actions.success
+      ? actions.data.find((item) => item.id === actionId)
+      : undefined;
     return (
-      this.plugins.get(pluginId)?.runtime?.handleToolbarAction !== undefined &&
-      this.plugins.get(pluginId)?.enabled === true
+      !!action &&
+      (action.requiresConfirm ||
+        !!plugin?.grantedPermissions.includes("device-write"))
+    );
+  }
+
+  canHandleToolbarAction(
+    pluginId: string,
+    actionId: string,
+    sheetType?: string,
+  ): boolean {
+    const plugin = this.plugins.get(pluginId);
+    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
+      plugin?.manifest.contributes.toolbarAction,
+    );
+    return (
+      !!plugin?.runtime?.handleToolbarAction &&
+      plugin.enabled &&
+      plugin.lifecycleState === "active" &&
+      actions.success &&
+      actions.data.some((action) => {
+        if (action.id !== actionId) return false;
+        if (sheetType === undefined) return true;
+        if (action.targetTableTypes)
+          return action.targetTableTypes.includes(sheetType);
+        const target = action.targetTableType;
+        return (
+          !target ||
+          sheetType ===
+            (target === "holding-register" ? target : `${pluginId}:${target}`)
+        );
+      })
     );
   }
 
@@ -536,9 +656,11 @@ export class PluginRegistry {
   async invokeToolbarAction(
     pluginId: string,
     actionId: string,
+    invocation?: { sheetType?: string; confirmed?: boolean; route?: RequestRoute },
   ): Promise<Result<void>> {
     const plugin = this.plugins.get(pluginId);
     if (
+      !this.canHandleToolbarAction(pluginId, actionId, invocation?.sheetType) ||
       plugin?.runtime?.handleToolbarAction === undefined ||
       !plugin.enabled ||
       plugin.lifecycleState === "failed"
@@ -553,27 +675,52 @@ export class PluginRegistry {
       );
     }
     const generation = plugin.generation;
-    const access = this.createAccess(pluginId, true);
+    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
+      plugin.manifest.contributes.toolbarAction,
+    );
+    const action = actions.success
+      ? actions.data.find((item) => item.id === actionId)
+      : undefined;
+    if (
+      this.toolbarActionNeedsConfirmation(pluginId, actionId) &&
+      (!action?.confirmKey?.trim() || !invocation?.confirmed)
+    )
+      return fail(
+        pluginPermissionDenied(
+          "This device action requires a confirmation message and user confirmation.",
+        ),
+      );
+    const access = this.createAccess(
+      pluginId,
+      invocation?.confirmed === true && !!action?.confirmKey,
+      invocation?.route,
+    );
     const ctx: PluginContext = {
       pluginId,
       communication: access.api,
       registries: this.registriesFor(pluginId, plugin),
     };
     try {
-      const result = plugin.runtime.handleToolbarAction.call(
-        plugin.runtime,
-        actionId,
-        ctx,
-      );
+      const result = await plugin.runtime.handleToolbarAction(actionId, ctx);
       if (
-        typeof (result as Promise<Result<void>> | undefined)?.then ===
-        "function"
-      ) {
-        const awaited = await result;
-        if (awaited === undefined) return ok(undefined);
-        return awaited;
-      }
-      return result === undefined ? ok(undefined) : result;
+        this.plugins.get(pluginId) !== plugin ||
+        plugin.generation !== generation
+      )
+        return fail(
+          pluginPermissionDenied(
+            "Plugin was changed while its action was running.",
+          ),
+        );
+      if (!result) return ok(undefined);
+      return result.ok
+        ? result
+        : fail({
+            ...result.error,
+            userMessageKey: messageKeyForPlugin(
+              plugin.manifest,
+              result.error.userMessageKey,
+            ),
+          });
     } catch (err) {
       if (
         this.plugins.get(pluginId) === plugin &&
@@ -655,6 +802,117 @@ export class PluginRegistry {
     return plugin.stopping ?? Promise.resolve();
   }
 
+  /** Never infer incompatibility from a missing runtime, failed registration or stale host snapshot. */
+  configureStoredSheetCheck(
+    check: (
+      owner: string,
+      generation: number,
+      sheet: RegisterSheet,
+    ) => Promise<boolean | null>,
+  ): void {
+    this.checkHostSheet = check;
+  }
+
+  checkLocalStoredSheet(
+    owner: string,
+    sheet: RegisterSheet,
+    clone: (value: RegisterSheet) => RegisterSheet,
+  ): boolean | null {
+    const plugin = this.plugins.get(owner);
+    if (
+      sheet.type.split(":")[0] !== owner ||
+      !plugin?.enabled ||
+      plugin.lifecycleState !== "active"
+    )
+      return null;
+    const check = plugin.runtime?.acceptsStoredSheet;
+    if (!check) return true;
+    try {
+      const result = check(clone(sheet));
+      return typeof result === "boolean" ? result : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private hostStoredSheetStatus(
+    owner: string,
+    state: HostPluginState,
+    sheet: RegisterSheet,
+  ): boolean | null {
+    if (!state.checksStoredSheets) return true;
+    const cached = this.checkedSheets.get(sheet);
+    if (cached?.generation === state.generation) return cached.verdict;
+    if (!this.checkHostSheet) return null;
+    const entry: { generation: number; verdict: boolean | null } = {
+      generation: state.generation,
+      verdict: null,
+    };
+    this.checkedSheets.set(sheet, entry);
+    const current = this.captureRegistration(owner);
+    void this.checkHostSheet(owner, state.generation, sheet)
+      .catch(() => null)
+      .then((verdict) => {
+        if (
+          !current() ||
+          this.getHostState(owner)?.generation !== state.generation ||
+          this.checkedSheets.get(sheet) !== entry
+        )
+          return;
+        entry.verdict = verdict;
+        this.emit({ type: "host-state-changed" });
+      });
+    return null;
+  }
+
+  storedSheetStatus(
+    sheet: RegisterSheet,
+    cloneSheet: (sheet: RegisterSheet) => RegisterSheet,
+  ): "available" | "unavailable" | "incompatible" {
+    const separator = sheet.type.indexOf(":");
+    if (separator < 0) return "available";
+    const owner = sheet.type.slice(0, separator);
+    const plugin = this.plugins.get(owner);
+    if (!plugin?.enabled) return "unavailable";
+    const hostOnly =
+      !plugin.manifest.platform.web && this.requireHostContributions;
+    if (!hostOnly && plugin.lifecycleState !== "active") return "unavailable";
+    if (
+      this.requireHostContributions &&
+      (this.getHostError() || this.getHostState(owner)?.stage !== "active")
+    )
+      return "unavailable";
+    const raw = plugin.manifest.contributes.tableType;
+    if (raw === undefined) return "incompatible";
+    const declared = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(raw);
+    if (!declared.success) return "unavailable";
+    if (declared.data.id !== sheet.type.slice(separator + 1))
+      return "incompatible";
+    const available = this.getContributions<{ id: string }>("tableType").some(
+      ({ pluginId, payload }) =>
+        pluginId === owner && payload.id === declared.data.id,
+    );
+    if (!available) return "unavailable";
+    const hostState = hostOnly ? this.getHostState(owner) : undefined;
+    const result = hostState
+      ? this.hostStoredSheetStatus(owner, hostState, sheet)
+      : this.checkLocalStoredSheet(owner, sheet, cloneSheet);
+    return result === false
+      ? "incompatible"
+      : result === true
+        ? "available"
+        : "unavailable";
+  }
+
+  registeredContributions(pluginId: string) {
+    const ids = this.plugins.get(pluginId)?.registeredIds;
+    return {
+      protocolIds: [...(ids?.protocols ?? [])],
+      dataTypeIds: [...(ids?.dataTypes ?? [])],
+      addressTransformIds: [...(ids?.transforms ?? [])],
+    };
+  }
+
   /** 聚合某贡献点的有效贡献（禁用/激活失败的插件贡献被过滤）。 */
   getContributions<TSchema>(
     pointId: ContributionPointId,
@@ -664,8 +922,27 @@ export class PluginRegistry {
     if (
       !this.requireHostContributions ||
       !["protocolExtension", "tableType", "addressTransform"].includes(pointId)
-    )
-      return contributions;
+    ) {
+      return contributions.filter(({ pluginId, payload }) => {
+        if (typeof payload !== "object" || payload === null) return true;
+        const ids = this.plugins.get(pluginId)?.registeredIds;
+        if (pointId === "protocolExtension" || pointId === "tableType")
+          return (
+            "protocolId" in payload &&
+            typeof payload.protocolId === "string" &&
+            ids?.protocols.has(payload.protocolId)
+          );
+        if (pointId === "dataType" || pointId === "addressTransform")
+          return (
+            "id" in payload &&
+            typeof payload.id === "string" &&
+            (pointId === "dataType" ? ids?.dataTypes : ids?.transforms)?.has(
+              payload.id,
+            )
+          );
+        return true;
+      });
+    }
     return contributions.filter((contribution) => {
       if (this.pendingHostPlugins.has(contribution.pluginId)) return false;
       const state = this.getHostState(contribution.pluginId);
@@ -855,6 +1132,19 @@ export class PluginRegistry {
       registries: this.registriesFor(pluginId, plugin),
     };
     try {
+      plugin.lifecycleState = "registered";
+      this.contributionRegistry?.setContributionsActive(pluginId, false);
+      const publish = () => {
+        if (
+          this.plugins.get(pluginId) !== plugin ||
+          plugin.generation !== generation
+        )
+          return;
+        plugin.publishRegistrations?.();
+        plugin.lifecycleState = "active";
+        this.contributionRegistry?.setContributionsActive(pluginId, true);
+        this.emit({ type: "lifecycle-changed", pluginId, state: "active" });
+      };
       const result = plugin.runtime.activate(ctx);
       if (
         result !== undefined &&
@@ -864,14 +1154,16 @@ export class PluginRegistry {
           () => result,
           PLUGIN_RUNTIME_LIMITS.activateTimeoutMs,
           "activation",
-        ).catch((err: unknown) => {
-          if (
-            this.plugins.get(pluginId) === plugin &&
-            plugin.generation === generation
-          )
-            this.handleHookFailure(pluginId, err);
-        });
-      }
+        )
+          .then(publish)
+          .catch((err: unknown) => {
+            if (
+              this.plugins.get(pluginId) === plugin &&
+              plugin.generation === generation
+            )
+              this.handleHookFailure(pluginId, err);
+          });
+      } else publish();
     } catch (err) {
       if (
         this.plugins.get(pluginId) === plugin &&
@@ -886,6 +1178,8 @@ export class PluginRegistry {
     const plugin = this.plugins.get(pluginId);
     if (plugin?.remoteRuntime === undefined) return;
     const generation = plugin.generation;
+    plugin.lifecycleState = "registered";
+    this.contributionRegistry?.setContributionsActive(pluginId, false);
     plugin.remoteRuntime.setInvalidationHandler?.((error) => {
       if (
         this.plugins.get(pluginId) === plugin &&
@@ -915,6 +1209,7 @@ export class PluginRegistry {
           current.enabled
         ) {
           current.lifecycleState = "active";
+          this.contributionRegistry?.setContributionsActive(pluginId, true);
           this.emit({
             type: "lifecycle-changed",
             pluginId,
@@ -1007,15 +1302,142 @@ export class PluginRegistry {
     plugin: RegisteredPlugin,
   ): PluginSyncRegistries {
     if (plugin.syncRegistries !== undefined) return plugin.syncRegistries;
+    if (!this.options.syncRegistries) {
+      const { codec, dataType, addressTransform } = this.syncRegistries;
+      return {
+        codec,
+        dataType: {
+          register: dataType.register,
+          get: dataType.get,
+          list: dataType.list,
+        },
+        addressTransform: {
+          register: addressTransform.register,
+          get: addressTransform.get,
+          list: addressTransform.list,
+        },
+      };
+    }
     const scope = this.syncRegistries.createCodecScope(pluginId);
-    plugin.revokeListeners.add(() => scope.dispose());
+    const ids = {
+      protocols: new Set<string>(),
+      dataTypes: new Set<string>(),
+      transforms: new Set<string>(),
+    };
+    plugin.registeredIds = ids;
+    const host = this.syncRegistries;
+    const stagedData = new Map<
+      string,
+      NonNullable<ReturnType<typeof host.dataType.get>>
+    >();
+    const stagedTransforms = new Map<
+      string,
+      NonNullable<ReturnType<typeof host.addressTransform.get>>
+    >();
+    const stagedProtocols = new Set<string>();
+    const conflict = (id: string) =>
+      fail(
+        createMamepError({
+          code: "PLUGIN_CONTRIBUTION_CONFLICT",
+          category: "plugin",
+          userMessageKey: "errors.pluginRuntimeNotAvailable",
+          technicalMessage: `Contribution already registered: ${id}`,
+        }),
+      );
+    let current = true;
+    let published = false;
+    const pending: Array<() => Result<void>> = [];
+    const register = (publish: () => Result<void>): Result<void> => {
+      if (!current)
+        return fail(pluginPermissionDenied("registration was revoked"));
+      if (published) return publish();
+      pending.push(publish);
+      return ok(undefined);
+    };
+    plugin.publishRegistrations = () => {
+      if (!current) return;
+      for (const publish of pending) {
+        const result = publish();
+        if (!result.ok)
+          throw new Error(result.error.technicalMessage ?? result.error.code);
+      }
+      published = true;
+      stagedData.clear();
+      stagedTransforms.clear();
+      stagedProtocols.clear();
+      pending.length = 0;
+    };
+    plugin.revokeListeners.add(() => {
+      current = false;
+      stagedData.clear();
+      stagedTransforms.clear();
+      stagedProtocols.clear();
+      pending.length = 0;
+      scope.dispose();
+      for (const id of ids.dataTypes) host.dataType.remove(id);
+      for (const id of ids.transforms) host.addressTransform.remove(id);
+    });
     plugin.syncRegistries = {
       codec: {
-        register: (codec) => scope.register(codec),
-        list: () => scope.list(),
+        register: (codec) => {
+          if (!published && current) {
+            if (
+              stagedProtocols.has(codec.protocolId) ||
+              scope.list().includes(codec.protocolId) ||
+              ["rtu", "tcp"].includes(codec.protocolId)
+            )
+              return conflict(codec.protocolId);
+            stagedProtocols.add(codec.protocolId);
+          }
+          return register(() => {
+            const result = scope.register(codec);
+            if (result.ok) ids.protocols.add(codec.protocolId);
+            return result;
+          });
+        },
+        list: () => [...new Set([...scope.list(), ...stagedProtocols])],
       },
-      dataType: this.syncRegistries.dataType,
-      addressTransform: this.syncRegistries.addressTransform,
+      dataType: {
+        register: (id, handlers) => {
+          if (!published && current) {
+            if (host.dataType.get(id) || stagedData.has(id))
+              return conflict(id);
+            stagedData.set(id, handlers);
+          }
+          return register(() => {
+            const result = host.dataType.register(id, handlers);
+            if (result.ok) ids.dataTypes.add(id);
+            return result;
+          });
+        },
+        get: (id) => stagedData.get(id) ?? host.dataType.get(id),
+        list: () => [...host.dataType.list(), ...stagedData.keys()],
+      },
+      addressTransform: {
+        register: (transform) => {
+          if (!published && current) {
+            if (
+              host.addressTransform.get(transform.id) ||
+              stagedTransforms.has(transform.id)
+            )
+              return conflict(transform.id);
+            stagedTransforms.set(transform.id, { ...transform, pluginId });
+          }
+          return register(() => {
+            const result = host.addressTransform.register({
+              ...transform,
+              pluginId,
+            });
+            if (result.ok) ids.transforms.add(transform.id);
+            return result;
+          });
+        },
+        get: (id) => stagedTransforms.get(id) ?? host.addressTransform.get(id),
+        list: () => [
+          ...host.addressTransform.list(),
+          ...stagedTransforms.values(),
+        ],
+      },
     };
     return plugin.syncRegistries;
   }
@@ -1024,12 +1446,14 @@ export class PluginRegistry {
   private revoke(plugin: RegisteredPlugin): void {
     plugin.generation = {};
     delete plugin.syncRegistries;
+    delete plugin.registeredIds;
+    delete plugin.publishRegistrations;
     for (const listener of [...plugin.revokeListeners]) listener();
     plugin.revokeListeners.clear();
   }
 
   /** Bind access to one registration and one generation; commands get a bounded write scope. */
-  private createAccess(pluginId: string, allowWrite: boolean) {
+  private createAccess(pluginId: string, allowWrite: boolean, route?: RequestRoute) {
     const plugin = this.plugins.get(pluginId);
     const generation = plugin?.generation;
     let closed = false;
@@ -1064,7 +1488,9 @@ export class PluginRegistry {
       },
     };
     const backend =
-      this.communicationApiFactory?.(pluginId, authorization) ??
+      (route === undefined
+        ? this.communicationApiFactory?.(pluginId, authorization)
+        : this.communicationApiFactory?.(pluginId, authorization, route)) ??
       this.communicationApi;
     const api: PluginCommunicationApi = {
       readRegisters: async (request) => {

@@ -34,6 +34,8 @@ import { useAppStore } from "../app-store";
 import type { AppHost } from "../host";
 import { PluginRegistry } from "@mamep2026/plugin-api";
 import {
+  createAddressTransformRegistry,
+  createUnavailableSyncRegistries,
   ADDRESS_TRANSFORM_CONTRIBUTION_SCHEMA,
   ContributionPointRegistry,
 } from "@mamep2026/plugin-api";
@@ -850,7 +852,19 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
           },
         },
       },
-      { source: "installed" },
+      {
+        source: "installed",
+        runtime: {
+          activate(ctx) {
+            ctx.registries.addressTransform.register({
+              id: "tcp.offset",
+              pluginId: ctx.pluginId,
+              protocol: "tcp",
+              apply: (address) => ok(address),
+            });
+          },
+        },
+      },
     );
     useAppStore.setState({
       host: {
@@ -907,7 +921,13 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
       id: "addressTransform",
       schema: ADDRESS_TRANSFORM_CONTRIBUTION_SCHEMA,
     });
-    const registry = new PluginRegistry({ contributionRegistry });
+    const registry = new PluginRegistry({
+      contributionRegistry,
+      syncRegistries: {
+        ...createUnavailableSyncRegistries(),
+        addressTransform: createAddressTransformRegistry(),
+      },
+    });
     registry.register(
       {
         id: "builtin-address-adjust",
@@ -921,13 +941,25 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
           addressTransform: {
             id: "builtin.address-adjust",
             protocol: "rtu",
-            titleKey: "table.addressAdjust",
+            titleKey: "Offset fixture",
             defaultConfig: { enabled: false },
           },
         },
       },
       // 插件外部化：随应用分发插件以 installed 来源注册（可禁用/卸载）。
-      { source: "installed" },
+      {
+        source: "installed",
+        runtime: {
+          activate(ctx) {
+            ctx.registries.addressTransform.register({
+              id: "builtin.address-adjust",
+              pluginId: ctx.pluginId,
+              protocol: "rtu",
+              apply: (address) => ok(address),
+            });
+          },
+        },
+      },
     );
     return {
       capabilities: {
@@ -984,17 +1016,12 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
     render(<RegisterTable sheetId={sid} />);
     await openTableSettings();
     // 设置面板 label 文本（i18n table.addressAdjust）+ 相邻 Segmented（.table-toolbar__adjust）。
-    const label = screen.getByText("Address Adjust");
-    const adjustSegmented = label
-      .closest(".table-toolbar__adjust")
-      ?.querySelector(".ant-segmented");
-    expect(adjustSegmented).toBeTruthy();
-    // Segmented 点击「ON」。
-    fireEvent.click(
-      Array.from(
-        adjustSegmented?.querySelectorAll(".ant-segmented-item") ?? [],
-      ).find((el) => el.textContent === "ON") as HTMLElement,
-    );
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Address Adjust" }));
+    await screen.findByRole("option", { name: "Offset fixture" });
+    const option = Array.from(document.querySelectorAll(".ant-select-item-option-content"))
+      .find((item) => item.textContent === "Offset fixture");
+    if (!option) throw new Error("missing transform option");
+    fireEvent.click(option);
     await waitFor(() => {
       expect(
         useAppStore.getState().workspace.sheets[0]?.addressTransform,
@@ -1010,15 +1037,12 @@ describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）
     });
     render(<RegisterTable sheetId={sid} />);
     await openTableSettings();
-    const label = screen.getByText("Address Adjust");
-    const adjustSegmented = label
-      .closest(".table-toolbar__adjust")
-      ?.querySelector(".ant-segmented");
-    fireEvent.click(
-      Array.from(
-        adjustSegmented?.querySelectorAll(".ant-segmented-item") ?? [],
-      ).find((el) => el.textContent === "OFF") as HTMLElement,
-    );
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Address Adjust" }));
+    await screen.findByRole("option", { name: "OFF" });
+    const option = Array.from(document.querySelectorAll(".ant-select-item-option-content"))
+      .find((item) => item.textContent === "OFF");
+    if (!option) throw new Error("missing transform option");
+    fireEvent.click(option);
     await waitFor(() => {
       expect(
         useAppStore.getState().workspace.sheets[0]?.addressTransform,

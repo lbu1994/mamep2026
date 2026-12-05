@@ -34,8 +34,8 @@ describe("protocolForSheetType", () => {
     ).toBe("modbus-basic-tables:input-register");
   });
 
-  it("基础表协议不在能力矩阵内 → 回退 rtu（能力门控）", () => {
-    expect(protocolForSheetType("coil", noContributions, [])).toBe("rtu");
+  it("基础表协议不在能力矩阵内 → 不可用（能力门控）", () => {
+    expect(protocolForSheetType("coil", noContributions, [])).toBe("");
   });
 
   it("插件表类型 → 查 tableType 贡献的 protocolId", () => {
@@ -58,7 +58,7 @@ describe("protocolForSheetType", () => {
     ).toBe("yaskawa-memobus-non-contiguous-rw");
   });
 
-  it("插件表类型协议不在能力矩阵内 → 回退 rtu", () => {
+  it("插件表类型协议不在能力矩阵内 → 不可用", () => {
     const contributions: readonly Contribution<TableTypeContribution>[] = [
       {
         pluginId: "yaskawa-memobus-non-contiguous-rw",
@@ -75,12 +75,10 @@ describe("protocolForSheetType", () => {
         contributions,
         [],
       ),
-    ).toBe("rtu");
+    ).toBe("");
   });
 
-  it("未知表类型 → 回退 rtu", () => {
-    expect(protocolForSheetType("unknown:type", noContributions, [])).toBe(
-      "rtu",
-    );
+  it("未知表类型 → 不可用", () => {
+    expect(protocolForSheetType("unknown:type", noContributions, [])).toBe("");
   });
 });

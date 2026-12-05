@@ -1,16 +1,14 @@
 /**
  * 插件工具栏动作执行（插件外部化）。
- * toolbarAction 为声明式描述；安川插件的 ROM/RAM 确定指令
- * （enter-rom / enter-ram）由插件自身执行
- * （PluginRuntime.handleToolbarAction，经 PluginCommunicationApi 走统一调度器写
- * 0900H/0910H），核心（packages/ui）不再硬编码厂商地址/写入规则（docs/AGENTS.md §24.4）。
- * 本模块仅保留平台侧通用执行前置（连接检查 + 消息提示）与代理调用。
+ * 连接后将动作交给对应注册实例，展示插件返回的用户文案和错误码。
  */
+import type { RequestRoute } from "@mamep2026/domain";
 import type { ApplicationMessage } from "@mamep2026/logging";
 import type { CommunicationHost, PluginHost } from "./host";
 
 export interface PluginToolbarActionDeps {
   appendMessage: (message: ApplicationMessage) => void;
+  invocation?: { sheetType: string; confirmed: boolean; route?: RequestRoute };
 }
 
 /**
@@ -36,6 +34,7 @@ export async function runPluginToolbarAction(
   const result = await host.pluginRegistry.invokeToolbarAction(
     pluginId,
     actionId,
+    ...(deps.invocation ? [deps.invocation] : []),
   );
   if (result.ok) {
     deps.appendMessage({
@@ -49,9 +48,9 @@ export async function runPluginToolbarAction(
     deps.appendMessage({
       timestamp: Date.now(),
       level: "error",
-      messageKey: "messages.writeFailed",
+      messageKey: result.error.userMessageKey,
       params: { detail: result.error.code },
-      detail: result.error.code,
+      detail: result.error.technicalMessage || result.error.code,
     });
   }
 }

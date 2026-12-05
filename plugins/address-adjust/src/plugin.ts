@@ -13,7 +13,10 @@ import {
   type PluginContext,
   type PluginManifest,
 } from "@mamep2026/plugin-api";
-import { ADDRESS_ADJUST_TRANSFORM } from "./address-adjust-transform";
+import {
+  ADDRESS_ADJUST_TRANSFORM,
+  ADDRESS_ADJUST_TRANSFORM_ID,
+} from "./address-adjust-transform";
 
 export const ADDRESS_ADJUST_PLUGIN_ID = "builtin-address-adjust";
 
@@ -31,13 +34,24 @@ export const addressAdjustManifest: PluginManifest = {
     "Built-in table-level Address Adjust: sent address = user address - 1.",
   author: "Mamep2026 Team",
   platform: { web: true, node: true },
+  translations: {
+    "en-US": {
+      transformTitle: "Address Adjust",
+      addressAdjustUnderflow:
+        "Address 0 cannot be adjusted with Address Adjust ON.",
+    },
+    "zh-CN": {
+      transformTitle: "地址调整",
+      addressAdjustUnderflow: "Address Adjust 为 ON 时地址 0 无法调整。",
+    },
+  },
   requiredCapabilities: [],
   permissions: [],
   contributes: {
     addressTransform: {
-      id: "builtin.address-adjust",
+      id: ADDRESS_ADJUST_TRANSFORM_ID,
       protocol: "rtu",
-      titleKey: "table.addressAdjust",
+      titleKey: "plugin-builtin-address-adjust:transformTitle",
       defaultConfig: { enabled: false },
     },
   },

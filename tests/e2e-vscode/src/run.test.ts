@@ -1,3 +1,4 @@
+import * as path from "node:path";
 /**
  * VSCode 端骨架 e2e（真实 VSCode + 扩展，生产构建路径）：
  * 1) 激活 → 命令 mamep2026.openMainPanel 打开主面板；
@@ -29,7 +30,7 @@ function sleep(ms: number): Promise<void> {
 /** HostMessage v2 request Envelope（debug:rpc 真实路径校验用）。 */
 function hostRequest(
   kind: string,
-  payload: Record<string, unknown> = {},
+  payload: Record<string, unknown> | null = {},
   messageId = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
 ): unknown {
   return {
@@ -44,7 +45,7 @@ function hostRequest(
 /** 经真实 HostMessage RPC 路径（debug:rpc → handleVscodeInvoke → 会话 → 串口）驱动 RTU。 */
 async function rpcEnvelope(
   kind: string,
-  payload: Record<string, unknown> = {},
+  payload: Record<string, unknown> | null = {},
 ): Promise<{
   type: string;
   kind?: string;
@@ -812,12 +813,24 @@ async function runReconnectLoop(): Promise<void> {
  * 插件产物路径由 run-e2e.mjs 经环境变量注入（需先 `pnpm build:plugins`）。
  */
 async function runPluginHostLoop(): Promise<void> {
-  const entryPath = process.env.MAMEP_PLUGIN_ENTRY_PATH ?? "";
-  assert.ok(
-    entryPath.length > 0,
-    "plugin artifact env paths should be set by run-e2e.mjs (pnpm build:plugins)",
-  );
+  const pluginRoot = process.env.MAMEP_E2E_PLUGIN_ROOT;
+  assert.ok(pluginRoot, "plugin directory is required");
+  const artifact = "builtin-address-adjust.json";
+  const candidates: string[] = [];
+  for (const folder of await fs.readdir(pluginRoot, {withFileTypes:true})) {
+    if (!folder.isDirectory()) continue;
+    const release = path.join(pluginRoot, folder.name, "release");
+    const files = await fs.readdir(release).catch((error: NodeJS.ErrnoException): string[] => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    if (files.includes(artifact)) candidates.push(path.join(release, artifact));
+  }
+  assert.equal(candidates.length, 1);
+  const [entryPath] = candidates;
+  assert.ok(entryPath);
   const distribution = JSON.parse(await fs.readFile(entryPath, "utf8"));
+  assert.equal(distribution.manifest.id, "builtin-address-adjust");
   const entrySource = distribution.entrySource;
   const integrity = distribution.integrity;
   const manifest: unknown = distribution.manifest;
@@ -875,10 +888,9 @@ async function runPluginHostLoop(): Promise<void> {
     assert.strictEqual(write.type, "response", `session-write-row(${address})`);
   };
   const setTransform = async (enabled: boolean): Promise<void> => {
-    const result = await rpcEnvelope("session-set-address-transform", {
-      transformId: TRANSFORM_ID,
-      enabled,
-    });
+    const result = await rpcEnvelope("session-set-address-transform",
+      enabled ? {transformId: TRANSFORM_ID, enabled} : null,
+    );
     assert.strictEqual(
       result.type,
       "response",
@@ -946,7 +958,7 @@ async function runPluginHostLoop(): Promise<void> {
 
     await rpcEnvelope("session-disconnect");
 
-    // 6. 卸载（空插件存储）→ 宿主注册表清空：即使表级配置仍开启也不再调整（无残留）。
+    // 6. 卸载后继续使用原变换必须阻止发包，主动清除变换后才能通信。
     const cleared = await rpcEnvelope("plugin-store-save", {
       data: { schemaVersion: 0, plugins: [] },
     });
@@ -968,12 +980,14 @@ async function runPluginHostLoop(): Promise<void> {
       "session-connect (after uninstall)",
     );
     await setTransform(true);
-    assert.strictEqual(
-      await readAt(1),
-      0x2222,
-      "uninstalled plugin transform must no longer be resolvable in the host",
-    );
+    const before = await sessionStats();
+    const blocked = await rpcEnvelope("session-read-row", {
+      row: registerRow(1, ""), route: RTU_ROUTE,
+    });
+    assert.equal(blocked.type, "error", "a missing transform must block the read");
+    assert.equal((await sessionStats()).requestFrames, before.requestFrames);
     await setTransform(false);
+    assert.equal(await readAt(1), 0x2222);
     await rpcEnvelope("session-disconnect");
   } finally {
     // 兜底清理：确保插件存储为空（避免影响后续/重复运行）。

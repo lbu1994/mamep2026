@@ -1,3 +1,4 @@
+import { createMamepError } from "@mamep2026/domain";
 import type { RegisterSheet, RequestRoute } from "@mamep2026/domain";
 import type { CommunicationHost, HostIdentity, PluginHost } from "./host";
 import {
@@ -13,7 +14,7 @@ type RequestRouteHost = HostIdentity &
  * 表类型对应的请求协议。
  *
  * 核心保持寄存器同时支持内置 RTU/TCP，必须使用当前连接的传输协议；
- * 其他表类型由各自 codec 决定协议，不支持时沿用能力门控回退。
+ * 其他表类型由已注册的 codec 决定协议。
  */
 function requestProtocolForSheetType(
   host: RequestRouteHost,
@@ -41,21 +42,49 @@ export function requestRouteForSheet(
   return {
     unitAddress: sheet.slaveAddress,
     protocol: requestProtocolForSheetType(host, sheet.type),
-    ...(host.platform === "electron" &&
-    host.getCommProperties().protocol === "tcp"
+    addressTransform: sheet.addressTransform
       ? {
-          addressTransform:
-            sheet.addressTransform == null
-              ? null
-              : {
-                  ...sheet.addressTransform,
-                  ...(sheet.addressTransform.parameters
-                    ? { parameters: { ...sheet.addressTransform.parameters } }
-                    : {}),
-                },
+          ...sheet.addressTransform,
+          ...(sheet.addressTransform.parameters
+            ? { parameters: { ...sheet.addressTransform.parameters } }
+            : {}),
         }
-      : {}),
+      : null,
   };
+}
+
+/** Recheck the active communication contributions immediately before dispatch. */
+export function sheetRouteError(host: RequestRouteHost, sheet: RegisterSheet) {
+  if (sheet.type === "holding-register" && !sheet.addressTransform?.enabled)
+    return null;
+  const protocol = requestProtocolForSheetType(host, sheet.type);
+  if (!protocol)
+    return createMamepError({
+      code: "REQUEST_ROUTE_PROTOCOL_MISMATCH",
+      category: "capability",
+      userMessageKey: "errors.requestRouteProtocolMismatch",
+      technicalMessage: `No active protocol for table ${sheet.type}`,
+    });
+  if (!sheet.addressTransform?.enabled) return null;
+  const transforms =
+    host.pluginRegistry?.getContributions<{ id: string; protocol: string }>(
+      "addressTransform",
+    ) ?? [];
+  if (
+    transforms.some(
+      ({ payload }) =>
+        payload.id === sheet.addressTransform?.transformId &&
+        (payload.protocol === protocol ||
+          payload.protocol === host.getCommProperties().protocol),
+    )
+  )
+    return null;
+  return createMamepError({
+    code: "ADDRESS_TRANSFORM_INVALID",
+    category: "validation",
+    userMessageKey: "errors.addressTransformInvalid",
+    technicalMessage: `Address transform unavailable: ${sheet.addressTransform.transformId}`,
+  });
 }
 
 /** 为批量构建轮询目标提供表类型 → 协议解析器。 */

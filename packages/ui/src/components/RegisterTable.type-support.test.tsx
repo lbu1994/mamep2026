@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  browserCapabilities,
   createEmptyRow,
   createEmptyWorkspace,
   createRegisterSheet,
@@ -40,7 +41,7 @@ function setup(type: CoreSheetType, dataType?: DataType) {
   sheet.rows = [row];
   workspace.sheets = [sheet];
   workspace.activeSheetId = sheet.sheetId;
-  const { host } = makeHost();
+  const { host } = makeHost({protocolExtensions: browserCapabilities.protocolExtensions});
   useAppStore.setState({ ...useAppStore.getInitialState(), workspace, host });
   useAppStore.getState().commitRowAddress(row.rowId, "100");
   return { sheet, row, host };

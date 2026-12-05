@@ -1,3 +1,4 @@
+import { discoverPluginProjects } from "@mamep2026/e2e-fixtures/plugin-projects";
 import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -53,10 +54,7 @@ export default defineConfig({
   workers: Number(process.env.MAMEP_E2E_WEB_WORKERS ?? 4),
   reporter: [["list"]],
   projects: [
-    {
-      name: "crc-calculator",
-      testDir: "../../plugins/crc-calculator/tests/e2e/web",
-    },
+    ...discoverPluginProjects("web", import.meta.dirname),
     { name: "functional", testIgnore: TIMING_SENSITIVE_SPEC },
     { name: "timing", testMatch: TIMING_SENSITIVE_SPEC },
   ],
