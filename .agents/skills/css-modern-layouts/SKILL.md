@@ -1,3 +1,8 @@
+---
+name: css-modern-layouts
+description: 用 CSS Grid 和 Flexbox 设计工具栏、侧栏、寄存器表和底部日志的布局，处理窄窗口下的换行、收缩与局部滚动。
+---
+
 # 现代 CSS 布局指南 (CSS Modern Layouts)
 
 ## 用途说明
