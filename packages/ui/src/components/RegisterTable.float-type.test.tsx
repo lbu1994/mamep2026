@@ -1,3 +1,4 @@
+import { openRegisterType } from "../test/register-type-menu";
 import {
   act,
   fireEvent,
@@ -45,35 +46,12 @@ describe.each([false, true])(
         render(<RegisterTable sheetId={setup(count)} />);
         const control = await screen.findByRole("combobox", { name: "Type" });
         const enabled = count === 2 || count === 4;
-        if (control instanceof HTMLSelectElement) {
-          const options = Array.from(control.options);
-          expect(
-            options.filter((option) => option.text === "Floating point"),
-          ).toHaveLength(1);
-          expect(
-            options.some((option) =>
-              ["Float32", "Float64"].includes(option.text),
-            ),
-          ).toBe(false);
-          expect(
-            options.find((option) => option.value === "float")?.disabled,
-          ).toBe(!enabled);
-          if (enabled)
-            fireEvent.change(control, { target: { value: "float" } });
-        } else {
-          fireEvent.mouseDown(control);
-          const label = await screen.findByText("Floating point", {
-            selector: ".ant-select-item-option-content > span",
-          });
-          expect(screen.queryByText("Float32")).toBeNull();
-          expect(screen.queryByText("Float64")).toBeNull();
-          expect(
-            label
-              .closest(".ant-select-item-option")
-              ?.classList.contains("ant-select-item-option-disabled"),
-          ).toBe(!enabled);
-          fireEvent.click(label);
-        }
+        fireEvent.click(control);
+        const option = await screen.findByRole("menuitemcheckbox", { name: "Floating point" });
+        expect(screen.queryByText("Float32")).toBeNull();
+        expect(screen.queryByText("Float64")).toBeNull();
+        expect(option.getAttribute("aria-disabled") === "true").toBe(!enabled);
+        fireEvent.click(option);
         await waitFor(() =>
           expect(currentRow().dataType).toBe(
             enabled ? (count === 2 ? "float32" : "float64") : "hex",
@@ -94,11 +72,7 @@ describe.each([false, true])(
           <RegisterTable sheetId={setup(type === "float32" ? 2 : 4, type)} />,
         );
         const control = await screen.findByRole("combobox", { name: "Type" });
-        if (control instanceof HTMLSelectElement) {
-          expect(control.selectedOptions[0]?.text).toBe("Floating point");
-        } else {
-          expect(await screen.findByText("Floating point")).toBeTruthy();
-        }
+        expect(control.textContent).toContain("Floating point");
         expect(currentRow().dataType).toBe(type);
       },
     );
@@ -111,28 +85,10 @@ describe.each([false, true])(
           <RegisterTable sheetId={setup(type === "float32" ? 2 : 4, type)} />,
         );
         const control = await screen.findByRole("combobox", { name: "类型" });
-        if (control instanceof HTMLSelectElement) {
-          expect(control.selectedOptions[0]?.text).toBe("浮点数");
-          expect(
-            Array.from(control.options).filter(
-              (option) => option.text === "浮点数",
-            ),
-          ).toHaveLength(1);
-          expect(
-            Array.from(control.options).some((option) =>
-              /32.*浮点|64.*浮点/.test(option.text),
-            ),
-          ).toBe(false);
-        } else {
-          expect(await screen.findByText("浮点数")).toBeTruthy();
-          fireEvent.mouseDown(control);
-          expect(
-            await screen.findAllByText("浮点数", {
-              selector: ".ant-select-item-option-content > span",
-            }),
-          ).toHaveLength(1);
-          expect(screen.queryByText(/32.*浮点|64.*浮点/)).toBeNull();
-        }
+        expect(control.textContent).toContain("浮点数");
+        fireEvent.click(control);
+        expect(await screen.findAllByRole("menuitemcheckbox", { name: "浮点数" })).toHaveLength(1);
+        expect(screen.queryByText(/32.*浮点|64.*浮点/)).toBeNull();
         expect(currentRow().dataType).toBe(type);
       },
     );
@@ -149,16 +105,8 @@ describe.each([false, true])(
         ).toBe(true);
         render(<RegisterTable sheetId={sheetId} />);
         const control = await screen.findByRole("combobox", { name: "Type" });
-        if (control instanceof HTMLSelectElement) {
-          fireEvent.change(control, { target: { value: "float" } });
-        } else {
-          fireEvent.mouseDown(control);
-          fireEvent.click(
-            await screen.findByText("Floating point", {
-              selector: ".ant-select-item-option-content > span",
-            }),
-          );
-        }
+        fireEvent.click(control);
+        fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Floating point" }));
         await waitFor(() =>
           expect(currentRow()).toMatchObject({
             dataType: type,
@@ -190,40 +138,13 @@ describe.each([false, true])(
         });
         expect(controls).toHaveLength(count + 1);
         for (const control of controls.slice(1)) {
-          if (control instanceof HTMLSelectElement) {
-            expect(control.selectedOptions[0]?.text).toBe("HEX");
-            expect(
-              Array.from(control.options).some(
-                (option) => option.value === "float",
-              ),
-            ).toBe(false);
-          } else {
-            fireEvent.mouseDown(control);
-            // Scope queries to this child's popup; closed popups remain mounted.
-            const popup = await waitFor(() => {
-              const listId = control.getAttribute("aria-controls");
-              const dropdown =
-                listId === null
-                  ? null
-                  : document
-                      .getElementById(listId)
-                      ?.closest(".ant-select-dropdown");
-              if (!(dropdown instanceof HTMLElement))
-                throw new Error("Missing child Type popup");
-              return dropdown;
-            });
-            expect(
-              await within(popup).findByText("HEX", {
-                selector: ".ant-select-item-option-content > span",
-              }),
-            ).toBeTruthy();
-            expect(
-              within(popup).queryByText("Floating point", {
-                selector: ".ant-select-item-option-content > span",
-              }),
-            ).toBeNull();
-            fireEvent.keyDown(control, { key: "Escape" });
-          }
+          const cell = control.closest<HTMLElement>('[data-column-key="type"]');
+          if (!cell) throw new Error("Missing child cell");
+          expect(control.textContent).toContain("HEX");
+          const menu = await openRegisterType(cell);
+          expect(menu.getByRole("menuitemcheckbox", { name: "HEX" })).toBeTruthy();
+          expect(menu.queryByRole("menuitemcheckbox", { name: "Floating point" })).toBeNull();
+          fireEvent.keyDown(within(cell).getByRole("combobox"), { key: "Escape", keyCode: 27, which: 27 });
         }
       },
     );

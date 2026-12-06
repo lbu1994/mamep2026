@@ -243,16 +243,22 @@ describe("平台生命周期能力门控", () => {
   });
 });
 
+async function renderGroupedSidebar() {
+  render(<MamepApp />);
+  fireEvent.click(screen.getByRole("button", { name: "Table list options" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Group by table type" }));
+}
+
 describe("侧边栏分组标题可访问名称", () => {
-  it("截断容器中的标题可聚焦并保留完整分组名称", () => {
-    render(<MamepApp />);
+  it("简称可聚焦并保留完整分组名称", async () => {
+    await renderGroupedSidebar();
 
     const groupTitle = screen.getByLabelText("HOLDING REGISTERS (R/W)");
     expect(groupTitle.getAttribute("tabindex")).toBe("0");
     expect(groupTitle.getAttribute("aria-label")).toBe(
       "HOLDING REGISTERS (R/W)",
     );
-    expect(groupTitle.textContent).toBe("HOLDING REGISTERS (R/W)");
+    expect(groupTitle.textContent).toBe("Holding registers · R/W");
   });
 });
 
@@ -423,7 +429,7 @@ describe("启动骨架（hostStatus，2026-09-13 装配按平台动态 import）
   });
 });
 
-describe("侧边栏分组标题 Tooltip（仅截断时提示）", () => {
+describe("侧边栏分组标题 Tooltip", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -436,20 +442,20 @@ describe("侧边栏分组标题 Tooltip（仅截断时提示）", () => {
     return element;
   }
 
-  it("未截断时悬停不弹出与可见文字重复的提示", async () => {
+  it("简称完整显示时仍可悬停查看全称", async () => {
     vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(100);
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
     const user = userEvent.setup();
-    render(<MamepApp />);
+    await renderGroupedSidebar();
     await user.hover(groupTitleElement());
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect((await screen.findByRole("tooltip")).textContent).toContain("HOLDING REGISTERS (R/W)");
   });
 
   it("截断时悬停弹出完整分组名称，辅助名称始终保留", async () => {
     vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(200);
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
     const user = userEvent.setup();
-    render(<MamepApp />);
+    await renderGroupedSidebar();
     const element = groupTitleElement();
     const fullName = element.getAttribute("aria-label") ?? "";
     expect(fullName).not.toBe("");

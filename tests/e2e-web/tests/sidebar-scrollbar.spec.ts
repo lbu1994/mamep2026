@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
@@ -29,6 +30,7 @@ test("expanded sidebar has no horizontal scrollbar even with long group titles",
   const errors = collectConsoleErrors(page);
   await openApp(page);
 
+  await groupTablesByType(page);
   // 侧边栏分组容器（.sheet-sidebar__groups，overflow:auto）不应产生水平溢出/滚动条。
   const groups = await page
     .locator(".sheet-sidebar__groups")

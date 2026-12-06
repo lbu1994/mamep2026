@@ -1050,7 +1050,7 @@ body {
   color: var(--ant-color-text);
   line-height: 22px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 6px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1087,10 +1087,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* 与 antd v6 .ant-select-content 的 margin-inline-end 对齐：
-     max(showArrowPaddingInlineEnd − fontSizeIcon, 0) = ceil(13×1.25) − 10 = 7px。
-     缺失时占位值盒比真实选中值宽 7px，升级瞬间居中文本/省略号横移（抖动）。 */
-  margin-inline-end: 7px;
 }
 
 .register-table__virtual-placeholder-select-arrow {
@@ -1399,13 +1395,14 @@ body {
   font: 500 13px/1.4 var(--mamep-font-ui);
   text-align: start;
 }
+.register-table__virtual-placeholder--select,
 .register-type-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  cursor: pointer;
 }
+.register-type-trigger { cursor: pointer; }
 .register-type-select.ant-select-single.ant-select-open .ant-select-content-has-value { opacity: 1; }
 .register-type-trigger > span:first-child,
 .register-type-option > span:first-child {
@@ -2556,7 +2553,7 @@ textarea:focus-visible {
   color: var(--mamep-text-secondary);
 }
 .register-table__context .ant-table-row-selected :is([data-column-key="name"], [data-column-key="data"])
-  .register-table__editable-cell-value-wrap:not(.register-table__editable-cell-value-wrap--error) .register-table__editable-cell-value-wrap__text {
+  :is(.register-table__editable-cell-value-wrap, .register-table__virtual-placeholder--text):not(.register-table__editable-cell-value-wrap--error, .register-table__virtual-placeholder--error) .register-table__editable-cell-value-wrap__text {
   color: var(--mamep-accent-ink);
 }
 .bottom-panel {

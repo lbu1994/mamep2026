@@ -96,14 +96,17 @@ test("editable cell names localize immediately and distinguish rows", async ({
   );
 
   await expect(page.getByRole("columnheader", { name: "轮询", exact: true })).toBeVisible();
-  const settings = page.getByRole("button", { name: "表格设置", exact: true });
-  await settings.click();
-  const radix = page.getByRole("radiogroup", { name: "地址格式" });
-  await expect(radix.getByRole("radio", { name: "十进制" })).toBeChecked();
-  await radix.getByText("十六进制", { exact: true }).click();
-  await expect(page.getByText("地址[十六进制]", { exact: true })).toBeVisible();
-  await radix.getByText("十进制", { exact: true }).click();
-  await settings.click();
+  const settings = page.getByRole("button", { name: "表格", exact: true });
+  const radix = page.getByRole("menuitem", { name: /地址.*进制/ });
+  const decimal = page.getByRole("menuitemradio").filter({ hasText: /^十进制$/ });
+  await settings.hover();
+  await radix.hover();
+  await expect(decimal).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio").filter({ hasText: /^十六进制$/ }).click();
+  await expect(page.getByRole("columnheader", { name: /地址.*十六进制/ })).toBeVisible();
+  await settings.hover();
+  await radix.hover();
+  await decimal.click();
   await page.locator(".ant-table-selection-extra:visible").hover();
   for (const name of ["选择全部行", "反选当前页", "清除选择", "选择奇数行", "选择偶数行"]) {
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();

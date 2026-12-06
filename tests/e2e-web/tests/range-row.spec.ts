@@ -161,10 +161,8 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
     .locator(".ant-select-dropdown:visible")
     .getByText("Unsigned Dec.", { exact: true })
     .click();
-  await expect(child1.getByLabel("Scale")).toBeEnabled();
-  await expect(
-    child1.locator('[data-column-key="type"]').getByLabel("Scale"),
-  ).toBeEnabled();
+  await page.getByRole("menuitemcheckbox", { name: "Scale ×1", exact: true }).click();
+  await expect(type1).toContainText("Unsigned Dec. ×1");
   const data1 = child1.locator('[data-register-cell="data"]');
   await data1.click();
   await data1.fill("300");
@@ -202,5 +200,5 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
   ).toHaveText("300");
   // 子行 1 Type 已还原为 Unsigned（Scale 下拉仅 unsigned/signed 时可用；且 Data 显示 "300"
   // 而非 hex 的 "012C"，本身即证明 unsigned 类型随工作区持久化）。
-  await expect(restoredChildren.nth(1).getByLabel("Scale")).toBeEnabled();
+  await expect(restoredChildren.nth(1).locator('[data-register-cell="type"]')).toContainText("Unsigned Dec. ×1");
 });

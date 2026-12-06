@@ -1,3 +1,4 @@
+import { chooseRegisterType } from "../test/register-type-menu";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -5,7 +6,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import {
@@ -208,17 +208,10 @@ describe("range editing", () => {
         useAppStore.getState().workspace.sheets[0]?.rows[0]?.registerCount,
       ).toBe(2),
     );
-    fireEvent.mouseDown(within(cell("type")).getByRole("combobox"));
-    fireEvent.click(
-      await screen.findByText("Unsigned Dec.", {
-        selector: ".ant-select-item-option-content > span",
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("combobox", { name: "Scale" })[0],
-      ).toHaveProperty("disabled", false),
-    );
+    const typeCell = cell("type").closest<HTMLElement>('[data-column-key="type"]');
+    if (!typeCell) throw new Error("Missing type cell");
+    await chooseRegisterType(typeCell, "Unsigned Dec.", "1");
+    expect(typeCell.textContent).toContain("Unsigned Dec. ×1");
     edit("address", "0-2");
     await waitFor(() =>
       expect(cell("type").closest(".ant-select-status-error")).not.toBeNull(),
@@ -237,12 +230,7 @@ describe("range editing", () => {
     expect(
       screen.getAllByRole("button", { name: /^Read row / })[0],
     ).toHaveProperty("disabled", false);
-    fireEvent.mouseDown(within(cell("type")).getByRole("combobox"));
-    fireEvent.click(
-      await screen.findByText("HEX", {
-        selector: ".ant-select-item-option-content > span",
-      }),
-    );
+    await chooseRegisterType(typeCell, "HEX");
     await waitFor(() =>
       expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull(),
     );

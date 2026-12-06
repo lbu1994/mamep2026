@@ -154,12 +154,12 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
             ) / 10;
       return {
         text: collect(".register-table__editable-cell-value-wrap"),
-        select: collect(".ant-select:not(.ant-select-disabled)"),
-        disabledSelect: collect(".ant-select.ant-select-disabled"),
-        selectArrow: collect(".ant-select .anticon"),
+        select: collect(".register-type-trigger:enabled"),
+        disabledSelect: collect(".register-type-trigger:disabled"),
+        selectArrow: collect(".register-type-trigger .anticon"),
         // antd v6 单选选中值是 .ant-select-content 内的文本节点（不再渲染
         // .ant-select-selection-item），这里对值容器比对文本相关视觉样式。
-        selectValue: collect(".ant-select .ant-select-content"),
+        selectValue: collect(".register-type-trigger > span:first-child"),
         switchRowOffset,
       };
     });
@@ -242,13 +242,7 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
                   row.querySelector(
                     ".register-table__virtual-placeholder--switch",
                   ) === null) ||
-                row.querySelectorAll(".ant-select").length +
-                  row.querySelectorAll(
-                    ".register-table__virtual-placeholder--select",
-                  ).length !==
-                  (/无符号十进制|有符号十进制/.test(
-                    row.querySelector(".register-table__type-control")?.textContent ?? "",
-                  ) ? 2 : 1) ||
+                row.querySelectorAll('[data-register-cell="type"], .register-table__virtual-placeholder--select').length !== 1 ||
                 row.querySelectorAll(
                   ".register-table__editable-cell-value-wrap",
                 ).length +
@@ -519,7 +513,7 @@ test("移动端虚拟表行与单元格保持 44px 触控高度", async ({ page 
   expect([...new Set(heights.cells)]).toEqual([44]);
 });
 
-test("mobile Type cells keep native selectors and show Scale only for decimals while scrolling", async ({
+test("mobile Type cells keep lightweight interactive triggers while scrolling", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -545,28 +539,10 @@ test("mobile Type cells keep native selectors and show Scale only for decimals w
         null,
     ),
   );
-  // 移动端原生 select 廉价，Type/Scale 不应再走滚动占位，避免 span↔原生 select 变脸。
   expect(seenPlaceholderSelect).toBe(false);
-  // 可见行内 Type/Scale 均已渲染原生 select。
-  const nativeSelects = await holder.evaluate(
-    (element) =>
-      element.querySelectorAll(".register-table__native-select").length,
-  );
-  expect(nativeSelects).toBeGreaterThan(0);
-  const mismatches = await holder.evaluate(
-    (element) =>
-      Array.from(element.querySelectorAll('[data-column-key="type"]')).filter(
-        (cell) => {
-          const type = cell.querySelector<HTMLSelectElement>(
-            'select[aria-label="Type"]',
-          );
-          if (!type) return true;
-          const scale = cell.querySelector('select[aria-label="Scale"]');
-          return (
-            (scale !== null) !== ["unsigned", "signed"].includes(type.value)
-          );
-        },
-      ).length,
-  );
-  expect(mismatches).toBe(0);
+  const cells = holder.locator('[data-column-key="type"]');
+  expect(await cells.count()).toBeGreaterThan(0);
+  await expect(cells.getByRole("combobox", { name: "Type" })).toHaveCount(await cells.count());
+  await expect(cells.locator(".register-type-trigger")).toHaveCount(await cells.count());
+
 });

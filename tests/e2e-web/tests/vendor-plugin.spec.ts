@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test } from "@playwright/test";
 import {
   closeSettings,
@@ -27,6 +28,7 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
     await expect(connection).toBeVisible();
     await connection.locator(".ant-modal-close").click();
     await expect(connection).toBeHidden();
+    await groupTablesByType(page);
   };
   await open();
   const table = page.getByRole("button", {
@@ -104,6 +106,7 @@ test("an online browser reads register 1000 after install and reconnects after t
     pluginName: "Memobus Non-contiguous R/W",
     executionMode: "same-process",
   });
+  await groupTablesByType(page);
   const table = "Read/write via 67H 010DH/010EH";
   await page.getByRole("button", { name: table, exact: true }).click();
   const address = `Address[DEC], row 1, table type ${table}`;

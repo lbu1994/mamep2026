@@ -136,12 +136,12 @@ function hexToRgb(hex: string): string {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-/** 主色按钮的 computed background-color（Read All 为 antd primary）。 */
-async function primaryButtonColor(page: Page): Promise<string> {
+/** 活动表页签下划线使用主题主色。 */
+async function activeTabAccent(page: Page): Promise<string> {
   const color = await page
-    .locator(".table-toolbar .ant-btn-primary")
+    .locator(".register-table-tabs > .ant-tabs-nav .ant-tabs-tab-active")
     .first()
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
+    .evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
   return color;
 }
 
@@ -168,7 +168,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 
   // 默认主题色 = 运行时 antd 默认令牌。
   const antdBlue = await antdPrimary(page);
   await expect.poll(() => brandPrimary(page)).toBe(antdBlue);
-  await expect.poll(() => primaryButtonColor(page)).toBe(hexToRgb(antdBlue));
+  await expect.poll(() => activeTabAccent(page)).toBe(hexToRgb(antdBlue));
 
   // 安装前：Settings 选择器仅内置默认蓝（example-theme 未安装）。
   await openSettings(page);
@@ -195,7 +195,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 
   await page.keyboard.press("Escape");
   await closeSettings(page);
 
-  await expect.poll(() => primaryButtonColor(page)).toBe(hexToRgb(antdBlue));
+  await expect.poll(() => activeTabAccent(page)).toBe(hexToRgb(antdBlue));
 
   expect(errors).toEqual([]);
 });
@@ -251,7 +251,7 @@ test("选中插件色：antd token 与 CSS 变量同步 + reload 持久化", asy
     })
     .toContain(INDIGO);
   await expect.poll(() => brandPrimary(page)).toBe(INDIGO);
-  await expect.poll(() => primaryButtonColor(page)).toBe("rgb(79, 70, 229)");
+  await expect.poll(() => activeTabAccent(page)).toBe("rgb(79, 70, 229)");
 
   // 持久化：关闭弹窗 → 刷新 → 仍是靛蓝。
   await closeSettings(page);
@@ -296,7 +296,7 @@ test("选中插件色后切深色：主色由 antd 算法派生，CSS 变量与 
   // --mamep-brand-primary（.ant-app 映射 var(--ant-color-primary)）与 antd 实际渲染一致。
   await expect.poll(() => brandPrimary(page)).toBe(darkAntd);
   // 主按钮背景 = 派生后的暗色主色。
-  await expect.poll(() => primaryButtonColor(page)).toBe(hexToRgb(darkAntd));
+  await expect.poll(() => activeTabAccent(page)).toBe(hexToRgb(darkAntd));
   await closeSettings(page);
   expect(errors).toEqual([]);
 });
@@ -324,7 +324,7 @@ test("禁用插件后选项消失、已选色回退默认（ADR-047）", async (
   // 回退默认蓝（运行时 antd 令牌）；选择器仅剩内置默认蓝选项。
   const antdBlue = await antdPrimary(page);
   await expect.poll(() => brandPrimary(page)).toBe(antdBlue);
-  await expect.poll(() => primaryButtonColor(page)).toBe(hexToRgb(antdBlue));
+  await expect.poll(() => activeTabAccent(page)).toBe(hexToRgb(antdBlue));
   await openSettings(page);
   await themeColorSelect(page).click();
   const options = page.locator(

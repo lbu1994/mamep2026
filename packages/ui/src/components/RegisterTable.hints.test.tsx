@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { createEmptyWorkspace } from "@mamep2026/domain";
 import { useAppStore } from "../app-store";
 import { initI18n } from "../i18n";
+import { openRegisterType } from "../test/register-type-menu";
 import { RegisterTable } from "./RegisterTable";
 
 vi.stubGlobal(
@@ -187,13 +188,12 @@ describe("register cell hints", () => {
     await user.hover(header.querySelector("span") ?? header);
     expect(screen.queryByRole("tooltip")).toBeNull();
 
-    await user.click(screen.getByRole("combobox", { name: "Type" }));
-    const label = await screen.findByText("Binary", {
-      selector: ".ant-select-item-option-content > span",
-    });
-    const option = label.closest(".ant-select-item-option");
-    expect(option?.getAttribute("title") ?? "").toBe("");
-    await user.hover(label);
+    const cell = screen.getByRole("combobox", { name: "Type" }).closest<HTMLElement>("[data-column-key]");
+    if (!cell) throw new Error("Missing Type cell");
+    const menu = await openRegisterType(cell);
+    const option = menu.getByRole("menuitemcheckbox", { name: "Binary" });
+    expect(option.getAttribute("title") ?? "").toBe("");
+    await user.hover(option);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });

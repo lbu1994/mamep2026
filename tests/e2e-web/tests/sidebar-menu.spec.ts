@@ -1,3 +1,4 @@
+import { addHoldingTable, groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
@@ -17,10 +18,7 @@ function sidebarItem(page: Page, name: string) {
 }
 
 async function addSheet(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
 }
 
 test("sidebar shows workspace and register-table sections plus footer", async ({
@@ -29,11 +27,14 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
   await openApp(page);
 
   const sider = page.locator(".ant-layout-sider");
-  await expect(sider).toContainText("Workspace");
-  await expect(sider).toContainText("Tables");
+  await expect(sider).toContainText("Register tables");
   await expect(sider).toContainText("HOLDING REGISTERS Sheet 1");
-  // 版本信息（跟随根 package.json 版本，不断言具体版本号）。
-  await expect(sider).toContainText(/Browser v\d+\.\d+\.\d+/);
+  await expect(sider.getByRole("button", { name: "Connection settings" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "About", exact: true }).click();
+  await expect(settings).toContainText(/Version.*\d+\.\d+\.\d+/i);
+
 });
 
 test("top bar shows connection status and opens Help through Settings", async ({ page }) => {
@@ -232,6 +233,7 @@ test("tab bar context menu opens the sheet menu", async ({ page }) => {
 
 test("sidebar items can be reordered by drag and drop", async ({ page }) => {
   await openApp(page);
+  await groupTablesByType(page);
   await addSheet(page);
   await expect(page.locator(".ant-layout-sider")).toContainText(
     "HOLDING REGISTERS Sheet 2",
@@ -287,10 +289,7 @@ test("tabs add, switch and close register table sheets", async ({ page }) => {
   ).toHaveCount(0);
 
   // 侧边栏 "+" 新建 Sheet 2 并自动激活。
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
   await expect(
     page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }),
   ).toHaveAttribute("aria-selected", "true");

@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * 侧边栏重命名编辑态下 sheet 项不可拖拽 e2e（mockTransport=1，浏览器端）。
  *
@@ -30,10 +31,7 @@ function sidebarItem(page: Page, name: string) {
 }
 
 async function addSheet(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
 }
 
 test("侧边栏 Rename 编辑态：正在编辑的 sheet 项不可拖拽，其余仍可拖拽排序", async ({

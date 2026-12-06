@@ -106,6 +106,7 @@ import {
   dataTypeLabelKey,
   RADIX_LABEL_KEYS,
   RADIX_OPTIONS,
+  registerTypeCaption,
 } from "../type-split";
 import {
   buildTreeRows,
@@ -138,7 +139,7 @@ import { clampColumnWidth } from "./column-resize";
 import { traceUnavailableReason } from "../trace-availability";
 import { buildRowMenuItems, type RowMenuActions } from "./RegisterRowMenu";
 import { ReadAllResultMessage } from "./ReadAllResultMessage";
-import { RegisterTypePicker, registerTypeCaption } from "./RegisterTypePicker";
+import { RegisterTypePicker } from "./RegisterTypePicker";
 import { TruncatedText } from "./TruncatedText";
 import {
   isAnyModalOpen,

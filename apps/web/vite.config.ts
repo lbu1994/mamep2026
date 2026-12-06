@@ -184,10 +184,9 @@ function injectDevHostTheme(): Plugin {
  * 代码分割（ToDoList「构建产物代码分割」）：四端渲染器共用本文件，一次生效
  * （浏览器 `dist/`、Electron `dist-electron/`、VSCode `dist-vscode/`、Android `dist-android/`）。
  *
- * **做法与结论：应用/antd 使用 rolldown 默认的 `codeSplitting`，仅将完整 `react-dom`
- * 包作为一个不拆分内部的独立 chunk。** 该分组不设置 `maxSize`，不按目录或单包内部模块
- * 切分，避免破坏类初始化顺序。配合懒加载与纯包 `sideEffects: false`，当前浏览器生产
- * 基线为：首屏 25 个请求、原始 1.38 MB、gzip 约 441.1 kB，最大 chunk 约 237.8 kB。
+ * 各端将完整 `react-dom` 放入独立 chunk。浏览器另外合并首屏共用的工作台图标和
+ * 插件贡献读取模块，其余依赖由 rolldown 分割。分组不设置 `maxSize`，避免破坏类初始化顺序。
+ * 浏览器请求数、传输量和交互时间由 `pnpm test:perf:production` 在实际产物上测量。
  *
  * ⚠️ 已实测的弯路（不得重走）：
  * - 自定义 `groups`（`react` / `antd` / `vendor` **加 `maxSize: 400 * 1024`**）会把
@@ -280,6 +279,11 @@ export default defineConfig(({ command, mode }) => {
               ...(buildTarget === "browser" ? [{
                 name: "plugin-contributions",
                 test: /[\\/]ui[\\/]src[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
+                includeDependenciesRecursively: false,
+              }, {
+                // 首屏通用图标一次下载，合并小请求与重复的压缩开销。
+                name: "workbench-icons",
+                test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
                 includeDependenciesRecursively: false,
               }] : []),
               {

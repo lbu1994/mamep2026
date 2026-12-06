@@ -1,3 +1,4 @@
+import { openCommandMenu } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron Modbus TCP 全表读取取消 E2E。
  * 生产构建路径启动（dist-electron/main.js + apps/web/dist-electron/，loadFile）。
@@ -193,15 +194,13 @@ test("TCP 全表读取取消：Read All → 取消 → 汇总 cancelledCount > 0
     await input.press("Enter");
   }
 
-  // 3. 点击 Read All：运行态出现取消按钮。
-  await page.getByRole("button", { name: "reload Read All" }).click();
-  await expect(page.getByRole("button", { name: /Cancel/ })).toBeVisible({
-    timeout: 5000,
-  });
-
-  // 4. 取消：立即退出运行态，汇总消息含 cancelledCount > 0。
-  await page.getByRole("button", { name: /Cancel/ }).click();
-  await expect(page.getByRole("button", { name: /Cancel/ })).toHaveCount(0);
+  const menu = await openCommandMenu(page, "Communication");
+  await menu.getByRole("menuitem", { name: /Read All/ }).click();
+  await openCommandMenu(page, "Communication");
+  await menu.getByRole("menuitem", { name: /Cancel/ }).click();
+  await openCommandMenu(page, "Communication");
+  await expect(menu.getByRole("menuitem", { name: /Read All/ })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /Cancel/ })).toHaveCount(0);
 
   await expect(page.locator(".bottom-panel")).toContainText(/cancelled/i, {
     timeout: 10000,

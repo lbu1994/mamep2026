@@ -393,7 +393,7 @@ describe("VscodeAppHost", () => {
     expect(config?.token?.colorPrimary).toBe(
       buildTheme(true).token?.colorPrimary,
     );
-    expect(config?.token?.colorBgContainer).toBeUndefined();
+    expect(config?.token?.colorBgContainer).toBe(buildTheme(true).token?.colorBgContainer);
   });
 
   it("剪贴板透传 VSCode 桥", async () => {

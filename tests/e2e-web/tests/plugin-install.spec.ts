@@ -224,7 +224,7 @@ test("卸载：确认后从列表移除并提示成功", async ({ page }) => {
   const installedRow = modal
     .locator(".ant-listy-item")
     .filter({ hasText: "E2E Installed" });
-  await installedRow.locator('button[aria-label="Uninstall"]').click();
+  await installedRow.getByRole("button", { name: "Uninstall", exact: true }).click();
   confirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Uninstall this plugin?" });

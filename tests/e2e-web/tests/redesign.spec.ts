@@ -37,11 +37,11 @@ test("bottom panel collapses to the tab bar and expands again", async ({
 }) => {
   await openApp(page);
   const panel = page.locator(".bottom-panel");
-  await expect(panel).toHaveCSS("height", "200px");
+  await expect(panel).toHaveCSS("height", "104px");
   await page
     .getByRole("button", { name: "Collapse panel" })
     .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".bottom-panel--collapsed")).toBeVisible();
+  await expect(page.locator(".bottom-panel--collapsed")).toHaveCSS("height", "40px");
   await expect(
     page.locator(".bottom-panel .ant-tabs-body-holder"),
   ).toBeHidden();
@@ -53,6 +53,7 @@ test("bottom panel collapses to the tab bar and expands again", async ({
   await expect(
     page.locator(".bottom-panel .ant-tabs-body-holder"),
   ).toBeVisible();
+  await expect(panel).toHaveCSS("height", "104px");
 });
 
 test("桌面与窄屏按视口切换侧栏和真实行高", async ({ page }) => {

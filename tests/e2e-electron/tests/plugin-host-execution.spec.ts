@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { createHash } from "node:crypto";
 /**
  * Electron 宿主侧插件执行面 e2e。
@@ -257,6 +258,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
       .filter({ hasText: "Memobus Non-contiguous R/W" });
     await expect(state).toContainText("Host: active");
     await closeSettings();
+    await groupTablesByType(page);
     const table = page.getByRole("button", {
       name: "Read/write via 67H 010DH/010EH",
       exact: true,

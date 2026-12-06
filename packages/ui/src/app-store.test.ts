@@ -1265,6 +1265,7 @@ describe("setConnectionSettings", () => {
   });
 
   it("越界等非法值被拒绝，不写入工作区", () => {
+    const profiles = structuredClone(useAppStore.getState().workspace.connectionProfiles);
     useAppStore.getState().setConnectionSettings({
       protocol: "rtu",
       baudRate: 115200,
@@ -1276,12 +1277,7 @@ describe("setConnectionSettings", () => {
       retryCount: 4,
     });
     // 越界 requestTimeoutMs（>1000，持久化 schema 上限）使校验失败，整个写入被拒绝。
-    const stored = useAppStore.getState().workspace.connectionProfiles[0];
-    expect(
-      stored !== undefined && stored.protocol === "rtu"
-        ? stored.requestTimeoutMs
-        : undefined,
-    ).toBe(50);
+    expect(useAppStore.getState().workspace.connectionProfiles).toEqual(profiles);
   });
 
   it("长超时档位（1000ms，2026-09-16 放宽后）可正常写回", () => {

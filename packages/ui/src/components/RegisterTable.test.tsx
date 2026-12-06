@@ -546,14 +546,15 @@ describe("RegisterTable 全表读取取消（ADR-025）", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Read All/ }));
 
     // 运行态：取消按钮出现。
-    const cancelButton = screen.getByRole("button", { name: /Cancel/ });
+    await openRegisterMenu("Communication");
+    const cancelButton = screen.getByRole("menuitem", { name: /Cancel/ });
     expect(cancelButton).toBeTruthy();
 
     // 点击取消：handle.cancel 被调用、取消按钮立即消失（不等 promise resolve）。
     fireEvent.click(cancelButton);
     expect(cancelCalls).toBe(1);
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+      expect(screen.queryByRole("menuitem", { name: /Cancel/ })).toBeNull();
     });
 
     // 取消后 promise 落定：汇总消息（含 cancelled）照常追加，不抛错、不改运行态。
@@ -712,32 +713,42 @@ describe("RegisterTable Table settings 键盘交互（2026-11-22）", () => {
   });
 
   it("键盘打开后聚焦面板，可用方向键遍历，Escape 关闭并恢复触发器焦点", async () => {
-    const user = userEvent.setup();
-    render(<RegisterTable sheetId={sheetId()} />);
-    const trigger = screen.getByRole("button", { name: "Table" });
-    trigger.focus();
+    // jsdom 没有布局；Ant Menu 通过 offsetParent 判断哪些菜单项可以获得焦点。
+    const layout = vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockImplementation(function (this: HTMLElement) {
+      return this.closest(".register-command-menu") ? this.parentElement : null;
+    });
+    try {
+      const user = userEvent.setup();
+      render(<RegisterTable sheetId={sheetId()} />);
+      const trigger = screen.getByRole("button", { name: "Table" });
+      trigger.focus();
 
-    await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu", { name: "Table" });
-    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
-    expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    await user.keyboard("{ArrowDown}");
-    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menuitem"));
-    await user.keyboard("{Escape}");
+      await user.keyboard("{Enter}");
+      const menu = await screen.findByRole("menu", { name: "Table" });
+      await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menuitem"));
+      await user.keyboard("{Escape}");
 
-    await waitFor(() =>
-      expect(trigger.getAttribute("aria-expanded")).toBe("false"),
-    );
-    await waitFor(() => expect(document.activeElement).toBe(trigger));
+      await waitFor(() =>
+        expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+    } finally {
+      layout.mockRestore();
+    }
   });
 });
 
 describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
   beforeEach(() => {
     initI18n();
+    const workspace = createEmptyWorkspace();
+    for (const sheet of workspace.sheets) sheet.rows = sheet.rows.slice(0, 1);
     useAppStore.setState({
       host: null,
-      workspace: createEmptyWorkspace(),
+      workspace,
       connectionState: "connected",
       rowResults: {},
       rowDirty: {},
@@ -753,10 +764,12 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
       delayMs: null,
     });
     render(<RegisterTable sheetId={sid} />);
-    await openRegisterMenu("Table");
+    const user = userEvent.setup();
+    await user.pointer({ target: screen.getByRole("button", { name: "Table" }), keys: "[TouchA]" });
+    await screen.findByRole("menu", { name: "Table" });
     const verify = screen.getByRole("menuitem", { name: /Write verification/ });
     expect(verify.textContent).toContain("OFF");
-    fireEvent.click(verify);
+    await user.pointer({ target: verify, keys: "[TouchA]" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /ON 200 ms/ }));
     await waitFor(() => {
       expect(useAppStore.getState().workspace.sheets[0]?.writeVerify).toEqual({
@@ -778,10 +791,12 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
       delayMs: 500,
     });
     render(<RegisterTable sheetId={first} />);
-    await openRegisterMenu("Table");
+    const user = userEvent.setup();
+    await user.pointer({ target: screen.getByRole("button", { name: "Table" }), keys: "[TouchA]" });
+    await screen.findByRole("menu", { name: "Table" });
     const verify = screen.getByRole("menuitem", { name: /Write verification/ });
     expect(verify.textContent).toContain("ON 500 ms");
-    fireEvent.click(verify);
+    await user.pointer({ target: verify, keys: "[TouchA]" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /ON 200 ms/ }));
     await waitFor(() => {
       expect(
@@ -1717,11 +1732,12 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
   }
 
   it("F9 触发全表读取（Read All），运行中再按 F9 取消", async () => {
+    const cancel = vi.fn();
     const readAllRows = vi.fn(
       (): BatchReadHandle =>
         ({
           promise: new Promise<Result<BatchReadSummary>>(() => {}),
-          cancel: vi.fn(),
+          cancel,
         }) as BatchReadHandle,
     );
     useAppStore.setState({ host: makeHost({ readAllRows }) });
@@ -1737,13 +1753,11 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
       expect.any(Array),
       expect.objectContaining({ unitAddress: 1, protocol: "rtu" }),
     );
-    // 运行态：取消按钮出现；再按 F9 = 取消（handle.cancel）。
-    const cancel = screen.getByRole("button", { name: /Cancel/ });
     fireKeyOn(window, "F9");
-    await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
-    });
-    expect((cancel as HTMLButtonElement).disabled).toBe(false);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await openRegisterMenu("Communication");
+    expect(screen.getByRole("menuitem", { name: /Read All/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Cancel/ })).toBeNull();
   });
 
   it("F8 读取选中行（readRow 被调用，Data 值更新为回读值）", async () => {

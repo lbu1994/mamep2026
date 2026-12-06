@@ -22,6 +22,7 @@ import {
   readRow,
   selectRtuProtocol,
   setRowAddress,
+  expectWriteVerify,
   setWriteVerify,
   writeRow,
   type AppSession,
@@ -67,14 +68,7 @@ test("USB-RS485：枚举 → 连接 → FC03 读 → FC10 写（写后回读）�
     .getByRole("button", { name: "Online · Disconnect" });
   await expect(disconnectButton).toBeVisible({ timeout: 30_000 });
 
-  // 新表默认 OFF；低频配置收进 Table settings，先打开面板再核验默认值。
-  await page
-    .getByRole("button", { name: "Table settings", exact: true })
-    .click();
-  await expect(page.locator(".table-toolbar__settings")).toBeVisible();
-  await expect(
-    page.locator(".table-toolbar__settings .table-toolbar__verify"),
-  ).toContainText("OFF");
+  await expectWriteVerify(page, "OFF");
   await setWriteVerify(page, "ON");
 
   // FC03：首行读回 4 位 HEX（真实从站返回值）。

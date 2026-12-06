@@ -51,9 +51,9 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
       });
       await type.click();
       const option = page
-        .locator(".ant-select-item-option")
+        .getByRole("menuitemcheckbox")
         .filter({ hasText: "Unix timestamp" });
-      await expect(option).toHaveClass(/ant-select-item-option-disabled/);
+      await expect(option).toHaveAttribute("aria-disabled", "true");
       await type.press("Escape");
       await setCount(page, 2);
       await type.click();

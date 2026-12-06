@@ -99,21 +99,9 @@ describe.each([false, true])("type support (mobile: %s)", (mobile) => {
       const { sheet } = setup(type);
       render(<RegisterTable sheetId={sheet.sheetId} />);
       const control = await screen.findByRole("combobox", { name: "Type" });
-      if (control instanceof HTMLSelectElement) {
-        expect(
-          Array.from(control.options).some((option) => option.value === "bool"),
-        ).toBe(false);
-      } else {
-        fireEvent.mouseDown(control);
-        await screen.findByText("Floating point", {
-          selector: ".ant-select-item-option-content > span",
-        });
-        expect(
-          screen.queryByText("Bool", {
-            selector: ".ant-select-item-option-content > span",
-          }),
-        ).toBeNull();
-      }
+      fireEvent.click(control);
+      await screen.findByRole("menuitemcheckbox", { name: "Floating point" });
+      expect(screen.queryByRole("menuitemcheckbox", { name: "Bool" })).toBeNull();
     },
   );
 
@@ -204,7 +192,8 @@ describe("store and communication guards", () => {
         <RegisterTable sheetId={sheet.sheetId} />
       </AntApp>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Read All/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Communication/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Read All/ }));
     await waitFor(() => expect(host.readAllRows).toHaveBeenCalled());
     const sent = vi.mocked(host.readAllRows).mock.calls[0]?.[0];
     expect(sent?.map((row) => row.address)).toEqual([null, 101]);

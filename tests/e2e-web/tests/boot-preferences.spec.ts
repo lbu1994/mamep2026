@@ -57,7 +57,7 @@ async function closeSettings(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
-/** 在 Settings 内切到深色主题（General 页签的 Light/Dark Segmented）。 */
+/** 在设置的外观页签切换到深色主题。 */
 async function selectDarkTheme(page: Page): Promise<void> {
   await page
     .locator(".settings-modal .ant-segmented-item-label")
@@ -159,7 +159,7 @@ test("刷新后首帧渲染即已保存的主题 / 语言（无 FOUC）", async 
   await installBootRecorder(page);
   await page.reload();
   // 中文界面 + 已连接（mock）：确认应用已就绪（此刻早已是「已保存偏好」）。
-  await expect(page.locator(".ant-layout-header")).toContainText("在线", {
+  await expect(page.getByRole("banner")).toContainText("已连接", {
     timeout: 15000,
   });
 

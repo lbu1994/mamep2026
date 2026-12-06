@@ -54,7 +54,7 @@ test("production VSCode reviews the package, calculates and restores after resta
     const second = await harness.launch();
     await openSettings(second.ui);
     await second.ui
-      .locator(".settings-drawer")
+      .locator(".settings-modal")
       .getByRole("tab", { name: "Plugins" })
       .click();
     const row = second.ui

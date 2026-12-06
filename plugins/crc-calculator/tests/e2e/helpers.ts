@@ -36,7 +36,7 @@ export async function waitForBrowserSave(page: ToolPage): Promise<void> {
 }
 
 export async function openSettings(page: ToolPage): Promise<void> {
-  if (await page.locator(".settings-drawer.ant-drawer-open").count()) return;
+  if (await page.locator(".settings-modal:visible").count()) return;
   if (
     !(await page
       .getByRole("button", { name: "Settings", exact: true })
@@ -44,18 +44,18 @@ export async function openSettings(page: ToolPage): Promise<void> {
   )
     await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.locator(".settings-drawer.ant-drawer-open")).toBeVisible();
+  await expect(page.locator(".settings-modal:visible")).toBeVisible();
 }
 export async function closeSettings(page: ToolPage): Promise<void> {
-  await page.locator(".settings-drawer .ant-drawer-close").click();
+  await page.locator(".settings-modal .ant-modal-close").click();
   await expect(
-    page.locator(".settings-drawer .ant-drawer-content-wrapper"),
+    page.locator(".settings-modal:visible"),
   ).toBeHidden();
 }
 export async function install(page: ToolPage, native = false): Promise<void> {
   await openSettings(page);
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   if (native)

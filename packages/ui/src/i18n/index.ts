@@ -1075,6 +1075,7 @@ export const zh: TranslationResources = {
     noParity: "无校验",
     evenParity: "偶校验",
     oddParity: "奇校验",
+    stopBits_one: "停止位",
     stopBits_other: "停止位",
     noFlow: "无流控",
     flowMode: "{{mode}} 流控",

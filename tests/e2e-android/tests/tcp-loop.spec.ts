@@ -32,7 +32,7 @@ import {
   CDP_PORT,
 } from "../helpers/adb";
 import { expectNoConsoleErrors } from "../console-guard";
-import { setWriteVerify } from "../helpers/app";
+import { expectWriteVerify, setWriteVerify } from "../helpers/app";
 
 /** 组 MBAP 帧（tid / proto=0 / length / unit + pdu），无 CRC。 */
 function buildTcpFrame(tid: number, unitId: number, pdu: Uint8Array): Buffer {
@@ -258,14 +258,7 @@ test("真机 WebView + 原生插件：TCP 连接 → FC03 读 → FC10 写（写
     .getByRole("button", { name: "Online · Disconnect" });
   await expect(disconnectButton).toBeVisible({ timeout: 20_000 });
 
-  // 新表默认 OFF；低频配置收进 Table settings，先打开面板再核验默认值。
-  await page
-    .getByRole("button", { name: "Table settings", exact: true })
-    .click();
-  await expect(page.locator(".table-toolbar__settings")).toBeVisible();
-  await expect(
-    page.locator(".table-toolbar__settings .table-toolbar__verify"),
-  ).toContainText("OFF");
+  await expectWriteVerify(page, "OFF");
   await setWriteVerify(page, "ON");
 
   // 首行填地址 0（默认表行地址为空），并在宿主侧预置寄存器 0 = 0x00AB。

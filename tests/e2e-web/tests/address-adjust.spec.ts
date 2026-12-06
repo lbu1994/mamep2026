@@ -1,3 +1,4 @@
+import { openCommandMenu, addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "./helpers/test";
@@ -30,25 +31,13 @@ async function openApp(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** 打开 Table settings 并返回其中的 Address Adjust Segmented（每表独立）。 */
 async function adjustControl(page: Page) {
-  const activeTable = page.locator(
-    ".register-table-tabs .ant-tabs-content-active",
-  );
-  const trigger = activeTable.getByRole("button", {
-    name: "Table settings",
-    exact: true,
-  });
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect
-    .poll(() => page.locator(".table-toolbar__settings:visible").count())
-    .toBe(1);
-  const panel = page.locator(".table-toolbar__settings:visible");
-  await expect(panel).toBeVisible();
-  return panel.locator(".table-toolbar__adjust");
+  await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
+  return page.getByRole("dialog", { name: "Address Adjust" });
+}
+
+async function closeAdjust(page: Page) {
+  await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
 }
 
 test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已移除全局项）", async ({
@@ -60,6 +49,7 @@ test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已�
   // 默认选中 OFF（antd Segmented 恒渲染 OFF/ON 两项，用 selected 类断言选中态）。
   await expect(container.locator(".ant-select-content")).toHaveText("OFF");
 
+  await closeAdjust(page);
   // Connection Settings 弹窗不再包含 Address Adjust（全局选项已移出核心）。
   await page
     .getByRole("button", { name: "Connection settings" })
@@ -78,7 +68,6 @@ test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已�
 
 test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => {
   await openApp(page);
-  const container = await adjustControl(page);
   const fixtureManifest = {
     id: "secondary-mapping",
     name: "Second mapper",
@@ -124,7 +113,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
     pluginName: "Second mapper",
     executionMode: "same-process",
   });
-  await adjustControl(page);
+  const container = await adjustControl(page);
   // Sheet 1：切到 ON。
   await container.getByRole("combobox").click();
   await page
@@ -136,11 +125,9 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   );
   await waitForAutosave(page);
 
+  await closeAdjust(page);
   // 新建 Sheet 2：默认 OFF（每表独立）。
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
   // 新建表是最后一次数据变更：紧跟其后等待自动保存。之后的面板展开等点击不是数据变更，不能作为等待基准。
   await waitForAutosave(page);
   await expect(
@@ -159,6 +146,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   ).toHaveValue("2");
   await waitForAutosave(page);
 
+  await closeAdjust(page);
   // 切回第一张表，仍使用它自己的变换。
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
   await expect(
@@ -173,6 +161,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   await expect(
     (await adjustControl(page)).locator(".ant-select-content"),
   ).toHaveText("Address Adjust");
+  await closeAdjust(page);
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }).click();
   await expect(
     (await adjustControl(page)).locator(".ant-select-content"),

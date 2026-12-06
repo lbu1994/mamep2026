@@ -40,7 +40,7 @@ CRC Calculator 的安装、定向测试和四端运行入口见
   报告并使测试失败。比较历史数据时须区分 headful 与 headless 运行模式。
   本地性能采样仅供开发与测试，普通 Settings 默认隐藏。浏览器地址加上
   `?fieldPerformance=1`（已有查询参数时追加 `&fieldPerformance=1`）后，
-  在 Settings → General 手动开启并导出真实设备字段 INP，再用
+  在 设置 → 性能 手动开启并导出真实设备字段 INP，再用
   `node scripts/summarize-field-performance.mjs <report.json...> --out <summary.md>`
   汇总；流程见
   [Web 真实设备性能验证](architecture/quality/performance/真实设备验证.md)。
@@ -55,11 +55,22 @@ CRC Calculator 的安装、定向测试和四端运行入口见
 
 > Android 端：`build:android`（web `--mode android` → `cap sync` → `gradlew assembleDebug`，需 JDK ≤24，详见 `apps/android/README.md`）与 `test:e2e:android`（真机 TCP e2e，需 USB 调试 + 解锁屏幕，**不进 `test:all`**）；不提供 `dev:android`。
 
-### RTU 核心表切换与通信日志检查
+### 分阶段复跑
 
+用 `MAMEP_TEST_ALL_STEPS` 指定阶段，仍由同一个 `test:all` 编排脚本准备环境、检查退出码并记录日志。例如只复跑 VSCode 真实端口：
+
+```powershell
+$env:MAMEP_TEST_ALL_STEPS = 'test:e2e:vscode:real'
+try { pnpm test:all } finally { Remove-Item Env:MAMEP_TEST_ALL_STEPS }
 ```
 
-Web 功能 E2E 默认使用四个并行进程。资源紧张时可在当前 PowerShell 会话设置 `$env:MAMEP_E2E_WEB_WORKERS = "2"`；计时专项仍使用一个进程，性能预算不变。powershell
+每次运行的摘要在 `test-reports/run-*/summary.json`，同目录保留对应阶段的完整日志。核对通信日志时，应在每次请求后检查对应的 TX/RX 字节；默认两行的虚拟列表只渲染当前可见的一段记录。
+
+### RTU 核心表切换与通信日志检查
+
+Web 功能 E2E 默认使用四个并行进程。资源紧张时可在当前 PowerShell 会话设置 `$env:MAMEP_E2E_WEB_WORKERS = "2"`。计时专项始终使用单个进程和同一套预算。
+
+```powershell
 pnpm --filter @mamep2026/communication test
 pnpm --filter @mamep2026/web exec vitest run src/app-host.test.ts src/host-assembly.test.ts
 pnpm --filter @mamep2026/application test basic-table-flows.test.ts rtu-session-host.test.ts tcp-session-host.test.ts
@@ -79,7 +90,7 @@ pnpm --filter @mamep2026/ui test RegisterTable.float-type.test.tsx type-split.te
 
 用例覆盖桌面与移动布局中的单一浮点数选项、中文显示、2/4 个寄存器的精度映射、
 其他数量禁用、原始值解释、单寄存器子行限制、范围编辑失败，以及精度切换的撤销和重做。
-旧 `float32` / `float64` 行继续显示统一名称，倍率框隐藏。
+旧 `float32` / `float64` 行继续显示统一名称。类型选择器仅在选择十进制时展开倍率子菜单。
 这些检查使用 jsdom，不连接设备，也不替代四端生产 E2E 或真机验证。
 
 ### 类型与倍率合并定向检查
@@ -90,7 +101,7 @@ pnpm --filter @mamep2026/ui typecheck
 pnpm --filter @mamep2026/e2e-web test type-scale.spec.ts column-sort.spec.ts column-layout-restore.spec.ts row-drag.spec.ts range-row.spec.ts unix-timestamp.spec.ts table-scroll-flicker.spec.ts
 ```
 
-检查 Type 列中两个选择框的左右布局、十进制倍率显示与切换、主行与子行独立编辑、
+检查类型菜单与选择器同宽、当前选项标记、十进制倍率二级选项、取消和提交、主行与子行独立编辑、
 撤销重做、工作区恢复、旧 Scale 布局忽略，以及插件类型不显示倍率。
 浏览器检查使用系统 Edge 和 E2E 构建产物；先释放 5173 端口。
 这些检查使用 jsdom 或模拟传输，不代表四端宿主和真实设备验证。

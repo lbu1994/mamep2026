@@ -10,17 +10,17 @@ describe("帮助正文与界面术语", () => {
 
     expect(enConnection).toContain("**Slave Address:**");
     expect(enConnection).toContain("**Unit ID:**");
-    expect(enTable).toContain("**Address:**");
-    expect(enTable).toContain("**Slave Address:**");
-    expect(enTable).toContain("**Unit ID:**");
-    expect(enTable).toContain("**Verify:**");
+    expect(enTable).toContain("**Address**");
+    expect(enTable).toContain("**Slave Address**");
+    expect(enTable).toContain("**Unit ID**");
+    expect(enTable).toContain("**Write verification**");
 
     expect(zhConnection).toContain("**从站地址：**");
     expect(zhConnection).toContain("**单元 ID：**");
-    expect(zhTable).toContain("**地址：**");
-    expect(zhTable).toContain("**从站地址：**");
-    expect(zhTable).toContain("**单元 ID：**");
-    expect(zhTable).toContain("**回读：**");
+    expect(zhTable).toContain("**地址**");
+    expect(zhTable).toContain("**从站地址**");
+    expect(zhTable).toContain("**单元 ID**");
+    expect(zhTable).toContain("**写后回读**");
   });
 
   it("读写与插件帮助复用界面动作词和本地化名称", () => {

@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 /** Browser checks for core table creation, column visibility and RTU communication logs. */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -29,10 +30,11 @@ function parentRow(page: Page, index: number) {
 
 test("侧边栏显示基础表分组并可新建线圈表", async ({ page }) => {
   await openApp(page);
+  await groupTablesByType(page);
   const sider = page.locator(".ant-layout-sider");
-  await expect(sider).toContainText("COILS (R/W)");
-  await expect(sider).toContainText("DISCRETE INPUTS (R)");
-  await expect(sider).toContainText("INPUT REGISTERS (R)");
+  await expect(sider.getByRole("button", { name: "COILS (R/W)", exact: true })).toBeVisible();
+  await expect(sider.getByRole("button", { name: "DISCRETE INPUTS (R)", exact: true })).toBeVisible();
+  await expect(sider.getByRole("button", { name: "INPUT REGISTERS (R)", exact: true })).toBeVisible();
 
   await addBasicSheet(page, "COILS (R/W)");
   // Core bit tables hide Type and Scale, as specified by the shared UI design.
@@ -51,6 +53,7 @@ test("core table switches produce visible RTU request and response logs", async 
   page,
 }) => {
   await openApp(page);
+  await groupTablesByType(page);
   await page.getByRole("tab", { name: "Comm Log", exact: true }).click();
   for (const [group, fc] of [
     ["COILS (R/W)", "01"],

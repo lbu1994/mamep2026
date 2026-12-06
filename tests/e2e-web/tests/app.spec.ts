@@ -191,6 +191,15 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
   );
   await expect(dataInput).toHaveText("00AB");
 
+  // Comm Log tab shows request bytes in hex.
+  await page
+    .getByRole("tab", { name: "Comm Log" })
+    .evaluate((el) => (el as HTMLElement).click());
+  await expect(page.locator(".comm-log__list")).toContainText(
+    "01 03 00 01 00 01",
+    { timeout: 5000 },
+  );
+
   // Write: entering 12AB updates the mock device register.
   // 可编辑单元格在 Enter/blur 才提交到 store，WRITE 读的是已提交的 cellText，须先提交。
   await dataInput.click();
@@ -211,12 +220,5 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
     )
     .toBe(0x12ab);
 
-  // Comm Log tab shows request bytes in hex.
-  await page
-    .getByRole("tab", { name: "Comm Log" })
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".comm-log__list")).toContainText(
-    "01 03 00 01 00 01",
-    { timeout: 5000 },
-  );
+  await expect(page.locator(".comm-log__list")).toContainText("01 10 00 01 00 01 02 12 AB");
 });

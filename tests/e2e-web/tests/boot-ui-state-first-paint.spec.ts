@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * 外壳界面状态「首帧即持久化值」e2e（mockTransport=1，浏览器端）。
  *
@@ -26,7 +27,7 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
   const activeBottom = document.querySelector(".bottom-panel .ant-tabs-tab-active");
   return {
     sidebarCollapsed:
-      sider === null ? null : sider.classList.contains("ant-layout-sider-collapsed"),
+      sider === null,
     sidebarWidth: sider === null ? null : round(sider.getBoundingClientRect().width),
     sheetItems: document.querySelectorAll(".sheet-sidebar .sheet-item").length,
     tabCount: document.querySelectorAll(".register-table-tabs .ant-tabs-tab").length,
@@ -177,10 +178,7 @@ async function dragBottomPanelUp(page: Page, offset: number): Promise<void> {
 /** 经侧边栏分组「+」新建一张保持寄存器表（新表默认打开并成为活动表）。
  * 注意：核心组（holding-register）的「＋」aria-label 是 "New Table"；基础表/插件组用组标题。 */
 async function addHoldingSheet(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
 }
 
 async function addRow(page: Page): Promise<void> {
@@ -192,9 +190,7 @@ async function toggleSidebar(page: Page): Promise<void> {
     .getByRole("button", { name: "Toggle sidebar" })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".ant-layout-sider")).toHaveClass(
-    /ant-layout-sider-collapsed/,
-  );
+  await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
 }
 
 async function collapseBottomPanel(page: Page): Promise<void> {
@@ -280,9 +276,7 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
   await selectBottomTab(page, "Comm Log");
   await collapseBottomPanel(page);
   await toggleSidebar(page);
-  await expect(page.locator(".ant-layout-sider")).toHaveClass(
-    /ant-layout-sider-collapsed/,
-  );
+  await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
 
   await waitForAutosave(page);
   const settled = await readShellSnapshot(page);

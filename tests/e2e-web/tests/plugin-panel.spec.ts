@@ -78,7 +78,7 @@ test("panel contribution renders after installation and disappears after uninsta
   const row = section
     .locator(".ant-listy-item")
     .filter({ hasText: PLUGIN_NAME });
-  await row.locator('button[aria-label="Uninstall"]').click();
+  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
   const confirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Uninstall this plugin?" });

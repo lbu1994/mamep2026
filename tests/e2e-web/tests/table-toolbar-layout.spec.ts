@@ -84,15 +84,17 @@ test("表格菜单可用键盘进入地址子菜单、查看当前进制并返�
 
   const menu = page.getByRole("menu", { name: "Table", exact: true });
   await expect(menu).toBeVisible();
+  await expect.poll(() => menu.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await expect(menu.getByRole("menuitem", { name: /Undo/ })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Redo/ })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Reset layout/i })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Write verification/ })).toBeVisible();
 
   const address = menu.getByRole("menuitem", { name: /Address/ }).first();
-  await address.focus();
+  await page.keyboard.press("Home");
+  await expect(address).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("menuitemradio", { checked: true })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { checked: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(address).toBeFocused();
   await page.keyboard.press("Escape");

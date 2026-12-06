@@ -1,3 +1,5 @@
+import { openConnectionSettings } from "@mamep2026/e2e-fixtures/desktop-app";
+import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * VSCode 端「真实 Modbus TCP」e2e（UI 级，本地回环真实 net 端口）。
  *
@@ -158,34 +160,7 @@ async function openCommLog(frame: Frame): Promise<void> {
   await frame.getByRole("tab", { name: "Comm Log" }).click();
 }
 
-/** 打开当前表的 Table settings 面板。 */
-async function openTableSettings(frame: Frame) {
-  const trigger = frame
-    .getByRole("button", { name: "Table settings", exact: true })
-    .first();
-  const panel = frame.locator(".table-toolbar__settings:visible").first();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(panel).toBeVisible({ timeout: 5000 });
-  return panel;
-}
 
-/** 将当前表 Register 地址列进制切到 HEX（与从站规则地址一致）。 */
-async function setRadixHex(frame: Frame): Promise<void> {
-  const panel = await openTableSettings(frame);
-  const radix = panel.locator(".table-toolbar__radix");
-  await radix.locator(".ant-segmented-item", { hasText: "HEX" }).click();
-  await expect(radix.locator(".ant-segmented-item-selected")).toHaveText(
-    "HEX",
-    { timeout: 5000 },
-  );
-  await frame
-    .getByRole("button", { name: "Table settings", exact: true })
-    .click();
-  await expect(panel).toBeHidden({ timeout: 5000 });
-}
 
 /** 在弹窗内按 Form.Item 标签定位并填写 InputNumber（TCP Port / Unit ID 等）。 */
 async function fillNumber(
@@ -310,28 +285,6 @@ async function writeRow(frame: Frame, valueHex: string): Promise<void> {
   await writeButton.click();
 }
 
-/** 显式切换当前表的写后回读配置。 */
-async function setWriteVerify(frame: Frame, optionText: string): Promise<void> {
-  const panel = await openTableSettings(frame);
-  const verify = panel.locator(".table-toolbar__verify");
-  const control = verify.getByLabel("Write verification");
-  await expect(control).toBeVisible();
-  if ((await control.evaluate((el) => el.tagName)) === "SELECT") {
-    await control.selectOption({ label: optionText });
-  } else {
-    await control.click({ force: true });
-    await frame
-      .locator(".ant-select-dropdown:visible .ant-select-item-option")
-      .filter({ hasText: new RegExp(`^${optionText}$`) })
-      .first()
-      .evaluate((el) => (el as HTMLElement).click());
-  }
-  await expect(verify).toContainText(optionText, { timeout: 5000 });
-  await frame
-    .getByRole("button", { name: "Close table settings", exact: true })
-    .click();
-  await expect(panel).toBeHidden({ timeout: 5000 });
-}
 
 test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
   workbox,
@@ -583,13 +536,7 @@ test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
     // 写忽略区（0x0900–0x090f）：写入返回正常成功帧但不落盘——回读仍为旧值 0。
     // 新表默认 OFF；本用例显式 ON，写入后立即 FC03 回读 → 值不一致 → 失败点（红点），
     // Data 列被回读值覆盖（§15.1）显示 0000 而非写入的 1234。
-    const settings = await openTableSettings(frame);
-    await expect(settings.locator(".table-toolbar__verify")).toContainText(
-      "OFF",
-    );
-    await frame
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
+    await expectWriteVerify(frame, "OFF");
     await setWriteVerify(frame, "ON");
     await setRowAddress(frame, "0900");
     await writeRow(frame, "1234");
@@ -623,9 +570,7 @@ test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
     ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 
     // 重连：Connection Settings → 切 TCP → 重填（值仍来自 config）。
-    await frame
-      .getByRole("button", { name: "Connection settings" })
-      .evaluate((el) => (el as HTMLElement).click());
+    await openConnectionSettings(frame);
     const modal = frame.locator(".ant-modal-container:visible");
     await modal.waitFor({ timeout: 10_000 });
     const tcp = tcpConfig();

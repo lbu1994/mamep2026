@@ -1,105 +1,65 @@
-import { expect, test, type Locator, type Page } from "./helpers/test";
+import { expect, test } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
-
-function table(page: Page) {
-  return page.locator(
-    ".register-table-tabs .ant-tabs-content-active .ant-table",
-  );
-}
-
-async function choose(
-  page: Page,
-  control: Locator,
-  value: string,
-  label: string,
-) {
-  if (await control.evaluate((element) => element.tagName === "SELECT")) {
-    await control.selectOption(value);
-  } else {
-    await control.click();
-    await page
-      .locator(".ant-select-dropdown:visible .ant-select-item-option")
-      .filter({
-        hasText: new RegExp(
-          `^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-        ),
-      })
-      .click();
-  }
-}
-
 for (const mobile of [false, true]) {
-  test(`Type and Scale share a row and restore saved decimal settings (mobile: ${mobile})`, async ({
+  test(`级联类型选择与倍率恢复（移动布局：${mobile}）`, async ({
     page,
-  }, testInfo) => {
-    await page.setViewportSize(
-      mobile ? { width: 390, height: 844 } : { width: 1600, height: 900 },
+  }, info) => {
+    const viewport = mobile
+      ? { width: 390, height: 844 }
+      : { width: 1280, height: 720 };
+    await page.setViewportSize(viewport);
+    await page.goto("http://localhost:5173/?mockTransport=1");
+    const table = page.locator(
+      ".register-table-tabs .ant-tabs-content-active .ant-table",
     );
-    await page.goto(BASE_URL);
-    await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
-    const row = table(page).locator("[data-row-key]").first();
-    const typeCell = row.locator('[data-column-key="type"]');
-    const type = typeCell.getByRole("combobox", { name: "Type", exact: true });
-    const scale = typeCell.getByRole("combobox", {
-      name: "Scale",
-      exact: true,
-    });
-    await expect(type).toBeVisible();
+    await table.waitFor({ state: "visible" });
+    const row = table.locator("[data-row-key]").first();
+    const cell = row.locator('[data-column-key="type"]');
+    const trigger = cell.locator('[data-register-cell="type"]');
+    const menu = page.locator(".register-type-menu:visible");
+    const option = (name: string) =>
+      menu.getByRole("menuitemcheckbox", { name, exact: true });
+    await expect(trigger).toContainText("HEX");
     await expect(
-      table(page).getByRole("columnheader", { name: "Scale", exact: true }),
+      table.getByRole("columnheader", { name: "Scale", exact: true }),
     ).toHaveCount(0);
-    await expect(scale).toHaveCount(0);
-    const initialHeight = await row.evaluate(
-      (element) => element.getBoundingClientRect().height,
+    const height = await row.evaluate(
+      (el) => el.getBoundingClientRect().height,
     );
-    await choose(page, type, "unsigned", "Unsigned Dec.");
-    await expect(scale).toBeEnabled();
-    await choose(page, scale, "0.01", "0.01");
-    await choose(page, type, "signed", "Signed Dec.");
-    await expect(typeCell).toContainText("0.01");
+    await trigger.click();
+    await expect(option("HEX")).toHaveAttribute("data-current", "true");
+    await option("Unsigned Dec.").click();
+    await expect(option("Scale ×0.01")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toContainText("HEX");
+    await trigger.click();
+    await option("Signed Dec.").click();
+    await option("Scale ×0.01").click();
+    await expect(trigger).toContainText("Signed Dec. ×0.01");
     await waitForAutosave(page);
-    const geometry = await typeCell.evaluate((cell) => {
-      const typeBox = cell
-        .querySelector(".register-table__type-control")
-        ?.getBoundingClientRect();
-      const scaleBox = cell
-        .querySelector(".register-table__scale-control")
-        ?.getBoundingClientRect();
-      if (!typeBox || !scaleBox) throw new Error("Missing merged controls");
-      return {
-        typeRight: typeBox.right,
-        scaleLeft: scaleBox.left,
-        typeTop: typeBox.top,
-        scaleTop: scaleBox.top,
-        scaleWidth: scaleBox.width,
-        scaleRight: scaleBox.right,
-        cellRight: cell.getBoundingClientRect().right,
-      };
-    });
-    expect(geometry.scaleLeft - geometry.typeRight).toBeCloseTo(4, 0);
-    expect(geometry.typeTop).toBeCloseTo(geometry.scaleTop, 0);
-    expect(geometry.scaleWidth).toBeCloseTo(80, 0);
-    expect(geometry.scaleRight).toBeLessThanOrEqual(geometry.cellRight);
-    expect(
-      await row.evaluate((element) => element.getBoundingClientRect().height),
-    ).toBe(initialHeight);
-    await typeCell.screenshot({
-      path: testInfo.outputPath("merged-type-cell.png"),
-    });
     await page.reload();
-    await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
-    await expect(typeCell).toContainText("Signed Dec.");
-    await expect(typeCell).toContainText("0.01");
-    await expect(scale).toBeEnabled();
-    await choose(page, type, "hex", "HEX");
-    await expect(scale).toHaveCount(0);
-    await choose(page, type, "unsigned", "Unsigned Dec.");
-    if (mobile) await expect(scale).toHaveValue("1");
-    else
-      await expect(
-        typeCell.locator(".register-table__scale-control .ant-select-content"),
-      ).toHaveText("1");
+    await table.waitFor({ state: "visible" });
+    await expect(trigger).toContainText("Signed Dec. ×0.01");
+    await trigger.click();
+    await expect(option("Signed Dec.")).toHaveAttribute("data-current", "true");
+    await expect(option("Scale ×0.01")).toHaveAttribute("data-current", "true");
+    const column = await menu.getByRole("menu").first().boundingBox();
+    const control = await trigger.boundingBox();
+    const popup = await menu.boundingBox();
+    if (!control || !column || !popup) throw new Error("类型菜单缺少布局");
+    expect(column.width).toBeCloseTo(control.width, 0);
+    expect(popup.x).toBeGreaterThanOrEqual(0);
+    expect(popup.x + popup.width).toBeLessThanOrEqual(viewport.width);
+    expect(await row.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+      height,
+    );
+    await menu.screenshot({
+      path: info.outputPath("type-and-scale.png"),
+      animations: "disabled",
+    });
+    await option("HEX").click();
+    await expect(trigger).toContainText("HEX");
+    await expect(trigger).not.toContainText("×");
   });
 }

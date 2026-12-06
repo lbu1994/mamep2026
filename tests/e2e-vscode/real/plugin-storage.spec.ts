@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import {
   _electron,
   expect,
@@ -693,7 +694,11 @@ storageTest(
     });
     expect(await loadStore(frame)).toEqual(saved);
     await frame.locator(".settings-modal .ant-modal-close").click();
+    const mobileTables = frame.getByRole("button", { name: "Open table list" });
+    if (await mobileTables.isVisible()) await mobileTables.click();
+    await groupTablesByType(frame);
     await expect(table).toBeVisible();
+    if (await mobileTables.isVisible()) await table.press("Escape");
     await frame.getByRole("button", { name: "Settings", exact: true }).click();
     await frame
       .locator(".settings-modal")
@@ -817,6 +822,7 @@ storageTest(
         frame.getByTestId(`host-plugin-state-${record.manifest.id}`),
       ).toContainText("Host: active");
       await closeDrawer(frame);
+      await groupTablesByType(frame);
       await frame.getByRole("button", { name: "TCP fixture", exact: true }).click();
       await openPlugins(frame);
       const read = (target: Frame) =>

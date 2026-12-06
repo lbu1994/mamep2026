@@ -1,3 +1,4 @@
+import { openCommandMenu, setRadixHex } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * 移动布局 E2E。
  *
@@ -168,43 +169,29 @@ test("移动表格：横向滚动 + 无固定列 + 行高 44", async ({ page }) 
   const cell = firstRow.locator(".ant-table-cell").first();
   await expect(cell).toHaveCSS("height", "44px");
 
-  // 移动端 Type 控件使用原生 combobox：避免为整屏每行创建 AntD Select 树，
+  // 首次展开前 Type 控件使用轻量按钮，避免为整屏每行挂载级联选择器，
   // 同时保留键盘、触控与读屏语义。
   const typeSelect = firstRow.getByRole("combobox", { name: "Type" });
-  await expect(typeSelect).toHaveJSProperty("tagName", "SELECT");
+  await expect(typeSelect).toHaveJSProperty("tagName", "BUTTON");
+  await expect(typeSelect).toHaveAttribute("aria-expanded", "false");
 });
 
-test("移动工具栏：低频配置收进 Table settings，主操作仍在工具栏", async ({
+test("移动工具栏：表格配置与通信操作分组，从站地址在工具栏", async ({
   page,
 }) => {
   // Address Adjust 现为插件贡献：先安装（同进程）再切移动视口。
   await installAddressAdjust(page);
   await openMobileApp(page);
 
-  const toolbar = page.locator(".table-toolbar");
-  // 主操作保持直接可达（一步到位，不进面板）。
+  const toolbar = page.locator(".register-table__summary:visible");
   await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
-  await expect(toolbar.getByRole("button", { name: "Read All" })).toBeVisible();
-  // 次要控件不在工具栏内（未展开时）。
-  await expect(toolbar.getByRole("combobox", { name: "Slave Address" })).toBeVisible();
-  await expect(toolbar.locator(".table-toolbar__radix")).toHaveCount(0);
+  await expect(toolbar.getByRole("combobox", { name: /Slave Address/ })).toBeVisible();
+  const commMenu = await openCommandMenu(page, "Communication");
+  await expect(commMenu.getByRole("menuitem", { name: /Read All/ })).toBeVisible();
+  const menu = await openCommandMenu(page, "Table");
+  for (const name of [/Undo/, /Redo/, /Write verification/, /Address Adjust/, /Reset layout/]) {
+    await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await setRadixHex(page);
 
-  await toolbar
-    .getByRole("button", { name: "Table settings", exact: true })
-    .click();
-  const panel = page.locator(".table-toolbar__settings");
-  await expect(panel).toBeVisible();
-  // 同一份控件在面板内可用：地址进制 / 编辑历史 / 写后回读 / 地址变换 / 恢复列布局。
-  await expect(panel.locator(".table-toolbar__radix")).toBeVisible();
-  await expect(panel.locator(".table-toolbar__slave")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Redo" })).toBeVisible();
-  await expect(panel.locator(".table-toolbar__verify")).toBeVisible();
-  await expect(panel.locator(".table-toolbar__adjust")).toBeVisible();
-
-  // 面板内交互生效（地址进制切到 HEX）：antd Segmented 的可点元素是 .ant-segmented-item
-  // （内部隐藏 input 不可点/不可见，getByRole("radio") 会解析到它而超时）。
-  const radix = panel.locator(".table-toolbar__radix");
-  await radix.locator(".ant-segmented-item", { hasText: "HEX" }).click();
-  await expect(radix.locator(".ant-segmented-item-selected")).toHaveText("HEX");
 });

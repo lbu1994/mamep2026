@@ -225,7 +225,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
   it("keeps the unsupported TCP option disabled without rendering its parameters", () => {
     const { host } = makeHost({ modbusTcp: false });
     renderModal(host);
-    expect(screen.getByText("Protocol")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Protocol" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Modbus TCP" })).toHaveProperty(
       "disabled",
       true,
@@ -316,11 +316,11 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
           target: { value: "1500" },
         },
       );
-      expect(screen.getByRole("spinbutton", { name: "" })).toHaveProperty(
+      expect(screen.getByRole("spinbutton", { name: "Retry Counter" })).toHaveProperty(
         "value",
         "3",
       );
-      fireEvent.change(screen.getByRole("spinbutton", { name: "" }), {
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Retry Counter" }), {
         target: { value: "4" },
       });
       await user.click(screen.getByRole("switch"));

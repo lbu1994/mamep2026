@@ -102,6 +102,7 @@ test("focused Data accepts successful polling, preserves failed input, and never
     .locator(".ant-select-dropdown:visible")
     .getByText("Unsigned Dec.", { exact: true })
     .click();
+  await page.getByRole("menuitemcheckbox", { name: "Scale ×1", exact: true }).click();
   await expect(data).toHaveAttribute("data-committed-value", "171");
   expect(
     await page.evaluate(() =>

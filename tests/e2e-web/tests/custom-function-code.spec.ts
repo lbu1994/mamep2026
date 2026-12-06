@@ -1,3 +1,4 @@
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 import {
@@ -50,6 +51,7 @@ test("installed custom function plugin contributes a table and selectable data t
     pluginName: "Custom Function Code",
     executionMode: "same-process",
   });
+  await groupTablesByType(page);
   await expect(page.locator(".ant-layout-sider")).toContainText(
     "Custom FC 65H/66H (example plugin)",
   );

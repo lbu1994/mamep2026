@@ -1,3 +1,4 @@
+import { chooseRegisterType, openRegisterType } from "../test/register-type-menu";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -34,20 +35,6 @@ function currentRow() {
   return row;
 }
 
-async function choose(control: HTMLElement, value: string, label: string) {
-  if (control instanceof HTMLSelectElement) {
-    fireEvent.change(control, { target: { value } });
-    return;
-  }
-  fireEvent.mouseDown(control);
-  fireEvent.click(
-    await screen.findByText(label, {
-      selector:
-        ".ant-select-dropdown:not(.ant-select-dropdown-hidden):not(.ant-slide-up-leave) .ant-select-item-option-content > span",
-    }),
-  );
-}
-
 beforeEach(() => initI18n());
 
 describe.each([false, true])("merged Type cell (mobile: %s)", (mobile) => {
@@ -61,32 +48,27 @@ describe.each([false, true])("merged Type cell (mobile: %s)", (mobile) => {
       const type = await screen.findByRole("combobox", { name: "Type" });
       expect(screen.queryByRole("columnheader", { name: "Scale" })).toBeNull();
       expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull();
-      await choose(type, "unsigned", "Unsigned Dec.");
+      const cell = type.closest<HTMLElement>('[data-column-key="type"]');
+      if (!cell) throw new Error("Missing type cell");
+      await openRegisterType(cell);
+      fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Unsigned Dec." }));
+      expect(currentRow().dataType).toBe("hex");
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Type" }), { key: "Escape", keyCode: 27, which: 27 });
+      expect(currentRow().dataType).toBe("hex");
       for (const scale of ["0.1", "0.01", "0.001", "0.0001", "1"]) {
-        const control = await screen.findByRole("combobox", { name: "Scale" });
-        expect(control.closest('[data-column-key="type"]')).toBe(
-          type.closest('[data-column-key="type"]'),
-        );
-        await choose(control, scale, scale);
-        expect(currentRow().dataType).toBe(
-          scale === "1" ? "unsigned" : `unsigned-${scale}`,
-        );
+        await chooseRegisterType(cell, "Unsigned Dec.", scale);
+        expect(currentRow().dataType).toBe(scale === "1" ? "unsigned" : `unsigned-${scale}`);
+        expect(cell.textContent).toContain(`Unsigned Dec. ×${scale}`);
       }
-      await choose(
-        screen.getByRole("combobox", { name: "Scale" }),
-        "0.01",
-        "0.01",
-      );
-      await choose(type, "signed", "Signed Dec.");
+      await chooseRegisterType(cell, "Signed Dec.", "0.01");
       expect(currentRow().dataType).toBe("signed-0.01");
-      await choose(type, "hex", "HEX");
-      expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull();
+      await chooseRegisterType(cell, "HEX");
       act(() => useAppStore.getState().undo());
-      await screen.findByRole("combobox", { name: "Scale" });
       expect(currentRow().dataType).toBe("signed-0.01");
+      expect(cell.textContent).toContain("Signed Dec. ×0.01");
       act(() => useAppStore.getState().redo());
-      expect(screen.queryByRole("combobox", { name: "Scale" })).toBeNull();
-      await choose(type, "signed", "Signed Dec.");
+      expect(currentRow().dataType).toBe("hex");
+      await chooseRegisterType(cell, "Signed Dec.", "1");
       expect(currentRow().dataType).toBe("signed");
       expect(host.writeRow).not.toHaveBeenCalled();
       expect(host.readRow).not.toHaveBeenCalled();
@@ -101,12 +83,9 @@ describe.each([false, true])("merged Type cell (mobile: %s)", (mobile) => {
     const controls = await screen.findAllByRole("combobox", { name: "Type" });
     const childType = controls[1];
     if (!childType) throw new Error("Missing child Type control");
-    await choose(childType, "signed", "Signed Dec.");
-    const scale = await screen.findByRole("combobox", { name: "Scale" });
-    expect(scale.closest('[data-column-key="type"]')).toBe(
-      childType.closest('[data-column-key="type"]'),
-    );
-    await choose(scale, "0.001", "0.001");
+    const cell = childType.closest<HTMLElement>('[data-column-key="type"]');
+    if (!cell) throw new Error("Missing child type cell");
+    await chooseRegisterType(cell, "Signed Dec.", "0.001");
     expect(currentRow().dataType).toBe("hex");
     expect(currentRow().registers?.[0]?.dataType).toBe("signed-0.001");
     const restored = parseWorkspace(
@@ -119,12 +98,8 @@ describe.each([false, true])("merged Type cell (mobile: %s)", (mobile) => {
     if (screen.queryByRole("button", { name: "Expand row" })) {
       fireEvent.click(screen.getByRole("button", { name: "Expand row" }));
     }
-    const restoredScale = await screen.findByRole("combobox", {
-      name: "Scale",
-    });
-    expect(
-      restoredScale.closest('[data-column-key="type"]')?.textContent,
-    ).toContain("0.001");
+    const restoredTypes = await screen.findAllByRole("combobox", { name: "Type" });
+    expect(restoredTypes[1]?.closest('[data-column-key="type"]')?.textContent).toContain("Signed Dec. ×0.001");
     expect(currentRow().registers?.[0]?.dataType).toBe("signed-0.001");
     expect(host.writeRow).not.toHaveBeenCalled();
   });
@@ -138,7 +113,7 @@ describe.each([false, true])("merged Type cell (mobile: %s)", (mobile) => {
       .getState()
       .setSheetColumnWidths(sheet.sheetId, { type: 72, scale: 240 });
     render(<RegisterTable sheetId={sheet.sheetId} />);
-    const scale = await screen.findByRole("combobox", { name: "Scale" });
+    const scale = await screen.findByRole("combobox", { name: "Type" });
     expect(scale.closest('[data-column-key="type"]')?.textContent).toContain(
       "0.0001",
     );

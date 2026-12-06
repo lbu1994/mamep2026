@@ -1,3 +1,4 @@
+import { expectWriteVerify, setRadixHex, setWriteVerify, groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 端「真实串口」RTU e2e（com0com COM4↔COM5 + 真实 Web Serial）。
  *
@@ -110,19 +111,6 @@ let page: Page;
 let userDataDir: string | undefined;
 const consoleErrors: string[] = [];
 
-/** 将当前表 Register 地址列进制切到 HEX（与从站规则地址一致）。 */
-async function setRadixHex(p: Page): Promise<void> {
-  const panel = await openTableSettings(p);
-  const radix = panel.locator(".table-toolbar__radix");
-  await radix
-    .locator(".ant-segmented-item")
-    .filter({ hasText: "HEX" })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(radix).toContainText("HEX", { timeout: 5000 });
-  await p.keyboard.press("Escape");
-  await expect(panel).toBeHidden({ timeout: 5000 });
-}
 /**
  * 真实端口用例显式选择 RTU 超时档位，保证每次连接使用相同参数。
  *  增补长档位后键入 "100" 会同时匹配 "100 ms" 与 "1000 ms"，Enter 落点不保证 →
@@ -206,73 +194,7 @@ async function setRowType(p: Page, optionName: string): Promise<void> {
     .click();
 }
 
-/** 打开活动表的 Table settings 面板。 */
-async function openTableSettings(p: Page) {
-  const active = activeTable(p);
-  const trigger = active
-    .getByRole("button", { name: "Table settings", exact: true })
-    .first();
-  // Popover 面板经 portal 渲染，不能限定在活动表子树内。
-  const panel = p.locator(".table-toolbar__settings:visible").first();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(panel).toBeVisible({ timeout: 5000 });
-  return panel;
-}
 
-/** 显式切换活动表的写后回读配置。 */
-async function setWriteVerify(p: Page, optionText: string): Promise<void> {
-  const panel = await openTableSettings(p);
-  const verify = panel.locator(".table-toolbar__verify");
-  const control = verify.getByRole("combobox", {
-    name: "Write verification",
-  });
-  await expect(control).toBeVisible();
-
-  let opened = false;
-  for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
-    await control.click({ force: true });
-    opened = await p
-      .locator(".ant-select-dropdown:visible")
-      .waitFor({ state: "visible", timeout: 1500 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!opened) {
-      await control.focus();
-      await p.keyboard.press("ArrowDown");
-      opened = await p
-        .locator(".ant-select-dropdown:visible")
-        .waitFor({ state: "visible", timeout: 1500 })
-        .then(
-          () => true,
-          () => false,
-        );
-    }
-  }
-  expect(opened).toBe(true);
-
-  try {
-    const option = p
-      .locator(".ant-select-dropdown:visible .ant-select-item-option")
-      .filter({ hasText: new RegExp(`^${optionText}$`) })
-      .first();
-    await expect(option).toBeVisible({ timeout: 5000 });
-    await option.evaluate((el) => (el as HTMLElement).click());
-    await expect(verify).toContainText(optionText, { timeout: 5000 });
-  } finally {
-    await p.keyboard.press("Escape");
-    if (await panel.isVisible().catch(() => false)) {
-      await p.keyboard.press("Escape");
-    }
-    await panel
-      .waitFor({ state: "hidden", timeout: 2000 })
-      .catch(() => undefined);
-  }
-}
 
 /** 首行填 Data（HEX）并点击 Write。 */
 async function writeRow(p: Page, valueHex: string): Promise<void> {
@@ -644,9 +566,7 @@ test("RTU：写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 
   // 写忽略区（0x0900–0x090f）：写入返回正常成功帧但不落盘——回读仍为旧值 0。
   // 新表默认 OFF；本用例显式 ON，写入后立即 FC03 回读 → 值不一致 → 失败点（红点），
   // Data 列被回读值覆盖（§15.1）显示 0000 而非写入的 1234。
-  const settings = await openTableSettings(page);
-  await expect(settings.locator(".table-toolbar__verify")).toContainText("OFF");
-  await page.keyboard.press("Escape");
+  await expectWriteVerify(page, "OFF");
   await setWriteVerify(page, "ON");
   await setRowAddress(page, "0900");
   await writeRow(page, "1234");
@@ -689,6 +609,7 @@ test("ASCII 字符串区：FC03 连续读 16 寄存器（0x0010–0x001F）+ Typ
 });
 
 test("安装 custom-function-code 插件（ADR-054：手动安装 + 同进程执行）", async () => {
+  await groupTablesByType(page);
   // 基线：未安装插件时侧边栏无自定义功能码分组。
   const groupButton = page.getByRole("button", {
     name: CUSTOM_FC_GROUP_LABEL,

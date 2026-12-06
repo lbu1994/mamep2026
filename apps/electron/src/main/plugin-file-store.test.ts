@@ -105,33 +105,33 @@ describe("PluginFileStore", () => {
     ).toBe(false);
   });
 
-  it.each(["0.20.0", "1.0.0"])(
-    "handles historical bytes at %s",
-    async (version) => {
+  it.each(["0.20.0", "1.0.0"].flatMap(version =>
+    [1, 2, 3, 4, 5, 6, 7].map(schemaVersion => ({ version, schemaVersion })),
+  ))(
+    "handles schema $schemaVersion historical bytes at $version",
+    async ({ version, schemaVersion }) => {
       const { dir } = await makeRepo();
-      for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
-        const source = JSON.stringify(
-          { schemaVersion, plugins: [{ entrySource: "old" }] },
-          null,
-          2,
+      const source = JSON.stringify(
+        { schemaVersion, plugins: [{ entrySource: "old" }] },
+        null,
+        2,
+      );
+      const files = ["plugins.json", "plugins.json.bak"].map((name) =>
+        path.join(dir, name),
+      );
+      for (const file of files) await writeFile(file, source);
+      const repo = new PluginFileStore(dir, version);
+      expect((await repo.load()).ok).toBe(true);
+      const data = storeData("current");
+      expect((await repo.save(data)).ok).toBe(true);
+      expect(await new PluginFileStore(dir, version).load()).toEqual({
+        ok: true,
+        value: data,
+      });
+      for (const file of files)
+        expect(await readIfExists(file)).toBe(
+          version === "1.0.0" ? source : null,
         );
-        const files = ["plugins.json", "plugins.json.bak"].map((name) =>
-          path.join(dir, name),
-        );
-        for (const file of files) await writeFile(file, source);
-        const repo = new PluginFileStore(dir, version);
-        expect((await repo.load()).ok).toBe(true);
-        const data = storeData("current");
-        expect((await repo.save(data)).ok).toBe(true);
-        expect(await new PluginFileStore(dir, version).load()).toEqual({
-          ok: true,
-          value: data,
-        });
-        for (const file of files)
-          expect(await readIfExists(file)).toBe(
-            version === "1.0.0" ? source : null,
-          );
-      }
     },
   );
 

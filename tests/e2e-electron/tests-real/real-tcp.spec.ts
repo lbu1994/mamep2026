@@ -1,3 +1,4 @@
+import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 端「真实 Modbus TCP」e2e（本地回环真实 net 端口）。
  *
@@ -63,21 +64,6 @@ let page: Page;
 let userDataDir: string | undefined;
 const consoleErrors: string[] = [];
 
-/** 将当前表 Register 地址列进制切到 HEX（与从站规则地址一致）。 */
-async function setRadixHex(p: Page): Promise<void> {
-  const panel = await openTableSettings(p);
-  const radix = panel.locator(".table-toolbar__radix");
-  await radix
-    .locator(".ant-segmented-item")
-    .filter({ hasText: "HEX" })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(radix).toContainText("HEX", {
-    timeout: 5000,
-  });
-  await p.keyboard.press("Escape");
-  await expect(panel).toBeHidden({ timeout: 5000 });
-}
 
 /** 在弹窗内按 Form.Item 标签定位并填写 InputNumber（TCP Port / Unit ID 等）。 */
 async function fillNumber(
@@ -119,75 +105,7 @@ async function readRow(p: Page): Promise<void> {
     .evaluate((el) => (el as HTMLElement).click());
 }
 
-/** 打开 Table settings 面板。 */
-async function openTableSettings(p: Page) {
-  const trigger = p
-    .getByRole("button", { name: "Table settings", exact: true })
-    .first();
-  const panel = p.locator(".table-toolbar__settings");
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await trigger.click();
-  }
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(panel).toBeVisible({ timeout: 5000 });
-  return panel;
-}
 
-/** 显式切换当前表的写后回读配置。 */
-async function setWriteVerify(p: Page, optionText: string): Promise<void> {
-  const panel = await openTableSettings(p);
-  const verify = panel.locator(".table-toolbar__verify");
-  const control = verify.getByRole("combobox", {
-    name: "Write verification",
-  });
-  await expect(control).toBeVisible();
-
-  let opened = false;
-  for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
-    await control.click({ force: true });
-    opened = await p
-      .locator(".ant-select-dropdown:visible")
-      .waitFor({ state: "visible", timeout: 1500 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!opened) {
-      // Click can race the Popover animation or a previous dropdown close.
-      // Keyboard open is deterministic once the combobox owns focus.
-      await control.focus();
-      await p.keyboard.press("ArrowDown");
-      opened = await p
-        .locator(".ant-select-dropdown:visible")
-        .waitFor({ state: "visible", timeout: 1500 })
-        .then(
-          () => true,
-          () => false,
-        );
-    }
-  }
-  expect(opened).toBe(true);
-
-  try {
-    const option = p
-      .locator(".ant-select-dropdown:visible .ant-select-item-option")
-      .filter({ hasText: new RegExp(`^${optionText}$`) })
-      .first();
-    await expect(option).toBeVisible({ timeout: 5000 });
-    await option.evaluate((el) => (el as HTMLElement).click());
-    await expect(verify).toContainText(optionText, { timeout: 5000 });
-  } finally {
-    // Always close the popup/panel so a failed assertion cannot poison the
-    // shared Electron application state for the following test.
-    await p.keyboard.press("Escape");
-    if (await panel.isVisible().catch(() => false)) {
-      await p.keyboard.press("Escape");
-    }
-    await panel
-      .waitFor({ state: "hidden", timeout: 2000 })
-      .catch(() => undefined);
-  }
-}
 
 /** 首行填 Data（HEX）并点击 Write。 */
 async function writeRow(p: Page, valueHex: string): Promise<void> {
@@ -456,44 +374,25 @@ test("TCP：通信日志：请求/响应/异常帧字节", async () => {
   // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
   await page.getByRole("tab", { name: "Comm Log" }).click();
   await page.getByRole("button", { name: /Clear/i }).click();
+  const list = page.locator(".comm-log .ant-listy-holder");
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
+  await expect(list).toContainText("01 90 03");
   await setRowAddress(page, "0100");
   await writeRow(page, "0001");
+  await expect(list).toContainText("01 90 02");
   await setRowAddress(page, "0000");
   await readRow(page);
-  await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
-    "04D2",
-    {
-      timeout: CONNECTED_TIMEOUT,
-    },
-  );
-  await page.waitForTimeout(200);
-  const list = page.locator(".comm-log .ant-listy-holder");
-  // Listy 虚拟列表默认停在底部（最新帧可见）；最早帧（写门控异常 01 90 03）可能被挤出
-  // 视口（TCP 帧含 MBAP 头行更高，且延迟响应的迟到帧也会占用视口）。滚动到顶部让最早帧
-  // 渲染后断言，再滚回底部断言最新帧。
-  await list.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 03", { timeout: 5000 });
-  await list.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 02", { timeout: 5000 });
-  await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-  await expect(list).toContainText("01 03 02 04 D2", { timeout: 5000 });
+  await expect(page.locator('[data-register-cell="data"]').first()).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
+  await expect(list).toContainText("01 03 00 00 00 01");
+  await expect(list).toContainText("01 03 02 04 D2");
 });
 
 test("TCP：写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 显示回读值 0000", async () => {
   // 写忽略区（0x0900–0x090f）：写入返回正常成功帧但不落盘——回读仍为旧值 0。
   // 新表默认 OFF；本用例显式 ON，写入后立即 FC03 回读 → 值不一致 → 失败点（红点），
   // Data 列被回读值覆盖（§15.1）显示 0000 而非写入的 1234。
-  const settings = await openTableSettings(page);
-  await expect(settings.locator(".table-toolbar__verify")).toContainText("OFF");
-  await page.keyboard.press("Escape");
+  await expectWriteVerify(page, "OFF");
   await setWriteVerify(page, "ON");
   await setRowAddress(page, "0900");
   await writeRow(page, "1234");

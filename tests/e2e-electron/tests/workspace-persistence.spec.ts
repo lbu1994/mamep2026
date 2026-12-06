@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 文件持久化 e2e：
  * - 能力矩阵翻转：filesystem === "full"；
@@ -158,7 +159,7 @@ test("修改工作区 → 主进程自动保存落盘为 userData/workspace.json
     // 非 mock 启动自动弹出 Connection Settings：先关闭再操作表格。
     await closeConnectionModal(page);
     // 结构性操作：新增表（侧边栏 New Table）→ 触发自动保存。
-    await page.getByRole("button", { name: "New Table", exact: true }).click();
+    await addHoldingTable(page);
     await expect(
       page.locator(".register-table-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS Sheet 2", { timeout: 5000 });
@@ -183,9 +184,7 @@ test("关闭后同 userData 重启 → 会话恢复（新表仍在）", async ()
   const first = await launchApp(userDataDir);
   try {
     await closeConnectionModal(first.page);
-    await first.page
-      .getByRole("button", { name: "New Table", exact: true })
-      .click();
+    await addHoldingTable(first.page);
     await expect(
       first.page.locator(".register-table-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS Sheet 2", { timeout: 5000 });

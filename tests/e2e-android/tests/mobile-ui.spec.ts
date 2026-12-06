@@ -3,8 +3,8 @@
  *
  * 覆盖手机竖屏（< 1024px 断点）下的可观察结果：
  * - 侧栏 / 底部面板由顶栏按钮打开的抽屉呈现；
- * - 低频表格配置（进制 / 从站地址 / 写后回读 / Address Adjust / 恢复列布局）收进 Table settings，
- *   离线通信门控下工具栏显示 Connect device，Read All 仅在通信可用后出现；
+ * - 表头保留从站地址选择器，表格菜单提供进制、写后回读、撤销和恢复列布局，
+ *   离线通信菜单提供 Connect device，Read All 仅在通信可用后出现；
  * - 硬件返回键（`@capacitor/app`）：有覆盖层时关抽屉且不离开应用，无覆盖层时最小化到后台。
  *
  * **为何不用 `document.visibilityState` 判定后台**（真机实测）：Playwright 经 CDP
@@ -21,6 +21,7 @@
 import { expect, test } from "@playwright/test";
 import { APP_ID, adb, ensureScreenAwake } from "../helpers/adb";
 import {
+  tapControl,
   dismissConnectionSettings,
   openAppSession,
   type AppSession,
@@ -54,7 +55,7 @@ function foregroundWindow(): string {
   return focuses.at(-1) ?? "";
 }
 
-test("移动布局：侧栏/底部面板改为抽屉，低频配置进 Table settings", async () => {
+test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可触摸访问", async () => {
   const { page } = session;
   await dismissConnectionSettings(page);
 
@@ -75,24 +76,16 @@ test("移动布局：侧栏/底部面板改为抽屉，低频配置进 Table set
     timeout: 10_000,
   });
 
-  // 工具栏：离线门控下提供连接入口，低频配置收进 Table settings。
-  const toolbar = page.locator(".table-toolbar");
-  await expect(
-    toolbar.getByRole("button", { name: "Connect device" }),
-  ).toBeVisible();
-  await expect(toolbar.getByRole("combobox", { name: "Slave Address" })).toBeVisible();
-  await expect(toolbar.locator(".table-toolbar__radix")).toHaveCount(0);
-
-  await toolbar
-    .getByRole("button", { name: "Table settings", exact: true })
-    .click();
-  const panel = page.locator(".table-toolbar__settings");
-  await expect(panel).toBeVisible();
-  await expect(panel.locator(".table-toolbar__radix")).toBeVisible();
-  await expect(panel.locator(".table-toolbar__slave")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Redo" })).toBeVisible();
-  await expect(panel.locator(".table-toolbar__verify")).toBeVisible();
+  const toolbar = page.locator(".register-table__summary:visible");
+  await expect(toolbar.getByRole("combobox", { name: /Slave Address/ })).toBeVisible();
+  await tapControl(page, toolbar.getByRole("button", { name: "Communication", exact: true }));
+  await expect(page.getByRole("menuitem", { name: /Connect device/i })).toBeVisible();
+  await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));
+  const menu = page.getByRole("menu", { name: "Table", exact: true });
+  for (const name of [/Undo/, /Redo/, /Reset layout/, /Write verification/, /Address.*DEC/]) {
+    await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));
 
   // 移动表格：固定最小横向宽度 + 行高 44（触摸目标）。
   const sheet = page.locator(".register-table-tabs .ant-tabs-content-active");

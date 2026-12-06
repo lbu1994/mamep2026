@@ -723,18 +723,9 @@ describe("PluginManagerSection", () => {
       setHostWithPlugin(registry);
       renderSection();
 
-      const installedRow = screen
-        .getByText("User Plugin")
-        .closest(".ant-listy-item");
-      expect(
-        installedRow?.querySelector('button[aria-label="Uninstall"]'),
-      ).not.toBeNull();
-      const builtinRow = screen
-        .getByText("Builtin Plugin")
-        .closest(".ant-listy-item");
-      expect(
-        builtinRow?.querySelector('button[aria-label="Uninstall"]'),
-      ).toBeNull();
+      const uninstall = screen.getByRole("button", { name: "Uninstall" });
+      expect(uninstall.closest(".ant-listy-item")?.contains(screen.getByText("User Plugin"))).toBe(true);
+      expect(uninstall.closest(".ant-listy-item")?.contains(screen.getByText("Builtin Plugin"))).toBe(false);
     });
 
     it("确认卸载后从列表移除并提示成功", async () => {

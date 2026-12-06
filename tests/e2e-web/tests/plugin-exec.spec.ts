@@ -164,7 +164,7 @@ test("重启持久化：entrySource 落盘，reload 后恢复并重新激活", a
   await expect(modal).toContainText("E2E Exec");
   await expect(modal).toContainText("Installed");
   const row = modal.locator(".ant-listy-item").filter({ hasText: "E2E Exec" });
-  await expect(row.locator('button[aria-label="Uninstall"]')).toHaveCount(1);
+  await expect(row.getByRole("button", { name: "Uninstall", exact: true })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -189,7 +189,7 @@ test("卸载可执行插件：确认后移除，reload 不再出现", async ({ p
 
   // 卸载。
   const row = modal.locator(".ant-listy-item").filter({ hasText: "E2E Exec" });
-  await row.locator('button[aria-label="Uninstall"]').click();
+  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
   const uninstallConfirm = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Uninstall this plugin?" });

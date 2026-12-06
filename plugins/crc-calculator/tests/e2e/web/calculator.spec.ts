@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test } from "@playwright/test";
 import {
   install,
@@ -20,7 +21,7 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);
-  await page.getByRole("button", { name: "New Table", exact: true }).click();
+  await addHoldingTable(page);
   await expect(
     page.getByRole("tab", { name: "CRC Calculator", exact: true }),
   ).toHaveAttribute("aria-selected", "false");
@@ -46,7 +47,7 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
   await openSettings(page);
   await page
-    .locator(".settings-drawer")
+    .locator(".settings-modal")
     .getByRole("tab", { name: "Plugins" })
     .click();
   const row = page
@@ -166,11 +167,11 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   );
   await openSettings(page);
   await page
-    .locator(".settings-drawer")
-    .getByRole("tab", { name: "General", exact: true })
+    .locator(".settings-modal")
+    .getByRole("tab", { name: "Appearance", exact: true })
     .click();
   await page
-    .locator(".settings-drawer .ant-segmented-item-label")
+    .locator(".settings-modal .ant-segmented-item-label")
     .filter({ hasText: "Dark" })
     .first()
     .click();
@@ -184,15 +185,11 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
       region.evaluate((element) => getComputedStyle(element).backgroundColor),
     )
     .not.toBe(light);
-  await page.locator(".sheet-sidebar__collapse").click();
-  await expect
-    .poll(() =>
-      page
-        .locator(".sheet-sidebar__tools")
-        .evaluate((element) => element.getBoundingClientRect().width),
-    )
-    .toBeLessThanOrEqual(36);
-  await page.locator(".sheet-sidebar__collapse").click();
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await toggle.click();
+  await expect(page.locator(".sheet-sidebar__tools")).toBeHidden();
+  await toggle.click();
+  await expect(page.locator(".sheet-sidebar__tools")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("calculator-dark.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(region).toBeVisible();

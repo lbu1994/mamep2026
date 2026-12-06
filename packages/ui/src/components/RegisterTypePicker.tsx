@@ -8,6 +8,7 @@ import {
   dataTypeToScale,
   isScaleApplicableToType,
   SCALE_OPTIONS,
+  registerTypeCaption,
 } from "../type-split";
 
 const Cascader = lazy(() => import("antd/es/cascader"));
@@ -18,12 +19,6 @@ export interface RegisterTypeOption {
   dataType?: DataType;
   disabled?: boolean;
   title?: string;
-}
-
-export function registerTypeCaption(label: string, dataType: DataType): string {
-  return isScaleApplicableToType(dataType)
-    ? `${label} ×${dataTypeToScale(dataType)}`
-    : label;
 }
 
 export function RegisterTypePicker({
@@ -82,6 +77,7 @@ export function RegisterTypePicker({
     const current = radix === value;
     const item = {
       ...option,
+      "aria-label": option.label,
       "aria-disabled": option.disabled || undefined,
       "data-current": current || undefined,
     };

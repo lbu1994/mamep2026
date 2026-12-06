@@ -118,3 +118,9 @@ export function isScaleApplicable(radix: DataRadix): boolean {
 export function isScaleApplicableToType(type: DataType): boolean {
   return isBuiltinDataType(type) && isScaleApplicable(dataTypeToRadix(type));
 }
+
+export function registerTypeCaption(label: string, dataType: DataType): string {
+  return isScaleApplicableToType(dataType)
+    ? `${label} ×${dataTypeToScale(dataType)}`
+    : label;
+}

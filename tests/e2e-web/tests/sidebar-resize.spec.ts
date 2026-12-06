@@ -75,37 +75,14 @@ test("sidebar width persists after reload", async ({ page }) => {
   expect(Math.abs(restored.width - dragged.width)).toBeLessThanOrEqual(3);
 });
 
-test("collapsed sidebar is fixed at 36px and cannot be resized", async ({
-  page,
-}) => {
+test("隐藏侧栏时移除拖动手柄，展开后恢复上次拖动的宽度", async ({ page }) => {
   await openApp(page);
-
-  await page
-    .getByRole("button", { name: "Toggle sidebar" })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".ant-layout-sider")).toHaveClass(
-    /ant-layout-sider-collapsed/,
-  );
-
-  const collapsed = await sidebarBox(page);
-  // 折叠窄条固定 36px。
-  expect(collapsed.width).toBeLessThanOrEqual(40);
-
-  // 折叠态该面板 resizable=false → 分隔条不可拖，宽度保持不变。
-  const dragger = page.locator(".sidebar-panel__resize").first();
-  if ((await dragger.count()) > 0) {
-    const box = await dragger.boundingBox();
-    if (box !== null) {
-      const startX = box.x + box.width / 2;
-      const centerY = box.y + box.height / 2;
-      await page.mouse.move(startX, centerY);
-      await page.mouse.down();
-      await page.mouse.move(startX + 80, centerY, { steps: 10 });
-      await page.mouse.up();
-    }
-  }
-
-  const after = await sidebarBox(page);
-  expect(Math.abs(after.width - collapsed.width)).toBeLessThanOrEqual(3);
+  await dragSidebarRight(page, 60);
+  const expanded = await sidebarBox(page);
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await toggle.click();
+  await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
+  await expect(page.locator(".sidebar-panel__resize")).toBeHidden();
+  await toggle.click();
+  expect(Math.abs((await sidebarBox(page)).width - expanded.width)).toBeLessThanOrEqual(1);
 });

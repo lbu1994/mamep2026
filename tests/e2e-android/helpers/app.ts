@@ -4,7 +4,7 @@
  * 与 `tcp-loop.spec.ts` 中内联的实现**语义一致**，只是抽出来供新的 RTU 用例复用；
  * 既有 TCP 用例保持原样（已全绿，不做无谓改动）。
  */
-import { chromium, expect, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import {
   CDP_PORT,
   clearAppData,
@@ -130,32 +130,39 @@ export async function writeRow(page: Page, valueHex: string): Promise<void> {
     .evaluate((element) => (element as HTMLElement).click());
 }
 
-/** 切换当前表的写后回读配置；配置位于 Table settings 面板。 */
-export async function setWriteVerify(
-  page: Page,
-  optionText: string,
-): Promise<void> {
-  const settingsButton = page.getByRole("button", {
-    name: "Table settings",
-    exact: true,
-  });
-  const settingsPanel = page.locator(".table-toolbar__settings");
-  if (!(await settingsPanel.isVisible())) {
-    await settingsButton.click();
+/** 附着已有 WebView 时无法重建带 hasTouch 的上下文，通过同一 CDP 会话发送触屏事件。 */
+export async function tapControl(page: Page, control: Locator): Promise<void> {
+  await expect(control).toBeVisible();
+  await control.scrollIntoViewIfNeeded();
+  const bounds = await control.boundingBox();
+  if (!bounds) throw new Error("触摸目标未显示");
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await cdp.detach();
   }
-  await expect(settingsPanel).toBeVisible({ timeout: 5000 });
+}
 
-  const verify = settingsPanel.locator(".table-toolbar__verify");
-  // Android 移动布局使用原生 <select>（MobileNativeSelect），
-  // 不渲染 antd Select 下拉；按可见 label 选择即可触发 React onChange。
-  await verify
-    .getByLabel("Write verification")
-    .selectOption({ label: optionText });
-  await expect(verify).toContainText(optionText, { timeout: 5000 });
+/** 从手机触摸菜单选择写后回读模式。 */
+export async function expectWriteVerify(page: Page, option: string) {
+  await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
+  await tapControl(page, page.getByRole("menuitem", { name: /Write verification/ }));
+  const item = page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) });
+  await expect(item).toHaveAttribute("aria-checked", "true");
+  await tapControl(page, page.getByRole("columnheader", { name: "Name", exact: true }));
+  await expect(item).toBeHidden();
+}
 
-  await expect(settingsPanel).toBeVisible();
-  await settingsButton.click();
-  await expect(settingsPanel).toBeHidden({ timeout: 5000 });
+export async function setWriteVerify(page: Page, option: string) {
+  await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
+  await tapControl(page, page.getByRole("menuitem", { name: /Write verification/ }));
+  await tapControl(page, page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) }));
+  await expectWriteVerify(page, option);
 }
 
 /** 会话设置弹窗（启动时自动打开）。 */

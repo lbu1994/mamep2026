@@ -8,6 +8,7 @@
     "./plugin-projects": "./src/plugin-projects.ts",
     "./storage-probe": "./src/storage-probe.ts",
     "./storage-helpers": "./src/storage-helpers.ts",
+    "./register-menus": "./src/register-menus.ts",
     "./desktop-app": "./src/desktop-app.ts"
   },
   "scripts": {

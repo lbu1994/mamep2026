@@ -57,22 +57,11 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
   const rowFill = (index: number) =>
     rows.nth(index).locator(".ant-table-cell").nth(3);
 
-  // 区域表面各自可辨，但依然全部来自低饱和语义令牌。
-  const regionBackgrounds = await Promise.all([
-    page
-      .locator(".mamep-header")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-    page
-      .locator(".sheet-sidebar")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-    page
-      .locator(".register-table-wrap")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-    page
-      .locator(".bottom-panel")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-  ]);
-  expect(new Set(regionBackgrounds).size).toBe(4);
+  // 侧栏通过渐变区分区域；表格外层透明，实际面板从表头工具栏开始。
+  await expect(page.locator(".mamep-header")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-nav"));
+  await expect(page.locator(".sheet-sidebar")).toHaveCSS("background-image", /linear-gradient/);
+  await expect(page.locator(".register-table__summary:visible")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-table-row-bg"));
+  await expect(page.locator(".bottom-panel")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-bottom"));
 
   // 行状态按 基础 < 斑马纹 < hover < 选中 分层。
   const baseFill = await resolveCssColor(page, "--mamep-table-row-bg");

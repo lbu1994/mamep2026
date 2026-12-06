@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
@@ -345,10 +346,7 @@ test("column order is independent per tab (不共享)", async ({ page }) => {
       "Comment",
     ]);
   // 新建表 2（侧边栏添加入口，自动激活）。
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
   await expect(
     page.locator(".register-table-tabs .ant-tabs-content-active"),
   ).toContainText("Name");

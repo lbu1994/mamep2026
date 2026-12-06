@@ -163,12 +163,14 @@ async function closeSettings(): Promise<void> {
 /** 打开表列表（移动布局下为左侧抽屉；分组只存在于抽屉内）。 */
 async function openTableList(): Promise<void> {
   const page = session.page;
-  const menuButton = page.locator(".mamep-header__menu");
-  if ((await menuButton.count()) === 0) return;
-  await menuButton.click();
-  await page.waitForSelector(".mamep-mobile-drawer--sidebar", {
-    timeout: 10_000,
-  });
+  const toggle = page.getByRole("button", { name: "Open table list" });
+  if (await toggle.isVisible()) await toggle.click();
+  const options = page.getByRole("button", { name: "Table list options" });
+  await expect(options).toBeVisible();
+  if (!(await page.locator("[data-sheet-group]").first().isVisible())) {
+    await options.click();
+    await page.getByRole("menuitem", { name: "Group by table type" }).click();
+  }
 }
 
 /** 关闭表列表抽屉（等离场动画结束，避免遮罩吞掉后续点击）。 */

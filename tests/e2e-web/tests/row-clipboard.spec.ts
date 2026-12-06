@@ -1,3 +1,4 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -57,11 +58,7 @@ for (const entry of ["keyboard", "menu"] as const) {
       }
     }
     const sourceIds = await rowIds(page);
-    await page
-      .locator(
-        '.sheet-sidebar__group-head[data-sheet-group="holding-register"] .sheet-sidebar__group-action',
-      )
-      .click();
+    await addHoldingTable(page);
     await expect(
       page.locator(".register-table-tabs .ant-tabs-tab-active"),
     ).toContainText("Sheet 2");

@@ -1,3 +1,4 @@
+import { groupTablesByType, openCommandMenu } from "@mamep2026/e2e-fixtures/register-menus";
 import { connectDesktopTcp } from "@mamep2026/e2e-fixtures/desktop-app";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -129,6 +130,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
       section.getByTestId("host-plugin-state-tcp-routing-fixture"),
     ).toContainText("Host: active");
     await page.locator(".settings-modal .ant-modal-close").click();
+    await groupTablesByType(page);
     await page
       .getByRole("button", { name: "TCP fixture", exact: true })
       .click();
@@ -144,15 +146,11 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
         if (event.kind === "comm-log") logs.push(event.payload);
       });
     });
-    await page
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
+    await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
     await page.getByRole("combobox", { name: "Address Adjust" }).click();
     await page.getByText("fixture.offset", { exact: true }).last().click();
     await expect(page.getByLabel("offset", { exact: true })).toHaveValue("5");
-    await page
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
+    await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
     const addressName = /^Address.*row 1,/;
     await page.getByRole("button", { name: addressName }).click();
     const address = page.getByRole("textbox", { name: addressName });
@@ -174,13 +172,9 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
       .first()
       .click();
     await expect.poll(() => values.get(15)).toBe(0x1234);
-    await page
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
+    await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
     await page.getByLabel("offset", { exact: true }).fill("7");
-    await page
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
+    await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
     await page
       .getByRole("button", { name: /^Read row / })
       .first()

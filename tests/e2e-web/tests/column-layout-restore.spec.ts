@@ -1,3 +1,4 @@
+import { openCommandMenu, addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
@@ -55,16 +56,8 @@ function headerCell(page: Page, label: string) {
   return tableHeader(page).locator("th").filter({ hasText: label }).first();
 }
 
-/** 打开 Table settings 并返回恢复列布局按钮（默认语言 en-US）。 */
 async function restoreButton(page: Page) {
-  const panel = page.locator(".table-toolbar__settings");
-  if (!(await panel.isVisible())) {
-    await page
-      .getByRole("button", { name: "Table settings", exact: true })
-      .click();
-  }
-  await expect(panel).toBeVisible();
-  return panel.getByRole("button", { name: "Reset layout" });
+  return (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: /Reset layout/ });
 }
 
 async function columnHeaders(page: Page): Promise<string[]> {
@@ -242,10 +235,7 @@ test("restore only affects the current sheet (不共享)", async ({ page }) => {
   await dragColumnTo(page, "Name", "No");
   await dragHeaderHandle(page, "Name", 60);
   // 新建表 2（侧边栏添加入口，自动激活）并自定义另一种布局（Data 移到 Write 后 + Type 加宽）。
-  await page
-    .getByRole("button", { name: "New Table", exact: true })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
+  await addHoldingTable(page);
   await expect(
     page.locator(".register-table-tabs .ant-tabs-content-active"),
   ).toContainText("Name");
