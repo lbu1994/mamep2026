@@ -548,7 +548,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         options={[7, 8].map((v) => ({
                           disabled: !serialSupport.dataBits.includes(v),
                           value: v,
-                          label: `${v} BIT`,
+                          label: t("connection.bitCount", { count: v }),
                           title: "",
                         }))}
                       />
@@ -569,7 +569,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         options={[1, 1.5, 2].map((v) => ({
                           disabled: !serialSupport.stopBits.includes(v),
                           value: v,
-                          label: `${v} BIT`,
+                          label: t("connection.bitCount", { count: v }),
                           title: "",
                         }))}
                       />

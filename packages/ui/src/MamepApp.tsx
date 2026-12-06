@@ -1662,9 +1662,9 @@ function MamepAppContent({
             )}
           </Drawer>
         )}
-        {traceWindowKeys.map((rowId) => (
+        {traceWindowKeys.map((rowId, windowIndex) => (
           <Suspense key={rowId} fallback={null}>
-            <TraceWindow rowId={rowId} />
+            <TraceWindow rowId={rowId} windowIndex={windowIndex} />
           </Suspense>
         ))}
 
@@ -1685,6 +1685,8 @@ function MamepAppContent({
             open={pendingDeleteSheetId !== null}
             onCancel={() => setPendingDeleteSheetId(null)}
             onOk={confirmDeleteSheet}
+            cancelText={t("connection.cancel")}
+            okType="default"
             okText={t("table.deleteOk")}
             okButtonProps={{ danger: true }}
           >
@@ -1709,8 +1711,7 @@ function MamepAppContent({
             open={pendingBulkClose !== null}
             onCancel={() => setPendingBulkClose(null)}
             onOk={confirmBulkClose}
-            okText={t("table.deleteOk")}
-            okButtonProps={{ danger: true }}
+            okText={t("table.closeTabs")}
             cancelText={t("connection.cancel")}
           >
             <Typography.Text>

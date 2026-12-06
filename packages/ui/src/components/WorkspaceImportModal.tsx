@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { App as AntApp } from "antd";
-import Descriptions from "antd/es/descriptions";
+import { WorkspacePreviewSummary } from "./WorkspacePreviewSummary";
 import Alert from "antd/es/alert";
 import Modal from "antd/es/modal";
 import Space from "antd/es/space";
@@ -80,31 +80,17 @@ export function WorkspaceImportModal(): React.ReactNode {
       confirmLoading={committing}
       onOk={handleOk}
       onCancel={handleCancel}
+      okType="default"
+      okButtonProps={{ danger: true }}
       okText={t("workspace.importOk")}
       cancelText={t("connection.cancel")}
     >
       {draft !== null ? (
         <Space orientation="vertical" style={{ width: "100%" }}>
-          <Descriptions column={2} size="small" bordered>
-            <Descriptions.Item label={t("workspace.previewName")}>
-              {draft.preview.name}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("workspace.previewSchemaVersion")}>
-              {draft.preview.schemaVersion}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("workspace.previewSheets")}>
-              {draft.preview.sheets}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("workspace.previewRows")}>
-              {draft.preview.rows}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("workspace.previewConnections")}>
-              {draft.preview.connections}
-            </Descriptions.Item>
-          </Descriptions>
-          <Typography.Paragraph type="warning">
+          <Typography.Paragraph>
             {t("workspace.importConfirmContent")}
           </Typography.Paragraph>
+          <WorkspacePreviewSummary preview={draft.preview} />
           {unsupportedProfiles.length > 0 ? (
             <Alert
               type="warning"

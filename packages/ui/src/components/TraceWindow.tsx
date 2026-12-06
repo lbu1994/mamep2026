@@ -21,6 +21,7 @@ import type { ColumnsType } from "antd/es/table";
 import type { RegisterRow, RowId } from "@mamep2026/domain";
 import { useAppStore, type BufferSizeOption } from "../app-store";
 import { computeTraceAverage } from "../trace-statistics";
+import { dataTypeLabelKey } from "../type-split";
 import { traceSpeedToInterval } from "../trace-speed";
 import { isCommunicationAvailable } from "../communication-gate";
 
@@ -32,14 +33,16 @@ const DRAG_MIN_MOVE_PX = 3;
 
 interface TraceWindowProps {
   rowId: RowId;
+  windowIndex?: number;
 }
 
-export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
+export function TraceWindow({ rowId, windowIndex = 0 }: TraceWindowProps): React.ReactNode {
   const { t } = useTranslation();
   const host = useAppStore((s) => s.host);
   const communicationAvailable = useAppStore((s) =>
     isCommunicationAvailable(s.connectionState),
   );
+  const fieldId = useId();
   const playReasonId = useId();
   const row = useAppStore((s) =>
     s.workspace.sheets.flatMap((sh) => sh.rows).find((r) => r.rowId === rowId),
@@ -117,13 +120,13 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
     sheetRoute?.addressTransform,
   ]);
 
-  // 窗口位置（拖动标题栏移动）；默认右上角，重新打开后回到默认位置。
+  // 初次打开时错开标题栏，切换活动窗口时保留拖动后的位置。
   const [position, setPosition] = useState(() => ({
     x: Math.max(
       0,
-      window.innerWidth - TRACE_WINDOW_WIDTH - TRACE_WINDOW_RIGHT_MARGIN,
+      window.innerWidth - TRACE_WINDOW_WIDTH - TRACE_WINDOW_RIGHT_MARGIN - (windowIndex % 5) * 24,
     ),
-    y: TRACE_WINDOW_TOP,
+    y: TRACE_WINDOW_TOP + (windowIndex % 5) * 24,
   }));
   const [dragging, setDragging] = useState(false);
   const dragState = useRef<{
@@ -233,12 +236,17 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
     { title: t("trace.data"), dataIndex: "value", align: "center" },
   ];
 
+  const typeKey = dataTypeLabelKey(row.dataType);
+  const displayType = typeKey === null ? row.dataType : t(typeKey);
+  const title = [t("trace.windowTitle"), row.name || row.addressDraft].filter(Boolean).join(" · ");
+  const status = windowModel.playing ? "trace.sampling" : windowModel.started ? "trace.inactive" : "trace.ready";
+
   return (
     <Card
       ref={windowRef}
       tabIndex={-1}
       role="dialog"
-      aria-label={t("trace.title")}
+      aria-label={title}
       data-trace-row-id={rowId}
       size="small"
       className="trace-window"
@@ -260,15 +268,13 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
           onPointerUp={endTitleDrag}
           onPointerCancel={endTitleDrag}
         >
-          <span
-            aria-hidden="true"
-            className={
-              windowModel.playing
-                ? "trace-window__status-dot trace-window__status-dot--live"
-                : "trace-window__status-dot"
-            }
-          />
-          <span className="trace-window__title-text">{t("trace.title")}</span>
+          <span className="trace-window__title-text" title={title}>{title}</span>
+          <span className="trace-window__state" role="status">
+            <span aria-hidden="true" className={windowModel.playing
+              ? "trace-window__status-dot trace-window__status-dot--live"
+              : "trace-window__status-dot"} />
+            {t(status)}
+          </span>
         </div>
       }
       extra={
@@ -288,12 +294,13 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
         <div className="trace-window__group trace-window__group--fields">
           <Flex vertical gap={6}>
             <Flex align="center" gap={6}>
-              <Typography.Text className="trace-window__label">
+              <label className="trace-window__label" htmlFor={`${fieldId}-name`}>
                 {t("trace.name")}
-              </Typography.Text>
+              </label>
               <Input
                 size="small"
                 style={{ flex: 1, minWidth: 0 }}
+                id={`${fieldId}-name`}
                 value={row.name}
                 onChange={(e) =>
                   updateRow(row.rowId, (current: RegisterRow) => ({
@@ -305,24 +312,29 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
               />
             </Flex>
             <Flex align="center" gap={6}>
-              <Typography.Text className="trace-window__label">
+              <label className="trace-window__label" htmlFor={`${fieldId}-address`}>
                 {t("trace.address")}
-              </Typography.Text>
+              </label>
               <Input
                 size="small"
-                className="trace-window__mono"
+                variant="borderless"
+                className="trace-window__mono trace-window__reading"
                 style={{ flex: 1, minWidth: 0 }}
+                id={`${fieldId}-address`}
                 value={row.addressDraft}
                 readOnly
               />
-              <Typography.Text className="trace-window__label">
+              <label className="trace-window__label" htmlFor={`${fieldId}-type`}>
                 {t("trace.type")}
-              </Typography.Text>
+              </label>
               <Input
                 size="small"
-                className="trace-window__mono"
+                variant="borderless"
+                className="trace-window__mono trace-window__reading"
                 style={{ flex: 1, minWidth: 0 }}
-                value={row.dataType}
+                id={`${fieldId}-type`}
+                title={displayType}
+                value={displayType}
                 readOnly
               />
             </Flex>
@@ -332,7 +344,7 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
         {/* 采样控制 */}
         <div className="trace-window__group">
           <Flex vertical gap={6}>
-            <Flex align="center" gap={8}>
+            <Flex align="center" gap={8} wrap>
               <Space size={6} wrap>
                 <Tooltip
                   title={
@@ -353,7 +365,7 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
                       aria-label={t(
                         windowModel.started ? "trace.resume" : "trace.play",
                       )}
-                      disabled={!communicationAvailable}
+                      disabled={!communicationAvailable || windowModel.playing}
                       aria-describedby={
                         communicationAvailable ? undefined : playReasonId
                       }
@@ -370,6 +382,7 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
                 ) : null}
                 <Button
                   size="small"
+                  icon={<PauseOutlined />}
                   disabled={!windowModel.playing}
                   onClick={() => setTracePlaying(rowId, false)}
                 >
@@ -380,12 +393,6 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
                 </Button>
                 <Button
                   size="small"
-                  className={
-                    windowModel.playing
-                      ? "trace-window__btn-stop trace-window__btn-stop--active"
-                      : "trace-window__btn-stop"
-                  }
-                  icon={<PauseOutlined />}
                   onClick={stopAndAverage}
                 >
                   {t("trace.stop")}
@@ -401,26 +408,27 @@ export function TraceWindow({ rowId }: TraceWindowProps): React.ReactNode {
               </Button>
             </Flex>
             <Flex align="center" gap={6}>
-              <Typography.Text className="trace-window__label">
+              <Typography.Text id={`${fieldId}-bufferSize`} className="trace-window__label">
                 {t("trace.bufferSize")}
               </Typography.Text>
               <Select
                 size="small"
                 style={{ width: 110 }}
-                title=""
+                aria-labelledby={`${fieldId}-bufferSize`}
                 value={windowModel.bufferSize}
                 onChange={(v: BufferSizeOption) => setTraceBufferSize(rowId, v)}
                 options={bufferOptions}
               />
             </Flex>
-            <Flex align="center" gap={8} style={{ width: "100%" }}>
-              <Typography.Text className="trace-window__label">
+            <Flex className="trace-window__speed" align="center" gap={8} style={{ width: "100%" }}>
+              <Typography.Text id={`${fieldId}-speed`} className="trace-window__label">
                 {t("trace.speed")}
               </Typography.Text>
               <Typography.Text className="trace-window__label">
                 {t("trace.quick")}
               </Typography.Text>
               <Slider
+                ariaLabelledByForHandle={`${fieldId}-speed`}
                 style={{ flex: 1, minWidth: 0 }}
                 min={0}
                 max={100}

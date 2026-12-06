@@ -2064,7 +2064,7 @@ body {
 }
 
 .trace-window__title {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -2097,7 +2097,7 @@ body {
   animation: mamep-pulse 1.6s ease-in-out infinite;
 }
 
-/* 关闭按钮：稍大点击区 + hover 危险色反馈（可发现、防误触） */
+/* 关闭浮窗沿用导航按钮的中性反馈。 */
 .trace-window .ant-card-extra .ant-btn {
   width: 24px;
   height: 24px;
@@ -2105,7 +2105,7 @@ body {
 }
 
 .trace-window .ant-card-extra .ant-btn:hover {
-  color: var(--mamep-status-error);
+  color: var(--mamep-text-primary);
   background: var(--mamep-bg-hover);
 }
 
@@ -2119,7 +2119,7 @@ body {
 .trace-window__label {
   flex: none;
   font-size: 12px;
-  color: var(--mamep-text-tertiary);
+  color: var(--mamep-text-secondary);
   white-space: nowrap;
 }
 
@@ -2161,12 +2161,6 @@ body {
 /* 按钮行：采样控制（Play/Stop）与导出（Save）分组，spacer 让 Save 靠右 */
 .trace-window__btn-spacer {
   flex: 1;
-}
-
-/* 采样运行中：Stop 以危险色强调当前可停止（视觉提示，不改交互逻辑） */
-.trace-window__btn-stop--active {
-  border-color: var(--mamep-status-danger-action);
-  color: var(--mamep-status-danger-action);
 }
 
 /* Speed 滑杆：轨道/手柄颜色与品牌、主题令牌一致（尺寸沿用 antd 默认） */
@@ -3237,4 +3231,39 @@ textarea:focus-visible {
 }
 .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
   color: var(--mamep-accent-ink);
+}
+
+.trace-window__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mamep-text-secondary);
+}
+.trace-window .trace-window__reading {
+  min-width: 0;
+  padding-inline: 0;
+  font-weight: 600;
+  color: var(--mamep-text-primary);
+}
+.workspace-preview-summary {
+  padding: 12px 16px;
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--mamep-radius-control);
+}
+.workspace-preview-summary .ant-descriptions-item-label {
+  flex: 0 0 8em;
+}
+.workspace-preview-summary .ant-descriptions-item-content {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-preview-actions { justify-content: flex-end; }
+@media (max-width: 640px) {
+  .trace-window__group input:not([readonly]), .trace-window__group .ant-select,
+  .trace-window__speed { min-height: 44px; }
+  .trace-window .ant-btn, .trace-window .ant-card-extra .ant-btn,
+  .workspace-preview-actions .ant-btn { min-height: 44px; min-width: 44px; }
 }

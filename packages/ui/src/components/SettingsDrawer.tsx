@@ -11,7 +11,7 @@ import {
 import type { Contribution } from "@mamep2026/plugin-api";
 import type { DocumentationContribution } from "./documentation-markdown";
 import { useTranslation } from "react-i18next";
-import { UndoOutlined } from "@ant-design/icons";
+import { ClearOutlined, DownloadOutlined, UndoOutlined } from "@ant-design/icons";
 import Button from "antd/es/button";
 import Divider from "antd/es/divider";
 import Modal from "antd/es/modal";
@@ -277,6 +277,7 @@ export function SettingsDrawer({
       <div className="settings-field">
         <Typography.Text>{t("settings.fieldPerformanceCache")}</Typography.Text>
         <Segmented
+          aria-label={t("settings.fieldPerformanceCache")}
           value={performanceSettings.cacheMode}
           onChange={(value) =>
             performanceSettings.setCacheMode(value as "cold" | "warm")
@@ -351,6 +352,7 @@ export function SettingsDrawer({
         <Button
           size="small"
           disabled={performanceSettings.sessionCount === 0}
+          icon={<DownloadOutlined aria-hidden="true" />}
           onClick={performanceSettings.exportReport}
         >
           {t("settings.fieldPerformanceExport")}
@@ -367,6 +369,7 @@ export function SettingsDrawer({
           <Button
             danger
             size="small"
+            icon={<ClearOutlined aria-hidden="true" />}
             disabled={performanceSettings.sessionCount === 0}
           >
             {t("settings.fieldPerformanceClear")}

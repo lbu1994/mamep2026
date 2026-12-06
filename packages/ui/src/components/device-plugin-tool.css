@@ -117,10 +117,7 @@
   padding-inline: 20px;
 }
 .device-tool .ant-table-cell {
-  font-family: var(--mamep-font-mono);
-}
-.device-tool .ant-table-thead .ant-table-cell {
-  font-family: inherit;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 820px) {
   .device-tool__layout {
@@ -138,4 +135,32 @@
   .device-tool__main {
     padding: 12px;
   }
+}
+
+.device-tool__nav [aria-pressed="true"]:not(:disabled) {
+  background: var(--ant-color-primary-bg);
+  color: var(--mamep-accent-ink);
+  font-weight: 600;
+}
+.device-tool__nav [aria-pressed="true"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--ant-color-primary) 8%, var(--ant-color-primary-bg));
+}
+.device-tool__nav [aria-pressed="true"]:not(:disabled):active {
+  background: color-mix(in srgb, var(--ant-color-primary) 14%, var(--ant-color-primary-bg));
+}
+.device-tool__nav [aria-pressed="false"] .device-tool__resource-mark { visibility: hidden; }
+.device-tool .ant-table-tbody tr[aria-selected="true"] > td.ant-table-cell {
+  background: var(--ant-color-primary-bg);
+}
+.device-tool .ant-table-tbody tr[aria-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 var(--mamep-accent-ink);
+}
+.device-tool .ant-table-tbody tr:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+@media (max-width: 640px) {
+  .device-tool :is(.ant-btn, .ant-input:not(.ant-input-search .ant-input), .ant-select) { min-height: 44px; }
+  .device-tool__controls { gap: 10px; }
+  .device-tool__controls .ant-form-item { margin-inline-end: 0; }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import { DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
 import Button from "antd/es/button";
-import Descriptions from "antd/es/descriptions";
+import { WorkspacePreviewSummary } from "./WorkspacePreviewSummary";
 import Modal from "antd/es/modal";
 import Space from "antd/es/space";
 import { useAppStore } from "../app-store";
@@ -87,20 +88,22 @@ export function RecoveryBanner({
           }
         />
         <Modal
+          width={640}
           title={t("recovery.review")}
           open={open}
           onCancel={() => {
             if (!active.current) setOpen(false);
           }}
           footer={
-            <Space wrap>
+            <Space wrap className="workspace-preview-actions">
               <Button disabled={busy} onClick={() => setOpen(false)}>
                 {t("connection.cancel")}
               </Button>
-              <Button disabled={busy} onClick={() => void run("retry")}>
+              <Button icon={<ReloadOutlined aria-hidden="true" />} disabled={busy} onClick={() => void run("retry")}>
                 {t("recovery.retry")}
               </Button>
               <Button
+                icon={<DownloadOutlined aria-hidden="true" />}
                 disabled={
                   busy || host?.capabilities.workspaceExport === "unsupported"
                 }
@@ -125,28 +128,11 @@ export function RecoveryBanner({
         >
           <p>{t("recovery.confirmDescription")}</p>
           {preview ? (
-            <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label={t("workspace.previewName")}>
-                {preview.name}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("workspace.previewSchemaVersion")}>
-                {preview.schemaVersion}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("workspace.previewSheets")}>
-                {preview.sheets}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("workspace.previewRows")}>
-                {preview.rows}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("workspace.previewConnections")}>
-                {preview.connections}
-              </Descriptions.Item>
-              <Descriptions.Item label={t("recovery.backupTime")}>
-                {recovery.backupTimestamp === null
-                  ? t("recovery.unknownTime")
-                  : new Date(recovery.backupTimestamp).toLocaleString()}
-              </Descriptions.Item>
-            </Descriptions>
+            <WorkspacePreviewSummary preview={preview} backupTime={
+              recovery.backupTimestamp === null
+                ? t("recovery.unknownTime")
+                : new Date(recovery.backupTimestamp).toLocaleString()
+            } />
           ) : (
             <p>{t("recovery.noBackup")}</p>
           )}
@@ -156,6 +142,7 @@ export function RecoveryBanner({
           )}
           {error !== null && (
             <Alert
+              showIcon
               type="error"
               title={t("recovery.actionFailed", { detail: error })}
             />

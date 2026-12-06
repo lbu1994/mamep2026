@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CheckOutlined, DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -45,6 +46,7 @@ export function DevicePluginTool({
 }): React.ReactNode {
   const { i18n } = useTranslation();
   const { modal } = App.useApp();
+  const formId = useId();
   const { token } = theme.useToken();
   const words = (en: string, zh: string) =>
     i18n.language.startsWith("zh") ? zh : en;
@@ -171,6 +173,7 @@ export function DevicePluginTool({
   const update = (id: string, value: string | boolean) => {
     const next = { ...valuesRef.current, [id]: value };
     if (id === definition?.resourceField) {
+      if (valuesRef.current[id] === value) return;
       for (const field of tool.fields)
         if (field.persist === false) next[field.id] = field.initial;
       setResult(undefined);
@@ -421,18 +424,19 @@ export function DevicePluginTool({
       saving ||
       (field.enabledWhen !== undefined &&
         values[field.enabledWhen.field] !== field.enabledWhen.equals);
+    const id = `${formId}-${field.id}`;
     return (
-      <Form.Item key={field.id} label={label(field.title)}>
+      <Form.Item key={field.id} label={label(field.title)} htmlFor={id}>
         {field.type === "boolean" ? (
           <Switch
-            aria-label={label(field.title)}
+            id={id}
             checked={values[field.id] === true}
             disabled={disabled}
             onChange={(value) => update(field.id, value)}
           />
         ) : field.type === "select" ? (
           <Select
-            aria-label={label(field.title)}
+            id={id}
             value={String(values[field.id])}
             disabled={disabled}
             options={(field.options ?? []).map((option) => ({
@@ -443,8 +447,8 @@ export function DevicePluginTool({
           />
         ) : (
           <Input
-            aria-label={label(field.title)}
-            className="device-tool__address"
+            id={id}
+            className={field.id === definition?.addressField ? "device-tool__address" : undefined}
             value={String(values[field.id])}
             disabled={disabled}
             onChange={(event) => update(field.id, event.target.value)}
@@ -482,7 +486,7 @@ export function DevicePluginTool({
               }
               onClick={(event) => void run(event.currentTarget)}
             >
-              {words("Read selected", "读取当前项")}
+              {words("Read Selected", "读取当前项")}
             </Button>
             {busy && (
               <Button
@@ -506,16 +510,17 @@ export function DevicePluginTool({
       <div className="device-tool__layout">
         <nav
           className="device-tool__nav"
-          aria-label={resource === undefined ? "Data" : label(resource.title)}
+          aria-label={resource === undefined ? words("Data", "数据") : label(resource.title)}
         >
           {resource?.options?.map((option) => (
             <Button
               key={option.value}
-              type={values[resource.id] === option.value ? "primary" : "text"}
+              type="text"
               aria-pressed={values[resource.id] === option.value}
               disabled={busy || saving}
               onClick={() => update(resource.id, option.value)}
             >
+              <CheckOutlined className="device-tool__resource-mark" aria-hidden />
               {label(option.title)}
             </Button>
           ))}
@@ -545,7 +550,7 @@ export function DevicePluginTool({
                 void query(next, 1);
               }}
               items={[
-                { key: "table", label: words("Decoded data", "解析数据") },
+                { key: "table", label: words("Decoded Data", "解析数据") },
                 { key: "hex", label: words("HEX", "十六进制视图") },
                 ...(supportsFiles
                   ? [{ key: "files", label: words("Files", "文件") }]
@@ -555,12 +560,14 @@ export function DevicePluginTool({
             <Space>
               <Button
                 disabled={busy || saving || result === undefined}
+                icon={<DownloadOutlined aria-hidden="true" />}
                 onClick={() => void exportFile("raw")}
               >
                 {words("Export BIN", "导出 BIN")}
               </Button>
               <Button
                 disabled={busy || saving || result === undefined}
+                icon={<DownloadOutlined aria-hidden="true" />}
                 onClick={() => void exportFile("csv")}
               >
                 {words("Export CSV", "导出 CSV")}
@@ -609,6 +616,7 @@ export function DevicePluginTool({
                         void query(view, page, search, row.id ?? "");
                       },
                       tabIndex: 0,
+                      "aria-selected": !!selection && row.id === selection,
                       onKeyDown: (event) => {
                         if (event.key === "Enter") {
                           setSelection(row.id ?? "");

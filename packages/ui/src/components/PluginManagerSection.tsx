@@ -17,7 +17,7 @@ import Switch from "antd/es/switch";
 import Tag from "antd/es/tag";
 import Tooltip from "antd/es/tooltip";
 import Typography from "antd/es/typography";
-import { DeleteOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
+import { CheckOutlined, DeleteOutlined, MinusOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import {
   PERMISSION_LABEL_KEYS,
   parsePluginJson,
@@ -34,6 +34,18 @@ function permissionLabel(
 ): string {
   const labelKey = PERMISSION_LABEL_KEYS[permission];
   return labelKey !== undefined ? t(labelKey) : permission;
+}
+
+function PlatformTag({ name, supported }: { name: string; supported: boolean }) {
+  const { t } = useTranslation();
+  const status = t(supported ? "plugins.platformSupported" : "plugins.platformUnavailable");
+  return (
+    <Tooltip title={status}>
+      <Tag icon={supported ? <CheckOutlined aria-hidden /> : <MinusOutlined aria-hidden />}>
+        {name}<span className="register-table__sr-only"> · {status}</span>
+      </Tag>
+    </Tooltip>
+  );
 }
 
 export function PluginManagerSection({
@@ -140,7 +152,7 @@ export function PluginManagerSection({
               {manifest.permissions.length > 0 ? (
                 <Space size={[4, 4]} wrap>
                   {manifest.permissions.map((permission: PermissionId) => (
-                    <Tag key={permission} color="geekblue">
+                    <Tag key={permission}>
                       {permissionLabel(t, permission)}
                     </Tag>
                   ))}
@@ -158,7 +170,8 @@ export function PluginManagerSection({
           : "plugins.installConfirmOk",
       ),
       cancelText: t("connection.cancel"),
-      okButtonProps: { danger: true },
+      focusable: { autoFocusButton: "cancel" },
+      okButtonProps: { danger: requiresSameProcess },
       onCancel: () => installation.controller.abort(),
       afterClose: () => {
         installation.controller.abort();
@@ -237,10 +250,10 @@ export function PluginManagerSection({
               {manifest.entry !== undefined ? (
                 <Space size={4}>
                   {manifest.entry.web !== undefined ? (
-                    <Tag color="blue">{t("plugins.entryWeb")}</Tag>
+                    <Tag>{t("plugins.entryWeb")}</Tag>
                   ) : null}
                   {manifest.entry.node !== undefined ? (
-                    <Tag color="green">{t("plugins.entryNode")}</Tag>
+                    <Tag>{t("plugins.entryNode")}</Tag>
                   ) : null}
                   <Typography.Text type="secondary">
                     {t("plugins.entryNotExecuted")}
@@ -254,7 +267,7 @@ export function PluginManagerSection({
               {manifest.permissions.length > 0 ? (
                 <Space size={[4, 4]} wrap>
                   {manifest.permissions.map((permission) => (
-                    <Tag key={permission} color="geekblue">
+                    <Tag key={permission}>
                       {permissionLabel(t, permission)}
                     </Tag>
                   ))}
@@ -265,12 +278,8 @@ export function PluginManagerSection({
             </Descriptions.Item>
             <Descriptions.Item label={t("plugins.platform")}>
               <Space size={4}>
-                <Tag color={manifest.platform.web ? "blue" : "default"}>
-                  {t("plugins.platformWeb")}
-                </Tag>
-                {manifest.platform.node ? (
-                  <Tag color="green">{t("plugins.platformNode")}</Tag>
-                ) : null}
+                <PlatformTag name={t("plugins.platformWeb")} supported={manifest.platform.web} />
+                <PlatformTag name={t("plugins.platformNode")} supported={manifest.platform.node} />
               </Space>
             </Descriptions.Item>
           </Descriptions>
@@ -278,7 +287,6 @@ export function PluginManagerSection({
       ),
       okText: t("plugins.installConfirmOk"),
       cancelText: t("connection.cancel"),
-      okButtonProps: { danger: true },
       onOk: () => {
         const result = registry.register(manifest, { source: "installed" });
         if (!result.ok) {
@@ -344,6 +352,7 @@ export function PluginManagerSection({
       ),
       okText: t("plugins.uninstallConfirmOk"),
       cancelText: t("connection.cancel"),
+      focusable: { autoFocusButton: "cancel" },
       okButtonProps: { danger: true },
       onOk: () => {
         const result = registry.unregister(pluginId);
@@ -420,16 +429,8 @@ export function PluginManagerSection({
                       {t("plugins.author")}: {plugin.author ?? "—"}
                     </Typography.Text>
                     <div className="plugin-manager__tags">
-                      <Tooltip title={t("plugins.platformWebTooltip")}>
-                        <Tag color={plugin.platform.web ? "blue" : "default"}>
-                          {t("plugins.platformWeb")}
-                        </Tag>
-                      </Tooltip>
-                      <Tooltip title={t("plugins.platformNodeTooltip")}>
-                        <Tag color={plugin.platform.node ? "green" : "default"}>
-                          {t("plugins.platformNode")}
-                        </Tag>
-                      </Tooltip>
+                      <PlatformTag name={t("plugins.platformWeb")} supported={plugin.platform.web} />
+                      <PlatformTag name={t("plugins.platformNode")} supported={plugin.platform.node} />
                     </div>
                     {plugin.permissions.length > 0 ? (
                       <div className="plugin-manager__tags">
@@ -437,7 +438,7 @@ export function PluginManagerSection({
                           {t("plugins.permissions")}:
                         </Typography.Text>
                         {plugin.permissions.map((permission) => (
-                          <Tag key={permission} color="geekblue">
+                          <Tag key={permission}>
                             {permissionLabel(t, permission)}
                           </Tag>
                         ))}
