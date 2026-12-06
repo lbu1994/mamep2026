@@ -107,7 +107,7 @@ test("editable cell names localize immediately and distinguish rows", async ({
   await settings.hover();
   await radix.hover();
   await decimal.click();
-  await page.locator(".ant-table-selection-extra:visible").hover();
+  await page.locator(".register-table__grip-heading:visible").click({ button: "right" });
   for (const name of ["选择全部行", "反选当前页", "清除选择", "选择奇数行", "选择偶数行"]) {
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
   }

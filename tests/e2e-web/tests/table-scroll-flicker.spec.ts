@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openChineseApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -46,8 +46,7 @@ interface ScrollFrame {
   selectValuePlaceholderVisuals: ControlVisual[];
   switchPlaceholderCount: number;
   visibleSwitchCount: number;
-  checkboxPlaceholderCount: number;
-  checkboxPlaceholderComponentCount: number;
+  visibleGripCount: number;
   /** 各可见行内开关相对行顶的偏移（px）；占位与真实开关应一致，防止垂直上跳。 */
   switchRowOffsets: number[];
 }
@@ -215,11 +214,7 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
             );
             const incompleteVisibleRows = interactiveRows.filter(
               (row) =>
-                // Row selection is a checkbox; polling is checked separately as a switch.
-                (row.querySelectorAll('input[type="checkbox"]').length < 1 &&
-                  row.querySelector(
-                    ".register-table__virtual-placeholder--checkbox",
-                  ) === null) ||
+                !row.querySelector('.register-table__row-grip input[type="checkbox"]') ||
                 (row.querySelector(".register-table__row-action--read") ===
                   null &&
                   !Array.from(
@@ -320,11 +315,8 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
                 (count, row) => count + row.querySelectorAll(".register-table__wp-switch").length,
                 0,
               ),
-              checkboxPlaceholderCount: holder.querySelectorAll(
-                ".register-table__virtual-placeholder--checkbox",
-              ).length,
-              checkboxPlaceholderComponentCount: holder.querySelectorAll(
-                '.register-table__virtual-placeholder--checkbox input[type="checkbox"]',
+              visibleGripCount: interactiveRows.filter((row) =>
+                row.querySelector('.register-table__row-grip input[type="checkbox"]'),
               ).length,
               switchRowOffsets: visibleRows.flatMap((row) => {
                 const switches = Array.from(
@@ -438,18 +430,7 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
   expect(
     samples.every((sample) => sample.visibleSwitchCount === sample.visibleRows),
   ).toBe(true);
-  expect(samples.some((sample) => sample.checkboxPlaceholderCount > 0)).toBe(
-    true,
-  );
-  expect(
-    samples
-      .filter((sample) => sample.checkboxPlaceholderCount > 0)
-      .every(
-        (sample) =>
-          sample.checkboxPlaceholderComponentCount ===
-          sample.checkboxPlaceholderCount,
-      ),
-  ).toBe(true);
+  expect(samples.every((sample) => sample.visibleGripCount === sample.visibleRows)).toBe(true);
   // WP 开关在占位态与真实态相对行顶的偏移必须一致（display:contents 透传后，
   // 开关不再被 24px 盒垂直居中抬升 5px）。
   expect(controlVisuals.switchRowOffset).not.toBeNull();

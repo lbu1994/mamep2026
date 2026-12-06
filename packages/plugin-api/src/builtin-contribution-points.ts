@@ -38,7 +38,7 @@ const TOOLBAR_ACTION_ITEM_SCHEMA = z.object({
   targetTableType: z.string().optional(),
   targetTableTypes: z.array(z.string().min(1)).optional(),
   requiresConfirm: z.boolean().default(false),
-  /** 安全确认文案 i18n key（插件外部化）：requiresConfirm 时 UI 经此键弹确认框；缺省用插件名。 */
+  /** 安全确认文案 i18n key（插件外部化）：requiresConfirm 为 true 时，UI 使用此键显示操作说明。 */
   confirmKey: z.string().optional(),
 });
 

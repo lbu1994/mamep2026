@@ -27,7 +27,7 @@ function renderModal(): void {
 
 /** CONNECT 按钮：footer Button 文本经 antd 包装，取文本节点最近的 button 元素。 */
 function connectButton(): HTMLButtonElement | null {
-  const el = screen.getByText("CONNECT");
+  const el = screen.getByRole("button", { name: "Connect" });
   return el.closest("button");
 }
 
@@ -59,7 +59,7 @@ describe("ConnectionSettingsModal 浏览器兼容性（PRD §15.7）", () => {
     });
     useAppStore.setState({ host });
     renderModal();
-    expect(screen.getByText(/Web Serial is not supported/)).toBeTruthy();
+    expect(screen.getByText(/does not support Web Serial/)).toBeTruthy();
     expect(screen.getByText(/Chromium/)).toBeTruthy();
     expect(connectButton()?.disabled).toBe(true);
   });
@@ -76,7 +76,7 @@ describe("ConnectionSettingsModal 浏览器兼容性（PRD §15.7）", () => {
     });
     useAppStore.setState({ host });
     renderModal();
-    expect(screen.queryByText(/Web Serial is not supported/)).toBeNull();
+    expect(screen.queryByText(/does not support Web Serial/)).toBeNull();
     expect(connectButton()?.disabled).toBe(false);
   });
 

@@ -129,7 +129,7 @@ describe("cross-table clipboard sources", () => {
           const anchor = sheet(target.sheetId).rows.at(-1)?.rowId ?? null;
           await useAppStore.getState().pasteRows(target.sheetId, anchor);
           const pasted = sheet(target.sheetId).rows.slice(
-            1 + (repetition - 1) * 3,
+            (repetition - 1) * 3, repetition * 3,
           );
           expect(
             pasted.map((row) => [
@@ -158,7 +158,7 @@ describe("cross-table clipboard sources", () => {
         ).toBe(12);
         useAppStore.getState().undo();
         expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
-          pastedIds.slice(0, 4),
+          [...pastedIds.slice(0, 3), ...targetIds],
         );
         useAppStore.getState().undo();
         expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
@@ -166,7 +166,7 @@ describe("cross-table clipboard sources", () => {
         );
         useAppStore.getState().redo();
         expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(
-          pastedIds.slice(0, 4),
+          [...pastedIds.slice(0, 3), ...targetIds],
         );
         useAppStore.getState().redo();
         expect(sheet(target.sheetId).rows.map((row) => row.rowId)).toEqual(

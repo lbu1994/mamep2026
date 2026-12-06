@@ -1,3 +1,4 @@
+import { getAntdDefaultBrandColors } from "@mamep2026/ui-theme";
 /** 应用设置按需加载。通用、插件与帮助共用一个模态框，偏好设置即时生效。 */
 import {
   lazy,
@@ -122,6 +123,7 @@ export function SettingsDrawer({
   const [settingsPage, setSettingsPage] = useState("appearance");
   const setOpen = useAppStore((s) => s.setSettingsModalOpen);
   const theme = useAppStore((s) => s.theme);
+  const defaultBlue = useMemo(() => getAntdDefaultBrandColors(theme === "dark").colorPrimary, [theme]);
   const setTheme = useAppStore((s) => s.setTheme);
   // 所选主题色预设：null=内置 Ant Design 默认蓝；插件色=`<pluginId>:<colorId>`。
   const themePrimary = useAppStore((s) => s.themePrimary);
@@ -197,7 +199,7 @@ export function SettingsDrawer({
           options={[
             {
               value: DEFAULT_THEME_COLOR_ID,
-              label: t("settings.themeColorDefault"),
+              label: themeColorOptionLabel(t("settings.themeColorDefault"), defaultBlue),
             },
             ...themeColorOptions.map((option) => ({
               value: option.id,

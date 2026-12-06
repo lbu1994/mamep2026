@@ -32,7 +32,7 @@ export interface ToolbarActionContribution {
   targetTableType?: string;
   targetTableTypes?: string[];
   requiresConfirm?: boolean;
-  /** 设备写动作必须提供可解析的确认文案。 */
+  /** 需要二次确认的动作须提供可解析的确认文案。 */
   confirmKey?: string;
 }
 

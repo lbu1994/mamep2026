@@ -1226,3 +1226,50 @@ for (const kind of ["normal", "range", "bit"] as const) {
     });
   });
 }
+
+test("auto-fit includes offscreen rows and follows the current search", async ({page}) => {
+  const wideComment = "离屏备注 Long comment ".repeat(20);
+  await seedWorkspace(page, (workspace) => {
+    const sheet = mainSheet(workspace);
+    sheet.rows = buildRows("fit", ROW_COUNT);
+    const last = sheet.rows.at(-1);
+    if (!last) throw new Error("Missing last row");
+    last.comment = wideComment;
+  });
+  await page.reload();
+  const table = activeWorkspace(page);
+  await expect(table.locator(".ant-table-tbody-virtual-holder")).toBeVisible();
+  await expect(table.getByText(wideComment, {exact: true})).toHaveCount(0);
+  const fit = async () => {
+    await table.getByRole("button", {name: "Table", exact: true}).focus();
+    await page.keyboard.press("Control+Alt+r");
+  };
+  const header = table.locator('th[data-column-key="comment"]');
+  const width = () => header.evaluate((el) => el.getBoundingClientRect().width);
+  await fit();
+  await expect.poll(width).toBeGreaterThan(1000);
+  const longWidth = await width();
+  const search = table.getByPlaceholder("Search name or address");
+  await search.fill(rowName("fit", 0));
+  await fit();
+  await expect.poll(width).toBeLessThan(longWidth);
+  await search.fill("no matching row");
+  await fit();
+  await expect(header).toBeVisible();
+  expect(await width()).toBeLessThan(longWidth);
+  const viewport = table.locator(".ant-table-header");
+  const rightEdge = (el: Element) => Math.round(el.getBoundingClientRect().right);
+  const fittedRightGap = async () => Math.abs(
+    await viewport.evaluate(rightEdge) - await header.evaluate(rightEdge),
+  );
+  await expect.poll(fittedRightGap).toBeLessThanOrEqual(2);
+  const nameColumn = table.locator('th[data-column-key="name"]');
+  const initialNameWidth = await nameColumn.evaluate((el) => el.clientWidth);
+  const initialCommentWidth = await width();
+  const size = page.viewportSize();
+  if (!size) throw new Error("Missing viewport size");
+  await page.setViewportSize({ ...size, width: size.width + 300 });
+  await expect.poll(width).toBeGreaterThan(initialCommentWidth);
+  await expect.poll(fittedRightGap).toBeLessThanOrEqual(2);
+  expect(await nameColumn.evaluate((el) => el.clientWidth)).toBe(initialNameWidth);
+});

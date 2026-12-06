@@ -293,6 +293,13 @@ describe("plugin communication authorization at the device boundary", () => {
   it("allows command writes but rejects activation and retained command writes", async () => {
     const fixture = await setup(["communication", "device-write"]);
     const request = { address: 0, values: [1] };
+    const unconfirmed = await fixture.registry.invokeToolbarAction(
+      "authorized",
+      "write",
+      { confirmed: false },
+    );
+    expect(unconfirmed.ok).toBe(false);
+    expect(fixture.logs).toHaveLength(0);
     expect((await fixture.captured.api?.writeRegisters(request))?.ok).toBe(
       false,
     );

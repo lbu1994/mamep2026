@@ -14,6 +14,7 @@ import {
   moveRowToIndex,
   moveRows,
   renumberRows,
+  sortRowsByAddress,
 } from "./row-operations";
 
 function sheetWithRows(count: number): RegisterSheet {
@@ -31,6 +32,35 @@ describe("row operations", () => {
   it("renumbers rows from 1 after structural changes (row number is not the address)", () => {
     const sheet = sheetWithRows(3);
     expect(sheet.rows.map((r) => r.order)).toEqual([1, 2, 3]);
+  });
+
+  it("sorts numeric starting addresses stably in the current radix and keeps blanks last", () => {
+    const drafts = ["", "10-12", "F", "10", "invalid", "2-", ""];
+    const sheet = sheetWithRows(drafts.length);
+    sheet.registerRadix = "hex";
+    sheet.rows.forEach((row, i) => {
+      row.addressDraft = drafts[i] ?? "";
+    });
+    const ascending = sortRowsByAddress(sheet, false);
+    expect(ascending.rows.map((row) => row.name)).toEqual([
+      "R6",
+      "R3",
+      "R2",
+      "R4",
+      "R5",
+      "R1",
+      "R7",
+    ]);
+    expect(sortRowsByAddress(ascending, false)).toBe(ascending);
+    expect(sortRowsByAddress(sheet, true).rows.map((row) => row.name)).toEqual([
+      "R2",
+      "R4",
+      "R3",
+      "R6",
+      "R5",
+      "R1",
+      "R7",
+    ]);
   });
 
   it("adds a row after the given row id", () => {

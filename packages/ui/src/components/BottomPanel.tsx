@@ -20,6 +20,11 @@ import Tag from "antd/es/tag";
 import Typography from "antd/es/typography";
 import { theme } from "antd";
 import {
+  MessageOutlined,
+  SwapOutlined,
+  ControlOutlined,
+  FormOutlined,
+  AppstoreOutlined,
   ClearOutlined,
   CloseCircleOutlined,
   CopyOutlined,
@@ -32,7 +37,7 @@ import {
 } from "@ant-design/icons";
 import type { FlowControl } from "@mamep2026/domain";
 import { DEFAULT_BOTTOM_PANEL_HEIGHT } from "@mamep2026/domain";
-import type { CommunicationLogEntry } from "@mamep2026/logging";
+import type { ApplicationMessage, CommunicationLogEntry } from "@mamep2026/logging";
 import {
   communicationLogExportFileName,
   serializeCommunicationLogToCsv,
@@ -137,6 +142,7 @@ export function BottomPanel({
   const setPanelLayout = useAppStore((s) => s.setPanelLayout);
   const panelLayout = useAppStore((s) => s.workspace.panelLayout);
   const properties = host?.getCommProperties() ?? null;
+  const propertiesRef = useRef<HTMLParagraphElement>(null);
   const connectionState = useAppStore((s) => s.connectionState);
   // 插件面板贡献：有贡献时显示「插件」页签。
   const pluginPanels = usePluginContributions<PanelContribution[]>(
@@ -246,21 +252,66 @@ export function BottomPanel({
     );
   };
 
+  const messageText = (entry: ApplicationMessage): string =>
+    i18n.exists(entry.messageKey)
+      ? t(entry.messageKey, {
+          address: entry.detail ?? "",
+          detail: entry.detail ?? "",
+          ...entry.params,
+        })
+      : entry.messageKey;
+
+  const panelText = (): string => {
+    switch (activeTab) {
+      case "notes":
+        return notes;
+      case "properties":
+        return (
+          propertiesRef.current?.innerText ??
+          propertiesRef.current?.textContent ??
+          ""
+        );
+      case "messages":
+        return messages
+          .map((entry) => {
+            const detail =
+              entry.detail && !i18n.exists(entry.messageKey)
+                ? " " + entry.detail
+                : "";
+            return `[${new Date(entry.timestamp).toLocaleTimeString()}] ${entry.level.toUpperCase()}  ${messageText(entry)}${detail}`;
+          })
+          .join("\n");
+      case "commlog":
+        return commLog
+          .map((entry) => {
+            const direction = t(
+              entry.direction === "request"
+                ? "panel.request"
+                : "panel.response",
+            );
+            return `[${new Date(entry.timestamp).toLocaleTimeString()}] ${direction}  ${entry.bytesHex}`;
+          })
+          .join("\n");
+      default:
+        return "";
+    }
+  };
+  const hasContent =
+    activeTab === "commlog"
+      ? commLog.length > 0
+      : activeTab === "messages"
+        ? messages.length > 0
+        : activeTab === "properties"
+          ? properties !== null
+          : notes.length > 0;
+
   const handleCopy = async (): Promise<void> => {
-    if (host === null || commLog.length === 0) return;
+    if (!host || !hasContent) return;
     if (!hasPlatformCapability(host.capabilities, "clipboard")) {
       message.error(t("errors.clipboardUnavailable"));
       return;
     }
-    const text = commLog
-      .map((entry) => {
-        const direction =
-          entry.direction === "request"
-            ? t("panel.request")
-            : t("panel.response");
-        return `[${new Date(entry.timestamp).toLocaleTimeString()}] ${direction}  ${entry.bytesHex}`;
-      })
-      .join("\n");
+    const text = panelText();
     const result = await host.copyTextToClipboard(text);
     if (result.ok) {
       message.success(t("panel.copySuccess"));
@@ -273,7 +324,17 @@ export function BottomPanel({
   // 导出前按 PRD §15.3.6 / TECH_DESIGN §20.6 提示可能包含设备地址与通信数据。
   // 序列化在 packages/logging（纯函数）；平台落盘/下载经 AppHost.saveTextFile 端口。
   const handleExport = async (): Promise<void> => {
-    if (host === null || commLog.length === 0) return;
+    if (!host || !hasContent) return;
+    if (activeTab !== "commlog") {
+      const result = await host.saveTextFile({
+        suggestedName: `${activeTab}.txt`,
+        content: panelText(),
+        mimeType: "text/plain",
+      });
+      if (!result.ok) message.error(t("panel.exportFailed"));
+      else if (result.value.saved) message.success(t("panel.exportSuccess"));
+      return;
+    }
     await modal.confirm({
       title: t("panel.exportConfirmTitle"),
       content: t("panel.exportConfirmContent"),
@@ -329,13 +390,7 @@ export function BottomPanel({
               {message.level}
             </Tag>
             <span className="log-row__text">
-              {i18n.exists(message.messageKey)
-                ? t(message.messageKey, {
-                    address: message.detail ?? "",
-                    detail: message.detail ?? "",
-                    ...(message.params ?? {}),
-                  })
-                : message.messageKey}
+              {messageText(message)}
             </span>
             {message.detail !== null && !i18n.exists(message.messageKey) ? (
               <span className="log-row__detail">{message.detail}</span>
@@ -346,28 +401,38 @@ export function BottomPanel({
     </div>
   );
 
-  const logActions = (
+  const tabActions = (
     <div className="comm-log__toolbar">
-      <label className="comm-log__autoscroll">
-        <Switch
+      {activeTab === "commlog" && (
+        <label className="comm-log__autoscroll">
+          <Switch
+            size="small"
+            checked={autoScroll}
+            onChange={(checked) => {
+              stickToBottom.current = checked;
+              setAutoScroll(checked);
+            }}
+            aria-label={t("panel.autoScroll")}
+          />
+          {t("panel.autoScroll")}
+        </label>
+      )}
+      {activeTab !== "properties" && (
+        <Button
           size="small"
-          checked={autoScroll}
-          onChange={(checked) => {
-            stickToBottom.current = checked;
-            setAutoScroll(checked);
+          type="text"
+          icon={<ClearOutlined />}
+          onClick={() => {
+            if (activeTab === "messages") {
+              setSeenCount(0);
+              useAppStore.getState().clearMessages();
+            } else if (activeTab === "notes") setNotes("");
+            else clearCommLog();
           }}
-          aria-label={t("panel.autoScroll")}
-        />
-        {t("panel.autoScroll")}
-      </label>
-      <Button
-        size="small"
-        type="text"
-        icon={<ClearOutlined />}
-        onClick={clearCommLog}
-      >
-        {t("panel.clear")}
-      </Button>
+        >
+          {t("panel.clear")}
+        </Button>
+      )}
       <Dropdown
         trigger={["click"]}
         menu={{
@@ -376,14 +441,14 @@ export function BottomPanel({
               key: "copy",
               label: t("panel.copy"),
               icon: <CopyOutlined />,
-              disabled: commLog.length === 0 || host === null,
+              disabled: !hasContent || host === null,
               onClick: () => void handleCopy(),
             },
             {
               key: "export",
               label: t("panel.export"),
               icon: <DownloadOutlined />,
-              disabled: commLog.length === 0 || host === null,
+              disabled: !hasContent || host === null,
               onClick: () => void handleExport(),
             },
           ],
@@ -408,7 +473,7 @@ export function BottomPanel({
         } as React.CSSProperties
       }
     >
-      {!inlineActions && logActions}
+      {!inlineActions && activeTab === "commlog" && tabActions}
       <div ref={setCommLogArea} className="comm-log__area">
         {commLog.length === 0 ? (
           <div className="bottom-panel__empty">{t("panel.noFrames")}</div>
@@ -445,7 +510,7 @@ export function BottomPanel({
 
   const separator = <span className="comm-props__separator">/</span>;
   const propertiesTab = properties ? (
-    <p className="comm-props">
+    <p ref={propertiesRef} className="comm-props">
       <strong className={/[a-z]{2,}/.test(properties.portLabel ?? "") ? "comm-props__mixed-case-device" : undefined}>
         {properties.portLabel || "—"}
       </strong>{" "}{separator}{" "}
@@ -486,6 +551,13 @@ export function BottomPanel({
     />
   );
 
+  const withActions = (key: string, content: React.ReactNode) => (
+    <div className="bottom-panel__tab-content">
+      {!inlineActions && activeTab === key && tabActions}
+      {content}
+    </div>
+  );
+
   return (
     <div
       ref={panelRef}
@@ -510,8 +582,8 @@ export function BottomPanel({
             <div className="bottom-panel__actions">
               {!collapsed &&
                 inlineActions &&
-                activeTab === "commlog" &&
-                logActions}
+                activeTab !== "plugins" &&
+                tabActions}
               <Button
                 type="text"
                 size="small"
@@ -526,6 +598,7 @@ export function BottomPanel({
         items={[
           {
             key: "messages",
+            icon: <MessageOutlined aria-hidden />,
             label: (
               <span
                 style={{
@@ -538,23 +611,26 @@ export function BottomPanel({
                 <Badge dot={unseenError} />
               </span>
             ),
-            children: messagesTab,
+            children: withActions("messages", messagesTab),
           },
           {
             key: "commlog",
+            icon: <SwapOutlined aria-hidden />,
             label: t("panel.commLog"),
             children: commLogTab,
           },
           {
             key: "properties",
+            icon: <ControlOutlined aria-hidden />,
             label: t("panel.properties"),
-            children: propertiesTab,
+            children: withActions("properties", propertiesTab),
           },
-          { key: "notes", label: t("panel.notes"), children: notesTab },
+          { key: "notes", icon: <FormOutlined aria-hidden />, label: t("panel.notes"), children: withActions("notes", notesTab) },
           ...(pluginPanels.length > 0
             ? [
                 {
                   key: "plugins",
+                  icon: <AppstoreOutlined aria-hidden />,
                   label: t("panel.plugins"),
                   children: <PluginPanels host={host} />,
                 },

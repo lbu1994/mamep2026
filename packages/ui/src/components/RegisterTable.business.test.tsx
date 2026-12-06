@@ -308,8 +308,8 @@ describe("clipboard entry points", () => {
               ctrlKey: true,
             });
           else {
-            const handle = screen.getAllByRole("button", {
-              name: "Drag to reorder",
+            const handle = screen.getAllByRole("checkbox", {
+              name: /drag to reorder/i,
             })[0];
             if (handle === undefined) throw new Error("Missing row handle.");
             fireEvent.contextMenu(handle);
@@ -342,9 +342,10 @@ describe("clipboard entry points", () => {
           .workspace.sheets.find(
             (candidate) => candidate.sheetId === sheet.sheetId,
           )?.rows;
+        expect(pasted?.[2]?.rowId).toBe(row.rowId);
         expect(
           pasted
-            ?.slice(1, 3)
+            ?.slice(0, 2)
             .map((value) => [value.registerCount, value.cellText]),
         ).toEqual([
           [2, "1234 ABCD"],

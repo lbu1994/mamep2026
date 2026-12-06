@@ -63,6 +63,7 @@ import {
   insertRowBefore,
   moveRow,
   moveRowToIndex,
+  sortRowsByAddress,
   moveRows,
   pasteClipboardRows,
   renumberRows,
@@ -213,8 +214,8 @@ export interface AppStoreState {
   /** 帮助/关于弹窗（键盘操作：Ctrl+/ 或 ? 打开，入 store 供快捷键弹窗抑制）。 */
   helpModalOpen: boolean;
   pendingDeleteSheetId: SheetId | null;
-  /** 批量关闭（关闭其他/右侧）确认弹窗状态；null 表示未在确认。 */
-  pendingBulkClose: { kind: "others" | "right"; sheetId: SheetId } | null;
+  /** 批量关闭（其他、左侧或右侧）确认弹窗状态；null 表示未在确认。 */
+  pendingBulkClose: { kind: "others" | "right" | "left"; sheetId: SheetId } | null;
   theme: "light" | "dark";
   /** 所选主题色预设：null=内置 Ant Design 默认蓝；插件色=`<pluginId>:<colorId>`；随工作区持久化。 */
   themePrimary: string | null;
@@ -297,7 +298,7 @@ export interface AppStoreState {
   setHelpModalOpen: (open: boolean) => void;
   setPendingDeleteSheetId: (sheetId: SheetId | null) => void;
   setPendingBulkClose: (
-    pendingBulkClose: { kind: "others" | "right"; sheetId: SheetId } | null,
+    pendingBulkClose: { kind: "others" | "right" | "left"; sheetId: SheetId } | null,
   ) => void;
   setTheme: (theme: "light" | "dark") => void;
   /**
@@ -381,6 +382,7 @@ export interface AppStoreState {
   ) => void;
   addRow: (sheetId: SheetId) => void;
   deleteRow: (sheetId: SheetId, rowId: RowId) => void;
+  sortRowsByAddress: (sheetId: SheetId, descending: boolean) => void;
   moveRow: (sheetId: SheetId, rowId: RowId, direction: "up" | "down") => void;
   /** dnd-kit 拖拽排序：把行移动到目标索引（arrayMove 语义，越界钳制）。 */
   moveRowToIndex: (sheetId: SheetId, rowId: RowId, targetIndex: number) => void;
@@ -400,8 +402,8 @@ export interface AppStoreState {
   deleteSelectedRows: (sheetId: SheetId) => void;
   copySelectedRows: (sheetId: SheetId) => void;
   cutSelectedRows: (sheetId: SheetId) => void;
-  /** 粘贴到 afterRowId 之后；afterRowId 为 null 时追加到表尾。 */
-  pasteRows: (sheetId: SheetId, afterRowId: RowId | null) => Promise<void>;
+  /** 粘贴到 beforeRowId 上方；beforeRowId 为 null 时追加到表尾。 */
+  pasteRows: (sheetId: SheetId, beforeRowId: RowId | null) => Promise<void>;
   /** Create a typed sheet; plugin callers may supply their English group title. */
   addSheet: (type?: SheetType, englishTitle?: string) => void;
   renameSheet: (sheetId: SheetId, name: string) => void;
@@ -413,7 +415,9 @@ export interface AppStoreState {
   deleteSheet: (sheetId: SheetId) => void;
   /** 关闭除目标表外的所有表（非破坏性）；目标表保留并成为活动表。 */
   closeOtherSheets: (sheetId: SheetId) => void;
-  /** 关闭目标表右侧的所有表（非破坏性）；目标表保留并成为活动表。 */
+  /** 关闭目标表左侧已打开的可见页签，并激活目标表。 */
+  closeSheetsToLeft: (sheetId: SheetId, visibleSheetIds: readonly SheetId[]) => void;
+  /** 关闭目标表右侧的所有表，目标表保留并成为活动表。 */
   closeSheetsToRight: (sheetId: SheetId) => void;
   duplicateSheet: (sheetId: SheetId) => void;
   moveSheetTo: (sheetId: SheetId, toIndex: number) => void;
@@ -454,6 +458,7 @@ export interface AppStoreState {
 
   appendMessage: (message: ApplicationMessage) => void;
   appendCommLog: (entry: CommunicationLogEntry) => void;
+  clearMessages: () => void;
   clearCommLog: () => void;
   setNotes: (notes: string) => void;
 
@@ -1480,6 +1485,22 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
 
+  sortRowsByAddress: (sheetId, descending) => {
+    const { workspace } = get();
+    const sheet = findSheetById(workspace, sheetId);
+    if (!sheet) return;
+    const updated = sortRowsByAddress(sheet, descending);
+    if (sheet === updated) return;
+    set({
+      workspace: {
+        ...workspace,
+        sheets: workspace.sheets.map((s) => s === sheet ? updated : s),
+        updatedAt: updated.updatedAt,
+      },
+    });
+    pushSheetEntry(get, set, sheetId, snapshotSheet(sheet), snapshotSheet(updated));
+  },
+
   moveRow: (sheetId, rowId, direction) => {
     const before = findSheetById(get().workspace, sheetId);
     if (before === undefined) return;
@@ -1722,7 +1743,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
 
-  pasteRows: async (sheetId, afterRowId) => {
+  pasteRows: async (sheetId, beforeRowId) => {
     const state = get();
     const sheet = state.workspace.sheets.find((s) => s.sheetId === sheetId);
     if (sheet === undefined) return;
@@ -1740,7 +1761,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       });
       return;
     }
-    const beforeSnapshot = snapshotSheet(sheet);
     let payload: RowClipboardData[] | null = null;
     let issues: ClipboardIssue[] = [];
     const host = state.host;
@@ -1766,28 +1786,34 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       payload = state.clipboardPayload;
     }
     if (payload === null || payload.length === 0) return;
-    const last = sheet.rows[sheet.rows.length - 1];
-    const targetId = afterRowId ?? last?.rowId ?? "";
+    const current = get();
+    const target = findSheetById(current.workspace, sheetId);
+    if (
+      !target ||
+      current.workspace.workspaceId !== state.workspace.workspaceId ||
+      (beforeRowId !== null && !target.rows.some((row) => row.rowId === beforeRowId))
+    ) return;
+    const beforeSnapshot = snapshotSheet(target);
     const { sheet: updated, issues: pasteIssues } = pasteClipboardRows(
-      sheet,
-      targetId,
+      target,
+      beforeRowId,
       payload,
-      sheet.registerRadix,
+      target.registerRadix,
       // Data 文本按行 Type 规范化：插件类型经注入 resolver。
       get().dataTypeResolver,
     );
     const allIssues = [...issues, ...pasteIssues];
     set({
       workspace: {
-        ...state.workspace,
-        sheets: state.workspace.sheets.map((s) =>
+        ...current.workspace,
+        sheets: current.workspace.sheets.map((s) =>
           s.sheetId === sheetId ? updated : s,
         ),
         updatedAt: Date.now(),
       },
     });
     const after = findSheetById(get().workspace, sheetId);
-    if (after !== undefined && after !== sheet) {
+    if (after !== undefined && after !== target) {
       pushSheetEntry(get, set, sheetId, beforeSnapshot, snapshotSheet(after));
     }
     if (allIssues.length > 0) {
@@ -1948,6 +1974,36 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           ? { ...sheet, open: true }
           : { ...sheet, open: false },
       );
+      return {
+        workspace: {
+          ...state.workspace,
+          sheets,
+          activeSheetId: sheetId,
+          updatedAt: Date.now(),
+        },
+        activeSheetId: sheetId,
+      };
+    }),
+
+  closeSheetsToLeft: (sheetId, visibleSheetIds) =>
+    set((state) => {
+      const index = state.workspace.sheets.findIndex(
+        (sheet) => sheet.sheetId === sheetId,
+      );
+      const visible = new Set(visibleSheetIds);
+      if (
+        index <= 0 ||
+        !state.workspace.sheets
+          .slice(0, index)
+          .some((sheet) => sheet.open && visible.has(sheet.sheetId))
+      )
+        return state;
+      const sheets = state.workspace.sheets.map((sheet, i) => {
+        if (i < index && sheet.open && visible.has(sheet.sheetId))
+          return { ...sheet, open: false };
+        if (i === index && !sheet.open) return { ...sheet, open: true };
+        return sheet;
+      });
       return {
         workspace: {
           ...state.workspace,
@@ -2485,6 +2541,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             : commLog,
       };
     }),
+  clearMessages: () => set({ messages: [] }),
   clearCommLog: () => set({ commLog: [] }),
   setNotes: (notes) =>
     set((state) => ({

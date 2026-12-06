@@ -194,8 +194,7 @@ test("legacy Scale layout is ignored during restore and column dragging", async 
               "scale",
               "type",
               "comment",
-              "drag",
-            ];
+                      ];
             sheet.columnWidths = { type: 72, scale: 240 };
             store.put(workspace, "workspace");
           };
@@ -387,13 +386,10 @@ test("repeated column drags (15×) keep the exact order and sync body rows", asy
     expect(await columnHeaders(page)).toEqual(expected);
   }
   // 最终 body 数据行列顺序与表头同步（不允许表头/数据错位）。
-  // 注意：body 首行首列为 rowSelection 复选框（antd 生成 aria-label="Select row 1"），
-  // 最右为 drag 列手柄（label="Drag to reorder"），本序列未拖它、恒在末尾。
   const bodyKeys = await firstRowColumnKeys(page);
   expect(bodyKeys).toEqual([
     "",
     ...expected.map((header) => HEADER_TO_KEY[header] ?? ""),
-    "drag",
   ]);
   // 拖拽全程无 console 错误。
   expect(errors).toEqual([]);

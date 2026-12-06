@@ -10,7 +10,7 @@ test.describe("触屏设备外接鼠标", () => {
   test("只移动鼠标即可在表格和通信菜单之间切换", async ({ page }) => {
     await openApp(page);
     const toolbar = page.locator(".register-table__summary:visible");
-    for (const name of ["Table", "Communication"]) {
+    for (const name of ["Table", "Comm"]) {
       const trigger = toolbar.getByRole("button", { name, exact: true });
       await trigger.hover();
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -37,9 +37,16 @@ for (const width of DESKTOP_WIDTHS) {
     await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
     for (const name of [
       "Table",
-      "Communication",
+      "Comm",
     ]) {
-      await expect(toolbar.getByRole("button", { name })).toBeVisible();
+      const button = toolbar.getByRole("button", {name});
+      await expect(button).toBeVisible();
+      const centers = await button.evaluate(el => Array.from(el.children, child => {
+        const rect = child.getBoundingClientRect();
+        return rect.y + rect.height / 2;
+      }));
+      expect(centers).toHaveLength(3);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
     }
     await expect(
       toolbar.locator(
@@ -87,8 +94,8 @@ test("表格菜单可用键盘进入地址子菜单、查看当前进制并返�
   await expect.poll(() => menu.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await expect(menu.getByRole("menuitem", { name: /Undo/ })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Redo/ })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /Reset layout/i })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: /Write verification/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Auto-fit Columns/i })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Write Verification/ })).toBeVisible();
 
   const address = menu.getByRole("menuitem", { name: /Address/ }).first();
   await page.keyboard.press("Home");

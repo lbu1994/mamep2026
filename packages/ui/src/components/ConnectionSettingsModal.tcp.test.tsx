@@ -205,15 +205,15 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
   it("下拉选项不输出与可见文字重复的原生 title 提示", async () => {
     const { host } = makeHost({});
     renderModal(host);
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Data Length" }));
-    const option = await screen.findByRole("option", { name: "8 BIT" });
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Data bits" }));
+    const option = await screen.findByRole("option", { name: "8 bits" });
     expect(option.getAttribute("title") ?? "").toBe("");
   });
 
   it("下拉框选中项不输出与可见文字重复的原生 title 提示", () => {
     const { host } = makeHost({});
     renderModal(host);
-    const select = screen.getByRole("combobox", { name: "Speed" });
+    const select = screen.getByRole("combobox", { name: "Baud rate" });
     const selected = select
       .closest(".ant-select")
       ?.querySelector(".ant-select-content");
@@ -259,7 +259,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
       "disabled",
       false,
     );
-    expect(screen.getByText("CONNECT").closest("button")).toHaveProperty(
+    expect(screen.getByText("Connect").closest("button")).toHaveProperty(
       "disabled",
       false,
     );
@@ -279,7 +279,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
         connectError: null,
       });
       renderModal(host);
-      await user.click(screen.getByRole("combobox", { name: "Speed" }));
+      await user.click(screen.getByRole("combobox", { name: "Baud rate" }));
       await user.click(
         await screen.findByText("19200", {
           selector: ".ant-select-item-option-content",
@@ -316,11 +316,11 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
           target: { value: "1500" },
         },
       );
-      expect(screen.getByRole("spinbutton", { name: "Retry Counter" })).toHaveProperty(
+      expect(screen.getByRole("spinbutton", { name: "Retry count" })).toHaveProperty(
         "value",
         "3",
       );
-      fireEvent.change(screen.getByRole("spinbutton", { name: "Retry Counter" }), {
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Retry count" }), {
         target: { value: "4" },
       });
       await user.click(screen.getByRole("switch"));
@@ -354,7 +354,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
           "true",
         );
       }
-      await user.click(screen.getByRole("button", { name: /CONNECT$/ }));
+      await user.click(screen.getByRole("button", { name: /Connect$/ }));
       if (targetProtocol === "tcp") {
         await waitFor(() =>
           expect(host.connectTcp).toHaveBeenCalledWith(
@@ -402,7 +402,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
     fireEvent.change(screen.getByPlaceholderText("192.168.1.10"), {
       target: { value: "192.168.1.50" },
     });
-    fireEvent.click(screen.getByText("CONNECT"));
+    fireEvent.click(screen.getByText("Connect"));
 
     await waitFor(() => expect(connectTcp).toHaveBeenCalled());
     const profile = connectTcp.mock.calls[0]?.[0] as {
@@ -434,7 +434,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
     fireEvent.change(spinbuttons[1] ?? document.body, {
       target: { value: "1" },
     });
-    fireEvent.click(screen.getByText("CONNECT"));
+    fireEvent.click(screen.getByText("Connect"));
     await waitFor(() => expect(connectTcp).toHaveBeenCalled());
     const profile = connectTcp.mock.calls[0]?.[0] as {
       protocol: string;
@@ -467,7 +467,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
     await waitFor(() =>
       expect(switchEl.getAttribute("aria-checked")).toBe("true"),
     );
-    fireEvent.click(screen.getByText("CONNECT"));
+    fireEvent.click(screen.getByText("Connect"));
     await waitFor(() => expect(connectTcp).toHaveBeenCalled());
     const profile = connectTcp.mock.calls[0]?.[0] as {
       protocol: string;
@@ -485,7 +485,7 @@ describe("ConnectionSettingsModal TCP（2026-08-23）", () => {
       expect(screen.getByPlaceholderText("192.168.1.10")).toBeTruthy(),
     );
     // host 保持为空，直接 CONNECT。
-    fireEvent.click(screen.getByText("CONNECT"));
+    fireEvent.click(screen.getByText("Connect"));
     await waitFor(() => expect(connectTcp).not.toHaveBeenCalled());
   });
 });

@@ -41,7 +41,7 @@ test("Row menu opens Memory Trace and Play keeps the page responsive", async ({
   await address.press("Enter");
 
   await firstRow(page)
-    .getByRole("button", { name: "Drag to reorder" })
+    .getByRole("checkbox", { name: /drag to reorder/i })
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   const traceWindow = page.locator(".trace-window");
@@ -85,7 +85,7 @@ test("Row menu opens Memory Trace and Play keeps the page responsive", async ({
 
   // Reopening an active Trace preserves its window and sampling state.
   await firstRow(page)
-    .getByRole("button", { name: "Drag to reorder" })
+    .getByRole("checkbox", { name: /drag to reorder/i })
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   await expect(traceWindow).toBeVisible();
@@ -101,7 +101,7 @@ test("Row menu opens Memory Trace and Play keeps the page responsive", async ({
   await traceWindow.getByRole("button", { name: "Close" }).click();
   await expect(traceWindow).toBeHidden();
   await firstRow(page)
-    .getByRole("button", { name: "Drag to reorder" })
+    .getByRole("checkbox", { name: /drag to reorder/i })
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   await expect(
@@ -128,7 +128,7 @@ test("existing Trace moves forward without remounting or resetting its position"
   const open = async (index: number) => {
     await rows
       .nth(index)
-      .getByRole("button", { name: "Drag to reorder" })
+      .getByRole("checkbox", { name: /drag to reorder/i })
       .click({ button: "right" });
     await page
       .getByRole("menuitem", { name: "Open Trace", exact: true })

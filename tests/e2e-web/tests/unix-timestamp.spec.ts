@@ -158,7 +158,7 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
       );
       await setWords(page, [0x20, 0, 0, 1]);
       await row(page)
-        .getByRole("button", { name: "Drag to reorder" })
+        .getByRole("checkbox", { name: /drag to reorder/i })
         .click({ button: "right" });
       await page
         .getByRole("menuitem", { name: "Open Trace", exact: true })

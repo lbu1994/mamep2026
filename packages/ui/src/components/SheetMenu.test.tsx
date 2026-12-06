@@ -20,6 +20,7 @@ it.each([
       onRename: vi.fn(),
       onDuplicate: vi.fn(),
       onCloseOthers: vi.fn(),
+      onCloseToLeft: vi.fn(),
       onCloseToRight: vi.fn(),
       onMoveUp: vi.fn(),
       onMoveDown: vi.fn(),
@@ -42,6 +43,10 @@ it.each([
       othersDisabled,
     );
     expect(right.getAttribute("aria-disabled") === "true").toBe(rightDisabled);
+    const left = screen.getByRole("menuitem", {name: /Close to the Left/});
+    expect(left.getAttribute("aria-disabled") === "true").toBe(index === 0);
+    fireEvent.click(left);
+    expect(actions.onCloseToLeft.mock.calls).toEqual(index === 0 ? [] : [[sheet.sheetId]]);
     fireEvent.click(others);
     fireEvent.click(right);
     expect(actions.onCloseOthers.mock.calls).toEqual(

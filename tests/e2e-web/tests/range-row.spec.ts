@@ -69,11 +69,11 @@ test("范围行：输入范围→展开子行→多寄存器读→多值写→�
     childRows.nth(0).getByRole("button", { name: /^Read row / }),
   ).toHaveCount(0);
   await expect(
-    childRows.nth(0).locator('[aria-label="Drag to reorder"]'),
+    childRows.nth(0).locator('.register-table__row-grip'),
   ).toHaveCount(0);
   await expect(
     childRows.nth(0).locator("input[type='checkbox']"),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 
   // 预置寄存器并多寄存器读：父行 Data 组合值 + 子行各值。
   await mockSet(page, 0x0000, 0x1111);
@@ -88,6 +88,19 @@ test("范围行：输入范围→展开子行→多寄存器读→多值写→�
   await expect(childRows.nth(1).locator('[data-register-cell="data"]')).toHaveText(
     "2222",
   );
+
+  // 地址的起点与数据的右边缘在父子行之间对齐，包括父行显示通信状态点时。
+  for (const key of ["address", "data"]) {
+    const textEdge = (node: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      return node.closest('[data-column-key="address"]') ? rect.left : rect.right;
+    };
+    const text = `[data-column-key="${key}"] :is(.register-table__editable-cell-value-wrap__text, .register-table__derived-address)`;
+    expect(Math.abs(await first.locator(text).evaluate(textEdge) -
+      await childRows.first().locator(text).evaluate(textEdge))).toBeLessThan(1);
+  }
 
   // 多值写（组合文本）+ 写后回读：写入 mock 寄存器并显示绿点。
   const data = first.locator('[data-register-cell="data"]');
@@ -134,7 +147,7 @@ test("范围行子行可编辑化：Name/Data/Type/Scale/Comment 编辑 + 重启
   await expect(child0.getByRole("button", { name: /^Read row / })).toHaveCount(
     0,
   );
-  await expect(child0.locator("input[type='checkbox']")).toBeDisabled();
+  await expect(child0.locator("input[type='checkbox']")).toHaveCount(0);
 
   // 子行 0 Name / Data / Comment。
   const name0 = child0.locator('[data-register-cell="name"]');

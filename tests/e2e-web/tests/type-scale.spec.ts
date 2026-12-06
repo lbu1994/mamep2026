@@ -9,7 +9,7 @@ for (const mobile of [false, true]) {
       ? { width: 390, height: 844 }
       : { width: 1280, height: 720 };
     await page.setViewportSize(viewport);
-    await page.goto("http://localhost:5173/?mockTransport=1");
+    await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
     const table = page.locator(
       ".register-table-tabs .ant-tabs-content-active .ant-table",
     );

@@ -99,7 +99,7 @@ describe("pasteClipboardRows", () => {
     },
   ];
 
-  it("inserts rows after the target row with new ids, renumbers and formats address per radix", () => {
+  it("inserts rows before the target row with new ids, renumbers and formats address per radix", () => {
     const sheet = sheetWithRows(2);
     const source = sheet.rows[0];
     expect(source).toBeDefined();
@@ -111,7 +111,7 @@ describe("pasteClipboardRows", () => {
     );
     expect(updated.rows).toHaveLength(4);
     expect(updated.rows.map((r) => r.order)).toEqual([1, 2, 3, 4]);
-    const pastedX = updated.rows[1];
+    const pastedX = updated.rows[0];
     expect(pastedX).toBeDefined();
     expect(pastedX?.name).toBe("X");
     expect(pastedX?.addressValue?.value).toBe(0x10);
@@ -122,13 +122,13 @@ describe("pasteClipboardRows", () => {
     expect(pastedX?.pollingEnabled).toBe(false);
     expect(pastedX).not.toHaveProperty("traceEnabled");
     expect(pastedX?.rowId).not.toBe((source as RegisterRow).rowId);
-    expect(updated.rows[2]?.name).toBe("Y");
-    expect(updated.rows[2]?.addressValue).toBeNull();
+    expect(updated.rows[1]?.name).toBe("Y");
+    expect(updated.rows[1]?.addressValue).toBeNull();
     expect(issues).toEqual([]);
   });
 
-  it("pastes before the target when requested via addRowAfter-style semantics (after target)", () => {
-    // pasteClipboardRows 语义为“在目标行之后插入”；此处验证目标行不存在时追加末尾。
+  it("appends rows when the target does not exist", () => {
+    // pasteClipboardRows 语义为“在目标行之前插入”；此处验证目标行不存在时追加末尾。
     const sheet = sheetWithRows(1);
     const { sheet: updated } = pasteClipboardRows(
       sheet,

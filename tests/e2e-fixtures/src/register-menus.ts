@@ -2,7 +2,7 @@ import { expect, type Frame, type Page } from "@playwright/test";
 
 export async function openCommandMenu(
   scope: Page | Frame,
-  name: "Table" | "Communication",
+  name: "Table" | "Comm",
 ) {
   const trigger = scope.getByRole("button", { name, exact: true });
   await trigger.hover();

@@ -6,6 +6,7 @@ import {
   CopyOutlined,
   DeleteOutlined,
   PlusOutlined,
+  LineChartOutlined,
   ScissorOutlined,
   SnippetsOutlined,
 } from "@ant-design/icons";
@@ -46,6 +47,7 @@ export function buildRowMenuItems(
   return [
     {
       key: "openTrace",
+      icon: <LineChartOutlined aria-hidden />,
       label:
         ctx.traceDisabledReason === null ? (
           t("table.openTrace")
@@ -86,19 +88,19 @@ export function buildRowMenuItems(
     { type: "divider" },
     {
       key: "copy",
-      label: t("table.copy"),
+      label: t("table.copyRow"),
       icon: <CopyOutlined />,
       onClick: () => actions.onCopy(),
     },
     {
       key: "cut",
-      label: t("table.cut"),
+      label: t("table.cutRow"),
       icon: <ScissorOutlined />,
       onClick: () => actions.onCut(),
     },
     {
       key: "paste",
-      label: t("table.paste"),
+      label: t("table.pasteRow"),
       icon: <SnippetsOutlined />,
       onClick: () => actions.onPaste(),
     },

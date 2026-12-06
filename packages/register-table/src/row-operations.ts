@@ -2,6 +2,7 @@
  * 寄存器行操作（不可变更新，docs/TECH_DESIGN.md §6.8）。
  * 行号只表示表格顺序，不等于寄存器地址；增删移动后自动重排。
  */
+import { parseRegisterAddressDraft } from "@mamep2026/data-conversion";
 import {
   createEmptyRow,
   createMamepError,
@@ -250,6 +251,31 @@ export function deleteRows(
   return {
     ...sheet,
     rows: renumberRows(sheet.rows.filter((row) => !idSet.has(row.rowId))),
+    updatedAt: Date.now(),
+  };
+}
+
+/** 稳定排序真实行。数字地址按起点比较，非法草稿和空白行分别排在后面。 */
+export function sortRowsByAddress(
+  sheet: RegisterSheet,
+  descending: boolean,
+): RegisterSheet {
+  const ranked = sheet.rows.map((row) => {
+    const [first = ""] = row.addressDraft.split("-", 1);
+    const parsed = parseRegisterAddressDraft(first, sheet.registerRadix);
+    const start = parsed.ok ? parsed.value?.value : undefined;
+    const group = start !== undefined ? 0 : row.addressDraft.trim() ? 1 : 2;
+    return { row, start, group };
+  });
+  ranked.sort(
+    (a, b) =>
+      a.group - b.group ||
+      (descending ? -1 : 1) * ((a.start ?? 0) - (b.start ?? 0)),
+  );
+  if (ranked.every(({ row }, index) => row === sheet.rows[index])) return sheet;
+  return {
+    ...sheet,
+    rows: renumberRows(ranked.map(({ row }) => row)),
     updatedAt: Date.now(),
   };
 }

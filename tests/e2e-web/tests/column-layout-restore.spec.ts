@@ -56,8 +56,8 @@ function headerCell(page: Page, label: string) {
   return tableHeader(page).locator("th").filter({ hasText: label }).first();
 }
 
-async function restoreButton(page: Page) {
-  return (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: /Reset layout/ });
+async function fitButton(page: Page) {
+  return (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: /Auto-fit Columns/ });
 }
 
 async function columnHeaders(page: Page): Promise<string[]> {
@@ -138,7 +138,7 @@ async function dragHeaderHandle(
   await page.mouse.up();
 }
 
-/** 读取 body 第一行各 td 的稳定列 key；selection 列无 key，drag 列固定为 drag。 */
+/** 读取 body 第一行各 td 的稳定列 key；首列抓手无 key。 */
 async function firstRowColumnKeys(page: Page): Promise<string[]> {
   return page
     .locator(
@@ -151,116 +151,90 @@ async function firstRowColumnKeys(page: Page): Promise<string[]> {
     );
 }
 
-test("restore button is disabled by default and enabled after layout customization", async ({
-  page,
-}) => {
-  const errors = await openApp(page);
-  // 默认无自定义布局：按钮禁用。
-  await expect(await restoreButton(page)).toBeDisabled();
-  // 拖排序 + 拖宽后按钮可用。
-  await dragColumnTo(page, "Name", "No");
-  await dragHeaderHandle(page, "Name", 60);
-  await expect(await restoreButton(page)).toBeEnabled();
-  expect(errors).toEqual([]);
-});
+const CUSTOM_ORDER = ["Name", "No", ...DEFAULT_ORDER.slice(2)];
 
-test("clicking restore resets column order and widths for the current sheet", async ({
+test("auto-fit is available on a new sheet and preserves its customized order", async ({
   page,
 }) => {
   const errors = await openApp(page);
-  // 自定义布局：Name 拖到最前 + Name 加宽 60px。
+  await expect(await fitButton(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
   await dragColumnTo(page, "Name", "No");
-  await expect
-    .poll(async () => columnHeaders(page), { timeout: 3000 })
-    .toEqual([
-      "Name",
-      "No",
-      "Address[DEC]",
-      "Poll",
-      "Read",
-      "Data",
-      "Write",
-      "Type",
-      "Comment",
-    ]);
   await dragHeaderHandle(page, "Name", 60);
-  await expect
-    .poll(async () => columnWidth(page, "Name"), { timeout: 3000 })
-    .toBeGreaterThan(170);
-  // 一键恢复：列序回到默认、列宽回到默认（Name 150）、按钮回到禁用。
-  await (await restoreButton(page)).click();
-  await expect
-    .poll(async () => columnHeaders(page), { timeout: 3000 })
-    .toEqual(DEFAULT_ORDER);
-  const width = await columnWidth(page, "Name");
-  expect(width).toBeGreaterThanOrEqual(145);
-  expect(width).toBeLessThanOrEqual(155);
-  await expect(await restoreButton(page)).toBeDisabled();
-  // body 数据列与表头同步（恢复后首行列序与 DEFAULT_ORDER 一致）。
-  // 注意：首列为 rowSelection 复选框（aria-label="Select row 1"），最右为 drag 列手柄（label="Drag to reorder"）。
-  const keys = await firstRowColumnKeys(page);
-  expect(keys).toEqual([
+  const before = await columnWidth(page, "Name");
+  await (await fitButton(page)).click();
+  expect(await columnHeaders(page)).toEqual(CUSTOM_ORDER);
+  expect(await columnWidth(page, "Name")).toBeLessThan(before);
+  expect(await firstRowColumnKeys(page)).toEqual([
     "",
-    ...DEFAULT_ORDER.map((header) => HEADER_TO_KEY[header] ?? ""),
-    "drag",
+    ...CUSTOM_ORDER.map((header) => HEADER_TO_KEY[header]),
   ]);
   expect(errors).toEqual([]);
 });
 
-test("restore persists across a page reload", async ({ page }) => {
+test("fitted widths and order persist across reload", async ({ page }) => {
   await openApp(page);
-  // 自定义布局（拖排序 + 拖宽），等待 IndexedDB 自动保存落盘（防抖 500ms + 异步写入）。
   await dragColumnTo(page, "Name", "No");
-  await dragHeaderHandle(page, "Name", 60);
-  await waitForAutosave(page);
-  // 一键恢复，再等待自动保存落盘后刷新。
-  await (await restoreButton(page)).click();
+  await (await fitButton(page)).click();
+  const width = await columnWidth(page, "Name");
   await waitForAutosave(page);
   await page.reload();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: 15000,
-  });
-  await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
-  // 刷新后保持默认布局（恢复结果已持久化，不回自定义），按钮保持禁用。
-  expect(await columnHeaders(page)).toEqual(DEFAULT_ORDER);
-  const width = await columnWidth(page, "Name");
-  expect(width).toBeGreaterThanOrEqual(145);
-  expect(width).toBeLessThanOrEqual(155);
-  await expect(await restoreButton(page)).toBeDisabled();
+  await expect(headerCell(page, "Comment")).toBeVisible();
+  expect(await columnHeaders(page)).toEqual(CUSTOM_ORDER);
+  expect(await columnWidth(page, "Name")).toEqual(width);
 });
 
-test("restore only affects the current sheet (不共享)", async ({ page }) => {
+test("fitting one sheet leaves the other sheet's widths and order intact", async ({
+  page,
+}) => {
   await openApp(page);
-  // 表 1：自定义布局（Name 前移 + 加宽）。
-  await dragColumnTo(page, "Name", "No");
-  await dragHeaderHandle(page, "Name", 60);
-  // 新建表 2（侧边栏添加入口，自动激活）并自定义另一种布局（Data 移到 Write 后 + Type 加宽）。
   await addHoldingTable(page);
-  await expect(
-    page.locator(".register-table-tabs .ant-tabs-content-active"),
-  ).toContainText("Name");
   await dragColumnTo(page, "Data", "Write");
   await dragHeaderHandle(page, "Type", 40);
-  // 切回 HOLDING REGISTERS Sheet 1 并一键恢复。
+  const secondOrder = await columnHeaders(page);
+  const secondWidth = await columnWidth(page, "Type");
+  expect(secondOrder.indexOf("Data")).toBeGreaterThan(
+    secondOrder.indexOf("Write"),
+  );
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
-  await expect(
-    page.locator(".register-table-tabs .ant-tabs-content-active"),
-  ).toContainText("Name");
-  await (await restoreButton(page)).click();
-  // 表 1 恢复默认。
-  expect(await columnHeaders(page)).toEqual(DEFAULT_ORDER);
-  const nameWidth = await columnWidth(page, "Name");
-  expect(nameWidth).toBeGreaterThanOrEqual(145);
-  expect(nameWidth).toBeLessThanOrEqual(155);
-  // 表 2 不受影响：Data 仍在 Write 之后（自定义列序保留）、Type 仍为加宽值。
+  await (await fitButton(page)).click();
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }).click();
+  expect(await columnHeaders(page)).toEqual(secondOrder);
+  expect(await columnWidth(page, "Type")).toBe(secondWidth);
+});
+
+test("close left counts open tabs, supports cancellation and keeps sheets in the sidebar", async ({
+  page,
+}) => {
+  await openApp(page);
+  const first = page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" });
+  const openLeftCount = await page
+    .locator(".register-table-tabs > .ant-tabs-nav [role=tab]")
+    .count();
+  await addHoldingTable(page);
+  const second = page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" });
+  async function closeLeft() {
+    await second.click({ button: "right" });
+    await page.getByRole("menuitem", { name: /Close to the Left/ }).click();
+  }
+  await closeLeft();
+  const dialog = page.getByRole("dialog", { name: "Close Tables to the Left" });
+  await expect(dialog).toContainText(`${openLeftCount} table(s)`);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(first).toBeVisible();
+  await closeLeft();
+  await dialog.getByRole("button", { name: "Close Tabs" }).click();
+  await expect(first).toHaveCount(0);
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await second.click({ button: "right" });
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-content-active"),
-  ).toContainText("Name");
-  const order2 = await columnHeaders(page);
-  expect(order2.indexOf("Data")).toBeGreaterThan(order2.indexOf("Write"));
-  await expect
-    .poll(async () => columnWidth(page, "Type"), { timeout: 3000 })
-    .toBeGreaterThanOrEqual(215);
-  expect(await columnWidth(page, "Type")).toBeLessThanOrEqual(225);
+    page.getByRole("menuitem", { name: /Close to the Left/ }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page
+    .locator(".sheet-sidebar .sheet-item")
+    .filter({ hasText: /Sheet 1$/ })
+    .first()
+    .click();
+  await expect(first).toBeVisible();
 });

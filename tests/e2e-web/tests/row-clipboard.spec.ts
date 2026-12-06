@@ -38,7 +38,7 @@ for (const entry of ["keyboard", "menu"] as const) {
         },
       });
     });
-    await page.goto("http://localhost:5173/?mockTransport=1");
+    await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
     await expect(page.locator(".ant-layout-header")).toContainText("Online");
     await resetRows(page, 5);
     const expectedFields = Array.from({ length: 5 }, (_, index) => ({
@@ -85,7 +85,7 @@ for (const entry of ["keyboard", "menu"] as const) {
     } else {
       await sourceRows
         .nth(2)
-        .getByRole("button", { name: "Drag to reorder" })
+        .getByRole("checkbox", { name: /drag to reorder/i })
         .click({ button: "right" });
       await page.getByRole("menuitem", { name: /Copy/ }).click();
     }
@@ -108,7 +108,7 @@ for (const entry of ["keyboard", "menu"] as const) {
       } else {
         await rows(page)
           .last()
-          .getByRole("button", { name: "Drag to reorder" })
+          .getByRole("checkbox", { name: /drag to reorder/i })
           .click({ button: "right" });
         await page.getByRole("menuitem", { name: /Paste/ }).click();
       }
@@ -118,7 +118,7 @@ for (const entry of ["keyboard", "menu"] as const) {
         const expected = expectedFields[index];
         if (expected === undefined)
           throw new Error("Missing expected source row");
-        const row = rows(page).nth(1 + 3 * (repetition - 1) + offset);
+        const row = rows(page).nth(3 * (repetition - 1) + offset);
         for (const [column, value] of Object.entries(expected)) {
           await expect(
             row.locator(`[data-register-cell="${column}"]`),
@@ -130,12 +130,12 @@ for (const entry of ["keyboard", "menu"] as const) {
       }
     }
     const pastedIds = await rowIds(page);
-    expect(pastedIds[0]).toBe(targetIds[0]);
+    expect(pastedIds.at(-1)).toBe(targetIds[0]);
     expect(new Set([...sourceIds, ...pastedIds]).size).toBe(12);
     // Each paste is one history entry; redo restores the same row identities.
     await page.keyboard.press("Control+z");
     await expect(rows(page)).toHaveCount(4);
-    expect(await rowIds(page)).toEqual(pastedIds.slice(0, 4));
+    expect(await rowIds(page)).toEqual([...pastedIds.slice(0, 3), ...targetIds]);
     await page.keyboard.press("Control+z");
     await expect(rows(page)).toHaveCount(1);
     expect(await rowIds(page)).toEqual(targetIds);

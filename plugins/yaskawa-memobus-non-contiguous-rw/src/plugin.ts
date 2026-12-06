@@ -46,10 +46,6 @@ export const yaskawaMemobusManifest: PluginManifest = {
     "en-US": {
       enterRom: "Enter ROM (EEPROM)",
       enterRam: "Enter RAM",
-      enterRomConfirm:
-        "Write parameter data to EEPROM (persists after power off) via register 0900H? EEPROM endurance is limited to ~100,000 writes.",
-      enterRamConfirm:
-        "Update parameters in RAM only (lost after power off) via register 0910H?",
       yaskawaTableTypeTitle: "Read/write via 67H 010DH/010EH",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
@@ -57,9 +53,6 @@ export const yaskawaMemobusManifest: PluginManifest = {
     "zh-CN": {
       enterRom: "Enter ROM（EEPROM）",
       enterRam: "Enter RAM",
-      enterRomConfirm:
-        "将参数数据写入 EEPROM（断电后仍保留，寄存器 0900H）？EEPROM 写入寿命约 10 万次，请勿频繁执行。",
-      enterRamConfirm: "仅更新 RAM 中的参数（断电后失效，寄存器 0910H）？",
       yaskawaTableTypeTitle: "用 67H 010DH/010EH 读写寄存器",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
@@ -88,9 +81,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
           "holding-register",
           `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
         ],
-        requiresConfirm: true,
-        // 确认文案 i18n key（插件外部化：确认弹窗文案由插件贡献声明）。
-        confirmKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRomConfirm",
+        requiresConfirm: false,
       },
       {
         id: "yaskawa.enter-ram",
@@ -101,8 +92,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
           "holding-register",
           `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
         ],
-        requiresConfirm: true,
-        confirmKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRamConfirm",
+        requiresConfirm: false,
       },
     ],
     command: [

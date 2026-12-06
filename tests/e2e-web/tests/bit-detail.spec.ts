@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -52,13 +52,7 @@ async function expectBit(row: Locator, value: "1" | "0"): Promise<void> {
     "aria-checked",
     value === "1" ? "true" : "false",
   );
-  await expect(
-    toggle.locator(
-      value === "1"
-        ? ".ant-switch-inner-checked"
-        : ".ant-switch-inner-unchecked",
-    ),
-  ).toHaveText(value);
+  await expect(row.locator(".register-table__bit-reading")).toHaveText(value);
 }
 
 test("bit detail integrates device read, editing and workspace persistence", async ({

@@ -602,7 +602,7 @@ export class PluginRegistry {
     return checked.data;
   }
   /**
-   * 插件是否可处理工具栏动作（插件外部化）：runtime 声明了 handler 且已注册。
+   * 按动作清单决定点击后是否需要再次确认。
    */
   toolbarActionNeedsConfirmation(pluginId: string, actionId: string): boolean {
     const plugin = this.plugins.get(pluginId);
@@ -612,11 +612,7 @@ export class PluginRegistry {
     const action = actions.success
       ? actions.data.find((item) => item.id === actionId)
       : undefined;
-    return (
-      !!action &&
-      (action.requiresConfirm ||
-        !!plugin?.grantedPermissions.includes("device-write"))
-    );
+    return action?.requiresConfirm === true;
   }
 
   canHandleToolbarAction(
@@ -682,8 +678,8 @@ export class PluginRegistry {
       ? actions.data.find((item) => item.id === actionId)
       : undefined;
     if (
-      this.toolbarActionNeedsConfirmation(pluginId, actionId) &&
-      (!action?.confirmKey?.trim() || !invocation?.confirmed)
+      action?.requiresConfirm &&
+      (!action.confirmKey?.trim() || !invocation?.confirmed)
     )
       return fail(
         pluginPermissionDenied(
@@ -692,7 +688,7 @@ export class PluginRegistry {
       );
     const access = this.createAccess(
       pluginId,
-      invocation?.confirmed === true && !!action?.confirmKey,
+      action !== undefined && (!action.requiresConfirm || invocation?.confirmed === true),
       invocation?.route,
     );
     const ctx: PluginContext = {

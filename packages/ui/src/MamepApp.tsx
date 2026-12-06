@@ -130,11 +130,6 @@ const SettingsDrawer = lazy(() =>
     default: m.SettingsDrawer,
   })),
 );
-const BrowserCompatibilityBanner = lazy(() =>
-  import("./components/BrowserCompatibilityBanner").then((m) => ({
-    default: m.BrowserCompatibilityBanner,
-  })),
-);
 const RecoveryBanner = lazy(() =>
   import("./components/RecoveryBanner").then((m) => ({
     default: m.RecoveryBanner,
@@ -269,6 +264,7 @@ function MamepAppContent({
       key: item.key,
       label: (
         <span className="sheet-tab__label" title={toolTitle(item.tool)}>
+          <ToolOutlined aria-hidden />
           <TabName name={toolTitle(item.tool)} />
         </span>
       ),
@@ -562,6 +558,7 @@ function MamepAppContent({
   const deleteConfirmMounted = useOpenedOnce(pendingDeleteSheetId !== null);
   const bulkCloseMounted = useOpenedOnce(pendingBulkClose !== null);
   const closeOtherSheets = useAppStore((s) => s.closeOtherSheets);
+  const closeSheetsToLeft = useAppStore((s) => s.closeSheetsToLeft);
   const closeSheetsToRight = useAppStore((s) => s.closeSheetsToRight);
   // 帮助/关于弹窗（PRD §8.3 键盘操作）：入 store 便于快捷键弹窗抑制。
   const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
@@ -570,12 +567,6 @@ function MamepAppContent({
   // 连接设置弹窗只在宿主就绪后自动打开，启动阶段不加载表单依赖。
   const connectionModalOpen = useAppStore((s) => s.connectionModalOpen);
   const connectionModalMounted = useOpenedOnce(connectionModalOpen);
-  const compatibilityBannerOpen =
-    host?.browserCompatibility !== null &&
-    host?.browserCompatibility !== undefined &&
-    !host.isMockMode &&
-    !host.browserCompatibility.usable;
-  const compatibilityBannerMounted = useOpenedOnce(compatibilityBannerOpen);
   const recoveryBannerOpen =
     workspaceRecovery !== null &&
     workspaceRecovery.recovered &&
@@ -894,6 +885,8 @@ function MamepAppContent({
     if (pendingBulkClose !== null) {
       if (pendingBulkClose.kind === "others") {
         closeOtherSheets(pendingBulkClose.sheetId);
+      } else if (pendingBulkClose.kind === "left") {
+        closeSheetsToLeft(pendingBulkClose.sheetId, sheetMeta.map((sheet) => sheet.sheetId));
       } else {
         closeSheetsToRight(pendingBulkClose.sheetId);
       }
@@ -901,42 +894,60 @@ function MamepAppContent({
     setPendingBulkClose(null);
   };
 
-  // 确认弹窗中「将关闭的标签页数量」（关闭其他=总数-1；关闭右侧=右侧表数）。
+  const firstOpenIndex = sheetMeta.findIndex((sheet) => sheet.open);
+  const bulkTargetIndex = sheetMeta.findIndex(
+    (sheet) => sheet.sheetId === pendingBulkClose?.sheetId,
+  );
   const bulkCloseCount =
-    pendingBulkClose === null
+    pendingBulkClose === null || bulkTargetIndex < 0
       ? 0
-      : pendingBulkClose.kind === "others"
-        ? sheetMeta.length - 1
-        : Math.max(
-            0,
-            sheetMeta.length -
-              1 -
-              sheetMeta.findIndex(
-                (sheet) => sheet.sheetId === pendingBulkClose.sheetId,
-              ),
-          );
+      : pendingBulkClose.kind === "left"
+        ? sheetMeta.slice(0, bulkTargetIndex).filter((sheet) => sheet.open)
+            .length
+        : pendingBulkClose.kind === "right"
+          ? sheetMeta.length - 1 - bulkTargetIndex
+          : sheetMeta.length - 1;
+  const closeLabel =
+    pendingBulkClose?.kind === "left"
+      ? "closeToLeft"
+      : pendingBulkClose?.kind === "right"
+        ? "closeToRight"
+        : "closeOthers";
 
   const moveVisibleSheet = (id: SheetId, visibleIndex: number) => {
     const target = sheetMeta[visibleIndex];
-    if (target) moveSheetTo(id, allSheetMeta.findIndex((sheet) => sheet.sheetId === target.sheetId));
+    if (target)
+      moveSheetTo(
+        id,
+        allSheetMeta.findIndex((sheet) => sheet.sheetId === target.sheetId),
+      );
   };
   const sheetMenu = (
     sheetId: SheetId,
     index: number,
     source: RenameSource,
   ): NonNullable<MenuProps["items"]> =>
-    buildSheetMenuItems(t, sheetId, index, sheetMeta.length, {
-      onRename: (id) => handleRenameSheet(id, source),
-      onDuplicate: (id) => {
-        toolWindows.activate(null);
-        duplicateSheet(id);
+    buildSheetMenuItems(
+      t,
+      sheetId,
+      index,
+      sheetMeta.length,
+      {
+        onRename: (id) => handleRenameSheet(id, source),
+        onDuplicate: (id) => {
+          toolWindows.activate(null);
+          duplicateSheet(id);
+        },
+        onCloseOthers: handleCloseOthers,
+        onCloseToLeft: (id) =>
+          setPendingBulkClose({ kind: "left", sheetId: id }),
+        onCloseToRight: handleCloseToRight,
+        onMoveUp: (id) => moveVisibleSheet(id, index - 1),
+        onMoveDown: (id) => moveVisibleSheet(id, index + 1),
+        onDelete: handleDeleteSheet,
       },
-      onCloseOthers: handleCloseOthers,
-      onCloseToRight: handleCloseToRight,
-      onMoveUp: (id) => moveVisibleSheet(id, index - 1),
-      onMoveDown: (id) => moveVisibleSheet(id, index + 1),
-      onDelete: handleDeleteSheet,
-    });
+      firstOpenIndex >= 0 && firstOpenIndex < index,
+    );
 
   // ---- 侧边栏分组----
   // 两种导航视图共用表项、右键菜单和重命名输入框。
@@ -1406,15 +1417,6 @@ function MamepAppContent({
               <Splitter.Panel key="workspace">
                 <div className="mamep-body">
                   {header}
-                  {/* 浏览器兼容性提示（PRD §8.3 / §15.7）：不支持 Web Serial / 非安全上下文时展示 */}
-                  {compatibilityBannerMounted && (
-                    <Suspense fallback={null}>
-                      <BrowserCompatibilityBanner
-                        compatibility={host?.browserCompatibility ?? null}
-                        isMock={host?.isMockMode ?? false}
-                      />
-                    </Suspense>
-                  )}
                   {/* 工作区恢复提示：从备份恢复 / 恢复失败重建为空时展示 */}
                   {recoveryBannerMounted && (
                     <Suspense fallback={null}>
@@ -1509,6 +1511,7 @@ function MamepAppContent({
                                             startTabRename(sheet.sheetId)
                                           }
                                         >
+                                          <SidebarGlyph name="sheet" className="sheet-item__glyph" />
                                           <TabName name={sheet.name} />
                                         </span>
                                       )}
@@ -1703,11 +1706,7 @@ function MamepAppContent({
 
         {bulkCloseMounted && (
           <Modal
-            title={
-              pendingBulkClose?.kind === "right"
-                ? t("table.closeToRightConfirmTitle")
-                : t("table.closeOthersConfirmTitle")
-            }
+            title={t(`table.${closeLabel}ConfirmTitle`)}
             open={pendingBulkClose !== null}
             onCancel={() => setPendingBulkClose(null)}
             onOk={confirmBulkClose}
@@ -1715,13 +1714,7 @@ function MamepAppContent({
             cancelText={t("connection.cancel")}
           >
             <Typography.Text>
-              {pendingBulkClose?.kind === "right"
-                ? t("table.closeToRightConfirmContent", {
-                    count: bulkCloseCount,
-                  })
-                : t("table.closeOthersConfirmContent", {
-                    count: bulkCloseCount,
-                  })}
+              {t(`table.${closeLabel}ConfirmContent`, { count: bulkCloseCount })}
             </Typography.Text>
           </Modal>
         )}

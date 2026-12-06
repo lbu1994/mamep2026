@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useContext, useRef, useState } from "react";
 import { CheckOutlined, DownOutlined } from "@ant-design/icons";
 import type { DataType } from "@mamep2026/domain";
 import {
@@ -10,6 +10,8 @@ import {
   SCALE_OPTIONS,
   registerTypeCaption,
 } from "../type-split";
+
+import { CellClipboardContext } from "./cell-clipboard";
 
 const Cascader = lazy(() => import("antd/es/cascader"));
 
@@ -36,13 +38,46 @@ export function RegisterTypePicker({
   invalid?: boolean;
   onChange: (dataType: DataType) => void;
 }) {
-  const [activated, setActivated] = useState(false);
+  const wrapper = useRef<HTMLSpanElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(true);
+  const [triggerWidth, setTriggerWidth] = useState<number | null>(null);
   const value =
     dataTypeLabelKey(dataType) === null ? dataType : dataTypeToRadix(dataType);
   const caption = registerTypeCaption(
     options.find((o) => o.value === value)?.label ?? dataType,
     dataType,
   );
+  const openClipboard = useContext(CellClipboardContext);
+  const onContextMenu = (event: React.MouseEvent) => {
+    if (!event.currentTarget.contains(event.target as Node)) return;
+    setPickerOpen(false);
+    openClipboard(event, {
+      text: caption,
+      canClear: false,
+      replace: (text) => {
+        const input = text.trim();
+        for (const option of options) {
+          if (option.disabled) continue;
+          const radix = option.value;
+          const types =
+            radix === "unsigned" || radix === "signed"
+              ? SCALE_OPTIONS.map((scale) => combineRadixScale(radix, scale))
+              : [option.dataType ?? option.value];
+          for (const type of types) {
+            if (
+              type &&
+              (input === type ||
+                input === registerTypeCaption(option.label, type))
+            ) {
+              onChange(type);
+              return true;
+            }
+          }
+        }
+        return false;
+      },
+    });
+  };
   // 冷行只创建按钮；首次展开时才加载级联选择器和倍率列表。
   const trigger = (
     <button
@@ -55,12 +90,17 @@ export function RegisterTypePicker({
       data-register-cell="type"
       className="register-type-trigger"
       title={caption}
-      onClick={() => setActivated(true)}
+      onContextMenu={onContextMenu}
+      onClick={(event) => {
+        setPickerOpen(true);
+        setTriggerWidth(event.currentTarget.getBoundingClientRect().width);
+      }}
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           event.stopPropagation();
-          setActivated(true);
+          setPickerOpen(true);
+          setTriggerWidth(event.currentTarget.getBoundingClientRect().width);
         }
       }}
     >
@@ -68,7 +108,7 @@ export function RegisterTypePicker({
       <DownOutlined aria-hidden />
     </button>
   );
-  if (!activated) return trigger;
+  if (triggerWidth === null) return trigger;
 
   const scaled = isScaleApplicableToType(dataType);
   const scale = dataTypeToScale(dataType);
@@ -97,33 +137,52 @@ export function RegisterTypePicker({
   });
   return (
     <Suspense fallback={trigger}>
-      <Cascader
-        autoFocus
-        defaultOpen
-        size="small"
-        variant="borderless"
-        allowClear={false}
-        showSearch={false}
-        aria-label={label}
-        data-register-cell="type"
-        {...(invalid ? { status: "error" as const } : {})}
-        className="register-type-select"
-        classNames={{ popup: { root: "register-type-menu" } }}
-        expandTrigger="click"
-        value={scaled ? [value, scale] : [value]}
-        displayRender={() => caption}
-        options={choices}
-        optionRender={(option) => (
-          <span className="register-type-option">
-            <span>{option.label}</span>
-            {option["data-current"] && <CheckOutlined aria-hidden />}
-          </span>
-        )}
-        onChange={(_path, selected) => {
-          const leaf = selected.at(-1);
-          if (typeof leaf?.dataType === "string") onChange(leaf.dataType);
-        }}
-      />
+      <span
+        ref={wrapper}
+        className="register-type-picker"
+        onContextMenu={onContextMenu}
+      >
+        <Cascader
+          autoFocus
+          open={pickerOpen}
+          size="small"
+          variant="borderless"
+          allowClear={false}
+          showSearch={false}
+          aria-label={label}
+          data-register-cell="type"
+          {...(invalid ? { status: "error" as const } : {})}
+          className="register-type-select"
+          styles={{
+            popup: {
+              root: {
+                "--register-type-width": `${triggerWidth}px`,
+              } as React.CSSProperties,
+            },
+          }}
+          onOpenChange={(open) => {
+            setPickerOpen(open);
+            if (open && wrapper.current) {
+              setTriggerWidth(wrapper.current.getBoundingClientRect().width);
+            }
+          }}
+          classNames={{ popup: { root: "register-type-menu" } }}
+          expandTrigger="click"
+          value={scaled ? [value, scale] : [value]}
+          displayRender={() => caption}
+          options={choices}
+          optionRender={(option) => (
+            <span className="register-type-option">
+              <span>{option.label}</span>
+              {option["data-current"] && <CheckOutlined aria-hidden />}
+            </span>
+          )}
+          onChange={(_path, selected) => {
+            const leaf = selected.at(-1);
+            if (typeof leaf?.dataType === "string") onChange(leaf.dataType);
+          }}
+        />
+      </span>
     </Suspense>
   );
 }

@@ -88,14 +88,14 @@ export function cutRowsFromSheet(
 }
 
 /**
- * 在目标行之后粘贴载荷行（新 rowId、运行时状态清零、renumber）；
+ * 在目标行之前粘贴载荷行（新 rowId、运行时状态清零、renumber）；
  * 目标行不存在时追加末尾；地址按目标表进制重新格式化；
  * Data 文本按行自身 Type 规范化（解析失败保留原文，不静默丢弃）。
  * resolver 用于插件类型（缺省仅内置）。
  */
 export function pasteClipboardRows(
   sheet: RegisterSheet,
-  afterRowId: string,
+  beforeRowId: string | null,
   payload: readonly RowClipboardData[],
   radix: RegisterRadix,
   resolver?: DataTypeResolver,
@@ -132,14 +132,14 @@ export function pasteClipboardRows(
     }
     return row;
   });
-  const index = sheet.rows.findIndex((row) => row.rowId === afterRowId);
+  const index = sheet.rows.findIndex((row) => row.rowId === beforeRowId);
   const rows =
     index === -1
       ? [...sheet.rows, ...newRows]
       : [
-          ...sheet.rows.slice(0, index + 1),
+          ...sheet.rows.slice(0, index),
           ...newRows,
-          ...sheet.rows.slice(index + 1),
+          ...sheet.rows.slice(index),
         ];
   return {
     sheet: { ...sheet, rows: renumberRows(rows), updatedAt: Date.now() },

@@ -72,10 +72,10 @@ test("non-mock startup opens Connection Settings modal with RTU defaults", async
 
   const modal = page.locator(".ant-modal-container:visible");
   await expect(modal).toContainText("Connection Settings");
-  await expect(modal.getByRole("spinbutton", { name: "Retry Counter" })).toHaveValue("0");
+  await expect(modal.getByRole("spinbutton", { name: "Retry count" })).toHaveValue("0");
   await expect(modal.getByText("100 ms", { exact: true })).toBeVisible();
-  await expect(modal.getByText("Stop Bit", { exact: true })).toBeVisible();
-  await expect(modal.getByText("Flow Control", { exact: true })).toBeVisible();
+  await expect(modal.getByText("Stop bits", { exact: true })).toBeVisible();
+  await expect(modal.getByText("Flow control", { exact: true })).toBeVisible();
   // 从站地址已迁移为每表独立设置，不再属于连接设置。
   await expect(modal).not.toContainText("Slave Address");
   // 全局 Address Adjust 已移出核心：Connection Settings 不再有该选项。
@@ -221,4 +221,20 @@ test("disconnect and reconnect via Connection Settings, then read/write", async 
     .toBe(0x12ab);
 
   await expect(page.locator(".comm-log__list")).toContainText("01 10 00 01 00 01 02 12 AB");
+});
+
+test("connection controls fit their text on desktop and narrow screens", async ({page}) => {
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/`);
+  const dialog = page.getByRole("dialog", {name: "Connection Settings"});
+  await expect(dialog.getByRole("button", {name: /Click to select serial port/i})).toBeVisible();
+  await expect(dialog.getByRole("button", {name: "Cancel"}).locator("svg")).toBeVisible();
+  for (const width of [1555, 390]) {
+    await page.setViewportSize({width, height: 893});
+    const sizes = await dialog.locator(".connection-settings__control :is(.ant-select, .ant-btn, .ant-input-number)").evaluateAll((elements) =>
+      elements.map((el) => ({width: el.getBoundingClientRect().width, end: el.getBoundingClientRect().right})));
+    expect(sizes.length).toBeGreaterThan(4);
+    expect(Math.max(...sizes.map((box) => box.width)) - Math.min(...sizes.map((box) => box.width))).toBeLessThan(2);
+    expect(Math.max(...sizes.map((box) => box.end)) - Math.min(...sizes.map((box) => box.end))).toBeLessThan(2);
+    expect(Math.max(...sizes.map((box) => box.end))).toBeLessThan(width);
+  }
 });

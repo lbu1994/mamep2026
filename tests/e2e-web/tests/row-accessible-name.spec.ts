@@ -34,7 +34,7 @@ async function dragRowTo(
   from: Locator,
   to: Locator,
 ): Promise<void> {
-  const handle = from.locator('button[aria-label="Drag to reorder"]');
+  const handle = from.locator('input[aria-label$="drag to reorder"]');
   const fromBox = await handle.boundingBox();
   const toBox = await to.boundingBox();
   if (fromBox === null || toBox === null) {

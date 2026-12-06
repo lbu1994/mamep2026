@@ -67,7 +67,7 @@ async function dragRowTo(
 ): Promise<void> {
   const from = dataRows(page).nth(fromIndex);
   const to = dataRows(page).nth(toIndex);
-  const handle = from.locator('button[aria-label="Drag to reorder"]');
+  const handle = from.locator('input[aria-label$="drag to reorder"]');
   const fromBox = (await handle.boundingBox()) ?? {
     x: 0,
     y: 0,
@@ -101,6 +101,7 @@ test("dragging a row handle reorders the rows", async ({ page }) => {
   await expect
     .poll(async () => rowKeys(page), { timeout: 3000 })
     .toEqual([before[1], before[2], before[0], ...before.slice(3)]);
+  await expect(page.locator(".register-table__row-grip input:checked")).toHaveCount(0);
   // 行拖拽不改变表头列顺序。
   expect(await columnHeaders(page)).toEqual(DEFAULT_ORDER);
   // 拖拽不产生 console 错误。
@@ -116,4 +117,41 @@ test("dragging a row handle does not reorder columns", async ({ page }) => {
     .poll(async () => columnHeaders(page), { timeout: 3000 })
     .toEqual(DEFAULT_ORDER);
   expect(errors).toEqual([]);
+});
+
+test("首列抓手点选、反选和 Shift 范围选择", async ({page}) => {
+  await openApp(page);
+  const rows = dataRows(page);
+  const grips = rows.locator(".ant-table-cell:first-child .register-table__row-grip input");
+  await grips.nth(0).click();
+  await expect(grips.nth(0)).toBeChecked();
+  await expect(rows.first().locator(".ant-table-cell").first()).toHaveCSS("box-shadow", /inset/);
+  await grips.nth(2).click({modifiers: ["Shift"]});
+  for (let index = 0; index < 3; index++) await expect(grips.nth(index)).toBeChecked();
+  await grips.nth(1).click();
+  await expect(grips.nth(1)).not.toBeChecked();
+  await grips.nth(1).press("Space");
+  await expect(grips.nth(1)).toBeChecked();
+});
+
+test("首列表头右键可批量选行，左键保留全选", async ({ page }) => {
+  await openApp(page);
+  const header = page.locator(".register-table__grip-heading");
+  const grips = dataRows(page).locator(".register-table__row-grip input");
+  const selection = header.getByRole("checkbox");
+  await selection.click();
+  await expect(grips.nth(0)).toBeChecked();
+  await expect(grips.nth(1)).toBeChecked();
+  for (const [label, first, second] of [
+    ["Select Odd Rows", true, false],
+    ["Invert Selection on This Page", false, true],
+    ["Clear Selection", false, false],
+    ["Select Even Rows", false, true],
+    ["Select All Rows", true, true],
+  ] as const) {
+    await header.click({ button: "right" });
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+    await expect(grips.nth(0)).toBeChecked({ checked: first });
+    await expect(grips.nth(1)).toBeChecked({ checked: second });
+  }
 });

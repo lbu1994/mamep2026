@@ -44,6 +44,8 @@ import {
   ColumnWidthOutlined,
   DownOutlined,
   HolderOutlined,
+  ImportOutlined,
+  ExportOutlined,
   LoadingOutlined,
   PlusOutlined,
   RedoOutlined,
@@ -62,6 +64,8 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
+  MouseSensor,
+  KeyboardCode,
   PointerSensor,
   TouchSensor,
   useSensor,
@@ -135,10 +139,13 @@ import type {
   TableTypeContribution,
   ToolbarActionContribution,
 } from "../plugin/plugin-registries";
+import { fitRegisterColumns } from "./fit-register-columns";
 import { clampColumnWidth } from "./column-resize";
 import { traceUnavailableReason } from "../trace-availability";
 import { buildRowMenuItems, type RowMenuActions } from "./RegisterRowMenu";
 import { ReadAllResultMessage } from "./ReadAllResultMessage";
+import { hasPlatformCapability } from "../host-contracts";
+import { CellClipboardContext, type CellClipboardTarget } from "./cell-clipboard";
 import { RegisterTypePicker } from "./RegisterTypePicker";
 import { TruncatedText } from "./TruncatedText";
 import {
@@ -563,6 +570,7 @@ function EditableCellValue({
   disabled = false,
   onCommit,
 }: EditableCellValueProps): React.ReactNode {
+  const openClipboard = useContext(CellClipboardContext);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [optimisticValue, setOptimisticValue] = useState<{
@@ -686,22 +694,50 @@ function EditableCellValue({
     }, 0);
   };
 
+  const displayedValue =
+    optimisticValue !== null && value === optimisticValue.baseValue
+      ? optimisticValue.value
+      : value;
+
+  const onContextMenu = (event: React.MouseEvent) => {
+    const text = editingRef.current ? draftRef.current : displayedValue;
+    const replace = (next: string) => {
+      // Supersede any pending blur commit from opening the menu.
+      externalRevision.current++;
+      editingRef.current = false;
+      setEditing(false);
+      setOptimisticValue(null);
+      onCommit(next);
+    };
+    openClipboard(event, {
+      text,
+      canClear: !disabled,
+      ...(disabled ? {} : { replace }),
+    });
+  };
+
   if (editing) {
     if (timestampRegisterCount !== undefined) {
       return (
-        <UnixTimestampInput
-          value={draft}
-          registerCount={timestampRegisterCount}
-          ariaLabel={ariaLabel}
-          error={error}
-          onChange={(text) => { setDraft(text); draftRef.current = text; }}
-          onCommit={commit}
-        />
+        <div onContextMenu={onContextMenu}>
+          <UnixTimestampInput
+            value={draft}
+            registerCount={timestampRegisterCount}
+            ariaLabel={ariaLabel}
+            error={error}
+            onChange={(text) => {
+              setDraft(text);
+              draftRef.current = text;
+            }}
+            onCommit={commit}
+          />
+        </div>
       );
     }
     return (
       <Input
         ref={inputRef}
+        onContextMenu={onContextMenu}
         size="small"
         variant="filled"
         style={{ width: "100%" }}
@@ -719,13 +755,10 @@ function EditableCellValue({
     );
   }
 
-  const displayedValue =
-    optimisticValue !== null && value === optimisticValue.baseValue
-      ? optimisticValue.value
-      : value;
   const wrap = (
     <div
       ref={wrapperRef}
+      onContextMenu={onContextMenu}
       className={
         "register-table__editable-cell-value-wrap" +
         (error ? " register-table__editable-cell-value-wrap--error" : "") +
@@ -865,38 +898,6 @@ function DeferredCellLabel({
       : t(`table.${column}`);
   return children(
     editableCellAriaLabel(t, columnLabel, rowNumber, addressText, tableType),
-  );
-}
-
-/** Keep the selection outline visible while deferring the interactive checkbox. */
-function SelectionCell({
-  checked,
-  disabled,
-  children,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  children: React.ReactNode;
-}): React.ReactNode {
-  const placeholder = useDeferredCellPlaceholder();
-  return placeholder ? (
-    <DeferredCellPlaceholder className="register-table__virtual-placeholder--checkbox">
-      <span className="register-table__selection-placeholder">
-        <span
-          className={`register-table__selection-box${checked ? " register-table__selection-box--checked" : ""}${disabled ? " register-table__selection-box--disabled" : ""}`}
-        >
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={disabled}
-            readOnly
-            tabIndex={-1}
-          />
-        </span>
-      </span>
-    </DeferredCellPlaceholder>
-  ) : (
-    children
   );
 }
 
@@ -1793,7 +1794,7 @@ const ChildAddressCell = memo(function ChildAddressCell({
   radix: RegisterRadix;
 }) {
   return (
-    <span className="register-table__cell--mono">
+    <span className="register-table__derived-address">
       {formatRegisterAddress(row.__virtualChild.address, radix)}
     </span>
   );
@@ -1913,7 +1914,7 @@ const ChildCommentCell = memo(function ChildCommentCell({
 // ---- 位明细虚拟行----
 // 位行 = 一个 16 位寄存器展开出的 16 行之一（bit15 → bit0）：Name 列位名称（可编辑，同 Comment 列），
 // Address 列显示「寄存器地址 + Bit 序号」（掩码作为 hover 提示），Data 列**只有开关 1/0**
-// （未读取时开关内留空 代替 `0`；只改当前值、**不写设备**），Comment 列可编辑位注释（入撤销栈）。
+// （未读取时以破折号区分零值；只改当前值、**不写设备**），Comment 列可编辑位注释（入撤销栈）。
 // 其余列（No/WP/Read/Write/Type/Scale/拖拽/多选/右键菜单）维持不可用；
 // 只读表（discrete-input/input-register）可展开查看但开关与 Name/注释编辑禁用。
 
@@ -1961,7 +1962,7 @@ const BitRegisterCell = memo(function BitRegisterCell({
   const { t } = useTableTranslation();
   return (
     <span
-      className="register-table__cell--mono"
+      className="register-table__derived-address"
       title={row.__virtualBit.maskText}
     >
       {`${formatRegisterAddress(row.__virtualBit.address, radix)} ${t(
@@ -1973,8 +1974,7 @@ const BitRegisterCell = memo(function BitRegisterCell({
 });
 
 /**
- * 位行 Data 列：仅一个开关（`1`/`0`），不再提供输入框（交互简化）。
- * 未读取（值为 null）时开关**内部**留空（与「读到 0」区分）；开关仍可切换
+ * 位行 Data 列：开关旁显示当前位值，未读取时显示破折号；开关仍可切换
  * （按「cellText 派生、失败即全 0」基准）。
  * 只改当前值、**不写设备**、不入撤销栈；只读表的开关禁用。
  */
@@ -1994,9 +1994,6 @@ const BitDataCell = memo(function BitDataCell({
     <div className="register-table__bit-value">
       <Switch
         className="register-table__bit-toggle"
-        checkedChildren="1"
-        // 未读取：未选中侧留空而非 `0`（读到 0 时仍为 `0`）。
-        unCheckedChildren={value === null ? "" : "0"}
         disabled={!writable}
         checked={value === 1}
         data-register-cell="data"
@@ -2012,6 +2009,7 @@ const BitDataCell = memo(function BitDataCell({
           );
         }}
       />
+      <span className="register-table__bit-reading">{value ?? "—"}</span>
     </div>
   );
 });
@@ -2047,7 +2045,7 @@ const BitCommentCell = memo(function BitCommentCell({
 });
 
 // ---- dnd-kit 拖拽排序列----
-// 最右列拖拽手柄：仅手柄可拖（setActivatorNodeRef + listeners 经 RowContext 传给手柄按钮），
+// 首列选行与排序抓手：仅手柄可拖（setActivatorNodeRef + listeners 经 RowContext 传给手柄按钮），
 // 行体空白处不触发拖拽，避免与单元格编辑/多选冲突。排序动作经 app-store.moveRowToIndex
 // 落到领域层（packages/register-table 的 moveRowToIndex，arrayMove 语义）。
 interface RowContextProps {
@@ -2057,98 +2055,17 @@ interface RowContextProps {
 
 const RowContext = createContext<RowContextProps>({});
 
-type RowDragBinding = Pick<
-  ReturnType<typeof useSortable>,
-  | "attributes"
-  | "listeners"
-  | "setActivatorNodeRef"
-  | "transition"
-  | "isDragging"
-> & { transform: string | undefined };
-
-/** Register drag targets only when the row's interactive controls are restored. */
-function RowDragRegistration({
-  rowId,
-  rowRef,
-  onChange,
-}: {
-  rowId: string;
-  rowRef: React.RefObject<HTMLElement | null>;
-  onChange: (binding: RowDragBinding) => void;
-}): null {
-  const {
-    setNodeRef,
-    attributes,
-    listeners,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: rowId });
-  useLayoutEffect(() => {
-    setNodeRef(rowRef.current);
-    return () => setNodeRef(null);
-  }, [rowRef, setNodeRef]);
-  useLayoutEffect(() => {
-    onChange({
-      attributes,
-      listeners,
-      setActivatorNodeRef,
-      transform: CSS.Translate.toString(transform),
-      transition,
-      isDragging,
-    });
-  }, [
-    attributes,
-    listeners,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-    onChange,
-  ]);
-  return null;
-}
-
-const DragHandle = memo(function DragHandle({
-  ariaLabel,
-}: {
-  ariaLabel: string;
-}) {
-  const placeholder = useDeferredCellPlaceholder();
-  return placeholder ? (
-    <DeferredCellPlaceholder className="register-table__virtual-placeholder--icon">
-      <button
-        type="button"
-        className="register-table__drag-button"
-        style={{ cursor: "move" }}
-        tabIndex={-1}
-      >
-        <HolderOutlined />
-      </button>
-    </DeferredCellPlaceholder>
-  ) : (
-    <DragHandleControl ariaLabel={ariaLabel} />
-  );
-});
-
-function DragHandleControl({
-  ariaLabel,
-}: {
-  ariaLabel: string;
-}): React.ReactNode {
+/** The native checkbox handles selection (including Shift ranges); its visible face is the grip. */
+function RowGrip({ children }: { children: React.ReactNode }) {
   const { setActivatorNodeRef, listeners } = useContext(RowContext);
+  const bind = useCallback((node: HTMLSpanElement | null) => {
+    setActivatorNodeRef?.(node?.querySelector("input") ?? null);
+  }, [setActivatorNodeRef]);
   return (
-    <button
-      type="button"
-      className="register-table__drag-button"
-      style={{ cursor: "move" }}
-      ref={setActivatorNodeRef}
-      aria-label={ariaLabel}
-      {...listeners}
-    >
-      <HolderOutlined />
-    </button>
+    <span ref={bind} {...listeners} className="register-table__row-grip">
+      <HolderOutlined aria-hidden />
+      {children}
+    </span>
   );
 }
 
@@ -2156,17 +2073,13 @@ function DragHandleControl({
 // 通过 Table components.header.cell 自定义表头单元格；width/onResize 经 column.onHeaderCell 透传。
 // east 手柄使用 mousedown 记录起点与当前渲染宽度，document 级 mousemove/mouseup 计算增量，
 // 不依赖第三方拖拽组件。
-// 仅「有默认 width 的列」提供手柄：弹性列（Comment）无 width，若强赋固定宽会使
-// table-layout:fixed 下全部列被浏览器按容器比例拉伸、列宽失真（已实测验证），故弹性列不拖拽。
-
-// 固定宽度、不可通过表头拖拽调整的列 key。
-// 仅「可拖拽列」挂 onHeaderCell：固定列不提供拖拽手柄、并忽略会话内 colWidths 覆盖。
+// 备注列默认填充剩余空间。自动适配后可继续手动调整数据列。
+// 以下行号与操作列只参与自动适配，不提供手动拖宽手柄。
 const FIXED_WIDTH_COLUMNS = new Set<string>([
   "no",
   "wp",
   "read",
   "write",
-  "drag",
 ]);
 
 interface ResizeCallbackData {
@@ -2285,11 +2198,13 @@ function HeaderCell(props: ResizeHeaderCellProps): React.ReactNode {
   return (
     <th
       ref={setRefs}
+      data-column-key={id}
       {...restProps}
       className={thClassName}
       style={thStyle}
       {...(dragDisabled ? {} : sortableAttributes)}
       {...(dragDisabled ? {} : listeners)}
+      {...(restProps.onKeyDown ? { onKeyDown: restProps.onKeyDown } : {})}
     >
       {children}
       {resizable ? (
@@ -2355,6 +2270,7 @@ const DIRECT_RENDER_VIRTUAL_THRESHOLD = 500;
  * 首帧后 ResizeObserver 再校正到真实高度，避免启动时一次创建整屏可编辑单元格。
  */
 const FALLBACK_VIRTUAL_HEIGHT = 240;
+const GRIP_COLUMN_WIDTH = 44;
 
 /** antd Table 未在公开类型暴露但 virtual 模式运行时透传的 props（见 InternalTable virtualProps）。 */
 interface RegisterTableVirtualProps {
@@ -2372,13 +2288,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
 }: RegisterTableProps): React.ReactNode {
   const { t, i18n } = useTableTranslation();
   // antd 全局 message（App.useApp）：Read All 完成结果富内容提示；
-  // modal：ROM/RAM 确定指令安全确认（EEPROM 寿命提示）。
+  // 由插件声明需要确认的命令使用宿主弹窗。
   // 应用已在 MamepApp 用 <AntApp> 包裹（测试须包 <AntApp>，见 BottomPanel.test.tsx）。
   const { message, modal } = AntApp.useApp();
   const host = useAppStore((s) => s.host);
   // 插件工具栏动作贡献：payload 为数组（一插件可贡献多个动作），
   // 按目标表类型过滤（核心表匹配 holding-register；插件表匹配 <pluginId>:<tableTypeId>）。
-  //  为安川 ROM/RAM 确定指令提供内置执行，其余动作保持占位（插件 runtime）。
   const sheetType = useAppStore(
     (s) =>
       s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.type ??
@@ -2547,7 +2462,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
   );
   const setSheetRegisterRadix = useAppStore((s) => s.setSheetRegisterRadix);
   const setSheetColumnWidths = useAppStore((s) => s.setSheetColumnWidths);
-  const setSheetColumnOrder = useAppStore((s) => s.setSheetColumnOrder);
   const persistedColWidths = useAppStore(
     (s) =>
       s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.columnWidths ??
@@ -2565,6 +2479,15 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const readAllHandleRef = useRef<BatchReadHandle | null>(null);
   const readAllSeqRef = useRef(0);
   const [menuRowId, setMenuRowId] = useState<RowId | null>(null);
+  const [cellTarget, setCellTarget] = useState<CellClipboardTarget | null>(null);
+  const openCellClipboard = useCallback(
+    (event: React.MouseEvent, target: CellClipboardTarget) => {
+      event.preventDefault();
+      setMenuRowId(null);
+      setCellTarget(target);
+    },
+    [],
+  );
   // 拖拽列宽（每表独立，随 workspace 持久化，IndexedDB 自动保存）：初始化取本表已保存宽度。
   // 拖拽过程仅改本地 state（拖拽帧级渲染只在本表内），mouseup 时一次性提交 store（触发自动保存）。
   // 不逐帧写 store：避免拖拽帧级 workspace 变更引发订阅者重渲染与调度器/保存副作用。
@@ -3070,7 +2993,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
 
   const selectedIds = useMemo(() => new Set(selectedRowIds), [selectedRowIds]);
 
-  /** 行级右键（仅最后一列 drag 列触发）：阻止默认菜单；目标行不在选中集合时先单选它，再由 Dropdown 弹出菜单。 */
+  /** 行级右键（仅首列抓手触发）：阻止默认菜单；目标行不在选中集合时先单选它，再由 Dropdown 弹出菜单。 */
   const handleRowContextMenu = (
     rowId: RowId,
     event: React.MouseEvent,
@@ -3079,6 +3002,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     if (!selectedIds.has(rowId)) {
       setSelectedRowIds([rowId]);
     }
+    setCellTarget(null);
     setMenuRowId(rowId);
   };
 
@@ -3237,6 +3161,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       }
     }
     if (event.key === "Escape") {
+      setCellTarget(null);
       setMenuRowId(null);
       return;
     }
@@ -3273,11 +3198,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     }
     if (matchesShortcut(event, tableShortcut("restoreColumnLayout").combo)) {
       event.preventDefault();
-      // 与 handleRestoreColumnLayout 同逻辑（内联避免 handleGlobalKeyDown 前向引用）。
-      setColWidths({});
-      colWidthsRef.current = {};
-      setSheetColumnWidths(sheetId, {});
-      setSheetColumnOrder(sheetId, null);
+      fitColumns();
       return;
     }
     // 方向键行导航（↑/↓）：仅纯方向键（无修饰键），焦点在表格体内且非编辑态时移动选中行。
@@ -3394,6 +3315,57 @@ const RegisterTableContent = memo(function RegisterTableContent({
     onDelete: () => deleteSelectedRows(sheetId),
   };
 
+  const cellMenu: MenuProps = {
+    items: cellTarget
+      ? [
+          { key: "copy", label: t("table.copy") },
+          ...(cellTarget.canClear
+            ? [{ key: "cut", label: t("table.cut") }]
+            : []),
+          ...(cellTarget.replace
+            ? [{ key: "paste", label: t("table.paste") }]
+            : []),
+          ...(cellTarget.canClear
+            ? [{ key: "clear", label: t("panel.clear") }]
+            : []),
+        ]
+      : [],
+    onClick: async ({ key }) => {
+      if (!cellTarget) return;
+      setCellTarget(null);
+      if (key === "clear") {
+        cellTarget.replace?.("");
+        return;
+      }
+      if (!host || !hasPlatformCapability(host.capabilities, "clipboard")) {
+        message.error(t("errors.clipboardUnavailable"));
+        return;
+      }
+      const owner = useAppStore.getState().workspace.workspaceId;
+      const isCurrentTarget = () => {
+        const state = useAppStore.getState();
+        return (
+          state.workspace.workspaceId === owner &&
+          (state.activeSheetId ?? state.workspace.activeSheetId) === sheetId
+        );
+      };
+      if (key === "paste") {
+        const result = await host.readTextFromClipboard();
+        if (!result.ok || result.value === null)
+          message.error(t("errors.clipboardUnavailable"));
+        else if (
+          isCurrentTarget() &&
+          cellTarget.replace?.(result.value) === false
+        )
+          message.error(t("table.typePasteInvalid"));
+      } else {
+        const result = await host.copyTextToClipboard(cellTarget.text);
+        if (!result.ok) message.error(t("errors.clipboardUnavailable"));
+        else if (key === "cut" && isCurrentTarget()) cellTarget.replace?.("");
+      }
+    },
+  };
+
   const rowMenuItems =
     menuRowId === null
       ? []
@@ -3433,21 +3405,39 @@ const RegisterTableContent = memo(function RegisterTableContent({
     [setSheetColumnWidths, sheetId],
   );
 
-  /** 一键恢复本表列布局（列宽 + 列排序）为默认。
-   *  colWidths 是本地拖拽 state（初值来自 store、不自动跟随 store 更新），恢复必须同时：
-   *  清本地 state + 清镜像 ref（防止后续拖拽 handleResize / mouseup 提交读到旧值）+ 提交 store 持久化；
-   *  列排序直接走 store（columnOrder 传 null 即回到默认顺序）。 */
-  const handleRestoreColumnLayout = useCallback((): void => {
-    setColWidths({});
-    colWidthsRef.current = {};
-    setSheetColumnWidths(sheetId, {});
-    setSheetColumnOrder(sheetId, null);
-  }, [setSheetColumnWidths, setSheetColumnOrder, sheetId]);
-
-  // 本表是否存在自定义列布局（拖拽中的列宽或列序偏离默认）——决定恢复按钮禁用态。
-  // 用本地 colWidths（而非仅 store 值）判断，可反映拖拽中的实时状态。
-  const hasCustomColumnLayout =
-    Object.keys(colWidths).length > 0 || columnOrder !== null;
+  const [lastAddressSort, setLastAddressSort] = useState<{
+    descending: boolean;
+    orderedRows: ReadonlyArray<Pick<RegisterRow, "rowId" | "addressDraft">>;
+  } | null>(null);
+  // Undo, manual moves, and edits can change the order after a one-time sort.
+  const addressDescending = useMemo(() => {
+    if (!lastAddressSort || lastAddressSort.orderedRows.length !== rows.length)
+      return null;
+    const unchanged = rows.every((row, index) => {
+      const previous = lastAddressSort.orderedRows[index];
+      return (
+        previous?.rowId === row.rowId &&
+        previous.addressDraft === row.addressDraft
+      );
+    });
+    return unchanged ? lastAddressSort.descending : null;
+  }, [rows, lastAddressSort]);
+  const sortByAddress = useCallback(() => {
+    const descending = addressDescending === false;
+    useAppStore.getState().sortRowsByAddress(sheetId, descending);
+    const sheet = useAppStore
+      .getState()
+      .workspace.sheets.find((s) => s.sheetId === sheetId);
+    if (sheet) {
+      setLastAddressSort({
+        descending,
+        orderedRows: sheet.rows.map(({ rowId, addressDraft }) => ({
+          rowId,
+          addressDraft,
+        })),
+      });
+    }
+  }, [addressDescending, sheetId]);
 
   const baseColumns = useMemo<ColumnType<RegisterRow>[]>(
     () => [
@@ -3456,7 +3446,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         key: "no",
         // 宽度自适应：No 单元格 = antd 树形展开图标（范围行「加号按钮」）
         // + 行号，按本表最大行号位数计算，保证单行完整显示（固定宽 40 时两位数换行撑高行）。
-        // 仍属 FIXED_WIDTH_COLUMNS：不可表头拖拽、忽略 colWidths 持久化覆盖。
+        // 仍属 FIXED_WIDTH_COLUMNS：不可表头拖拽。
         width: computeNoColumnWidth(maxOrder),
         align: "center",
         className: "register-table__cell--no",
@@ -3501,11 +3491,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
       },
       {
         title: (
-          <TruncatedText text={t(registerRadix === "hex" ? "table.addressHex" : "table.addressDec")}>
+          <TruncatedText className="register-table__column-title" text={t(registerRadix === "hex" ? "table.addressHex" : "table.addressDec")}>
             {t("table.settingsAddress")}
             <small className="register-table__radix-note">
               [{t(registerRadix === "hex" ? "table.radixHex" : "table.radixDec")}]
             </small>
+            <DownOutlined className="register-table__address-sort" aria-hidden />
           </TruncatedText>
         ),
         key: "address",
@@ -3715,25 +3706,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
           );
         },
       },
-      {
-        title: "",
-        key: "drag",
-        width: 48,
-        align: "center",
-        // 仅最后一列（drag 列）响应右键打开行级菜单：preventDefault 抑制系统菜单并记录目标行；
-        // 不 stopPropagation，放行冒泡到 Dropdown trigger 以记录鼠标点坐标（alignPoint 定位）。
-        // 虚拟子行/位明细行不响应右键菜单（不可交互）。
-        onCell: (record) => ({
-          onContextMenu: isVirtualRow(record)
-            ? undefined
-            : (event) =>
-                rowHandlersRef.current.onRowContextMenu(record.rowId, event),
-        }),
-        render: (_, row) =>
-          isVirtualRow(row) ? null : (
-            <DragHandle ariaLabel={t("table.dragHandle")} />
-          ),
-      },
     ],
     [
       t,
@@ -3769,11 +3741,49 @@ const RegisterTableContent = memo(function RegisterTableContent({
     return () => clearTimeout(timer);
   }, [baseColumns.length, deferBody, isMobileLayout, startupColumnLimit]);
 
-  // 合并拖拽列宽、按持久化列顺序重排，并挂载 onHeaderCell（供 HeaderCell 接收 id/width/onResize）。
-  // - 列顺序：applyColumnOrder 按本表 columnOrder 重排（null=默认顺序）；缺失/新增列容错。
-  // - 所有列都挂 onHeaderCell 返回 id（列拖拽 useSortable id）；仅「有默认宽且非固定宽」的可调列
-  //   再附加 width/onResize/onResizeEnd（固定列/弹性列只提供 id：可排序、不可调宽）。
-  // - 依赖 baseColumns + colWidths + columnOrder：拖拽只更新列定义，行级 MemoRow 比较器不含 columns，行不重渲染。
+  function fitColumns(): void {
+    const root = flexRef.current;
+    if (!root) return;
+    const typeContributions =
+      host?.pluginRegistry?.getContributions<DataTypeContribution>(
+        "dataType",
+      ) ?? [];
+    const widths = fitRegisterColumns({
+      columns: baseColumns.map((column) => ({
+        key: String(column.key),
+        title:
+          typeof column.title === "string"
+            ? column.title
+            : t(
+                registerRadix === "hex"
+                  ? "table.addressHex"
+                  : "table.addressDec",
+              ),
+      })),
+      rows: visibleRows,
+      expanded: new Set(
+        searchResult
+          ? (searchExpandedKeys ?? searchResult.expandedKeys)
+          : expandedKeys,
+      ),
+      root,
+      radix: registerRadix,
+      t,
+      typeCaption: (type) => {
+        const key =
+          dataTypeLabelKey(type) ??
+          typeContributions.find(({ payload }) => payload.id === type)?.payload
+            .titleKey;
+        return registerTypeCaption(
+          key && i18n.exists(key) ? t(key) : type,
+          type,
+        );
+      },
+    });
+    setColWidths(widths);
+    colWidthsRef.current = widths;
+    setSheetColumnWidths(sheetId, widths);
+  }
   const orderedColumns = useMemo<ColumnsType<RegisterRow>>(
     () =>
       applyColumnOrder(baseColumns, columnOrder).map((col) => {
@@ -3782,22 +3792,14 @@ const RegisterTableContent = memo(function RegisterTableContent({
         // 窄屏（移动布局）**不做任何列固定**（用户决策）：
         // 固定列在多列间横滑时占用可视宽度、且与触摸横滑手势争抢，
         // 故移动端与桌面保持一致（都不固定）。
-        // 仅「有默认宽且非固定宽」的可调列接受 colWidths 覆盖：固定列忽略（防御：残留 state
-        // 不得改变固定列宽）；弹性列（Comment 无 width）绝不接受覆盖，防止持久化残留数据
-        // 破坏弹性列设计（table-layout:fixed 下需保留至少一列无宽弹性列）。
-        const width =
-          fixed || col.width === undefined || key === undefined
-            ? col.width
-            : key === "type"
-              ? clampColumnWidth(key, colWidths[key] ?? Number(col.width))
-              : (colWidths[key] ?? col.width);
+        const width = key && colWidths[key] !== undefined
+          ? clampColumnWidth(key, colWidths[key])
+          : col.width;
         const onHeaderCell = (
           column: ColumnType<RegisterRow>,
         ): ResizeHeaderCellProps => {
-          const cellWidth =
-            "width" in column && typeof column.width === "number"
-              ? column.width
-              : undefined;
+          const headerWidth = column.width ?? width;
+          const cellWidth = typeof headerWidth === "number" ? headerWidth : undefined;
           // 移动端禁用列宽调整（触摸下 mouse-only 手柄不可用且易误触）。
           const resizable =
             !fixed && cellWidth !== undefined && !isMobileLayout;
@@ -3807,6 +3809,17 @@ const RegisterTableContent = memo(function RegisterTableContent({
               : undefined;
           return {
             id: String(column.key),
+            ...(key === "address" ? {
+              onClick: sortByAddress,
+              tabIndex: 0,
+              "aria-sort": addressDescending === null ? "none" : addressDescending ? "descending" : "ascending",
+              onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  sortByAddress();
+                }
+              },
+            } as const : {}),
             ...(cellWidth !== undefined ? { width: cellWidth } : {}),
             ...(onResize !== undefined ? { onResize } : {}),
             ...(resizable ? { onResizeEnd: makeCommitColWidths() } : {}),
@@ -3814,10 +3827,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
         };
         return {
           ...col,
-          ...(width !== undefined ? { width } : {}),
+          ...(width !== undefined && key !== "comment" ? { width } : {}),
           // 表头文字：仅被截断时悬停提示完整名称。包成元素后 rc-table 不再把字符串写入原生 title。
           ...(typeof col.title === "string" && col.title !== ""
-            ? { title: <TruncatedText text={col.title} /> }
+            ? { title: <TruncatedText className="register-table__column-title" text={col.title} /> }
             : {}),
           onHeaderCell,
           onCell: (record, index) => ({
@@ -3828,6 +3841,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
       }),
     [
       baseColumns,
+      sortByAddress,
+      addressDescending,
       colWidths,
       columnOrder,
       handleResize,
@@ -3837,10 +3852,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
   );
   const startupColumnsComplete =
     !deferBody || startupColumnLimit >= orderedColumns.length;
-  // 选择列固定 32px，备注列弹性铺满，同时预留可扫读的文本宽度。
+  // 抓手列固定宽度，备注列弹性铺满，同时预留可扫读的文本宽度。
   const tableScrollWidth = orderedColumns.reduce(
-    (width, column) => width + (typeof column.width === "number" ? column.width : 144),
-    32,
+    (width, column) => width + (typeof column.width === "number" ? column.width : (colWidths.comment ?? 144)),
+    GRIP_COLUMN_WIDTH,
   );
   useEffect(() => {
     if (startupColumnsComplete) markUiStartup("table-columns-ready");
@@ -3877,14 +3892,14 @@ const RegisterTableContent = memo(function RegisterTableContent({
     [isMobileLayout, columnSensors],
   );
 
-  // 行拖拽（仅最右拖拽手柄激活）：显式列出 sensors 以追加 TouchSensor（dnd-kit 默认不含触摸），
+  // 行拖拽（仅首列抓手激活）：显式列出 sensors 以追加 TouchSensor（dnd-kit 默认不含触摸），
   // 长按 250ms 激活——避免与横向滚动、长按行菜单（500ms）互相干扰。
   const rowSensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 5 },
     }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { keyboardCodes: { start: [KeyboardCode.Enter], end: [KeyboardCode.Enter], cancel: [KeyboardCode.Esc] } }),
   );
 
   // 列默认顺序的 key（columnOrder 为 null 时使用；列集合固定，标题变化不影响 key 顺序）。
@@ -3907,7 +3922,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       const sheet = state.workspace.sheets.find((sh) => sh.sheetId === sheetId);
       // Old workspaces can retain the removed Scale column in their saved order.
       const currentOrder = (sheet?.columnOrder ?? defaultColumnKeys).filter(
-        (key) => key !== "scale",
+        (key) => key !== "scale" && key !== "drag",
       );
       const activeIndex = currentOrder.findIndex((key) => key === active.id);
       const overIndex = currentOrder.findIndex((key) => key === overId);
@@ -3936,7 +3951,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       const state = useAppStore.getState();
       const sheet = state.workspace.sheets.find((sh) => sh.sheetId === sheetId);
       const columnKeys = (sheet?.columnOrder ?? defaultColumnKeys).filter(
-        (key) => key !== "scale",
+        (key) => key !== "scale" && key !== "drag",
       );
       return (
         <DndContext
@@ -3968,7 +3983,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   // 本表不设行样式，选中/悬停类经 className 按字符串值比较传递）。
   // 依赖与 columns useMemo 一致：任一外部渲染依赖变化时重建行组件，强制全行重渲染，避免陈旧内容。
   // 虚拟子行不注册 useSortable：不可拖拽（不在 SortableContext items 中），
-  // Virtual rows use div; small tables use tr. Drag hooks live in RowDragRegistration.
+  // 抓手出现时即注册可见行，允许在其余编辑控件恢复前排序。
   const MemoRow = useMemo(() => {
     const SortableRow = forwardRef<HTMLElement, MemoTableRowProps>(
       function SortableRow(props, ref) {
@@ -3976,38 +3991,23 @@ const RegisterTableContent = memo(function RegisterTableContent({
         void _index;
         void _selection;
         void _colOrder;
-        // Empty table rows have no record and must not register a drag target.
-        const isEmpty = _record === undefined || _record === null;
-        // Pending rows render their cells before registering drag state.
-        const placeholder = useDeferredCellPlaceholder();
-        const rowRef = useRef<HTMLElement | null>(null);
-        const [binding, setBindingState] = useState<RowDragBinding | null>(null);
-        const setBinding = useCallback((next: RowDragBinding): void => {
-          // useSortable can return a new transform object with unchanged coordinates.
-          // Publish only changed drag values to avoid a parent/child render loop.
-          setBindingState((current) =>
-            current !== null &&
-            current.attributes === next.attributes &&
-            current.listeners === next.listeners &&
-            current.setActivatorNodeRef === next.setActivatorNodeRef &&
-            current.transform === next.transform &&
-            current.transition === next.transition &&
-            current.isDragging === next.isDragging
-              ? current
-              : next,
-          );
-        }, []);
-        const activeBinding = placeholder ? null : binding;
-        const setActivatorNodeRef = activeBinding?.setActivatorNodeRef;
-        const listeners = activeBinding?.listeners;
-        // Keep the row DOM and the table measurement ref stable during restoration.
+        const emptyId = useId();
+        const {
+          setNodeRef,
+          setActivatorNodeRef,
+          listeners,
+          attributes,
+          transform,
+          transition,
+          isDragging,
+        } = useSortable({ id: _record?.rowId ?? emptyId, disabled: !_record });
         const setRefs = useCallback(
           (node: HTMLElement | null) => {
-            rowRef.current = node;
+            setNodeRef(node);
             if (typeof ref === "function") ref(node);
-            else if (ref !== null && ref !== undefined) ref.current = node;
+            else if (ref) ref.current = node;
           },
-          [ref],
+          [ref, setNodeRef],
         );
         const contextValue = useMemo<RowContextProps>(
           () => ({
@@ -4018,16 +4018,16 @@ const RegisterTableContent = memo(function RegisterTableContent({
         );
         const style: React.CSSProperties = {
           ...rest.style,
-          transform: activeBinding?.transform,
-          transition: activeBinding?.transition,
-          ...(activeBinding?.isDragging ? { position: "relative", zIndex: 9999 } : {}),
+          transform: CSS.Translate.toString(transform),
+          transition: transition,
+          ...(isDragging ? { position: "relative", zIndex: 9999 } : {}),
         };
         return (
           <RowContext.Provider value={contextValue}>
             {virtualScrollingEnabled ? (
               <div
                 {...rest}
-                {...(isEmpty ? {} : activeBinding?.attributes)}
+                {...(_record ? attributes : {})}
                 ref={setRefs}
                 style={style}
                 role="row"
@@ -4036,20 +4036,13 @@ const RegisterTableContent = memo(function RegisterTableContent({
             ) : (
               <tr
                 {...rest}
-                {...(isEmpty ? {} : activeBinding?.attributes)}
+                {...(_record ? attributes : {})}
                 ref={setRefs}
                 style={style}
                 role="row"
                 tabIndex={-1}
               />
             )}
-            {!placeholder && !isEmpty ? (
-              <RowDragRegistration
-                rowId={_record.rowId}
-                rowRef={rowRef}
-                onChange={setBinding}
-              />
-            ) : null}
           </RowContext.Provider>
         );
       },
@@ -4137,8 +4130,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         />
       ),
       icon: <ColumnWidthOutlined />,
-      disabled: !hasCustomColumnLayout,
-      onClick: handleRestoreColumnLayout,
+      onClick: fitColumns,
     },
   ];
   const settingsItems: NonNullable<MenuProps["items"]> = [
@@ -4214,8 +4206,31 @@ const RegisterTableContent = memo(function RegisterTableContent({
         ]
       : []),
   ];
+  const selectionMenu: MenuProps = {
+    items: [
+      { key: "all", label: t("table.selectAllRows") },
+      { key: "invert", label: t("table.invertRows") },
+      { key: "none", label: t("table.clearSelection") },
+      { key: "odd", label: t("table.selectOddRows") },
+      { key: "even", label: t("table.selectEvenRows") },
+    ],
+    onClick: ({ key }) => {
+      const selected = visibleRows.filter((row, index) => {
+        switch (key) {
+          case "all": return true;
+          case "invert": return !selectedIds.has(row.rowId);
+          case "odd": return index % 2 === 0;
+          case "even": return index % 2 === 1;
+          default: return false;
+        }
+      });
+      setSelectedRowIds(selected.map((row) => row.rowId));
+    },
+  };
   const tableMenuItems: NonNullable<MenuProps["items"]> = [
     { type: "group", label: t("table.menuEdit"), children: editItems },
+    { key: "import", label: t("table.importTable"), icon: <ImportOutlined />, disabled: true },
+    { key: "export", label: t("table.exportTable"), icon: <ExportOutlined />, disabled: true },
     { type: "divider" },
     { type: "group", label: t("topbar.settings"), children: settingsItems },
   ];
@@ -4426,7 +4441,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   aria-haspopup="menu"
                   aria-expanded={openMenu === "table"}
                 >
-                  {t("table.tableMenu")} <DownOutlined aria-hidden />
+                  <span>{t("table.tableMenu")}</span><DownOutlined aria-hidden />
                 </Button>
               </Dropdown>
               <Dropdown
@@ -4459,7 +4474,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                   aria-haspopup="menu"
                   aria-expanded={openMenu === "communication"}
                 >
-                  {t("table.commMenu")} <DownOutlined aria-hidden />
+                  <span>{t("table.commMenu")}</span><DownOutlined aria-hidden />
                 </Button>
               </Dropdown>
             </div>
@@ -4607,6 +4622,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         {!treeRows.ok ? (
           <div role="alert">{t(treeRows.error.userMessageKey)}</div>
         ) : tableReady ? (
+          <CellClipboardContext.Provider value={openCellClipboard}>
           <DndContext
             modifiers={[restrictToVerticalAxis]}
             onDragStart={handleDragStart}
@@ -4617,11 +4633,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
           >
             <Dropdown
               trigger={["contextMenu"]}
-              open={menuRowId !== null}
+              open={menuRowId !== null || cellTarget !== null}
               onOpenChange={(open) => {
-                if (!open) setMenuRowId(null);
+                if (!open) { setMenuRowId(null); setCellTarget(null); }
               }}
-              menu={{ items: rowMenuItems }}
+              menu={cellTarget ? cellMenu : { items: rowMenuItems }}
             >
               <div className="register-table__context">
                 <SortableContext
@@ -4647,6 +4663,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         : setExpandedKeys,
                     }}
                     pagination={false}
+                    style={{
+                      ...(tableBodyHeight > 0 || virtualScrollingEnabled ? { flex: 1, minHeight: 0 } : {}),
+                    }}
                     rowClassName={(_record, index) =>
                       isVirtualBitRow(_record)
                         ? "register-table__row--bit"
@@ -4661,7 +4680,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
                     {...(tableBodyHeight > 0 ||
                     rows.length > virtualScrollThreshold
                       ? ({
-                          style: { flex: 1, minHeight: 0 },
                           listItemHeight: rowHeight,
                         } as RegisterTableVirtualProps)
                       : {})}
@@ -4680,50 +4698,31 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         : {}),
                     }}
                     rowSelection={{
-                      // 固定复选框列宽（antd 内置能力）：不可拖拽调整。
-                      columnWidth: 32,
+                      columnWidth: GRIP_COLUMN_WIDTH,
+                      columnTitle: (selection) => (
+                        <Dropdown trigger={["contextMenu"]} menu={selectionMenu}>
+                          <span className="register-table__grip-heading">
+                            <HolderOutlined aria-hidden />
+                            {selection}
+                          </span>
+                        </Dropdown>
+                      ),
                       selectedRowKeys: selectedRowIds,
                       onChange: (keys) =>
                         setSelectedRowIds(
                           keys.map((k) => String(k)) as RowId[],
                         ),
                       // 虚拟子行/位明细行：不可多选（复选框禁用）。
-                      getCheckboxProps: (record) => ({
-                        disabled: isVirtualRow(record),
+                      onCell: (row) => ({
+                        onContextMenu: isVirtualRow(row) ? undefined : (event) =>
+                          rowHandlersRef.current.onRowContextMenu(row.rowId, event),
                       }),
-                      renderCell: (checked, record, _index, originNode) => (
-                        <SelectionCell
-                          checked={checked}
-                          disabled={isVirtualRow(record)}
-                        >
-                          {originNode}
-                        </SelectionCell>
-                      ),
-                      selections: [
-                        Table.SELECTION_ALL,
-                        Table.SELECTION_INVERT,
-                        Table.SELECTION_NONE,
-                        {
-                          key: "odd",
-                          text: t("table.selectOddRows"),
-                          onSelect: (changeableRowKeys) =>
-                            setSelectedRowIds(
-                              changeableRowKeys
-                                .filter((_, index) => index % 2 === 0)
-                                .map((k) => String(k)) as RowId[],
-                            ),
-                        },
-                        {
-                          key: "even",
-                          text: t("table.selectEvenRows"),
-                          onSelect: (changeableRowKeys) =>
-                            setSelectedRowIds(
-                              changeableRowKeys
-                                .filter((_, index) => index % 2 !== 0)
-                                .map((k) => String(k)) as RowId[],
-                            ),
-                        },
-                      ],
+                      getCheckboxProps: (row) => ({
+                        disabled: isVirtualRow(row),
+                        "aria-label": t("table.dragHandle", { row: row.order }),
+                      }),
+                      renderCell: (_checked, row, _index, originNode) =>
+                        isVirtualRow(row) ? null : <RowGrip>{originNode}</RowGrip>,
                     }}
                     components={{
                       header: {
@@ -4783,6 +4782,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
               </div>
             </Dropdown>
           </DndContext>
+          </CellClipboardContext.Provider>
         ) : (
           <div
             className="register-table-startup"

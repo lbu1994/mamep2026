@@ -176,9 +176,10 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 
   const optionsBefore = page.locator(
     ".ant-select-dropdown:visible .ant-select-item-option",
   );
-  await expect(optionsBefore.filter({ hasText: "Default blue" })).toHaveCount(
+  await expect(optionsBefore.filter({ hasText: "Default Blue" })).toHaveCount(
     1,
   );
+  await expect(optionsBefore.filter({ hasText: "Default Blue" }).locator(".settings-theme-option__swatch")).toHaveCSS("background-color", hexToRgb(antdBlue));
   await expect(optionsBefore.filter({ hasText: "Indigo" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await closeSettings(page);
@@ -190,7 +191,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 
   const optionsAfter = page.locator(
     ".ant-select-dropdown:visible .ant-select-item-option",
   );
-  await expect(optionsAfter.filter({ hasText: "Default blue" })).toHaveCount(1);
+  await expect(optionsAfter.filter({ hasText: "Default Blue" })).toHaveCount(1);
   await expect(optionsAfter.filter({ hasText: "Indigo" })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await closeSettings(page);
@@ -330,7 +331,7 @@ test("禁用插件后选项消失、已选色回退默认（ADR-047）", async (
   const options = page.locator(
     ".ant-select-dropdown:visible .ant-select-item-option",
   );
-  await expect(options.filter({ hasText: "Default blue" })).toHaveCount(1);
+  await expect(options.filter({ hasText: "Default Blue" })).toHaveCount(1);
   await expect(options.filter({ hasText: "Indigo" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await closeSettings(page);

@@ -194,11 +194,11 @@ test("TCP 全表读取取消：Read All → 取消 → 汇总 cancelledCount > 0
     await input.press("Enter");
   }
 
-  const menu = await openCommandMenu(page, "Communication");
+  const menu = await openCommandMenu(page, "Comm");
   await menu.getByRole("menuitem", { name: /Read All/ }).click();
-  await openCommandMenu(page, "Communication");
+  await openCommandMenu(page, "Comm");
   await menu.getByRole("menuitem", { name: /Cancel/ }).click();
-  await openCommandMenu(page, "Communication");
+  await openCommandMenu(page, "Comm");
   await expect(menu.getByRole("menuitem", { name: /Read All/ })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: /Cancel/ })).toHaveCount(0);
 

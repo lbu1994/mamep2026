@@ -349,11 +349,11 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     expect(settings.setCacheMode).toHaveBeenCalledWith("warm");
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Export local report" }),
+      screen.getByRole("button", { name: "Export Local Report" }),
     );
     expect(settings.exportReport).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear local data" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Local Data" }));
     expect(settings.clearSessions).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
     await waitFor(() =>

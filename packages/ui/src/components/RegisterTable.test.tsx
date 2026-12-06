@@ -62,7 +62,7 @@ function firstRowId(): RowId {
   return rowId;
 }
 
-async function openRegisterMenu(name: "Table" | "Communication") {
+async function openRegisterMenu(name: "Table" | "Comm") {
   fireEvent.click(screen.getByRole("button", { name }));
   return screen.findByRole("menu", { name });
 }
@@ -542,11 +542,11 @@ describe("RegisterTable 全表读取取消（ADR-025）", () => {
       </AntApp>,
     );
     // antd 图标计入可访问名（如 "reload Read All"），用正则匹配。
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     fireEvent.click(screen.getByRole("menuitem", { name: /Read All/ }));
 
     // 运行态：取消按钮出现。
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     const cancelButton = screen.getByRole("menuitem", { name: /Cancel/ });
     expect(cancelButton).toBeTruthy();
 
@@ -625,11 +625,11 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     await openRegisterMenu("Table");
     expect(screen.getByRole("menuitem", { name: /Address.*DEC/ })).toBeTruthy();
     expect(screen.getByText("Unit ID:")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Write verification/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Write Verification/ })).toBeTruthy();
     expect(
       await screen.findByRole("combobox", { name: "Unit ID" }),
     ).toBeTruthy();
-    expect(screen.queryByLabelText("Slave Address")).toBeNull();
+    expect(screen.queryByLabelText("Slave address")).toBeNull();
   });
 
   it("RTU 连接时表头选择器使用 Slave Address", async () => {
@@ -638,9 +638,9 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     render(<RegisterTable sheetId={sheetId()} />);
     await openRegisterMenu("Table");
     expect(screen.getByRole("menuitem", { name: /Address.*DEC/ })).toBeTruthy();
-    expect(screen.getByText("Slave Address:")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Write verification/ })).toBeTruthy();
-    expect(screen.getByLabelText("Slave Address")).toBeTruthy();
+    expect(screen.getByText("Slave address:")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Write Verification/ })).toBeTruthy();
+    expect(screen.getByLabelText("Slave address")).toBeTruthy();
     expect(screen.queryByLabelText("Unit ID")).toBeNull();
   });
 
@@ -652,7 +652,7 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     });
     render(<RegisterTable sheetId={sheetId()} />);
     const input = await screen.findByRole<HTMLInputElement>("combobox", {
-      name: "Slave Address",
+      name: "Slave address",
     });
     const before = useAppStore.getState();
     const workspaceChanged = vi.fn();
@@ -684,7 +684,7 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     useAppStore.setState({ workspace: smallWorkspace() });
     render(<RegisterTable sheetId={sheetId()} />);
     const input = await screen.findByRole<HTMLInputElement>("combobox", {
-      name: "Slave Address",
+      name: "Slave address",
     });
     const before = useAppStore.getState();
     await user.type(input, "999");
@@ -767,7 +767,7 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
     const user = userEvent.setup();
     await user.pointer({ target: screen.getByRole("button", { name: "Table" }), keys: "[TouchA]" });
     await screen.findByRole("menu", { name: "Table" });
-    const verify = screen.getByRole("menuitem", { name: /Write verification/ });
+    const verify = screen.getByRole("menuitem", { name: /Write Verification/ });
     expect(verify.textContent).toContain("OFF");
     await user.pointer({ target: verify, keys: "[TouchA]" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /ON 200 ms/ }));
@@ -794,7 +794,7 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
     const user = userEvent.setup();
     await user.pointer({ target: screen.getByRole("button", { name: "Table" }), keys: "[TouchA]" });
     await screen.findByRole("menu", { name: "Table" });
-    const verify = screen.getByRole("menuitem", { name: /Write verification/ });
+    const verify = screen.getByRole("menuitem", { name: /Write Verification/ });
     expect(verify.textContent).toContain("ON 500 ms");
     await user.pointer({ target: verify, keys: "[TouchA]" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /ON 200 ms/ }));
@@ -1374,46 +1374,28 @@ describe("RegisterTable 位明细展开（ADR-052，2026-09-11）", () => {
     expect(
       document.querySelectorAll('[data-register-cell="data"].ant-switch'),
     ).toHaveLength(16);
-    // 开关自带 1/0 文字（checkedChildren / unCheckedChildren）。
     const bit15 = bitToggle(15);
-    expect(bit15.querySelector(".ant-switch-inner-checked")?.textContent).toBe(
-      "1",
-    );
-    expect(
-      bit15.querySelector(".ant-switch-inner-unchecked")?.textContent,
-    ).toBe("0");
+    expect(bit15.nextElementSibling?.textContent).toBe("1");
+    expect(bitToggle(14).nextElementSibling?.textContent).toBe("0");
     // 开关状态与位值一致（0x8001：bit15 = 1、bit14 = 0）。
     expect(bit15.getAttribute("aria-checked")).toBe("true");
     expect(bitToggle(14).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("未读取时开关内留空且仍可切换（按全 0 基准）", () => {
+  it("未读取时显示破折号且仍可切换（按全 0 基准）", () => {
     setupBinaryRow({ registerValues: null });
     render(<RegisterTable sheetId={sheetId()} />);
     expandBitRow();
-    // 未读取：未选中侧文字为空，且不再使用开关外侧占位。
     const bit0 = bitToggle(0);
     expect(bit0.getAttribute("aria-checked")).toBe("false");
-    expect(bit0.querySelector(".ant-switch-inner-unchecked")?.textContent).toBe(
-      "",
-    );
-    expect(
-      document.querySelectorAll(".register-table__bit-value-placeholder")
-        .length,
-    ).toBe(0);
+    expect(bit0.nextElementSibling?.textContent).toBe("—");
     fireEvent.click(bit0);
     const row = useAppStore.getState().workspace.sheets[0]?.rows[0];
     expect(row?.registerValues?.map((v) => v.value)).toEqual([0x0001]);
     expect(row?.cellText).toBe("00000000 00000001");
-    // 已有当前值：未选中侧恢复为 0（该位此时为 1 → 显示在选中侧）。
     const after = bitToggle(0);
     expect(after.getAttribute("aria-checked")).toBe("true");
-    expect(after.querySelector(".ant-switch-inner-checked")?.textContent).toBe(
-      "1",
-    );
-    expect(
-      after.querySelector(".ant-switch-inner-unchecked")?.textContent,
-    ).toBe("0");
+    expect(after.nextElementSibling?.textContent).toBe("1");
   });
 
   it("点击切换控件改位值并同步父行当前值（不入撤销栈、不进入编辑态）", () => {
@@ -1594,7 +1576,7 @@ describe("RegisterTable Read All 全局 message（2026-08-28）", () => {
     state.updateRow(second.rowId, (row) => ({ ...row, addressValue: address.value, dataType: "float64", registerCount: 4 }));
     useAppStore.setState({ host });
     render(<AntApp><RegisterTable sheetId={sheetId()} /></AntApp>);
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     fireEvent.click(screen.getByRole("menuitem", { name: /Read All/ }));
     await waitFor(() => expect(host.readAllRows).toHaveBeenCalled());
     expect(host.readAllRows).toHaveBeenCalledWith(expect.arrayContaining([
@@ -1610,7 +1592,7 @@ describe("RegisterTable Read All 全局 message（2026-08-28）", () => {
         <RegisterTable sheetId={sheetId()} />
       </AntApp>,
     );
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     fireEvent.click(screen.getByRole("menuitem", { name: /Read All/ }));
     // 全局 message 渲染到 body（AntApp holder），内容为富内容组件。
     await waitFor(() => {
@@ -1640,7 +1622,7 @@ describe("RegisterTable Read All 全局 message（2026-08-28）", () => {
         <RegisterTable sheetId={sheetId()} />
       </AntApp>,
     );
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     fireEvent.click(screen.getByRole("menuitem", { name: /Read All/ }));
     await waitFor(() => {
       expect(document.querySelector(".read-all-result")).toBeTruthy();
@@ -1755,7 +1737,7 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
     );
     fireKeyOn(window, "F9");
     expect(cancel).toHaveBeenCalledTimes(1);
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     expect(screen.getByRole("menuitem", { name: /Read All/ })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Cancel/ })).toBeNull();
   });
@@ -1856,7 +1838,7 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
     expect(widths()).toEqual(expected);
   });
 
-  it("Ctrl+Alt+R 恢复列布局（清列宽与列序）", () => {
+  it("Ctrl+Alt+R 按内容调整列宽并保留列序", () => {
     const st = useAppStore.getState();
     st.setSheetColumnWidths(sheetId(), { no: 60 });
     st.setSheetColumnOrder(sheetId(), ["no", "tm"]);
@@ -1867,8 +1849,8 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
     const sheet = useAppStore
       .getState()
       .workspace.sheets.find((s) => s.sheetId === sheetId());
-    expect(sheet?.columnWidths).toEqual({});
-    expect(sheet?.columnOrder).toBeNull();
+    expect(sheet?.columnWidths.comment).toBeGreaterThan(0);
+    expect(sheet?.columnOrder).toEqual(["no", "tm"]);
   });
 
   it("弹窗打开时表格级快捷键被抑制（F8 不读取）", () => {
@@ -1987,7 +1969,7 @@ describe("RegisterTable 行操作视觉权重", () => {
 
     expect(
       screen
-        .getByRole("button", { name: "Communication" })
+        .getByRole("button", { name: "Comm" })
         .classList.contains("table-menu-trigger--comm"),
     ).toBe(true);
   });
@@ -2183,9 +2165,9 @@ describe("RegisterTable 离线通信操作门控", () => {
         connectionState: state,
         connectionModalOpen: false,
       });
-      await openRegisterMenu("Communication");
+      await openRegisterMenu("Comm");
       expect(screen.getByRole("menuitem", { name: /Read All/ }).getAttribute("aria-disabled")).toBe("true");
-      const connectButton = screen.getByRole("menuitem", { name: /Connect device/ });
+      const connectButton = screen.getByRole("menuitem", { name: /Connect Device/ });
       fireEvent.click(connectButton);
       expect(useAppStore.getState().connectionModalOpen).toBe(true);
       useAppStore.setState({ connectionModalOpen: false });
@@ -2229,9 +2211,9 @@ describe("RegisterTable 离线通信操作门控", () => {
     }
 
     useAppStore.setState({ connectionState: "connected" });
-    await openRegisterMenu("Communication");
+    await openRegisterMenu("Comm");
     expect(screen.getByRole("menuitem", { name: /Read All/ }).getAttribute("aria-disabled")).not.toBe("true");
-    expect(screen.queryByRole("menuitem", { name: /Connect device/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Connect Device/ })).toBeNull();
     for (const control of [
       ...screen.getAllByRole("button", { name: /^Read row / }),
       ...screen.getAllByRole("button", { name: /^Write row / }),

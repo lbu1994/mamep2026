@@ -21,6 +21,7 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);
+  await expect(page.getByRole("tab", { name: "CRC Calculator" }).locator('[data-icon="tool"]')).toBeVisible();
   await addHoldingTable(page);
   await expect(
     page.getByRole("tab", { name: "CRC Calculator", exact: true }),

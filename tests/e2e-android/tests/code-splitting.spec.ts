@@ -207,7 +207,7 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
 
   // Open the existing row menu through its contextmenu event on Android.
   await page
-    .getByRole("button", { name: "Drag to reorder" })
+    .getByRole("checkbox", { name: /drag to reorder/i })
     .first()
     .dispatchEvent("contextmenu", { button: 2 });
   await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();

@@ -6,6 +6,7 @@ import {
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
+  VerticalLeftOutlined,
   VerticalRightOutlined,
 } from "@ant-design/icons";
 import type { TFunction } from "i18next";
@@ -17,7 +18,8 @@ export interface SheetMenuActions {
   onDuplicate: (sheetId: SheetId) => void;
   /** 关闭除目标表外的所有表（破坏性，需确认）。 */
   onCloseOthers: (sheetId: SheetId) => void;
-  /** 关闭目标表右侧的所有表（破坏性，需确认）。 */
+  /** 批量关闭前确认，工作表仍保留在侧边栏。 */
+  onCloseToLeft: (sheetId: SheetId) => void;
   onCloseToRight: (sheetId: SheetId) => void;
   onMoveUp: (sheetId: SheetId) => void;
   onMoveDown: (sheetId: SheetId) => void;
@@ -34,6 +36,7 @@ export function buildSheetMenuItems(
   index: number,
   total: number,
   actions: SheetMenuActions,
+  hasOpenLeft = index > 0,
 ): NonNullable<MenuProps["items"]> {
   return [
     {
@@ -55,6 +58,13 @@ export function buildSheetMenuItems(
       icon: <CloseCircleOutlined />,
       disabled: total <= 1,
       onClick: () => actions.onCloseOthers(sheetId),
+    },
+    {
+      key: "close-left",
+      label: t("table.closeToLeft"),
+      icon: <VerticalLeftOutlined />,
+      disabled: !hasOpenLeft,
+      onClick: () => actions.onCloseToLeft(sheetId),
     },
     {
       key: "close-right",

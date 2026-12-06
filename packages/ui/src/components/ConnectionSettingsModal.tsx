@@ -22,6 +22,7 @@ import Tag from "antd/es/tag";
 import Typography from "antd/es/typography";
 import {
   ApiOutlined,
+  CloseOutlined,
   DisconnectOutlined,
   ReloadOutlined,
   UsbOutlined,
@@ -40,6 +41,7 @@ import {
   serialParameterSupport,
   type SerialPortOption,
 } from "@mamep2026/platform-api";
+import { BrowserCompatibilityBanner } from "./BrowserCompatibilityBanner";
 import { getConnectionSupportError } from "../connection-support";
 import { useAppStore } from "../app-store";
 import { runConnect } from "../connection-actions";
@@ -343,6 +345,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
       footer={[
         <Button
           key="cancel"
+          icon={<CloseOutlined aria-hidden />}
           onClick={() => setOpen(false)}
         >
           {t("connection.cancel")}
@@ -356,7 +359,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
             !connected &&
             (serialBlocked || supportError !== null || !pluginsReady)
           }
-          icon={connected ? <DisconnectOutlined /> : <ApiOutlined />}
+          icon={connected ? <DisconnectOutlined aria-hidden /> : <ApiOutlined aria-hidden />}
           onClick={() => {
             if (connected) {
               void onDisconnect();
@@ -369,15 +372,11 @@ export function ConnectionSettingsModal(): React.ReactNode {
         </Button>,
       ]}
     >
-      {serialBlocked ? (
+      {compat && !compat.usable ? (
+        <BrowserCompatibilityBanner compatibility={compat} isMock={isMock} />
+      ) : serialBlocked ? (
         <Typography.Paragraph type="warning">
           {t("connection.unsupportedWebSerial")}
-          {compat?.issues.includes("insecure-context") === true ? (
-            <>
-              <br />
-              {t("connection.unsupportedSecureContext")}
-            </>
-          ) : null}
           <br />
           {t("connection.unsupportedWebSerialHint")}
         </Typography.Paragraph>
@@ -450,7 +449,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                     <Flex gap={8} align="center">
                       <Select
                         aria-label={t("connection.port")}
-                        style={{ flex: 1, minWidth: 0 }}
                         placeholder={t("connection.portSelectPlaceholder")}
                         loading={enumerating}
                         value={selectedPortId ?? undefined}
@@ -517,7 +515,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.baudRate")}
                         title=""
-                        style={{ width: "100%" }}
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
                         options={Array.from(
@@ -542,7 +539,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.dataBits")}
                         title=""
-                        style={{ width: "100%" }}
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
                         options={[7, 8].map((v) => ({
@@ -563,7 +559,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.stopBits")}
                         title=""
-                        style={{ width: "100%" }}
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
                         options={[1, 1.5, 2].map((v) => ({
@@ -584,7 +579,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.parity")}
                         title=""
-                        style={{ width: "100%" }}
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
                         options={[
@@ -616,7 +610,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.flowControl")}
                         title=""
-                        style={{ width: "100%" }}
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
                         options={[
@@ -655,7 +648,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                       <Select
                         aria-label={t("connection.timeout")}
                         title=""
-                        style={{ width: "100%" }}
                         showSearch
                         value={field.value}
                         onChange={(v) => field.onChange(v)}
@@ -679,7 +671,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         ref={field.ref}
                         onBlur={field.onBlur}
                         aria-label={t("connection.retry")}
-                        style={{ width: "100%" }}
                         min={0}
                         max={10}
                         value={field.value}
@@ -740,7 +731,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         ref={field.ref}
                         onBlur={field.onBlur}
                         aria-label={t("connection.portTcp")}
-                        style={{ width: "100%" }}
                         min={1}
                         max={65535}
                         value={field.value}
@@ -762,7 +752,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         ref={field.ref}
                         onBlur={field.onBlur}
                         aria-label={t("connection.unitId")}
-                        style={{ width: "100%" }}
                         min={0}
                         max={255}
                         value={field.value}
@@ -784,7 +773,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         ref={field.ref}
                         onBlur={field.onBlur}
                         aria-label={t("connection.timeout")}
-                        style={{ width: "100%" }}
                         min={50}
                         max={60000}
                         value={field.value}
@@ -803,7 +791,6 @@ export function ConnectionSettingsModal(): React.ReactNode {
                         ref={field.ref}
                         onBlur={field.onBlur}
                         aria-label={t("connection.retry")}
-                        style={{ width: "100%" }}
                         min={0}
                         max={10}
                         value={field.value}

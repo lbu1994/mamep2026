@@ -52,7 +52,7 @@ describe("register cell hints", () => {
     if (row === undefined) throw new Error("Missing fixture row");
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
     expect(screen.queryByRole("columnheader", { name: "TM" })).toBeNull();
-    const handle = screen.getByRole("button", { name: "Drag to reorder" });
+    const handle = screen.getByRole("checkbox", { name: /drag to reorder/i });
     fireEvent.contextMenu(handle);
     fireEvent.click(
       await screen.findByRole("menuitem", { name: "Open Trace" }),
@@ -78,7 +78,7 @@ describe("register cell hints", () => {
     }));
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
     fireEvent.contextMenu(
-      screen.getByRole("button", { name: "Drag to reorder" }),
+      screen.getByRole("checkbox", { name: /drag to reorder/i }),
     );
     const item = await screen.findByRole("menuitem", { name: "Open Trace" });
     expect(item.getAttribute("aria-disabled")).toBe("true");
@@ -105,8 +105,8 @@ describe("register cell hints", () => {
         selectedRowIds: selected ? [first.rowId, second.rowId] : [first.rowId],
       });
       render(<RegisterTable sheetId={sheet.sheetId} />);
-      const handles = screen.getAllByRole("button", {
-        name: "Drag to reorder",
+      const handles = screen.getAllByRole("checkbox", {
+        name: /drag to reorder/i,
       });
       const handle = handles[1];
       if (!handle) throw new Error("Missing second row handle");

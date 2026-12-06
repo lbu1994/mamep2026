@@ -3,7 +3,7 @@
  *
  * 覆盖手机竖屏（< 1024px 断点）下的可观察结果：
  * - 侧栏 / 底部面板由顶栏按钮打开的抽屉呈现；
- * - 表头保留从站地址选择器，表格菜单提供进制、写后回读、撤销和恢复列布局，
+ * - 表头保留从站地址选择器，表格菜单提供进制、写后回读、撤销和自适应列布局，
  *   离线通信菜单提供 Connect device，Read All 仅在通信可用后出现；
  * - 硬件返回键（`@capacitor/app`）：有覆盖层时关抽屉且不离开应用，无覆盖层时最小化到后台。
  *
@@ -78,11 +78,11 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
 
   const toolbar = page.locator(".register-table__summary:visible");
   await expect(toolbar.getByRole("combobox", { name: /Slave Address/ })).toBeVisible();
-  await tapControl(page, toolbar.getByRole("button", { name: "Communication", exact: true }));
+  await tapControl(page, toolbar.getByRole("button", { name: "Comm", exact: true }));
   await expect(page.getByRole("menuitem", { name: /Connect device/i })).toBeVisible();
   await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));
   const menu = page.getByRole("menu", { name: "Table", exact: true });
-  for (const name of [/Undo/, /Redo/, /Reset layout/, /Write verification/, /Address.*DEC/]) {
+  for (const name of [/Undo/, /Redo/, /Auto-fit Columns/, /Write verification/, /Address.*DEC/]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   }
   await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));

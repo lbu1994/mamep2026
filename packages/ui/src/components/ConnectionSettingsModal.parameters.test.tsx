@@ -40,7 +40,7 @@ describe("serial parameter controls", () => {
       const { host } = makeHost({}, { platform });
       useAppStore.setState({ host });
       renderModal();
-      await user.click(screen.getByRole("combobox", { name: "Flow Control" }));
+      await user.click(screen.getByRole("combobox", { name: "Flow control" }));
       const option = (await screen.findByText("XON/XOFF")).closest(
         ".ant-select-item-option",
       );
@@ -51,7 +51,7 @@ describe("serial parameter controls", () => {
       ).toBe(!supported);
       await user.click(screen.getByText("XON/XOFF"));
       await user.click(screen.getByText("Connection Settings"));
-      await user.click(screen.getByRole("button", { name: /CONNECT$/ }));
+      await user.click(screen.getByRole("button", { name: /Connect$/ }));
       await waitFor(() => expect(host.connect).toHaveBeenCalled());
       expect(host.connect).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -70,8 +70,8 @@ describe("serial parameter controls", () => {
       const { host } = makeHost({}, { platform });
       useAppStore.setState({ host });
       renderModal();
-      await user.click(screen.getByRole("combobox", { name: "Stop Bit" }));
-      const option = await screen.findByText("1.5 BIT");
+      await user.click(screen.getByRole("combobox", { name: "Stop bits" }));
+      const option = await screen.findByText("1.5 bits");
       expect(
         option
           .closest(".ant-select-item-option")
@@ -79,7 +79,7 @@ describe("serial parameter controls", () => {
       ).toBe(true);
       await user.click(option);
       await user.click(screen.getByText("Connection Settings"));
-      await user.click(screen.getByRole("button", { name: /CONNECT$/ }));
+      await user.click(screen.getByRole("button", { name: /Connect$/ }));
       await waitFor(() => expect(host.connect).toHaveBeenCalled());
       expect(host.connect).toHaveBeenCalledWith(
         expect.objectContaining({ stopBits: 1 }),
@@ -99,15 +99,15 @@ describe("serial parameter controls", () => {
     useAppStore.setState({ host, workspace });
     renderModal();
     expect(screen.getByText("XON/XOFF")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /CONNECT$/ })).toHaveProperty(
+    expect(screen.getByRole("button", { name: /Connect$/ })).toHaveProperty(
       "disabled",
       true,
     );
-    await user.click(screen.getByRole("button", { name: /CONNECT$/ }));
+    await user.click(screen.getByRole("button", { name: /Connect$/ }));
     expect(host.connect).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("combobox", { name: "Flow Control" }));
+    await user.click(screen.getByRole("combobox", { name: "Flow control" }));
     await user.click(await screen.findByText("RTS/CTS"));
-    await user.click(screen.getByRole("button", { name: /CONNECT$/ }));
+    await user.click(screen.getByRole("button", { name: /Connect$/ }));
     await waitFor(() =>
       expect(host.connect).toHaveBeenCalledWith(
         expect.objectContaining({ flowControl: "rts-cts" }),
@@ -134,7 +134,7 @@ describe("serial parameter controls", () => {
     expect(input).toHaveProperty("disabled", true);
     await user.type(input, "bad-host");
     expect(input).toHaveProperty("value", "192.168.1.42");
-    expect(screen.getByRole("button", { name: /CONNECT$/ })).toHaveProperty(
+    expect(screen.getByRole("button", { name: /Connect$/ })).toHaveProperty(
       "disabled",
       true,
     );

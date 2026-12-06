@@ -47,7 +47,7 @@ export interface DefaultBrandColors {
  * 注意：返回值为「antd 以默认种子运行算法」的最终值；若把它们作为 token 覆盖再喂回
  * ConfigProvider（带 algorithm），antd 会把覆盖值当种子**二次派生**（暗色主色会被再次
  * 映射为更深的派生色），因此 buildTheme **不覆盖**品牌色 token，直接让 antd 默认种子生效
- * （本函数仅供测试/校验/文档消费）。
+ * （设置面板直接使用派生色绘制默认蓝色块）。
  */
 export function getAntdDefaultBrandColors(dark: boolean): DefaultBrandColors {
   const token = antdTheme.getDesignToken(
