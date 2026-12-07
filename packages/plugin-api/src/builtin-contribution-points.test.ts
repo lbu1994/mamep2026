@@ -6,7 +6,26 @@ import { describe, expect, it } from "vitest";
 import {
   PANELS_CONTRIBUTION_SCHEMA,
   THEME_COLOR_PRESET_SCHEMA,
+  TOOLBAR_ACTION_CONTRIBUTION_SCHEMA,
 } from "./builtin-contribution-points";
+
+it("toolbarAction 接受旧声明和两种显示位置，拒绝未知位置", () => {
+  const action = { id: "example.save", titleKey: "example.save" };
+  for (const fields of [
+    {},
+    { placement: "toolbar" },
+    { placement: "communication-menu" },
+  ]) {
+    expect(
+      TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.parse([{ ...action, ...fields }])[0],
+    ).toMatchObject({ ...action, ...fields });
+  }
+  expect(
+    TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse([
+      { ...action, placement: "sidebar" },
+    ]).success,
+  ).toBe(false);
+});
 
 describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
   it("panels：title 可选——含 title / 不含 title 均通过", () => {

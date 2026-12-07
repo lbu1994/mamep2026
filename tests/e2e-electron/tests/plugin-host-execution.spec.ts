@@ -260,7 +260,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
     await closeSettings();
     await groupTablesByType(page);
     const table = page.getByRole("button", {
-      name: "Read/write via 67H 010DH/010EH",
+      name: "Memobus registers · Non-Contiguous R/W",
       exact: true,
     });
     await expect(table).toBeVisible();

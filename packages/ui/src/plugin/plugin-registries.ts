@@ -29,6 +29,7 @@ export interface ToolbarActionContribution {
   titleKey: string;
   icon?: string;
   scope?: "table-toolbar";
+  placement?: "toolbar" | "communication-menu";
   targetTableType?: string;
   targetTableTypes?: string[];
   requiresConfirm?: boolean;

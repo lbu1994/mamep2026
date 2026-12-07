@@ -58,6 +58,7 @@ import type {
 import {
   basicTablesProtocolId,
   CORE_TABLE_TYPES,
+  isCoreSheetType,
   DEFAULT_BOTTOM_PANEL_HEIGHT,
   DEFAULT_SIDEBAR_WIDTH,
   createDefaultRtuProfile,
@@ -511,19 +512,28 @@ function MamepAppContent({
     () => new Set(),
   );
   const [groupTables, setGroupTables] = useState(false);
-  const sheetGroupOpenKeys = sheetGroups
-    .filter((group) => !collapsedGroups.has(group.key))
-    .map((group) => group.key);
-  const handleGroupOpenChange = (keys: string[]): void => {
-    if (!groupTables) return;
-    const openSet = new Set(keys);
-    setCollapsedGroups(
-      new Set(
-        sheetGroups
-          .filter((group) => !openSet.has(group.key))
-          .map((group) => group.key),
-      ),
-    );
+  // 插件区首次单独选择前，沿用原有的侧栏分组设置。
+  const [pluginGroupingOverride, setPluginGroupingOverride] =
+    useState<boolean | null>(null);
+  const groupPluginTables = pluginGroupingOverride ?? groupTables;
+  const coreGroups = sheetGroups.filter((group) =>
+    isCoreSheetType(group.sheetType),
+  );
+  const pluginGroups = sheetGroups.filter(
+    (group) => !isCoreSheetType(group.sheetType),
+  );
+  const handleGroupOpenChange = (
+    groups: typeof sheetGroups,
+    keys: string[],
+  ): void => {
+    setCollapsedGroups((previous) => {
+      const next = new Set(previous);
+      for (const group of groups) {
+        if (keys.includes(group.key)) next.delete(group.key);
+        else next.add(group.key);
+      }
+      return next;
+    });
   };
   const addSheet = useAppStore((s) => s.addSheet);
   const renameSheet = useAppStore((s) => s.renameSheet);
@@ -1010,9 +1020,16 @@ function MamepAppContent({
     ),
   });
 
+  const createSidebarTable = (group: (typeof sheetGroups)[number]) => {
+    toolWindows.activate(null);
+    addSheet(group.sheetType, t(group.titleKey, { lng: "en-US" }));
+    if (isMobileLayout) setMobileSidebarOpen(false);
+  };
   // 分组视图沿用按表类型新建及同组拖拽；平铺视图直接列出可用表。
-  const makeGroupedMenuItems = (): NonNullable<MenuProps["items"]> =>
-    sheetGroups.map((group) => {
+  const makeGroupedMenuItems = (
+    groups: typeof sheetGroups,
+  ): NonNullable<MenuProps["items"]> =>
+    groups.map((group) => {
       const groupSheets = sheetMeta
         .map((sheet, index) => ({ ...sheet, index }))
         .filter((sheet) => sheet.type === group.sheetType);
@@ -1044,11 +1061,7 @@ function MamepAppContent({
                 icon={<PlusOutlined />}
                 onClick={(event) => {
                   event.stopPropagation();
-                  toolWindows.activate(null);
-                  addSheet(
-                    group.sheetType,
-                    t(group.titleKey, { lng: "en-US" }),
-                  );
+                  createSidebarTable(group);
                 }}
               />
             </Tooltip>
@@ -1060,9 +1073,24 @@ function MamepAppContent({
       };
     });
 
-  const sidebarMenuItems = groupTables
-    ? makeGroupedMenuItems()
-    : sheetMeta.map((sheet, index) => sheetMenuItem(sheet, index, sheet.type));
+  const createMenu = (
+    groups: typeof sheetGroups,
+  ): NonNullable<MenuProps["items"]>[number] => ({
+    key: "create",
+    type: "group",
+    label: t("sidebar.newTable"),
+    children: groups.map((group) => ({
+      key: group.key,
+      label: t(group.titleKey, { context: "sidebar" }),
+      onClick: () => createSidebarTable(group),
+    })),
+  });
+
+  const groupingItem = (grouped: boolean, setGrouped: (value: boolean) => void) => ({
+    key: "grouping",
+    label: t(grouped ? "sidebar.flatList" : "sidebar.groupByType"),
+    onClick: () => setGrouped(!grouped),
+  });
 
   const tablesSection = (
     <div className="sheet-sidebar__section">
@@ -1073,13 +1101,7 @@ function MamepAppContent({
         trigger={["click"]}
         menu={{
           items: [
-            {
-              key: "grouping",
-              label: t(
-                groupTables ? "sidebar.flatList" : "sidebar.groupByType",
-              ),
-              onClick: () => setGroupTables(!groupTables),
-            },
+            groupingItem(groupTables, setGroupTables),
             isMobileLayout
               ? null
               : {
@@ -1090,22 +1112,7 @@ function MamepAppContent({
                     setPanelLayout({ sidebarWidth: DEFAULT_SIDEBAR_WIDTH }),
                 },
             { type: "divider" },
-            {
-              key: "create",
-              type: "group",
-              label: t("sidebar.newTable"),
-              children: sheetGroups.map((group) => ({
-                key: group.key,
-                label: t(group.titleKey, { context: "sidebar" }),
-                onClick: () => {
-                  toolWindows.activate(null);
-                  addSheet(
-                    group.sheetType,
-                    t(group.titleKey, { lng: "en-US" }),
-                  );
-                },
-              })),
-            },
+            createMenu(coreGroups),
           ],
         }}
       >
@@ -1120,26 +1127,127 @@ function MamepAppContent({
     </div>
   );
 
-  const toolsSection = availableTools.length > 0 && (
-    <div className="sheet-sidebar__tool-section">
-      <div className="sheet-sidebar__section-title">
-        {t("sidebar.pluginFeatures")}
-      </div>
+  const renderSheetMenu = (groups: typeof sheetGroups, grouped: boolean) => {
+    const groupTypes = new Set(groups.map((group) => group.sheetType));
+    return (
       <Menu
+        className="sheet-sidebar__list sheet-sidebar__menu sheet-sidebar__sidebar-menu"
         mode="inline"
-        className="sheet-sidebar__tools sheet-sidebar__menu"
-        selectedKeys={activeTool === null ? [] : [activeTool]}
-        items={availableTools.map((item) => ({
-          key: item.key,
-          icon: <ToolOutlined />,
-          label: toolTitle(item.tool),
-          title: toolTitle(item.tool),
-        }))}
-        onClick={({ key }) => {
-          setMobileSidebarOpen(false);
-          toolWindows.activate(key);
+        expandIcon={() => (
+          <SidebarGlyph name="right" className="sheet-sidebar__disclosure" />
+        )}
+        selectable
+        selectedKeys={
+          activeTool === null && currentSheet !== undefined
+            ? [currentSheet.sheetId]
+            : []
+        }
+        openKeys={groups
+          .filter((group) => !collapsedGroups.has(group.key))
+          .map((group) => group.key)}
+        onOpenChange={(keys) => {
+          if (grouped) handleGroupOpenChange(groups, keys);
         }}
+        onClick={({ key, domEvent }) => {
+          // Dropdown 弹层（右键/更多菜单项）在 React 树上是 Menu item 的后代，
+          // 点击弹层项会经 React 树冒泡到条目 onClick；但那是菜单动作（如 Duplicate）
+          // 而非“切换表”意图，忽略以免把 active 切回源表。
+          const target = domEvent.target as HTMLElement;
+          if (target.closest(".ant-dropdown") !== null) return;
+          // 已关闭的表：先重新打开再激活；已打开的表：仅切换。
+          toolWindows.activate(null);
+          openSheet(key as SheetId);
+          if (isMobileLayout) setMobileSidebarOpen(false);
+        }}
+        onDragStart={(event) => {
+          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
+            "li[data-sheet-index]",
+          );
+          if (li?.dataset.sheetIndex !== undefined) {
+            dragIndex.current = Number(li.dataset.sheetIndex);
+            dragGroup.current = li.dataset.sheetGroup ?? null;
+          }
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
+            "li[data-sheet-index]",
+          );
+          const fromIndex = dragIndex.current;
+          const fromGroup = dragGroup.current;
+          dragIndex.current = null;
+          dragGroup.current = null;
+          if (li?.dataset.sheetIndex === undefined) return;
+          if (fromIndex === null) return;
+          // 跨组禁拖：源/目标分组不同则忽略。
+          if (li.dataset.sheetGroup !== fromGroup) return;
+          const toIndex = Number(li.dataset.sheetIndex);
+          if (fromIndex === toIndex) return;
+          const source = sheetMeta[fromIndex];
+          if (source !== undefined) {
+            moveVisibleSheet(source.sheetId, toIndex);
+          }
+        }}
+        items={
+          grouped
+            ? makeGroupedMenuItems(groups)
+            : sheetMeta.flatMap((sheet, index) =>
+                groupTypes.has(sheet.type)
+                  ? [sheetMenuItem(sheet, index, sheet.type)]
+                  : [],
+              )
+        }
       />
+    );
+  };
+
+  const toolsSection = (pluginGroups.length > 0 ||
+    availableTools.length > 0) && (
+    <div className="sheet-sidebar__tool-section">
+      <div className="sheet-sidebar__section">
+        <span className="sheet-sidebar__section-title">
+          {t("sidebar.pluginFeatures")}
+        </span>
+        {pluginGroups.length > 0 && (
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                groupingItem(groupPluginTables, setPluginGroupingOverride),
+                { type: "divider" },
+                createMenu(pluginGroups),
+              ],
+            }}
+          >
+            <Button
+              type="text"
+              size="small"
+              className="sheet-sidebar__options"
+              aria-label={t("sidebar.pluginTableOptions")}
+              icon={<MoreOutlined />}
+            />
+          </Dropdown>
+        )}
+      </div>
+      {pluginGroups.length > 0 && renderSheetMenu(pluginGroups, groupPluginTables)}
+      {availableTools.length > 0 && (
+        <Menu
+          mode="inline"
+          className="sheet-sidebar__tools sheet-sidebar__menu"
+          selectedKeys={activeTool === null ? [] : [activeTool]}
+          items={availableTools.map((item) => ({
+            key: item.key,
+            icon: <ToolOutlined />,
+            label: toolTitle(item.tool),
+            title: toolTitle(item.tool),
+          }))}
+          onClick={({ key }) => {
+            setMobileSidebarOpen(false);
+            toolWindows.activate(key);
+          }}
+        />
+      )}
     </div>
   );
 
@@ -1224,67 +1332,15 @@ function MamepAppContent({
       className="sheet-sidebar__groups"
     >
       {tablesSection}
-      <Menu
-        className="sheet-sidebar__list sheet-sidebar__menu sheet-sidebar__sidebar-menu"
-        mode="inline"
-        expandIcon={() => <SidebarGlyph name="right" className="sheet-sidebar__disclosure" />}
-        selectable
-        selectedKeys={
-          activeTool === null && currentSheet !== undefined
-            ? [currentSheet.sheetId]
-            : []
-        }
-        openKeys={sheetGroupOpenKeys}
-        onOpenChange={handleGroupOpenChange}
-        onClick={({ key, domEvent }) => {
-          // Dropdown 弹层（右键/更多菜单项）在 React 树上是 Menu item 的后代，
-          // 点击弹层项会经 React 树冒泡到条目 onClick；但那是菜单动作（如 Duplicate）
-          // 而非“切换表”意图，忽略以免把 active 切回源表。
-          const target = domEvent.target as HTMLElement;
-          if (target.closest(".ant-dropdown") !== null) return;
-          // 已关闭的表：先重新打开再激活；已打开的表：仅切换。
-          toolWindows.activate(null);
-          openSheet(key as SheetId);
-          if (isMobileLayout) setMobileSidebarOpen(false);
-        }}
-        onDragStart={(event) => {
-          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
-            "li[data-sheet-index]",
-          );
-          if (li?.dataset.sheetIndex !== undefined) {
-            dragIndex.current = Number(li.dataset.sheetIndex);
-            dragGroup.current = li.dataset.sheetGroup ?? null;
-          }
-        }}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          const li = (event.target as HTMLElement).closest<HTMLLIElement>(
-            "li[data-sheet-index]",
-          );
-          const fromIndex = dragIndex.current;
-          const fromGroup = dragGroup.current;
-          dragIndex.current = null;
-          dragGroup.current = null;
-          if (li?.dataset.sheetIndex === undefined) return;
-          if (fromIndex === null) return;
-          // 跨组禁拖：源/目标分组不同则忽略。
-          if (li.dataset.sheetGroup !== fromGroup) return;
-          const toIndex = Number(li.dataset.sheetIndex);
-          if (fromIndex === toIndex) return;
-          const source = sheetMeta[fromIndex];
-          if (source !== undefined) {
-            moveVisibleSheet(source.sheetId, toIndex);
-          }
-        }}
-        items={sidebarMenuItems}
-      />
+      {renderSheetMenu(coreGroups, groupTables)}
       {toolsSection}
     </div>
   );
 
   const headerSection = t(
-    activeTool ? "sidebar.pluginFeatures" : "sidebar.registerTables",
+    activeTool || (currentSheet && !isCoreSheetType(currentSheet.type))
+      ? "sidebar.pluginFeatures"
+      : "sidebar.registerTables",
   );
   const header = (
     <Layout.Header className="mamep-header">

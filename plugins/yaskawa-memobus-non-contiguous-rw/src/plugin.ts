@@ -44,16 +44,16 @@ export const yaskawaMemobusManifest: PluginManifest = {
   platform: { web: true, node: true },
   translations: {
     "en-US": {
-      enterRom: "Enter ROM (EEPROM)",
+      enterRom: "Enter ROM",
       enterRam: "Enter RAM",
-      yaskawaTableTypeTitle: "Read/write via 67H 010DH/010EH",
+      yaskawaTableTypeTitle: "Memobus registers · Non-Contiguous R/W",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
     },
     "zh-CN": {
-      enterRom: "Enter ROM（EEPROM）",
+      enterRom: "Enter ROM",
       enterRam: "Enter RAM",
-      yaskawaTableTypeTitle: "用 67H 010DH/010EH 读写寄存器",
+      yaskawaTableTypeTitle: "Memobus寄存器 · 非连续读写",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     },
@@ -77,6 +77,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
         titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRom",
         icon: "SaveOutlined",
         scope: "table-toolbar",
+        placement: "toolbar",
         targetTableTypes: [
           "holding-register",
           `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
@@ -88,6 +89,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
         titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRam",
         icon: "SaveOutlined",
         scope: "table-toolbar",
+        placement: "toolbar",
         targetTableTypes: [
           "holding-register",
           `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,

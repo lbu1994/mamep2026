@@ -1,5 +1,5 @@
 import { DevicePluginTool } from "./DevicePluginTool";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Alert from "antd/es/alert";
 import Button from "antd/es/button";
@@ -11,8 +11,8 @@ import Progress from "antd/es/progress";
 import CopyOutlined from "@ant-design/icons/es/icons/CopyOutlined";
 import CheckOutlined from "@ant-design/icons/es/icons/CheckOutlined";
 import UploadOutlined from "@ant-design/icons/es/icons/UploadOutlined";
+import CalculatorOutlined from "@ant-design/icons/es/icons/CalculatorOutlined";
 import "./plugin-tool.css";
-import { theme } from "antd";
 import {
   TOOL_LIMITS,
   encodeToolBytes,
@@ -35,7 +35,6 @@ function CalculatorPluginTool({
   tool: ToolDefinition;
 }): React.ReactNode {
   const { t, i18n } = useTranslation();
-  const { token } = theme.useToken();
   const label = (value: ToolDefinition["title"]) =>
     i18n.language.startsWith("zh")
       ? (value["zh-CN"] ?? value["en-US"])
@@ -226,25 +225,12 @@ function CalculatorPluginTool({
     (field) => !inputFields.includes(field),
   );
   const hasResults = Object.keys(outputs).length > 0;
-  const colors = {
-    "--tool-bg": token.colorBgLayout,
-    "--tool-surface": token.colorBgContainer,
-    "--tool-fill": token.colorFillAlter,
-    "--tool-border": token.colorBorderSecondary,
-    "--tool-text": token.colorText,
-    "--tool-muted": token.colorTextSecondary,
-    "--tool-accent": token.colorPrimary,
-    "--tool-accent-bg": token.colorPrimaryBg,
-    "--tool-accent-border": token.colorPrimaryBorder,
-    "--tool-code": token.fontFamilyCode,
-    "--tool-radius": `${token.borderRadiusLG}px`,
-    fontFamily: token.fontFamily,
-  } as CSSProperties;
+  const dataId = `${pluginId}-${tool.id}-data`;
+  const isLocked = (field: ToolDefinition["fields"][number]) =>
+    field.enabledWhen !== undefined &&
+    values[field.enabledWhen.field] !== field.enabledWhen.equals;
   const renderField = (field: ToolDefinition["fields"][number]) => {
-    const disabled =
-      busy ||
-      (field.enabledWhen !== undefined &&
-        values[field.enabledWhen.field] !== field.enabledWhen.equals);
+    const disabled = busy || isLocked(field);
     const change = (value: string | boolean) => {
       cancel();
       const next = { ...values, [field.id]: value };
@@ -301,15 +287,11 @@ function CalculatorPluginTool({
     );
   };
   return (
-    <section
-      className="plugin-tool"
-      aria-label={label(tool.title)}
-      style={colors}
-    >
+    <section className="plugin-tool" aria-label={label(tool.title)}>
       <div className="plugin-tool__page">
         <header className="plugin-tool__header">
+          <CalculatorOutlined aria-hidden />
           <h2>{label(tool.title)}</h2>
-          <p>{t("tools.description")}</p>
         </header>
         <Form
           layout="vertical"
@@ -321,7 +303,9 @@ function CalculatorPluginTool({
             aria-label={t("tools.inputSection")}
           >
             <div className="plugin-tool__section-heading">
-              <h3>{t("tools.inputSection")}</h3>
+              <h3>
+                <label htmlFor={dataId}>{label(tool.input.title)}</label>
+              </h3>
               <span>
                 {isFile ? t("tools.fileLimit") : t("tools.textLimit")}
               </span>
@@ -334,10 +318,7 @@ function CalculatorPluginTool({
                 {details}
               </div>
             )}
-            <Form.Item
-              label={label(tool.input.title)}
-              className="plugin-tool__data"
-            >
+            <div className="plugin-tool__data">
               {isFile ? (
                 <div
                   className="plugin-tool__dropzone"
@@ -355,12 +336,16 @@ function CalculatorPluginTool({
                   <strong className="plugin-tool__filename">
                     {file?.name ?? t("tools.dropFile")}
                   </strong>
-                  <span>
-                    {file === null
-                      ? t("tools.fileHint")
-                      : `${file.size.toLocaleString(i18n.language)} bytes`}
-                  </span>
+                  {file && (
+                    <span>
+                      {t("tools.fileSize", {
+                        size: file.size.toLocaleString(i18n.language),
+                      })}
+                    </span>
+                  )}
                   <Button
+                    id={dataId}
+                    aria-label={t("tools.chooseFile")}
                     disabled={
                       busy ||
                       host.openBinaryFile === undefined ||
@@ -373,10 +358,11 @@ function CalculatorPluginTool({
                 </div>
               ) : (
                 <Input.TextArea
+                  id={dataId}
                   aria-label={label(tool.input.title)}
                   value={text}
                   disabled={busy}
-                  rows={6}
+                  rows={4}
                   spellCheck={false}
                   className="plugin-tool__editor plugin-tool__code"
                   onChange={(event) => {
@@ -395,7 +381,7 @@ function CalculatorPluginTool({
                   }}
                 />
               )}
-            </Form.Item>
+            </div>
             <div className="plugin-tool__actions">
               <Button
                 type="primary"
@@ -441,7 +427,25 @@ function CalculatorPluginTool({
                 <h3>{t("tools.parameters")}</h3>
               </div>
               <div className="plugin-tool__fields">
-                {parameterFields.map(renderField)}
+                {parameterFields.map((field) => {
+                  if (!isLocked(field)) return renderField(field);
+                  const value = values[field.id];
+                  const option = field.options?.find(
+                    (item) => item.value === value,
+                  );
+                  return (
+                    <dl key={field.id} className="plugin-tool__reading">
+                      <dt>{label(field.title)}</dt>
+                      <dd>
+                        {option
+                          ? label(option.title)
+                          : typeof value === "boolean"
+                            ? t(value ? "tools.on" : "tools.off")
+                            : value}
+                      </dd>
+                    </dl>
+                  );
+                })}
               </div>
               {details && (
                 <div className="plugin-tool__details plugin-tool__code">
@@ -457,6 +461,7 @@ function CalculatorPluginTool({
             <div className="plugin-tool__section-heading">
               <h3>{t("tools.results")}</h3>
               <span role="status">
+                {hasResults && <CheckOutlined aria-hidden />}
                 {busy
                   ? t("tools.calculating")
                   : hasResults
@@ -464,9 +469,6 @@ function CalculatorPluginTool({
                     : t("tools.awaitingInput")}
               </span>
             </div>
-            {!hasResults && !busy && (
-              <p className="plugin-tool__empty">{t("tools.resultHint")}</p>
-            )}
             <div className="plugin-tool__outputs">
               {tool.outputs.map((output, index) => {
                 const value = outputs[output.id];
@@ -479,44 +481,43 @@ function CalculatorPluginTool({
                     key={output.id}
                     className={`plugin-tool__output${index === 0 ? " plugin-tool__output--primary" : ""}`}
                   >
-                    <div className="plugin-tool__output-heading">
-                      <label htmlFor={`${pluginId}-output-${output.id}`}>
-                        {label(output.title)}
-                      </label>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={wasCopied ? <CheckOutlined /> : <CopyOutlined />}
-                        aria-label={`${t(wasCopied ? "tools.copied" : "tools.copy")} ${label(output.title)}`}
-                        disabled={value === undefined}
-                        onClick={() => {
-                          if (value !== undefined)
-                            void host
-                              .copyTextToClipboard(value)
-                              .then((result) => {
-                                if (!mounted.current) return;
-                                if (result.ok)
-                                  setCopied({ id: output.id, value });
-                                else setError(t("tools.copyFailed"));
-                              })
-                              .catch(() => {
-                                if (mounted.current)
-                                  setError(t("tools.copyFailed"));
-                              });
-                        }}
-                      >
-                        {t(wasCopied ? "tools.copied" : "tools.copy")}
-                      </Button>
-                    </div>
-                    <Input
+                    <label htmlFor={`${pluginId}-output-${output.id}`}>
+                      {label(output.title)}
+                    </label>
+                    <Input.TextArea
                       id={`${pluginId}-output-${output.id}`}
-                      aria-label={label(output.title)}
                       readOnly
+                      autoSize
+                      rows={1}
                       value={value ?? ""}
                       placeholder="—"
                       variant="borderless"
                       className="plugin-tool__result-value plugin-tool__code"
                     />
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={wasCopied ? <CheckOutlined /> : <CopyOutlined />}
+                      aria-label={`${t(wasCopied ? "tools.copied" : "tools.copy")} ${label(output.title)}`}
+                      disabled={value === undefined}
+                      onClick={() => {
+                        if (value !== undefined)
+                          void host
+                            .copyTextToClipboard(value)
+                            .then((result) => {
+                              if (!mounted.current) return;
+                              if (result.ok)
+                                setCopied({ id: output.id, value });
+                              else setError(t("tools.copyFailed"));
+                            })
+                            .catch(() => {
+                              if (mounted.current)
+                                setError(t("tools.copyFailed"));
+                            });
+                      }}
+                    >
+                      {t(wasCopied ? "tools.copied" : "tools.copy")}
+                    </Button>
                   </div>
                 );
               })}

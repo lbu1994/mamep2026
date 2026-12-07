@@ -1,5 +1,5 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   install,
   openCalculator,
@@ -119,6 +119,17 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);
+  const parameters = page.getByRole("region", {
+    name: "Parameters",
+    exact: true,
+  });
+  await expect(
+    parameters
+      .locator("dl")
+      .filter({ hasText: "INIT (HEX)" })
+      .getByRole("definition"),
+  ).toHaveText("FFFF");
+  await page.screenshot({ path: testInfo.outputPath("calculator-preset.png") });
   await page.getByLabel("Algorithm", { exact: true }).click();
   await page.getByLabel("Algorithm", { exact: true }).fill("Custom");
   await page.getByTitle("Custom", { exact: true }).click();
@@ -127,10 +138,6 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   // MODBUS with zero INIT is CRC-16/ARC.
   await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
   const inputPanel = page.getByRole("region", { name: "Input", exact: true });
-  const parameters = page.getByRole("region", {
-    name: "Parameters",
-    exact: true,
-  });
   const results = page.getByRole("region", { name: "Results", exact: true });
   const inputBounds = await inputPanel.boundingBox();
   const parameterBounds = await parameters.boundingBox();
@@ -139,17 +146,13 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
     throw new Error("Tool sections are missing.");
   expect(parameterBounds.x).toBeGreaterThan(inputBounds.x + inputBounds.width);
   expect(resultBounds.x).toBe(inputBounds.x);
-  const fontSize = (selector: string) =>
-    page
-      .locator(selector)
-      .evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).fontSize),
-      );
-  expect(await fontSize(".plugin-tool__output--primary input")).toBeGreaterThan(
-    await fontSize(
-      ".plugin-tool__output:not(.plugin-tool__output--primary) input >> nth=0",
-    ),
-  );
+  const fontSize = (field: Locator) =>
+    field.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).fontSize),
+    );
+  expect(
+    await fontSize(results.getByLabel("HEX", { exact: true })),
+  ).toBeGreaterThan(await fontSize(results.getByLabel("BIN", { exact: true })));
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await results.getByRole("button", { name: "Copy HEX", exact: true }).click();
   await expect(
@@ -221,4 +224,26 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   await page.screenshot({
     path: testInfo.outputPath("calculator-dark-mobile.png"),
   });
+  const algorithm = page.getByLabel("Algorithm", { exact: true });
+  await algorithm.click();
+  await algorithm.fill("CRC-64/ECMA-182");
+  await page.getByTitle("CRC-64/ECMA-182", { exact: true }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(results.getByLabel("HEX", { exact: true })).toHaveValue(
+    "6C40DF5F0B497347",
+  );
+  const binary = results.getByLabel("BIN", { exact: true });
+  await expect(binary).toHaveValue(/^[01]{64}$/);
+  await expect
+    .poll(() =>
+      binary.evaluate((element) => {
+        const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+        return (
+          element.scrollWidth <= element.clientWidth &&
+          element.scrollHeight <= element.clientHeight + 1 &&
+          element.clientHeight >= 2 * lineHeight
+        );
+      }),
+    )
+    .toBe(true);
 });

@@ -785,6 +785,27 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
   border-radius: 7px;
   font-size: 12px;
 }
+.register-table__summary[data-direct-actions] {
+  display: flex;
+  flex-wrap: wrap;
+}
+.register-table__summary[data-direct-actions] .register-table__search {
+  width: clamp(150px, 18cqi, 192px);
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.register-table__summary[data-direct-actions] .table-toolbar__group {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: 0;
+}
+@container (max-width: 820px) {
+  .register-table__summary[data-direct-actions] .table-toolbar__group {
+    flex-basis: 100%;
+  }
+}
 .register-table__search .ant-input-prefix {
   color: var(--ant-color-text-secondary);
 }

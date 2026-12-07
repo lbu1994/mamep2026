@@ -35,6 +35,7 @@ const TOOLBAR_ACTION_ITEM_SCHEMA = z.object({
   titleKey: z.string().min(1),
   icon: z.string().optional(),
   scope: z.literal("table-toolbar").default("table-toolbar"),
+  placement: z.enum(["toolbar", "communication-menu"]).optional(),
   targetTableType: z.string().optional(),
   targetTableTypes: z.array(z.string().min(1)).optional(),
   requiresConfirm: z.boolean().default(false),

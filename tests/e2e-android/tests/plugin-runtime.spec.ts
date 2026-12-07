@@ -438,7 +438,7 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
   const contribution = page
     .locator(".sheet-sidebar__group-title")
     // 表列表分组来自 tableType.titleKey，而不是插件显示名。
-    .filter({ hasText: "Read/write via 67H 010DH/010EH" });
+    .filter({ hasText: "Memobus registers · Non-Contiguous R/W" });
   try {
     await openPluginsSection();
     await installPluginByFile({
@@ -491,7 +491,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
   const name = "Memobus Non-contiguous R/W";
   const vendorGroup = page
     .locator(".sheet-sidebar__group-title")
-    .filter({ hasText: "Read/write via 67H 010DH/010EH" });
+    .filter({ hasText: "Memobus registers · Non-Contiguous R/W" });
   const installRevision = async (revision: number, fail = false) => {
     await openPluginsSection();
     await installPluginByFile({

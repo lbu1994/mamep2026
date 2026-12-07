@@ -4253,7 +4253,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       },
     },
   ];
-  const deviceItems = toolbarActions.map((action) => {
+  const actionItems = toolbarActions.map((action) => {
     const canHandle =
       host?.pluginRegistry.canHandleToolbarAction(
         action.pluginId,
@@ -4272,7 +4272,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         : !canHandle
           ? t("plugins.toolbarActionPlaceholder")
           : null;
-    return {
+    const item = {
       key: JSON.stringify([action.pluginId, action.payload.id]),
       label: t(action.payload.titleKey),
       "data-testid": `plugin-toolbar-action-${action.payload.id}`,
@@ -4282,7 +4282,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
         : {}),
       onClick: () => handlePluginToolbarAction(action),
     };
+    return { placement: action.payload.placement, item };
   });
+  const deviceItems = actionItems
+    .filter(({ placement }) => placement !== "toolbar")
+    .map(({ item }) => item);
+  const directActions = actionItems.filter(({ placement }) => placement === "toolbar");
   const commMenuItems: NonNullable<MenuProps["items"]> = deviceItems.length
     ? [
         {
@@ -4309,7 +4314,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         data-startup-hydrated={tableReady && startupColumnsComplete}
       >
         <header className="table-toolbar">
-          <div className="register-table__summary">
+          <div className="register-table__summary" data-direct-actions={directActions.length > 0 || undefined}>
             <div className="table-heading">
               <strong>{tableTypeTitle}</strong>
               <div className="table-heading__details">
@@ -4410,6 +4415,18 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 setOpenMenu(null);
               }}
             >
+              {directActions.map(({ item }) => (
+                <Button
+                  key={item.key}
+                  data-testid={item["data-testid"]}
+                  disabled={item.disabled}
+                  title={item.title}
+                  aria-description={item["aria-description"]}
+                  onClick={item.onClick}
+                >
+                  {item.label}
+                </Button>
+              ))}
               <Dropdown
                 {...menuInteraction}
                 placement="bottomRight"

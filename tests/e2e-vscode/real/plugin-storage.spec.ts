@@ -656,7 +656,7 @@ storageTest(
     await approve(frame, record.manifest.name, "same-process");
     const state = frame.getByTestId(`host-plugin-state-${id}`);
     const table = frame.getByRole("button", {
-      name: "Read/write via 67H 010DH/010EH",
+      name: "Memobus registers · Non-Contiguous R/W",
       exact: true,
     });
     const snapshot = () =>
@@ -731,7 +731,7 @@ storageTest(
       .toMatchObject({ ok: true, value: { plugins: [] } });
     await expect(
       frame.getByRole("button", {
-        name: "Read/write via 67H 010DH/010EH",
+        name: "Memobus registers · Non-Contiguous R/W",
         exact: true,
       }),
     ).toHaveCount(0);

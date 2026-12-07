@@ -1,4 +1,7 @@
-import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
+import {
+  groupTablesByType,
+  openCommandMenu,
+} from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test } from "@playwright/test";
 import {
   closeSettings,
@@ -6,6 +9,8 @@ import {
   openPluginsSection,
 } from "./helpers/manual-plugins";
 import { readApplicationStorage } from "@mamep2026/e2e-fixtures/storage-helpers";
+
+const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
 
 test("vendor RTU contributions follow approval, disable, restart and uninstall", async ({
   page,
@@ -17,7 +22,7 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
     if (message.type() === "error") errors.push(message.text());
   });
   const open = async () => {
-    await page.goto(baseURL ?? "http://localhost:5173");
+    await page.goto(baseURL ?? localUrl);
     // 首屏 hydration 含 worker 导入等阶段，全量并发时可能超过默认 5s；与 plugin-authorization 保持一致。
     await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
       timeout: 30000,
@@ -32,7 +37,7 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
   };
   await open();
   const table = page.getByRole("button", {
-    name: "Read/write via 67H 010DH/010EH",
+    name: "Memobus registers · Non-Contiguous R/W",
     exact: true,
   });
   await expect(table).toHaveCount(0);
@@ -42,6 +47,17 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
     executionMode: "same-process",
   });
   await expect(table).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toBeDisabled();
+  const comm = await openCommandMenu(page, "Comm");
+  await expect(
+    comm.getByRole("menuitem", { name: /Enter (ROM|RAM)/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const manager = await openPluginsSection(page);
   const row = manager
     .locator(".ant-listy-item")
@@ -96,9 +112,7 @@ test("an online browser reads register 1000 after install and reconnects after t
   page,
   baseURL,
 }) => {
-  await page.goto(
-    new URL("/?mockTransport=1", baseURL ?? "http://localhost:5173").href,
-  );
+  await page.goto(new URL("/?mockTransport=1", baseURL ?? localUrl).href);
   const online = page.getByRole("button", { name: "Online · Disconnect" });
   await expect(online).toBeVisible();
   await installExecutablePlugin(page, {
@@ -106,9 +120,47 @@ test("an online browser reads register 1000 after install and reconnects after t
     pluginName: "Memobus Non-contiguous R/W",
     executionMode: "same-process",
   });
+  const table = "Memobus registers · Non-Contiguous R/W";
+  const pluginSection = page.locator(".sheet-sidebar__tool-section");
+  await page.getByRole("button", { name: "Table list options" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: table, exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await pluginSection
+    .getByRole("button", { name: "Plugin table options" })
+    .click();
+  await page.getByRole("menuitem", { name: table, exact: true }).click();
+  const pluginSheet = pluginSection
+    .locator("li[data-sheet-id]")
+    .filter({ hasText: table });
+  await expect(pluginSheet).toBeVisible();
+  await expect(page.locator(".mamep-header__location")).toContainText(
+    "Plugin features",
+  );
+  await expect(
+    page.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const toolbar = page.locator(".register-table__summary:visible");
+  await expect(
+    toolbar.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    toolbar.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toBeInViewport();
+  expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.setViewportSize({ width: 1600, height: 900 });
   await groupTablesByType(page);
-  const table = "Read/write via 67H 010DH/010EH";
-  await page.getByRole("button", { name: table, exact: true }).click();
+  await expect(
+    pluginSection.getByRole("button", { name: table, exact: true }),
+  ).toBeVisible();
+  await expect(pluginSheet).toBeVisible();
   const address = `Address[DEC], row 1, table type ${table}`;
   await page.getByRole("button", { name: address }).click();
   await page.getByRole("textbox", { name: address }).fill("1000");
@@ -143,6 +195,7 @@ test("an online browser reads register 1000 after install and reconnects after t
     });
   await page.reload();
   await verifyRead();
+  await expect(pluginSheet).toBeVisible();
   const manager = await openPluginsSection(page);
   await manager.getByRole("button", { name: "Uninstall" }).click();
   await page
@@ -173,4 +226,53 @@ test("an online browser reads register 1000 after install and reconnects after t
   await expect(page.getByRole("tabpanel", { name: "Comm Log" })).toContainText(
     "01 03 00 00 00 01 84 0A",
   );
+});
+
+test("multiple plugin tables can be grouped independently in Plugin features", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto(new URL("/?mockTransport=1", baseURL ?? localUrl).href);
+  await installExecutablePlugin(page, {
+    pluginId: "yaskawa-memobus-non-contiguous-rw",
+    pluginName: "Memobus Non-contiguous R/W",
+    executionMode: "same-process",
+  });
+  const type = "Memobus registers · Non-Contiguous R/W";
+  const section = page.locator(".sheet-sidebar__tool-section");
+  const options = section.getByRole("button", { name: "Plugin table options" });
+  await options.click();
+  await page
+    .getByRole("menuitem", { name: "Group by Table Type", exact: true })
+    .click();
+  const group = section
+    .locator(".ant-menu-submenu")
+    .filter({ has: page.getByRole("button", { name: type, exact: true }) });
+  const add = group.getByRole("button", { name: type, exact: true });
+  await add.click();
+  await add.click();
+  const instances = group.locator("li[data-sheet-id]");
+  await expect(instances).toHaveText([`${type} Sheet 1`, `${type} Sheet 2`]);
+  const title = group.locator(".sheet-sidebar__group-title");
+  await title.click();
+  await expect(instances.first()).toBeHidden();
+  await title.click();
+  await instances.first().click();
+  await expect(
+    page.getByRole("tab", { name: `${type} Sheet 1` }),
+  ).toHaveAttribute("aria-selected", "true");
+  // 插件区切换分组时，核心表仍可单独从平铺切换到分组。
+  await groupTablesByType(page);
+  await options.click();
+  await page
+    .getByRole("menuitem", { name: "Show Flat List", exact: true })
+    .click();
+  await expect(section.locator(".sheet-sidebar__group-title")).toHaveCount(0);
+  await expect(section.locator("li[data-sheet-id]")).toHaveText([
+    `${type} Sheet 1`,
+    `${type} Sheet 2`,
+  ]);
+  await expect(
+    page.getByRole("button", { name: "New Table", exact: true }),
+  ).toBeVisible();
 });
