@@ -5,9 +5,18 @@
 import { describe, expect, it } from "vitest";
 import {
   PANELS_CONTRIBUTION_SCHEMA,
+  TABLE_TYPE_CONTRIBUTION_SCHEMA,
   THEME_COLOR_PRESET_SCHEMA,
   TOOLBAR_ACTION_CONTRIBUTION_SCHEMA,
 } from "./builtin-contribution-points";
+
+it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
+  const table = { id: "registers", protocolId: "test", titleKey: "test.registers" };
+  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(table)).toEqual(table);
+  const filtered = { ...table, hiddenTypeOptions: ["bool", "custom:word"] };
+  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(filtered)).toEqual(filtered);
+  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, hiddenTypeOptions: [""] }).success).toBe(false);
+});
 
 it("toolbarAction 接受旧声明和两种显示位置，拒绝未知位置", () => {
   const action = { id: "example.save", titleKey: "example.save" };

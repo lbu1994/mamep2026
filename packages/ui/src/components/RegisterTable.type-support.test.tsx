@@ -23,6 +23,8 @@ import { setMatchMediaMatches } from "../test/match-media";
 import { makeHost } from "../test/make-app-host";
 import { readRowById, writeRowById } from "../row-io";
 import { RegisterTable } from "./RegisterTable";
+import { RegisterTypePicker } from "./RegisterTypePicker";
+import { HiddenTypeOptionsContext } from "./hidden-type-options";
 import { App as AntApp } from "antd";
 import { parseWorkspace, serializeWorkspace } from "@mamep2026/workspace";
 import {
@@ -54,6 +56,27 @@ function currentRow() {
 }
 
 beforeEach(() => initI18n());
+
+it("keeps a saved type visible while the plugin hides its menu option", async () => {
+  const change = vi.fn();
+  const picker = (
+    <RegisterTypePicker
+      options={[{ value: "bool", label: "Bool" }, { value: "hex", label: "HEX" }]}
+      dataType="bool" label="Type" scaleLabel="Scale" onChange={change}
+    />
+  );
+  const { rerender } = render(
+    <HiddenTypeOptionsContext.Provider value={["bool"]}>{picker}</HiddenTypeOptionsContext.Provider>,
+  );
+  const trigger = screen.getByRole("combobox", { name: "Type" });
+  expect(trigger.textContent).toContain("Bool");
+  fireEvent.click(trigger);
+  await screen.findByRole("menuitemcheckbox", { name: "HEX" });
+  expect(screen.queryByRole("menuitemcheckbox", { name: "Bool" })).toBeNull();
+  rerender(<HiddenTypeOptionsContext.Provider value={undefined}>{picker}</HiddenTypeOptionsContext.Provider>);
+  await screen.findByRole("menuitemcheckbox", { name: "Bool" });
+  expect(change).not.toHaveBeenCalled();
+});
 
 describe.each([false, true])("type support (mobile: %s)", (mobile) => {
   beforeEach(() => setMatchMediaMatches(MOBILE_LAYOUT_MEDIA_QUERY, mobile));

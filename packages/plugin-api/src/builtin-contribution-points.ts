@@ -55,6 +55,7 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
   titleKey: z.string().min(1),
   columns: z.array(z.string()).optional(),
   rowActions: z.array(z.string()).optional(),
+  hiddenTypeOptions: z.array(z.string().min(1).max(200)).max(128).optional(),
 });
 
 /** protocolExtension：协议扩展（payload 为声明式描述）。 */

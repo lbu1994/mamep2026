@@ -116,6 +116,7 @@ export function PluginManagerSection({
     const executionMode = getRequiredPluginExecution(manifest);
     const requiresSameProcess = executionMode === "same-process";
     const dialog = modal.confirm({
+      ...(requiresSameProcess && { className: "plugin-execution-confirm" }),
       title: t("plugins.installConfirmTitle"),
       content: (
         <div>

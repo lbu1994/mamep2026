@@ -141,7 +141,8 @@ async function advanceClockUntil(
 }
 
 async function openPlugins(page: Page, baseURL?: string) {
-  await page.goto(`${baseURL ?? "http://localhost:5173"}/?mockTransport=1`);
+  const origin = baseURL ?? `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
+  await page.goto(`${origin}/?mockTransport=1`);
   // Workspace hydration includes a worker import; wait for readiness before testing plugins.
   await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
     timeout: 30000,
@@ -289,13 +290,21 @@ export function deactivate() { console.log("SEC-04:deactivate"); }
 `;
     await openPlugins(page, baseURL);
     const dialog = await previewJson(page, manifest, source);
-    if (mode === "same-process")
-      await expect(
-        dialog.getByRole("button", {
-          name: "Authorize same-process execution and install",
-          exact: true,
-        }),
-      ).toBeVisible();
+    if (mode === "same-process") {
+      const authorize = dialog.getByRole("button", {
+        name: "Authorize same-process execution and install", exact: true,
+      });
+      await expect(authorize).toBeVisible();
+      const actions = dialog.locator(".ant-modal-confirm-btns");
+      await expect.poll(() => actions.evaluate(footer => {
+        const bounds = footer.getBoundingClientRect();
+        const [cancel, confirm] = Array.from(footer.querySelectorAll("button"), button =>
+          button.getBoundingClientRect());
+        return cancel && confirm && confirm.top >= cancel.bottom &&
+          [cancel, confirm].every(box => Math.abs(box.x - bounds.x) <= 1 &&
+            Math.abs(box.width - bounds.width) <= 1);
+      })).toBe(true);
+    }
     await dialog
       .getByRole("button", {
         name:

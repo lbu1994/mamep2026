@@ -44,6 +44,7 @@ export interface TableTypeContribution {
   titleKey: string;
   columns?: string[];
   rowActions?: string[];
+  hiddenTypeOptions?: string[];
 }
 
 /** protocolExtension 贡献 payload（声明式；codec 经插件 activate 注册进会话）。 */

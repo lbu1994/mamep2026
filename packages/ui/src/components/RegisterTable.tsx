@@ -147,6 +147,7 @@ import { ReadAllResultMessage } from "./ReadAllResultMessage";
 import { hasPlatformCapability } from "../host-contracts";
 import { CellClipboardContext, type CellClipboardTarget } from "./cell-clipboard";
 import { RegisterTypePicker } from "./RegisterTypePicker";
+import { HiddenTypeOptionsContext } from "./hidden-type-options";
 import { TruncatedText } from "./TruncatedText";
 import {
   isAnyModalOpen,
@@ -2305,23 +2306,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
     host,
     "tableType",
   );
-  const sheetWritable = sheetTypeWritable(
-    sheetType,
-    tableTypeContributions.some(
-      ({ pluginId, payload }) => sheetType === `${pluginId}:${payload.id}`,
-    ),
-  );
-  const tableTypeTitle = useMemo(() => {
-    const core = coreTableTypeMeta(sheetType);
-    if (core !== null) return t(core.titleKey);
-    const pluginTable = tableTypeContributions.find(
-      (contribution) =>
-        `${contribution.pluginId}:${contribution.payload.id}` === sheetType,
-    );
-    return pluginTable === undefined
-      ? sheetType
-      : t(pluginTable.payload.titleKey);
-  }, [sheetType, t, tableTypeContributions]);
+  const pluginTable = tableTypeContributions.find(
+    ({ pluginId, payload }) => sheetType === `${pluginId}:${payload.id}`,
+  )?.payload;
+  const sheetWritable = sheetTypeWritable(sheetType, pluginTable !== undefined);
+  const titleKey = coreTableTypeMeta(sheetType)?.titleKey ?? pluginTable?.titleKey;
+  const tableTypeTitle = titleKey === undefined ? sheetType : t(titleKey);
   const toolbarActions = usePluginContributions<ToolbarActionContribution[]>(
     host,
     "toolbarAction",
@@ -4316,7 +4306,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         <header className="table-toolbar">
           <div className="register-table__summary" data-direct-actions={directActions.length > 0 || undefined}>
             <div className="table-heading">
-              <strong>{tableTypeTitle}</strong>
+              <strong title={tableTypeTitle}>{tableTypeTitle}</strong>
               <div className="table-heading__details">
                 <span className="table-toolbar__slave">
                   <label htmlFor={slaveAddressInputId} className="table-toolbar__slave-label">
@@ -4631,6 +4621,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         {!treeRows.ok ? (
           <div role="alert">{t(treeRows.error.userMessageKey)}</div>
         ) : tableReady ? (
+          <HiddenTypeOptionsContext.Provider value={pluginTable?.hiddenTypeOptions}>
           <CellClipboardContext.Provider value={openCellClipboard}>
           <DndContext
             modifiers={[restrictToVerticalAxis]}
@@ -4792,6 +4783,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
             </Dropdown>
           </DndContext>
           </CellClipboardContext.Provider>
+          </HiddenTypeOptionsContext.Provider>
         ) : (
           <div
             className="register-table-startup"

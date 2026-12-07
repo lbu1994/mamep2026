@@ -12,6 +12,7 @@ import {
 } from "../type-split";
 
 import { CellClipboardContext } from "./cell-clipboard";
+import { HiddenTypeOptionsContext } from "./hidden-type-options";
 
 const Cascader = lazy(() => import("antd/es/cascader"));
 
@@ -39,6 +40,7 @@ export function RegisterTypePicker({
   onChange: (dataType: DataType) => void;
 }) {
   const wrapper = useRef<HTMLSpanElement>(null);
+  const hiddenOptions = useContext(HiddenTypeOptionsContext);
   const [pickerOpen, setPickerOpen] = useState(true);
   const [triggerWidth, setTriggerWidth] = useState<number | null>(null);
   const value =
@@ -112,7 +114,10 @@ export function RegisterTypePicker({
 
   const scaled = isScaleApplicableToType(dataType);
   const scale = dataTypeToScale(dataType);
-  const choices = options.map((option) => {
+  const menuOptions = hiddenOptions?.length
+    ? options.filter((option) => !hiddenOptions.includes(option.value))
+    : options;
+  const choices = menuOptions.map((option) => {
     const radix = option.value;
     const current = radix === value;
     const item = {

@@ -67,6 +67,7 @@ export const yaskawaMemobusManifest: PluginManifest = {
     },
     tableType: {
       id: "holding-register",
+      hiddenTypeOptions: ["bool"],
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
       titleKey:
         "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaTableTypeTitle",

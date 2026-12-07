@@ -144,8 +144,41 @@ test("an online browser reads register 1000 after install and reconnects after t
   await expect(
     page.getByRole("button", { name: "Enter RAM", exact: true }),
   ).toBeEnabled();
-  await page.setViewportSize({ width: 390, height: 844 });
   const toolbar = page.locator(".register-table__summary:visible");
+  await page.setViewportSize({ width: 1388, height: 737 });
+  await page.getByRole("combobox", { name: "Type", exact: true }).first().click();
+  const typeMenu = page.locator(".register-type-menu:visible");
+  await expect(typeMenu.getByRole("menuitemcheckbox", { name: "Binary" })).toBeVisible();
+  await expect(typeMenu.getByRole("menuitemcheckbox", { name: "Bool" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => toolbar.evaluate((element) => {
+    const controls = element.querySelectorAll(".table-heading strong, .table-heading__details, .register-table__search, .table-toolbar__group button");
+    const centers = Array.from(controls, control => {
+      const rect = control.getBoundingClientRect();
+      return rect.y + rect.height / 2;
+    });
+    return Math.max(...centers) - Math.min(...centers);
+  })).toBeLessThanOrEqual(1);
+  const nav = page.locator(".register-table-tabs > .ant-tabs-nav");
+  const sizes = await nav.locator(".sheet-tab__label > svg").evaluateAll(icons =>
+    icons.map(icon => icon.getBoundingClientRect().width));
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(new Set(sizes)).toEqual(new Set([18]));
+
+  await page.setViewportSize({ width: 1050, height: 737 });
+  await nav.locator(".ant-tabs-nav-more").hover();
+  const overflowLabel = page.locator(".ant-tabs-dropdown:visible .sheet-tab__label").first();
+  await expect(overflowLabel).toBeVisible();
+  const centers = await overflowLabel.evaluate(label => Array.from(
+    label.querySelectorAll("svg, .sheet-tab__stem"), item => {
+      const box = item.getBoundingClientRect();
+      return box.y + box.height / 2;
+    },
+  ));
+  expect(centers).toHaveLength(2);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     toolbar.getByRole("button", { name: "Enter ROM", exact: true }),
   ).toBeInViewport();
