@@ -1,3 +1,4 @@
+import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
 import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 端「真实 Modbus TCP」e2e（本地回环真实 net 端口）。
@@ -370,22 +371,24 @@ test("TCP：扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正
 });
 
 test("TCP：通信日志：请求/响应/异常帧字节", async () => {
-  // Listy 虚拟列表只渲染视口内的行：共享 app 下历史帧已被滚动挤出，
-  // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
   await page.getByRole("tab", { name: "Comm Log" }).click();
   await page.getByRole("button", { name: /Clear/i }).click();
-  const list = page.locator(".comm-log .ant-listy-holder");
+
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
-  await expect(list).toContainText("01 90 03");
+  await expectCommFrame(page, "tcp", "response", "00 00 00 03 01 90 03");
+
   await setRowAddress(page, "0100");
   await writeRow(page, "0001");
-  await expect(list).toContainText("01 90 02");
+  await expectCommFrame(page, "tcp", "response", "00 00 00 03 01 90 02");
+
   await setRowAddress(page, "0000");
   await readRow(page);
-  await expect(page.locator('[data-register-cell="data"]').first()).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
-  await expect(list).toContainText("01 03 00 00 00 01");
-  await expect(list).toContainText("01 03 02 04 D2");
+  await expectCommFrame(page, "tcp", "request", "00 00 00 06 01 03 00 00 00 01");
+  await expectCommFrame(page, "tcp", "response", "00 00 00 05 01 03 02 04 D2");
+  await expect(
+    page.locator('[data-register-cell="data"]').first(),
+  ).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
 });
 
 test("TCP：写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 显示回读值 0000", async () => {

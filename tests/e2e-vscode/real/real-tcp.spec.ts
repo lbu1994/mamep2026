@@ -1,3 +1,4 @@
+import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
 import { openConnectionSettings } from "@mamep2026/e2e-fixtures/desktop-app";
 import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
@@ -492,44 +493,31 @@ test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
   });
 
   await test.step("通信日志：请求/响应/异常帧字节", async () => {
-    // Listy 虚拟列表只渲染视口内的行：共享会话下历史帧已被滚动挤出，
-    // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
-    // 移动布局（窄窗口）：底部面板在带遮罩的抽屉内 → 先展开清空、收起抽屉再操作表格，
-    // 生成目标帧后重新展开断言（抽屉开合不丢日志内容）。
     await openCommLog(frame);
     await frame.getByRole("button", { name: /Clear/i }).click();
     await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0400");
     await writeRow(frame, "8000");
+    await openCommLog(frame);
+    await expectCommFrame(frame, "tcp", "response", "00 00 00 03 01 90 03");
+    await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0100");
     await writeRow(frame, "0001");
+    await openCommLog(frame);
+    await expectCommFrame(frame, "tcp", "response", "00 00 00 03 01 90 02");
+    await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0000");
     await readRow(frame);
+    await openCommLog(frame);
+    await expectCommFrame(frame, "tcp", "request", "00 00 00 06 01 03 00 00 00 01");
+    await expectCommFrame(frame, "tcp", "response", "00 00 00 05 01 03 02 04 D2");
+    await closeBottomPanel(frame);
     await expect(
       frame.locator('[data-register-cell="data"]').first(),
-    ).toHaveText("04D2", {
-      timeout: CONNECTED_TIMEOUT,
-    });
-    await frame.waitForTimeout(300);
-    await openCommLog(frame);
-    const list = frame.locator(".comm-log .ant-listy-holder");
-    // Listy 虚拟列表默认停在底部（最新帧可见）；最早帧（写门控异常 01 90 03）可能被
-    // 挤出视口（TCP 帧含 MBAP 头行更高，且延迟响应的迟到帧也会占用视口）。滚动到顶部
-    // 让最早帧渲染后断言，再滚回底部断言最新帧。
-    await list.evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    await frame.waitForTimeout(300);
-    await expect(list).toContainText("01 90 03", { timeout: 5000 });
-    await list.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-    await frame.waitForTimeout(300);
-    await expect(list).toContainText("01 90 02", { timeout: 5000 });
-    await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-    await expect(list).toContainText("01 03 02 04 D2", { timeout: 5000 });
-    // 收起抽屉（移动布局）：遮罩会拦截后续步骤的表格点击。
-    await closeBottomPanel(frame);
+    ).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
   });
 
   await test.step("写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 → Data 显示回读值 0000", async () => {

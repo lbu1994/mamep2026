@@ -430,41 +430,37 @@ test("1000 行恢复、导入、滚动与编辑达到生产性能预算", async 
     importParseStart,
   );
   const importParseEventMs = Math.max(0, ...importParseEventDurations);
-  const importRenderProbe = page.evaluate(
-    () =>
-      new Promise<number>((resolve, reject) => {
-        let started: number | null = null;
-        const deadline = performance.now() + 10_000;
-        document.addEventListener(
-          "click",
-          (event) => {
-            const target = event.target;
-            if (!(target instanceof Element)) return;
-            const button = target.closest("button");
-            if (button?.textContent?.trim() !== "Import") return;
-            started = performance.now();
-            const tick = (): void => {
-              if (
-                document.querySelector('[data-row-key^="perf-import-"]') !==
-                  null &&
-                started !== null
-              ) {
-                resolve(performance.now() - started);
-              } else if (performance.now() > deadline) {
-                reject(new Error("imported table did not render"));
-              } else {
-                requestAnimationFrame(tick);
-              }
-            };
-            requestAnimationFrame(tick);
-          },
-          { capture: true },
-        );
-      }),
-  );
+  const replaceButton = preview.getByRole("button", {
+    name: "Replace Workspace",
+    exact: true,
+  });
+  await replaceButton.evaluate((button) => {
+    button.addEventListener(
+      "click",
+      () => {
+        const start = performance.now();
+        const checkRendered = (): void => {
+          if (document.querySelector('[data-row-key^="perf-import-"]')) {
+            performance.measure("perf-import-render", { start });
+          } else if (performance.now() - start < 10_000) {
+            requestAnimationFrame(checkRendered);
+          }
+        };
+        requestAnimationFrame(checkRendered);
+      },
+      { capture: true, once: true },
+    );
+  });
   const importCommitStart = await interactionMark(page);
-  await preview.getByRole("button", { name: "Replace Workspace", exact: true }).click();
-  const importRenderMs = await importRenderProbe;
+  await replaceButton.click();
+  const importDuration = await page.waitForFunction(
+    () =>
+      performance.getEntriesByName("perf-import-render", "measure")[0]
+        ?.duration ?? 0,
+    undefined,
+    { timeout: 10_000 },
+  );
+  const importRenderMs = await importDuration.jsonValue();
   const importCommitEventDurations = await eventDurationsSince(
     page,
     importCommitStart,

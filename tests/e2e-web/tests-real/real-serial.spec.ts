@@ -524,39 +524,39 @@ test("扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正常", 
 });
 
 test("通信日志：请求/响应/异常帧字节", async () => {
-  // Listy 虚拟列表只渲染视口内的行：共享会话下历史帧已被滚动挤出，
-  // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
   await page.getByRole("tab", { name: "Comm Log" }).click();
   await page.getByRole("button", { name: /Clear/i }).click();
+  // 虚拟列表只渲染当前视口。每次操作后就核对对应帧，避免后续日志将它挤出视口。
+  const requests = page.locator('.comm-log .comm-frame[data-direction="request"]');
+  const responses = page.locator(
+    '.comm-log .comm-frame[data-direction="response"]',
+  );
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
+  await expect(
+    responses.getByText("01 90 03 0C 01", { exact: true }),
+  ).toBeVisible();
+
   await setRowAddress(page, "0100");
   await writeRow(page, "0001");
+  await expect(
+    responses.getByText("01 90 02 CD C1", { exact: true }),
+  ).toBeVisible();
+
   await setRowAddress(page, "0000");
   await readRow(page);
+  await expect(
+    requests.getByText("01 03 00 00 00 01 84 0A", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    responses.getByText("01 03 02 04 D2 3A D9", { exact: true }),
+  ).toBeVisible();
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
     "04D2",
     {
       timeout: CONNECTED_TIMEOUT,
     },
   );
-  await page.waitForTimeout(200);
-  const list = page.locator(".comm-log .ant-listy-holder");
-  // Listy 虚拟列表默认停在底部（最新帧可见）；最早帧（写门控异常 01 90 03）可能被挤出
-  // 视口（延迟响应的迟到帧也会占用视口）。滚动到顶部让最早帧渲染后断言，再滚回底部
-  // 断言最新帧。
-  await list.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 03", { timeout: 5000 });
-  await list.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 02", { timeout: 5000 });
-  await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-  await expect(list).toContainText("01 03 02 04 D2", { timeout: 5000 });
 });
 
 test("写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 显示回读值 0000", async () => {

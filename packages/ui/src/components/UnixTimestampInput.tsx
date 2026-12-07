@@ -1,6 +1,8 @@
 import {
   createContext,
   forwardRef,
+  lazy,
+  Suspense,
   useContext,
   useCallback,
   useEffect,
@@ -9,7 +11,6 @@ import {
   type ComponentRef,
   type InputHTMLAttributes,
 } from "react";
-import DatePicker from "antd/es/date-picker";
 import Input, { type InputRef } from "antd/es/input";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -20,6 +21,10 @@ import {
 
 dayjs.extend(utc);
 
+const DatePicker = lazy(async () => {
+  const { default: Picker } = await import("antd/es/date-picker");
+  return { default: Picker<dayjs.Dayjs, false> };
+});
 const TimestampDraftContext = createContext("");
 
 // A parsed DatePicker value cannot represent invalid or incomplete text.
@@ -55,7 +60,7 @@ export function UnixTimestampInput({
   const inputRef = useRef<InputRef>(null);
   const openRef = useRef(false);
   const focusPicker = useCallback(
-    (picker: ComponentRef<typeof DatePicker> | null) => {
+    (picker: ComponentRef<typeof DatePicker> | HTMLInputElement | null) => {
       picker?.focus({ preventScroll: true });
     },
     [],
@@ -122,48 +127,61 @@ export function UnixTimestampInput({
             onCommit(false);
         }}
       >
-        <DatePicker
-          components={TIMESTAMP_PICKER_COMPONENTS}
-          ref={focusPicker}
-          value={date}
-          format={format}
-          showTime={{
-            format: registerCount === 2 ? "HH:mm:ss" : "HH:mm:ss.SSS",
-            millisecondStep: 1,
-          }}
-          minDate={dayjs.utc("1970-01-01T00:00:00Z")}
-          maxDate={dayjs.utc(
-            registerCount === 2
-              ? "2106-02-07T06:28:15Z"
-              : "9999-12-31T23:59:59.999Z",
-          )}
-          showNow={false}
-          needConfirm
-          preserveInvalidOnBlur
-          allowClear={false}
-          size="small"
-          variant="filled"
-          prefix="UTC"
-          style={{ width: "100%" }}
-          aria-label={ariaLabel}
-          data-register-cell="data"
-          status={error ? "error" : ""}
-          onCalendarChange={(nextDate) => {
-            if (nextDate !== null && !Array.isArray(nextDate)) {
+        <Suspense
+          fallback={
+            <input
+              ref={focusPicker}
+              aria-label={ariaLabel}
+              aria-invalid={error}
+              data-register-cell="data"
+              value={value.replace(/ UTC$/, "")}
+              onChange={(event) => onChange(event.target.value)}
+            />
+          }
+        >
+          <DatePicker
+            components={TIMESTAMP_PICKER_COMPONENTS}
+            ref={focusPicker}
+            value={date}
+            format={format}
+            showTime={{
+              format: registerCount === 2 ? "HH:mm:ss" : "HH:mm:ss.SSS",
+              millisecondStep: 1,
+            }}
+            minDate={dayjs.utc("1970-01-01T00:00:00Z")}
+            maxDate={dayjs.utc(
+              registerCount === 2
+                ? "2106-02-07T06:28:15Z"
+                : "9999-12-31T23:59:59.999Z",
+            )}
+            showNow={false}
+            needConfirm
+            preserveInvalidOnBlur
+            allowClear={false}
+            size="small"
+            variant="filled"
+            prefix="UTC"
+            style={{ width: "100%" }}
+            aria-label={ariaLabel}
+            data-register-cell="data"
+            status={error ? "error" : ""}
+            onCalendarChange={(nextDate) => {
+              if (nextDate !== null && !Array.isArray(nextDate)) {
+                onChange(`${nextDate.format(format)} UTC`);
+              }
+            }}
+            onChange={(nextDate) => {
+              if (nextDate === null) return;
+              // Use displayed calendar fields as UTC, including dates selected from an empty picker.
               onChange(`${nextDate.format(format)} UTC`);
-            }
-          }}
-          onChange={(nextDate) => {
-            if (nextDate === null) return;
-            // Use displayed calendar fields as UTC, including dates selected from an empty picker.
-            onChange(`${nextDate.format(format)} UTC`);
-            onCommit(false);
-          }}
-          onOpenChange={(open) => {
-            openRef.current = open;
-            if (!open) queueMicrotask(() => onCommit(false));
-          }}
-        />
+              onCommit(false);
+            }}
+            onOpenChange={(open) => {
+              openRef.current = open;
+              if (!open) queueMicrotask(() => onCommit(false));
+            }}
+          />
+        </Suspense>
       </div>
     </TimestampDraftContext.Provider>
   );

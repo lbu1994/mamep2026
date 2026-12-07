@@ -1,3 +1,4 @@
+import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
 import { openConnectionSettings } from "@mamep2026/e2e-fixtures/desktop-app";
 import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
@@ -25,6 +26,8 @@ import { isKnownVSCodeWebviewShellPageError } from "./known-upstream-errors";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 20_000;
+// 给虚拟串口分帧及 VSCode 宿主调度留出余量，仍须在从站的 2500ms 延迟响应前超时。
+const RTU_REQUEST_TIMEOUT_MS = 500;
 
 // 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
 test.skip(
@@ -280,8 +283,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
       .filter({ hasText: rtu.port });
     await option.waitFor({ state: "visible", timeout: 15_000 });
     await option.click();
-    // 真实端口稳定连接：RTU 超时手动输入设 Select 上限 100ms。
-    await setRtuTimeoutSelect(frame, modal, 100);
+    await setRtuTimeoutSelect(frame, modal, RTU_REQUEST_TIMEOUT_MS);
 
     // Connect → Online，弹窗关闭。
     await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
@@ -431,18 +433,14 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
   await test.step("扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正常", async () => {
     await setRowAddress(frame, "0700");
     await readRow(frame);
-    // 前一阶段可能已经留下错误点；从本次点击起完整覆盖两帧迟到响应窗口，
-    // 再确认本次超时并发出后续正常读，避免把旧错误状态当成新请求已经结束。
+    // RTU 没有事务 ID，等 2500ms 的迟到帧经过后再检查状态并发起下一次读取。
     await frame.waitForTimeout(3000);
     await expect(
-      frame.locator(".register-table__status-dot--error").first(),
-    ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
-    // 从站对 0x0700 的延迟响应（2500ms）落在主站超时窗口（requestTimeoutMs 50ms ×
-    // retryCount+1 共 2 次 ≈ 100ms）之后才到达；若此时立即发起新读，RTU 无 Transaction ID
-    // 会把迟到的 0x0700 响应当作新读的响应，污染 0x0000 的新读。两次重试
-    // （attempt1/attempt2）均在 ~100ms 内超时，两帧迟到响应各在其请求
-    // 后 ~2500ms 到达（~2500 / ~2550ms）。等两帧迟到响应都在无活动请求时（pendingExchange
-    // 为空）到达并被丢弃，再读回正常区（本用例超时 100ms，等待 3000ms 覆盖）。
+      frame.locator(".register-table__status-dot").first(),
+    ).toHaveAttribute(
+      "aria-label",
+      "No response from the device within the timeout.",
+    );
     await setRowAddress(frame, "0000");
     await readRow(frame);
     await expect(
@@ -453,44 +451,31 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
   });
 
   await test.step("通信日志：请求/响应/异常帧字节", async () => {
-    // Listy 虚拟列表只渲染视口内的行：共享会话下历史帧已被滚动挤出，
-    // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
-    // 移动布局（窄窗口）：底部面板在带遮罩的抽屉内 → 先展开清空、收起抽屉再操作表格，
-    // 生成目标帧后重新展开断言（抽屉开合不丢日志内容）。
     await openCommLog(frame);
     await frame.getByRole("button", { name: /Clear/i }).click();
     await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0400");
     await writeRow(frame, "8000");
+    await openCommLog(frame);
+    await expectCommFrame(frame, "rtu", "response", "01 90 03 0C 01");
+    await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0100");
     await writeRow(frame, "0001");
+    await openCommLog(frame);
+    await expectCommFrame(frame, "rtu", "response", "01 90 02 CD C1");
+    await closeBottomPanel(frame);
+
     await setRowAddress(frame, "0000");
     await readRow(frame);
+    await openCommLog(frame);
+    await expectCommFrame(frame, "rtu", "request", "01 03 00 00 00 01 84 0A");
+    await expectCommFrame(frame, "rtu", "response", "01 03 02 04 D2 3A D9");
+    await closeBottomPanel(frame);
     await expect(
       frame.locator('[data-register-cell="data"]').first(),
-    ).toHaveText("04D2", {
-      timeout: CONNECTED_TIMEOUT,
-    });
-    await frame.waitForTimeout(300);
-    await openCommLog(frame);
-    const list = frame.locator(".comm-log .ant-listy-holder");
-    // Listy 虚拟列表默认停在底部（最新帧可见）；最早帧（写门控异常 01 90 03）可能被
-    // 挤出视口（延迟响应的迟到帧也会占用视口）。滚动到顶部让最早帧渲染后断言，再滚回
-    // 底部断言最新帧。
-    await list.evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    await frame.waitForTimeout(300);
-    await expect(list).toContainText("01 90 03", { timeout: 5000 });
-    await list.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-    await frame.waitForTimeout(300);
-    await expect(list).toContainText("01 90 02", { timeout: 5000 });
-    await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-    await expect(list).toContainText("01 03 02 04 D2", { timeout: 5000 });
-    // 收起抽屉（移动布局）：遮罩会拦截后续步骤的表格点击。
-    await closeBottomPanel(frame);
+    ).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
   });
 
   await test.step("写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 → Data 显示回读值 0000", async () => {
@@ -547,8 +532,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
       .filter({ hasText: rtu.port });
     await option.waitFor({ state: "visible", timeout: 15_000 });
     await option.click();
-    // 真实端口稳定连接：RTU 超时手动输入设 Select 上限 100ms。
-    await setRtuTimeoutSelect(frame, modal, 100);
+    await setRtuTimeoutSelect(frame, modal, RTU_REQUEST_TIMEOUT_MS);
     await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
     await expect(
       frame.locator(".connection-cluster__button[data-conn-state='connected']"),

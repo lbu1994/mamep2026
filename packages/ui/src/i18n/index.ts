@@ -291,8 +291,8 @@ export const en = {
     searchCount: "{{matched}} / {{count}} rows",
     noSearchResults: "No matching register names or addresses",
     restoreColumnLayout: "Auto-fit Columns",
-    slaveAddress: "Slave address",
-    slaveAddressLabel: "Slave address:",
+    slaveAddress: "Slave Address",
+    slaveAddressLabel: "Slave Address:",
     unitId: "Unit ID",
     unitIdLabel: "Unit ID:",
     // 写后回读：每表独立配置。

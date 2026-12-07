@@ -2094,7 +2094,7 @@ interface ResizeHeaderCellProps extends React.ThHTMLAttributes<HTMLTableCellElem
   /** 拖拽结束回调（mouseup）：一次性提交最终列宽（持久化），避免拖拽帧级写 store。 */
   onResizeEnd?: () => void;
   /** 列唯一 key（列拖拽 useSortable id）。antd rowSelection 列没有该字段 → 判定为不可拖拽列。 */
-  id?: string;
+  "data-column-key"?: string;
 }
 
 /**
@@ -2111,7 +2111,7 @@ function HeaderCell(props: ResizeHeaderCellProps): React.ReactNode {
     onResize,
     onResizeEnd,
     width,
-    id,
+    "data-column-key": id,
     children,
     className,
     style,
@@ -3808,7 +3808,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
               ? handleResize(column.key)
               : undefined;
           return {
-            id: String(column.key),
+            "data-column-key": String(column.key),
             ...(key === "address" ? {
               onClick: sortByAddress,
               tabIndex: 0,
@@ -3820,7 +3820,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                 }
               },
             } as const : {}),
-            ...(cellWidth !== undefined ? { width: cellWidth } : {}),
+            ...(resizable ? { width: cellWidth } : {}),
             ...(onResize !== undefined ? { onResize } : {}),
             ...(resizable ? { onResizeEnd: makeCommitColWidths() } : {}),
           };
@@ -3882,14 +3882,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
         distance: 1,
       },
     }),
-  );
-
-  // 移动布局：列拖拽排序禁用（触摸下长按/拖动与横向滚动、长按行菜单互相冲突，
-  // 且列序属于桌面端精细布局操作）；空 sensors 使列拖拽失效但保留键盘/无拖拽路径。
-  // useMemo 包一层：保持引用稳定（否则下方 HeaderCell useMemo 的依赖不断变化）。
-  const effectiveColumnSensors = useMemo(
-    () => (isMobileLayout ? [] : columnSensors),
-    [isMobileLayout, columnSensors],
   );
 
   // 行拖拽（仅首列抓手激活）：显式列出 sensors 以追加 TouchSensor（dnd-kit 默认不含触摸），
@@ -3955,7 +3947,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       );
       return (
         <DndContext
-          sensors={effectiveColumnSensors}
+          sensors={columnSensors}
           modifiers={[restrictToHorizontalAxis]}
           onDragEnd={handleColumnDragEnd}
           collisionDetection={closestCenter}
@@ -3971,7 +3963,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       );
     };
     return HeaderWrapper;
-  }, [sheetId, effectiveColumnSensors, defaultColumnKeys, handleColumnDragEnd]);
+  }, [sheetId, columnSensors, defaultColumnKeys, handleColumnDragEnd]);
 
   // 当前列 key 顺序签名：仅随「列顺序」变化（列宽拖拽不变），驱动数据行在排序后同步重渲染。
   const columnOrderSignature = columns.map((col) => String(col.key)).join(",");
@@ -4725,10 +4717,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         isVirtualRow(row) ? null : <RowGrip>{originNode}</RowGrip>,
                     }}
                     components={{
-                      header: {
-                        wrapper: ColumnDragHeader,
-                        cell: HeaderCell,
-                      },
+                      // 窄屏不支持列拖拽或手动调宽，原生表头仍接收地址排序事件。
+                      ...(!isMobileLayout && {
+                        header: { wrapper: ColumnDragHeader, cell: HeaderCell },
+                      }),
                       body: { row: MemoRow },
                     }}
                     onRow={(record, index = 0): MemoTableRowProps => ({

@@ -629,7 +629,7 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     expect(
       await screen.findByRole("combobox", { name: "Unit ID" }),
     ).toBeTruthy();
-    expect(screen.queryByLabelText("Slave address")).toBeNull();
+    expect(screen.queryByLabelText("Slave Address")).toBeNull();
   });
 
   it("RTU 连接时表头选择器使用 Slave Address", async () => {
@@ -638,9 +638,9 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     render(<RegisterTable sheetId={sheetId()} />);
     await openRegisterMenu("Table");
     expect(screen.getByRole("menuitem", { name: /Address.*DEC/ })).toBeTruthy();
-    expect(screen.getByText("Slave address:")).toBeTruthy();
+    expect(screen.getByText("Slave Address:")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Write Verification/ })).toBeTruthy();
-    expect(screen.getByLabelText("Slave address")).toBeTruthy();
+    expect(screen.getByLabelText("Slave Address")).toBeTruthy();
     expect(screen.queryByLabelText("Unit ID")).toBeNull();
   });
 
@@ -652,7 +652,7 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     });
     render(<RegisterTable sheetId={sheetId()} />);
     const input = await screen.findByRole<HTMLInputElement>("combobox", {
-      name: "Slave address",
+      name: "Slave Address",
     });
     const before = useAppStore.getState();
     const workspaceChanged = vi.fn();
@@ -684,7 +684,7 @@ describe("RegisterTable 工具栏地址 label（2026-08-25 TCP Unit ID 会话内
     useAppStore.setState({ workspace: smallWorkspace() });
     render(<RegisterTable sheetId={sheetId()} />);
     const input = await screen.findByRole<HTMLInputElement>("combobox", {
-      name: "Slave address",
+      name: "Slave Address",
     });
     const before = useAppStore.getState();
     await user.type(input, "999");

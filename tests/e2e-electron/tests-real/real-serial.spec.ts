@@ -1,3 +1,4 @@
+import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
 import { expectWriteVerify, setRadixHex, setWriteVerify, groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 端「真实串口」RTU e2e（com0com COM4↔COM5 + 真实 Web Serial）。
@@ -527,39 +528,24 @@ test("RTU：扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正
 });
 
 test("RTU：通信日志：请求/响应/异常帧字节", async () => {
-  // Listy 虚拟列表只渲染视口内的行：共享 app 下历史帧已被滚动挤出，
-  // 清空后在测试内重建目标帧（写值门控异常 0x03、只读区异常 0x02、读 0x0000）。
   await page.getByRole("tab", { name: "Comm Log" }).click();
   await page.getByRole("button", { name: /Clear/i }).click();
+
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
+  await expectCommFrame(page, "rtu", "response", "01 90 03 0C 01");
+
   await setRowAddress(page, "0100");
   await writeRow(page, "0001");
+  await expectCommFrame(page, "rtu", "response", "01 90 02 CD C1");
+
   await setRowAddress(page, "0000");
   await readRow(page);
-  await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
-    "04D2",
-    {
-      timeout: CONNECTED_TIMEOUT,
-    },
-  );
-  await page.waitForTimeout(200);
-  const list = page.locator(".comm-log .ant-listy-holder");
-  // Listy 虚拟列表默认停在底部（最新帧可见）；最早帧（写门控异常 01 90 03）可能被挤出
-  // 视口（延迟响应的迟到帧也会占用视口）。滚动到顶部让最早帧渲染后断言，再滚回底部
-  // 断言最新帧。
-  await list.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 03", { timeout: 5000 });
-  await list.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 90 02", { timeout: 5000 });
-  await expect(list).toContainText("01 03 00 00 00 01", { timeout: 5000 });
-  await expect(list).toContainText("01 03 02 04 D2", { timeout: 5000 });
+  await expectCommFrame(page, "rtu", "request", "01 03 00 00 00 01 84 0A");
+  await expectCommFrame(page, "rtu", "response", "01 03 02 04 D2 3A D9");
+  await expect(
+    page.locator('[data-register-cell="data"]').first(),
+  ).toHaveText("04D2", { timeout: CONNECTED_TIMEOUT });
 });
 
 test("RTU：写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 显示回读值 0000", async () => {
@@ -668,36 +654,17 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   // 前置：custom-function-code 插件已在前一用例经 Settings → Plugins 安装。
   await addBasicSheet(page, CUSTOM_FC_GROUP_LABEL);
   await setRadixHex(page);
-  await setRowAddress(page, "0001");
-  await readRow(page);
-  await expect(dataCell()).toHaveText("12AB", {
-    timeout: CONNECTED_TIMEOUT,
-  });
-  await setRowAddress(page, "0003");
-  await writeRow(page, "ABCD");
-  await expect(okDot()).toBeVisible({ timeout: CONNECTED_TIMEOUT });
-
-  // 通信日志：清空后重建目标帧（FC65 读 + FC66 写），断言函数码字节。
-  // Listy 虚拟列表只渲染视口内行：最早帧（FC65 读请求）可能被挤出，先滚到顶部断言
-  // 最早帧，再滚回底部断言最新帧（与既有「通信日志」用例一致）。
   await page.getByRole("tab", { name: "Comm Log" }).click();
   await page.getByRole("button", { name: /Clear/i }).click();
   await setRowAddress(page, "0001");
   await readRow(page);
+  await expectCommFrame(page, "rtu", "request", "01 65 00 01 00 01 DD C2");
+  await expect(dataCell()).toHaveText("12AB", { timeout: CONNECTED_TIMEOUT });
+
   await setRowAddress(page, "0003");
   await writeRow(page, "ABCD");
-  await page.waitForTimeout(300);
-  const list = page.locator(".comm-log .ant-listy-holder");
-  await list.evaluate((el) => {
-    (el as HTMLElement).scrollTop = 0;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 65 00 01 00 01", { timeout: 5000 });
-  await list.evaluate((el) => {
-    (el as HTMLElement).scrollTop = (el as HTMLElement).scrollHeight;
-  });
-  await page.waitForTimeout(300);
-  await expect(list).toContainText("01 66 00 03 00 01", { timeout: 5000 });
+  await expectCommFrame(page, "rtu", "request", "01 66 00 03 00 01 02 AB CD 9F C8");
+  await expect(okDot()).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 
   // 回到保持寄存器表，后续用例继续使用同一串口。
   await page

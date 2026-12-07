@@ -59,6 +59,7 @@ async function openEditor() {
   );
   if (!cell) throw new Error("Missing Data cell");
   fireEvent.click(cell);
+  await act(() => vi.dynamicImportSettled());
   return await waitFor(() => {
     const input = document.querySelector<HTMLInputElement>(
       'input[data-register-cell="data"]',
