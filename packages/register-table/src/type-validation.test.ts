@@ -137,8 +137,9 @@ describe("table data type contract", () => {
   it("requires active registered plugins and a single register", () => {
     const resolver = createDataTypeResolver();
     resolver.register("example:word", {
-      parse: () => ok(1),
-      format: (value) => `word:${value}`,
+      unitCount: 1,
+      parse: () => ok({ units: [1] }),
+      format: (units) => `word:${units[0]}`,
     });
     const row = { dataType: "example:word", registerCount: 1 };
     const active = restrictDataTypeResolver(resolver, [row.dataType]);

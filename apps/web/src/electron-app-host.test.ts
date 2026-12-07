@@ -868,7 +868,7 @@ describe("host plugin state bridge", () => {
   it("keeps a newer event when the startup query arrives late and applies retry results", async () => {
     const { bridge, emit } = createFakeBridge();
     const active: HostPluginSnapshot = {
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: 1,
       error: null,
       plugins: [
@@ -916,7 +916,7 @@ describe("host plugin state bridge", () => {
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          protocolExtension: {
+          protocolExtension: { framing: "custom-frame",
             protocolId: "vendor-protocol",
             titleKey: "Vendor",
           },

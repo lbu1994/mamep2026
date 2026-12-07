@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "purpose": "BP-03 人工测试专用设备参数（不被自动化测试消费；与 connections.json 分离）",
   "activeConnectionId": "bp03-tcp-esp32",
   "connections": [

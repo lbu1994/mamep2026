@@ -37,7 +37,7 @@ describe("bounded device PDU exchanges", () => {
     const events: boolean[] = [];
     session.onDeviceTransfer((active) => events.push(active));
     const opened = await session.deviceRequest(
-      { version: 1, action: "open", pluginId: "fixture", unitAddress: 9 },
+      { version: 0, action: "open", pluginId: "fixture", unitAddress: 9 },
       () => ok(undefined),
     );
     if (!opened.ok || opened.value.token === undefined)
@@ -45,12 +45,12 @@ describe("bounded device PDU exchanges", () => {
     const token = opened.value.token;
     expect(
       await session.deviceRequest(
-        { version: 1, action: "exchange", pluginId: "other", token, request },
+        { version: 0, action: "exchange", pluginId: "other", token, request },
         () => ok(undefined),
       ),
     ).toMatchObject({ ok: false });
     const pending = session.deviceRequest(
-      { version: 1, action: "exchange", pluginId: "fixture", token, request },
+      { version: 0, action: "exchange", pluginId: "fixture", token, request },
       () => ok(undefined),
     );
     await advanceUntil(clock, () => transport.sentFrames.length === 1);
@@ -59,7 +59,7 @@ describe("bounded device PDU exchanges", () => {
     expect(await pending).toMatchObject({ ok: false });
     expect(events).toEqual([true, false]);
     await session.deviceRequest(
-      { version: 1, action: "open", pluginId: "fixture", unitAddress: 9 },
+      { version: 0, action: "open", pluginId: "fixture", unitAddress: 9 },
       () => ok(undefined),
     );
     clock.advance(30_001);
@@ -75,7 +75,7 @@ describe("bounded device PDU exchanges", () => {
       );
     expect(
       await session.deviceRequest(
-        { version: 1, action: "open", pluginId: "fixture", unitAddress: 9 },
+        { version: 0, action: "open", pluginId: "fixture", unitAddress: 9 },
         denied,
       ),
     ).toMatchObject({ ok: false });
@@ -85,7 +85,7 @@ describe("bounded device PDU exchanges", () => {
       if (!active) releaseState = session.getState();
     });
     await session.deviceRequest(
-      { version: 1, action: "open", pluginId: "fixture", unitAddress: 9 },
+      { version: 0, action: "open", pluginId: "fixture", unitAddress: 9 },
       () => ok(undefined),
     );
     await session.disconnect();
@@ -164,7 +164,7 @@ describe("bounded device PDU exchanges", () => {
             }),
           );
     const open = {
-      version: 1 as const,
+      version: 0 as const,
       action: "open" as const,
       pluginId: "owner",
       unitAddress: 1,
@@ -220,7 +220,7 @@ describe("bounded device PDU exchanges", () => {
     });
     await session.connect();
     const opened = await session.deviceRequest(
-      { version: 1, action: "open", pluginId: "fixture", unitAddress: 9 },
+      { version: 0, action: "open", pluginId: "fixture", unitAddress: 9 },
       () => ok(undefined),
     );
     if (!opened.ok || opened.value.token === undefined)
@@ -230,7 +230,7 @@ describe("bounded device PDU exchanges", () => {
     ).toMatchObject({ ok: false, error: { code: "DEVICE_BUSY" } });
     const exchange = session.deviceRequest(
       {
-        version: 1,
+        version: 0,
         action: "exchange",
         pluginId: "fixture",
         token: opened.value.token,
@@ -251,7 +251,7 @@ describe("bounded device PDU exchanges", () => {
     expect(
       await session.deviceRequest(
         {
-          version: 1,
+          version: 0,
           action: "exchange",
           pluginId: "fixture",
           token: opened.value.token,

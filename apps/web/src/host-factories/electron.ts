@@ -18,5 +18,6 @@ export const createElectronHost: PlatformHostFactory = ({
     codecRegistry: context.codecRegistry,
     syncRegistries: context.syncRegistries,
     resolveAddressTransform: context.resolveAddressTransform,
+    getDataTypeResolver: () => context.dataTypeResolver,
   });
 };

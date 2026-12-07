@@ -5,7 +5,7 @@
  */
 import { createMamepError, type MamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
-import { fail } from "@mamep2026/domain";
+import { fail, ok } from "@mamep2026/domain";
 import {
   decodeResponsePdu,
   encodeReadPdu,
@@ -61,11 +61,12 @@ function protocolError(code: string, technicalMessage: string): MamepError {
 }
 
 /** 组 MBAP 头 + PDU 为完整 ADU。length = unitId(1) + pdu.length。 */
-function buildTcpFrame(
+export function buildTcpFrame(
   transactionId: number,
   unitId: number,
   pdu: Uint8Array,
 ): Uint8Array {
+  if (pdu.length < 1 || pdu.length > 253) throw new RangeError("Invalid Modbus PDU length");
   const length = 1 + pdu.length;
   const frame = new Uint8Array(6 + length);
   frame[0] = (transactionId >> 8) & 0xff;
@@ -126,8 +127,16 @@ export function decodeTcpResponse(
   frame: Uint8Array,
   expected: TcpExpectedResponse,
 ): Result<DecodedTcpResponse> {
+  const pdu = decodeTcpEnvelope(frame, expected);
+  return pdu.ok ? decodeResponsePdu(pdu.value, expected, "TCP") : pdu;
+}
+
+export function decodeTcpEnvelope(
+  frame: Uint8Array,
+  expected: { transactionId: number; unitId: number },
+): Result<Uint8Array> {
   // 最小帧：MBAP(7) + fc(1)。
-  if (frame.length < 8) {
+  if (frame.length < 8 || frame.length > 260) {
     return fail(
       protocolError(
         "TCP_INVALID_LENGTH",
@@ -177,7 +186,7 @@ export function decodeTcpResponse(
     );
   }
 
-  return decodeResponsePdu(frame.subarray(7), expected, "TCP");
+  return ok(frame.subarray(7));
 }
 
 /** Encode FC01 or FC02 with an MBAP header. */

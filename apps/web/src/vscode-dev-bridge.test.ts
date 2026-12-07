@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HOST_MESSAGE_PROTOCOL_VERSION } from "@mamep2026/platform-api";
 /**
  * dev iframe 桥单测（apps/web/src/vscode-dev-bridge.ts）：
  * - 门控：仅 ?mamepVscode=1 且处于 iframe 上下文时安装 window.mamepHost；
@@ -73,7 +74,7 @@ describe("installVscodeDevBridge（dev iframe → VscodeAppHost 桥）", () => {
     window.dispatchEvent(
       new MessageEvent("message", {
         data: {
-          protocolVersion: 2,
+          protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
           type: "response",
           messageId: envelope.messageId,
           kind: "get-capabilities",
@@ -166,7 +167,7 @@ describe("installVscodeDevThemeRelay（dev iframe 主题颜色中继，ADR-027�
 
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { protocolVersion: 2, type: "event", kind: "comm-log" },
+        data: { protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION, type: "event", kind: "comm-log" },
       }),
     );
     window.dispatchEvent(

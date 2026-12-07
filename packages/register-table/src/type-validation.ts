@@ -1,6 +1,5 @@
 import {
   createMamepError,
-  scalarWidth,
   type RegisterAddressLayout,
   isTableDataTypeSupported,
   isBuiltinDataType,
@@ -24,13 +23,13 @@ export function rowDataTypeError(
   layout?: RegisterAddressLayout,
 ): MamepError | null {
   if (layout?.scalarTypes) {
-    const width = scalarWidth(row.dataType);
+    const units = resolver.unitCount(row.dataType);
     const value = row.addressValue?.value;
     const draft = row.addressDraft;
     const validAddress = !draft || (draft.length === layout.bits / 4 && /^[0-9a-f]+$/i.test(draft) &&
-      value === Number.parseInt(draft, 16) && value % (width / 8) === 0);
+      value === Number.parseInt(draft, 16));
     return layout.scalarTypes.some(option => option.type === row.dataType) &&
-      row.registerCount === Math.ceil(width / 16) && validAddress &&
+      units !== null && row.registerCount === units && validAddress &&
       !(value !== undefined && draft === "")
       ? null : typeError("ROW_REPAIR_REQUIRED", "errors.rowRepairRequired");
   }

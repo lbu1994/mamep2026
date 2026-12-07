@@ -16,7 +16,7 @@ import {
   type CodecReadRequest,
   type CodecWriteRequest,
   type FrameParser,
-  type ProtocolCodec,
+  type FullFrameCodec,
 } from "./codec";
 import { CommunicationSession } from "./session";
 import type { CommunicationLogEvent } from "./log-event";
@@ -27,7 +27,8 @@ import { ManualClock, advanceUntil } from "./testing/manual-clock";
  * 极简 MEMOBUS 形状的 fake codec（FC 0x67 + 子功能 010D/010E）：
  * 用于验证会话 codec 注入路径（编解码细节由 protocol-memobus 包专项覆盖）。
  */
-class FakeMemobusCodec implements ProtocolCodec {
+class FakeMemobusCodec implements FullFrameCodec {
+  readonly transport = "rtu";
   readonly protocolId = "yaskawa-memobus";
   readonly maxRead = 120;
   readonly maxWrite = 60;
@@ -136,7 +137,7 @@ class FakeMemobusCodec implements ProtocolCodec {
   }
 
   expectedLength(_kind: "read" | "write", expect: CodecExpect) {
-    // 帧长以 expect.kind 为准（接口保留 kind 形参以对齐 ProtocolCodec 签名）。
+    // 帧长以 expect.kind 为准（接口保留 kind 形参以对齐 FullFrameCodec 签名）。
     return expect.kind === "read"
       ? { normal: 8 + expect.request.addresses.length * 2, exception: 5 }
       : { normal: 8, exception: 5 };
@@ -235,6 +236,22 @@ describe("CommunicationSession codec path (ADR-040)", () => {
         });
       }
       expect(transport.sentFrames).toEqual([]);
+    } finally {
+      await session.disconnect();
+    }
+  });
+
+  it("updates only the selected bits for an arbitrary single-word mask", async () => {
+    const { session, transport, clock } = makeCodecSession();
+    await session.connect();
+    try {
+      const pending = session.writeRegisters(2, [0xff01], { source: "manual-write", wordMask: 1 });
+      await advanceUntil(clock, () => transport.sentFrames.length === 1);
+      transport.simulateData(readResponse(1, [0xa5a0]));
+      await advanceUntil(clock, () => transport.sentFrames.length === 2);
+      expect(Array.from(transport.sentFrames[1]!.slice(8, 12))).toEqual([0, 2, 0xa5, 0xa1]);
+      transport.simulateData(writeResponse(1, 1));
+      expect((await pending).ok).toBe(true);
     } finally {
       await session.disconnect();
     }

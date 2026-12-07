@@ -23,6 +23,7 @@ import {
 } from "@mamep2026/domain";
 import type { PollResultEvent, RegisterSheet } from "@mamep2026/domain";
 import { RegisterTableService } from "@mamep2026/register-table";
+import type { FullFrameCodec } from "@mamep2026/communication";
 import type { AppHost, HostStatus } from "@mamep2026/ui";
 import {
   startAppHost,
@@ -160,6 +161,31 @@ function makeSheetWithRow(slaveAddress: number): RegisterSheet {
   };
 }
 
+/** Codec stub: the wiring test only needs the protocol id and layout; no frame is ever exchanged. */
+const scalarTableCodec: FullFrameCodec = {
+  protocolId: "scalar-table",
+  transport: "rtu",
+  addressLayout: {
+    bits: 32,
+    stride: 1,
+    padShortHex: true,
+    scalarTypes: [{ type: "scalar-table:int8", label: "CHAR" }],
+  },
+  encodeRead: () => {
+    throw new Error("not exercised by this wiring test");
+  },
+  encodeWrite: () => {
+    throw new Error("not exercised by this wiring test");
+  },
+  decodeResponse: () => {
+    throw new Error("not exercised by this wiring test");
+  },
+  parserFactory: () => {
+    throw new Error("not exercised by this wiring test");
+  },
+  expectedLength: () => ({ normal: 0, exception: 0 }),
+};
+
 describe("startAppHost", () => {
   it("refreshes the active formatter view when a plugin is disabled or removed", async () => {
     const { host } = makeFakeHost();
@@ -194,8 +220,9 @@ describe("startAppHost", () => {
           runtime: {
             activate(ctx) {
               ctx.registries.dataType.register("example:word", {
-                parse: () => ({ ok: true, value: 1 }),
-                format: String,
+                unitCount: 1,
+                parse: () => ({ ok: true, value: { units: [1] } }),
+                format: (units) => String(units[0]),
               });
             },
           },
@@ -214,6 +241,72 @@ describe("startAppHost", () => {
     expect(latestResolver()?.isKnown("example:word")).toBe(true);
     expect(host.pluginRegistry.unregister("example-word").ok).toBe(true);
     expect(latestResolver()?.list()).toEqual([]);
+    controller.abort();
+  });
+
+  it("exposes scalar types declared by an active table type without a dataType contribution", async () => {
+    const { host } = makeFakeHost();
+    const contributions = new ContributionPointRegistry();
+    for (const point of BUILTIN_CONTRIBUTION_POINTS)
+      contributions.registerPoint(point);
+    const deps = makeDeps({ loadHostFactory: async () => () => asHost(host) });
+    host.pluginRegistry = new PluginRegistry({
+      contributionRegistry: contributions,
+      syncRegistries: {
+        ...deps.context.syncRegistries,
+        dataType: deps.context.dataTypeResolver,
+      },
+    });
+    const scalar = "scalar-table:int8";
+    expect(
+      host.pluginRegistry.register(
+        {
+          id: "scalar-table",
+          name: "Scalar table",
+          version: "1.0.0",
+          apiVersion: "0.0",
+          description: "Fixture byte table with plugin scalar types",
+          requiredCapabilities: [],
+          platform: { web: true, node: false },
+          permissions: ["ui-contribution"],
+          contributes: {
+            protocolExtension: { framing: "custom-frame", protocolId: "scalar-table", titleKey: "scalar.table" },
+            tableType: {
+              id: "memory",
+              protocolId: "scalar-table",
+              titleKey: "scalar.table",
+              addressLayout: {
+                bits: 32,
+                stride: 1,
+                padShortHex: true,
+                scalarTypes: [{ type: scalar, label: "CHAR" }],
+              },
+            },
+          },
+        },
+        {
+          source: "installed",
+          runtime: {
+            activate(ctx) {
+              ctx.registries.protocol.registerFrame(scalarTableCodec);
+              ctx.registries.dataType.register(scalar, {
+                unitCount: 1,
+                parse: (text) => ({ ok: true, value: { units: [Number(text)] } }),
+                format: (units) => String(units[0]),
+              });
+            },
+          },
+        },
+      ).ok,
+    ).toBe(true);
+    const controller = new AbortController();
+    await startAppHost(deps, controller.signal);
+    const latestResolver = () =>
+      vi.mocked(deps.sinks.setDataTypeResolver).mock.lastCall?.[0];
+    expect(latestResolver()?.isKnown(scalar)).toBe(true);
+    expect(latestResolver()?.unitCount(scalar)).toBe(1);
+    await host.pluginRegistry.setEnabled("scalar-table", false);
+    expect(latestResolver()?.isKnown(scalar)).toBe(false);
     controller.abort();
   });
 

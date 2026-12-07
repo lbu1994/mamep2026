@@ -14,7 +14,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   const section = await openPluginsSection(page);
   const tool = {
-    version: 1,
+    version: 0,
     mode: "device",
     id: "inspect",
     title: { "en-US": "Neutral device" },

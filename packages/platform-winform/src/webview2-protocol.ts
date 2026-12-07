@@ -1,14 +1,14 @@
 /**
  * WinForm WebView2 字节传输桥的版本化信封（与 `apps/winform/WebViewBridge.cs` 同源）。
  *
- * 信封：`{ channel: "mamep-transport", v: 1, type: "request" | "response" | "event", ... }`。
+ * 信封：`{ channel: "mamep-transport", v: 0, type: "request" | "response" | "event", ... }`。
  * 入站一律经 Zod 校验（AGENTS.md §5：跨进程 / 跨 Webview 消息必须版本化 Schema + 运行时校验）。
  * `channel` 不匹配的消息不属于本桥（页面其他脚本也可能 postMessage），由调用方直接忽略。
  */
 import { z } from "zod";
 
 export const WEBVIEW2_TRANSPORT_CHANNEL = "mamep-transport";
-export const WEBVIEW2_TRANSPORT_VERSION = 1;
+export const WEBVIEW2_TRANSPORT_VERSION = 0;
 
 /** 桥方法白名单（与 C# `WebViewBridge.DispatchAsync` 一一对应；新增方法须两端同时登记）。 */
 export const WEBVIEW2_TRANSPORT_METHODS = [

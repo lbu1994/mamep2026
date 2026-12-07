@@ -43,7 +43,7 @@ describe("content-bound plugin consent", () => {
         manifest: {
           ...manifest,
           executionRequirements: {
-            version: 1 as const,
+            version: 0 as const,
             requiredExecution: "isolated" as const,
             reason: "Changed requirements",
           },

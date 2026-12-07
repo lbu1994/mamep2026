@@ -3,7 +3,7 @@
  * manifest 声明式贡献（protocolExtension / tableType / toolbarAction / command / documentation）；
  * 单文件 entry 导出 `manifest` + `activate(ctx)` + `handleToolbarAction(actionId, ctx)`，由平台侧
  * 同进程加载器加载（安装时用户需在确认框中显式授权「同进程执行」）：
- * - `activate` 经 `ctx.registries.codec` 注册 MemobusCodec；
+ * - `activate` 经 `ctx.registries.protocol` 注册 MemobusCodec；
  * - `handleToolbarAction` 提供 ROM/RAM 确定指令执行面（经 PluginCommunicationApi 写 0 到
  *   0900H/0910H，走统一调度器，厂商地址不硬编码核心——docs/AGENTS.md §24.4）。
  * 厂商专用功能码（67/010D、67/010E）全部在本插件内，软件仅提供调用接口（决策 B）。
@@ -30,10 +30,10 @@ export const YASKAWA_COMMAND_REGISTER: Readonly<Record<string, number>> = {
 export const yaskawaMemobusManifest: PluginManifest = {
   id: YASKAWA_MEMOBUS_PLUGIN_ID,
   name: "Memobus Non-contiguous R/W",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   executionRequirements: {
-    version: 1,
+    version: 0,
     requiredExecution: "same-process",
     reason: "Registers the synchronous MEMOBUS protocol codec.",
   },
@@ -58,10 +58,10 @@ export const yaskawaMemobusManifest: PluginManifest = {
       yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     },
   },
-  requiredCapabilities: ["modbus-rtu"],
+  requiredCapabilities: [],
   permissions: ["communication", "device-write", "ui-contribution"],
   contributes: {
-    protocolExtension: {
+    protocolExtension: { framing: "modbus-pdu",
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
       titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaMemobusTitle",
     },
@@ -153,7 +153,8 @@ export const yaskawaMemobusManifest: PluginManifest = {
 export const manifest: PluginManifest = yaskawaMemobusManifest;
 
 export function activate(ctx: PluginContext): void {
-  ctx.registries.codec.register(new MemobusCodec());
+  const protocol = ctx.registries.protocol.registerPdu(new MemobusCodec());
+  if (!protocol.ok) throw new Error(protocol.error.technicalMessage);
 }
 
 /** ROM/RAM 确定指令（决策③④：值 0、不回读、不触发轮询刷新）。 */

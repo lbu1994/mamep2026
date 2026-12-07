@@ -120,15 +120,27 @@ export interface PluginFrameParser {
 }
 
 /**
- * 插件提供的协议编解码器（结构镜像 communication.ProtocolCodec）。
+ * 插件提供的协议编解码器（结构镜像 communication.FullFrameCodec）。
  *
  * 分层说明：plugin-api 只依赖 domain，不依赖 communication，故此处**镜像声明**
  * 同构接口；结构相同即互相可赋值，漂移会在各插件调用点与 apps/web 组合根的赋值校验处
  * 于 `pnpm typecheck` 阶段暴露。
  */
-export interface PluginProtocolCodec {
+/** 标准 Modbus 功能码扩展。宿主处理串口与 TCP 封装。 */
+export interface PluginModbusPduCodec extends Pick<PluginFullFrameCodec,
+  "protocolId" | "addressLayout" | "maxRead" | "maxWrite" | "mapException"> {
+  readonly transport: "modbus";
+  encodeRead(request: PluginCodecReadRequest): Uint8Array;
+  encodeWrite(request: PluginCodecWriteRequest): Uint8Array;
+  responseLength(expect: PluginCodecExpect): import("@mamep2026/domain").PduLengthRule[];
+  decodeResponse(pdu: Uint8Array, expect: PluginCodecExpect): Result<PluginCodecDecodedResponse>;
+}
+
+export type PluginRegisteredCodec = PluginFullFrameCodec | PluginModbusPduCodec;
+
+export interface PluginFullFrameCodec {
   readonly addressLayout?: RegisterAddressLayout;
-  transport?: "rtu" | "tcp";
+  transport: "rtu" | "tcp";
   /** 协议唯一 ID（即会话 codecId）。 */
   protocolId: string;
   maxRead?: number;
@@ -155,8 +167,9 @@ export interface PluginProtocolCodec {
  */
 export interface PluginSyncRegistries {
   /** 协议 codec 注册面（宿主适配为 communication.CodecRegistry）。 */
-  readonly codec: {
-    register(codec: PluginProtocolCodec): Result<void>;
+  readonly protocol: {
+    registerPdu(codec: PluginModbusPduCodec): Result<void>;
+    registerFrame(codec: PluginFullFrameCodec): Result<void>;
     list(): string[];
   };
   /** 插件数据类型注册面（结构同 DataTypeRegistry）。 */
@@ -166,12 +179,13 @@ export interface PluginSyncRegistries {
 }
 
 /** Host-only factory. Each activation receives a fresh, revocable codec scope. */
-export interface PluginHostSyncRegistries extends PluginSyncRegistries {
+export interface PluginHostSyncRegistries extends Omit<PluginSyncRegistries, "protocol"> {
+  readonly codec: { register(codec: PluginRegisteredCodec): Result<void>; list(): string[] };
   readonly dataType: DataTypeRegistry & { remove(id: string): void };
   readonly addressTransform: AddressTransformRegistry & {
     remove(id: string): void;
   };
-  createCodecScope(pluginId: string): PluginSyncRegistries["codec"] & {
+  createCodecScope(pluginId: string): PluginHostSyncRegistries["codec"] & {
     dispose(): void;
   };
 }

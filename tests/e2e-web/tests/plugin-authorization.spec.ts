@@ -22,7 +22,7 @@ for (const mode of ["isolated", "same-process"] as const) {
       apiVersion: "0.0",
       platform: { web: true, node: false },
       permissions: [],
-      executionRequirements: { version: 1, requiredExecution: mode },
+      executionRequirements: { version: 0, requiredExecution: mode },
     };
     const entrySource = `export const manifest = ${JSON.stringify(manifest)};\r\nexport function activate() { ${mode === "same-process" ? 'document.documentElement.dataset.jsonPlugin = "active";' : ""} }\r\n`;
     const integrity = {
@@ -78,7 +78,7 @@ for (const mode of ["isolated", "same-process"] as const) {
       .toMatchObject({
         schemaVersion: 0,
         plugins: [
-          { entrySource, integrity, enabled: true, approval: { version: 1 } },
+          { entrySource, integrity, enabled: true, approval: { version: 0 } },
         ],
       });
     await openPlugins(page, baseURL);
@@ -214,7 +214,7 @@ for (const failure of [
             if (fault === "heartbeat-hang") return;
             for (let i = 0; i < 140; i++) {
               this.dispatchEvent(new MessageEvent("message", {
-                data: { kind: "message", data: { version: 1, type: "pong", id: packet.data.id } },
+                data: { kind: "message", data: { version: 0, type: "pong", id: packet.data.id } },
               }));
             }
             return;
@@ -280,7 +280,7 @@ for (const mode of ["same-process", "isolated"] as const) {
     });
     page.on("pageerror", (error) => errors.push(error.message));
     const manifest = { id: "disabled-restore", name: "Disabled restore", version: "1.0.0",
-      apiVersion: "0.0", description: "Disabled restore regression", executionRequirements: { version: 1, requiredExecution: mode },
+      apiVersion: "0.0", description: "Disabled restore regression", executionRequirements: { version: 0, requiredExecution: mode },
       platform: { web: true, node: false }, permissions: [], contributes: {} };
     const source = `
 console.log("SEC-04:entry");
@@ -474,7 +474,7 @@ for (const change of ["source", "mode", "approval"] as const) {
   }) => {
     await openPlugins(page, baseURL);
     const manifest = { ...lifecycleManifest, executionRequirements: {
-      version: 1, requiredExecution: change === "mode" ? "isolated" : "same-process",
+      version: 0, requiredExecution: change === "mode" ? "isolated" : "same-process",
     } };
     const source = `export const manifest = ${JSON.stringify(manifest)};
       export function activate() { if (typeof document !== "undefined") document.documentElement.dataset.approvedPlugin = "executed"; }`;
@@ -567,7 +567,7 @@ test("approved isolated plugin restores, disables and re-enables through a fresh
   await expect
     .poll(async () => (await readApplicationStorage(page)).plugins)
     .toMatchObject({
-      plugins: [{ manifest: { id: lifecycleManifest.id }, enabled: true, approval: { version: 1 } }],
+      plugins: [{ manifest: { id: lifecycleManifest.id }, enabled: true, approval: { version: 0 } }],
     });
   await openPlugins(page, baseURL);
   await expect(row).toBeVisible();

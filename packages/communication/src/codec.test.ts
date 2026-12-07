@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createCodecRegistry, type ProtocolCodec } from "./codec";
+import { createCodecRegistry, type FullFrameCodec } from "./codec";
 
 /** 最小 codec 桩：仅验证注册表语义。 */
-const fakeCodec: ProtocolCodec = {
+const fakeCodec: FullFrameCodec = {
+  transport: "rtu",
   protocolId: "fake",
   encodeRead: () => new Uint8Array([0x01]),
   encodeWrite: () => new Uint8Array([0x01]),
@@ -84,7 +85,7 @@ describe("createCodecRegistry", () => {
   it("overwrites an existing id on re-register", () => {
     const registry = createCodecRegistry();
     registry.register(fakeCodec);
-    const second: ProtocolCodec = { ...fakeCodec, protocolId: "fake" };
+    const second: FullFrameCodec = { ...fakeCodec, protocolId: "fake" };
     registry.register(second);
     expect(registry.get("fake")).toBe(second);
     expect(registry.list()).toEqual(["fake"]);

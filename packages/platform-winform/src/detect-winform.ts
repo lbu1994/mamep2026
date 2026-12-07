@@ -2,7 +2,7 @@
  * WinForm 平台探测（纯读全局对象，不调用任何宿主 API）。
  *
  * 宿主在文档创建时注入版本化标记 `window.mamepWinForm`（见 `apps/winform/MainForm.cs`）：
- * `{ platform: "winform", bridgeVersion: 1 }`。WebView2 通用的 `chrome.webview` 不作为判定依据，
+ * `{ platform: "winform", bridgeVersion: 0 }`。WebView2 通用的 `chrome.webview` 不作为判定依据，
  * 避免其他 WebView2 宿主被误判为 WinForm。
  */
 import type { WebView2Messaging } from "./webview2-bridge";
@@ -27,7 +27,7 @@ export function isWinFormPlatform(globalObject: unknown = globalThis): boolean {
   const marker = readProperty(globalObject, "mamepWinForm");
   return (
     readProperty(marker, "platform") === "winform" &&
-    readProperty(marker, "bridgeVersion") === 1
+    readProperty(marker, "bridgeVersion") === 0
   );
 }
 

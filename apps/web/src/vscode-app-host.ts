@@ -11,7 +11,7 @@ import { pluginPermissionDenied } from "@mamep2026/plugin-api";
  * VSCode Webview Renderer Host（docs/TECH_DESIGN.md §5.1.6、§6.3、§22.2）。
  * 实现共享 UI 的 AppHost 契约。VSCode RTU 接线：通信在 Extension Host 执行
  * （TECH_DESIGN §28.3），本类作为「远程会话代理」——connect/读/写/批量/轮询/Trace 全部
- * 经 HostMessage v2 类型化 RPC（window.mamepHost，VscodeHostApi）委托 Extension Host；
+ * 经 HostMessage v0 类型化 RPC（window.mamepHost，VscodeHostApi）委托 Extension Host；
  * Workspace persistence, clipboard and theme access use the controlled VSCode bridge.
  * 能力矩阵 vscodeCapabilities 如实声明（modbusRtu:true、serialPorts:"enumerated"）。
  */
@@ -40,6 +40,7 @@ import type {
   AddressTransform,
 } from "@mamep2026/domain";
 import { createMamepError, defaultConfig, fail, ok } from "@mamep2026/domain";
+import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import type { ApplicationMessage } from "@mamep2026/logging";
 import {
   commLogEventFromPayload,
@@ -109,6 +110,8 @@ export interface VscodeAppHostOptions {
   syncRegistries?: PluginHostSyncRegistries | undefined;
   /** 地址变换解析：透传 inner（本地只读会话不用于通信）。 */
   resolveAddressTransform?: (transformId: string) => AddressTransform | null;
+  /** 当前激活的数据类型解析器：透传 inner（表格服务的类型校验与写入解析）。 */
+  getDataTypeResolver?: (() => DataTypeResolver) | undefined;
   /**
    * 主题 CSS 变量读取源（默认 getComputedStyle(document.documentElement) 惰性委托；
    * 测试注入 fake，避免 node 环境触碰 DOM）。
@@ -207,6 +210,7 @@ export class VscodeAppHost
       // 同步贡献注册面 + 地址变换解析。
       syncRegistries: options.syncRegistries,
       resolveAddressTransform: options.resolveAddressTransform,
+      getDataTypeResolver: options.getDataTypeResolver,
     });
     this.pluginRegistry = this.inner.pluginRegistry;
     this.pluginRegistry.configureStoredSheetCheck(hostStoredSheetCheck(bridge));

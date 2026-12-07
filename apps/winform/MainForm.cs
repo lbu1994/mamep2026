@@ -75,14 +75,13 @@ internal sealed class MainForm : Form
 
         // 平台标记：页面据此识别 WinForm 宿主（不依赖 WebView2 的通用 chrome.webview）。
         await core.AddScriptToExecuteOnDocumentCreatedAsync(
-            "window.mamepWinForm = Object.freeze({ platform: 'winform', bridgeVersion: 1 });").ConfigureAwait(true);
+            "window.mamepWinForm = Object.freeze({ platform: 'winform', bridgeVersion: 0 });").ConfigureAwait(true);
 
-        _bridge = new WebViewBridge(_webView);
 
         var devUrl = Environment.GetEnvironmentVariable("MAMEP_WINFORM_DEV_URL");
         if (!string.IsNullOrWhiteSpace(devUrl))
         {
-            _webView.Source = new Uri(devUrl);
+            Navigate(new Uri(devUrl));
             return;
         }
 
@@ -92,6 +91,13 @@ internal sealed class MainForm : Form
             VirtualHost,
             assets,
             CoreWebView2HostResourceAccessKind.Allow);
-        _webView.Source = new Uri($"https://{VirtualHost}/index.html");
+        Navigate(new Uri($"https://{VirtualHost}/index.html"));
+    }
+
+    private void Navigate(Uri appUri)
+    {
+        if (IsDisposed || Disposing) return;
+        _bridge = new WebViewBridge(_webView, appUri);
+        _webView.Source = appUri;
     }
 }

@@ -14,6 +14,7 @@ import { devicePduFrame, devicePduParser } from "./device-pdu";
 import {
   createMamepError,
   snapshotRequestRoute,
+  validateWordWriteMask,
   DEFAULT_ADDRESS_LAYOUT,
   registerRangeFits,
   type MamepError,
@@ -25,7 +26,6 @@ import {
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
 import {
-  decodeRtuResponse,
   encodeReadHoldingRegistersRequest,
   encodeTcpReadHoldingRegistersRequest,
   encodeTcpWriteMultipleRegistersRequest,
@@ -48,11 +48,10 @@ import type {
   CodecWriteEntry,
   CodecWriteRequest,
   FrameParser,
-  ProtocolCodec,
+  RegisteredCodec,
 } from "./codec";
-import { getBasicTablesTcpCodec } from "./basic-tables-tcp-codec";
-import { getBasicTablesRtuCodec } from "./basic-tables-codec";
-import { TcpFrameParser } from "./tcp-frame-parser";
+import { getBasicTablesCodec } from "./basic-tables-codec";
+import { builtinFrameParser } from "./tcp-frame-parser";
 import {
   createCancellationToken,
   type CancellationToken,
@@ -167,7 +166,7 @@ type DecodedResponse = DecodedRtuResponse | DecodedTcpResponse;
 /** 全部解码结果（内置 + codec）：判别名互斥，可安全判别。 */
 type AnyDecodedResponse = DecodedResponse | CodecDecodedResponse;
 
-/** 会话内部统一的分帧解析器形态：内置 Rtu/TcpFrameParser 与 codec FrameParser 均可赋值。 */
+/** 会话内部统一的分帧解析器形态：宿主 Modbus 分帧与自定义整帧插件均使用此接口。 */
 interface SessionFrameParser {
   push(
     chunk: Uint8Array,
@@ -189,9 +188,7 @@ type SessionAttempt =
 function builtinParserFor(
   expect: ExpectedResponse | TcpExpectedResponse,
 ): SessionFrameParser {
-  return "slaveAddress" in expect
-    ? new RtuFrameParser(expect)
-    : new TcpFrameParser(expect);
+  return builtinFrameParser(expect);
 }
 
 interface PendingExchange {
@@ -325,74 +322,6 @@ function unexpectedResponseKindError(
   });
 }
 
-type ParseOutcome =
-  | { done: false }
-  | { done: true; outcome: Result<DecodedRtuResponse>; frame: Uint8Array };
-
-/** RTU 帧解析器：按期望长度分帧，从噪声中同步，CRC 失败丢弃首字节继续。 */
-class RtuFrameParser {
-  private buffer: number[] = [];
-  private readonly expect: ExpectedResponse;
-
-  constructor(expect: ExpectedResponse) {
-    this.expect = expect;
-  }
-
-  push(chunk: Uint8Array): ParseOutcome {
-    for (const byte of chunk) this.buffer.push(byte);
-    return this.tryParse();
-  }
-
-  private tryParse(): ParseOutcome {
-    while (true) {
-      const slaveIdx = this.buffer.indexOf(this.expect.slaveAddress);
-      if (slaveIdx === -1) {
-        this.buffer = [];
-        return { done: false };
-      }
-      if (slaveIdx > 0) {
-        this.buffer = this.buffer.slice(slaveIdx);
-      }
-      if (this.buffer.length < 2) return { done: false };
-
-      const expectedFunction =
-        this.expect.kind === "read-holding"
-          ? FUNCTION_READ_HOLDING
-          : FUNCTION_WRITE_MULTIPLE;
-      const functionByte = this.buffer[1] ?? -1;
-
-      let frameLength: number;
-      if (functionByte === expectedFunction) {
-        frameLength =
-          this.expect.kind === "read-holding"
-            ? 3 + this.expect.quantity * 2 + 2
-            : 8;
-      } else if (functionByte === (expectedFunction | 0x80)) {
-        frameLength = 5;
-      } else {
-        // 噪声字节：丢弃后重新同步。
-        this.buffer.shift();
-        continue;
-      }
-
-      if (this.buffer.length < frameLength) return { done: false };
-      const frame = Uint8Array.from(this.buffer.slice(0, frameLength));
-      const result = decodeRtuResponse(frame, this.expect);
-      if (result.ok) {
-        this.buffer = this.buffer.slice(frameLength);
-        return { done: true, outcome: result, frame };
-      }
-      if (result.error.code === "RTU_CRC_MISMATCH") {
-        // CRC 损坏：丢弃首字节继续尝试同步，最终由超时兜底。
-        this.buffer.shift();
-        continue;
-      }
-      this.buffer = this.buffer.slice(frameLength);
-      return { done: true, outcome: result, frame };
-    }
-  }
-}
-
 export interface SessionOptions {
   transport: TransportPort;
   clock: Clock;
@@ -452,7 +381,7 @@ export class CommunicationSession {
   /** 会话协议：rtu / tcp / codecId。 */
   private readonly protocol: string;
   /** 自定义协议 codec（protocol 为 codecId 时非空；内置 rtu/tcp 为 null，走内置路径）。 */
-  private readonly codec: ProtocolCodec | null;
+  private readonly codec: RegisteredCodec | null;
   private readonly codecPluginId: string | null;
   /** Captured registration identity; a replacement requires a new session. */
   private readonly isCodecCurrent: () => boolean;
@@ -465,7 +394,7 @@ export class CommunicationSession {
 
   constructor(options: SessionOptions) {
     this.options = options;
-    this.protocol = options.protocol ?? "rtu";
+    this.protocol = options.protocol ?? options.config.protocol;
     // 通用注册表）：内置 rtu/tcp 走既有内置路径（双轨零回归）；
     // codecId 从注册表解析，未知即构造期报错（不静默回退）。
     if (this.protocol !== "rtu" && this.protocol !== "tcp") {
@@ -475,7 +404,7 @@ export class CommunicationSession {
       }
       if (
         options.config.protocol === "tcp" &&
-        lease.codec.transport !== "tcp"
+        lease.codec.transport !== "tcp" && lease.codec.transport !== "modbus"
       ) {
         throw requestRouteProtocolMismatchError(this.protocol, "tcp");
       }
@@ -617,7 +546,7 @@ export class CommunicationSession {
     )
       return undefined;
     const lease = this.options.codecRegistry?.capture(protocol);
-    if (!lease || (lease.codec.transport ?? "rtu") !== transport) return undefined;
+    if (!lease || (lease.codec.transport !== "modbus" && lease.codec.transport !== transport)) return undefined;
     return lease;
   }
 
@@ -639,23 +568,22 @@ export class CommunicationSession {
       protocol === this.protocol ||
       (this.options.config.protocol === "rtu" &&
         (this.protocol === "rtu" ||
-          getBasicTablesRtuCodec(this.protocol) !== undefined) &&
+          getBasicTablesCodec(this.protocol) !== undefined) &&
         (protocol === "rtu" ||
-          getBasicTablesRtuCodec(protocol) !== undefined)) ||
+          getBasicTablesCodec(protocol) !== undefined)) ||
       (this.protocol === "tcp" &&
-        getBasicTablesTcpCodec(protocol) !== undefined)
+        getBasicTablesCodec(protocol) !== undefined)
     );
   }
 
   /** Select the codec from the captured route; plugin sessions keep their leased codec. */
-  private requestCodec(route: ResolvedRequestRoute): ProtocolCodec | null {
+  private requestCodec(route: ResolvedRequestRoute): RegisteredCodec | null {
     if (route.lease) return route.lease.codec;
     if (
-      this.options.config.protocol === "rtu" &&
-      (this.protocol === "rtu" ||
-        getBasicTablesRtuCodec(this.protocol) !== undefined)
+      (this.protocol === "tcp" || this.protocol === "rtu" ||
+        getBasicTablesCodec(this.protocol) !== undefined)
     ) {
-      return getBasicTablesRtuCodec(route.protocol) ?? null;
+      return getBasicTablesCodec(route.protocol) ?? null;
     }
     return this.codec;
   }
@@ -864,7 +792,7 @@ export class CommunicationSession {
       () => this.releaseDeviceTransfer(request.pluginId),
       30_000,
     );
-    const tcp = this.protocol === "tcp" || this.codec?.transport === "tcp";
+    const tcp = this.options.config.protocol === "tcp";
     const transaction = this.allocateTransactionId();
     try {
       const result = await this.scheduler.enqueue(
@@ -955,7 +883,7 @@ export class CommunicationSession {
     }
     const basicCodec =
       this.protocol === "tcp"
-        ? getBasicTablesTcpCodec(route.value.protocol)
+        ? getBasicTablesCodec(route.value.protocol)
         : undefined;
     if (basicCodec !== undefined) {
       const valid = basicCodec.validateRead(sentAddress, quantity);
@@ -1074,7 +1002,7 @@ export class CommunicationSession {
     const codec = this.requestCodec(route.value);
     const basicCodec =
       this.protocol === "tcp"
-        ? getBasicTablesTcpCodec(route.value.protocol)
+        ? getBasicTablesCodec(route.value.protocol)
         : undefined;
     if (basicCodec !== undefined) {
       const valid = basicCodec.validateWrite(sentAddress, values);
@@ -1100,8 +1028,12 @@ export class CommunicationSession {
     if (mask !== undefined) {
       if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress))
         return Promise.resolve(fail(broadcastReadNotAllowedError()));
-      if (!codec || values.length !== 1 || (mask !== 0xff00 && mask !== 0x00ff))
-        return Promise.resolve(fail(quantityOutOfRangeError("write", values.length)));
+      const error = validateWordWriteMask(mask, values.length);
+      if (error) return Promise.resolve(fail(error));
+      if (!codec) return Promise.resolve(fail(createMamepError({
+        code: "DATA_WRITE_MASK_UNSUPPORTED", category: "validation",
+        userMessageKey: "errors.invalidWriteMask", technicalMessage: "Masked writes require a protocol codec",
+      })));
     }
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
       const broadcastEntries = writeValues.map((value, index) => ({
@@ -1126,7 +1058,7 @@ export class CommunicationSession {
           userAddress: request.meta.userAddress ?? null,
           sentAddress: request.addresses[0] ?? sentAddress,
           functionCode:
-            getBasicTablesRtuCodec(route.value.protocol)?.writeFunction ??
+            getBasicTablesCodec(route.value.protocol)?.writeFunction ??
             (codec === null ? FUNCTION_WRITE_MULTIPLE : null),
           quantity: writeValues.length,
           pluginId: request.meta.pluginId ?? route.value.lease?.pluginId ?? this.codecPluginId,
@@ -1272,9 +1204,7 @@ export class CommunicationSession {
   ): number[] {
     const layout = this.requestCodec(route)?.addressLayout;
     const stride = layout?.stride ?? 1;
-    const base = layout?.scalarTypes && Number.isInteger(start) && start >= 0
-      ? start - start % stride : start;
-    return Array.from({ length: quantity }, (_, index) => base + index * stride);
+    return Array.from({ length: quantity }, (_, index) => start + index * stride);
   }
 
   /** Capture the request address mapping and reject a missing or replaced transform. */
@@ -1384,7 +1314,7 @@ export class CommunicationSession {
         userAddress: meta.userAddress ?? null,
         sentAddress,
         functionCode:
-          getBasicTablesTcpCodec(route.protocol)?.readFunction ??
+          getBasicTablesCodec(route.protocol)?.readFunction ??
           FUNCTION_READ_HOLDING,
         quantity,
         pluginId: meta.pluginId ?? this.codecPluginId,
@@ -1433,7 +1363,7 @@ export class CommunicationSession {
         userAddress: meta.userAddress ?? null,
         sentAddress,
         functionCode:
-          getBasicTablesTcpCodec(route.protocol)?.writeFunction ??
+          getBasicTablesCodec(route.protocol)?.writeFunction ??
           FUNCTION_WRITE_MULTIPLE,
         quantity: values.length,
         pluginId: meta.pluginId ?? this.codecPluginId,
@@ -1480,7 +1410,7 @@ export class CommunicationSession {
         userAddress: meta.userAddress ?? null,
         sentAddress: addresses[0] ?? null,
         functionCode:
-          getBasicTablesRtuCodec(route.protocol)?.readFunction ?? null,
+          getBasicTablesCodec(route.protocol)?.readFunction ?? null,
         quantity: addresses.length,
         pluginId: meta.pluginId ?? route.lease?.pluginId ?? this.codecPluginId,
         codecIsCurrent: route.codecIsCurrent,
@@ -1515,7 +1445,7 @@ export class CommunicationSession {
         userAddress: meta.userAddress ?? null,
         sentAddress: entries[0]?.address ?? null,
         functionCode:
-          getBasicTablesRtuCodec(route.protocol)?.writeFunction ?? null,
+          getBasicTablesCodec(route.protocol)?.writeFunction ?? null,
         quantity: entries.length,
         pluginId: meta.pluginId ?? route.lease?.pluginId ?? this.codecPluginId,
         codecIsCurrent: route.codecIsCurrent,
@@ -1624,7 +1554,7 @@ export class CommunicationSession {
 
   /** 构建 codec 读尝试（frame + expect + parser）。 */
   private buildCodecReadAttempt(
-    codec: ProtocolCodec,
+    codec: RegisteredCodec,
     addresses: number[],
     route: ResolvedRequestRoute,
   ): {
@@ -1641,6 +1571,7 @@ export class CommunicationSession {
       kind: "read",
       request,
     };
+    if (codec.transport === "modbus") return this.pduAttempt(codec, codec.encodeRead(request), expect);
     return {
       frame: codec.encodeRead(request),
       expect,
@@ -1648,9 +1579,27 @@ export class CommunicationSession {
     };
   }
 
+  private pduAttempt(codec: import("./codec").ModbusPduCodec, pdu: Uint8Array, expect: CodecExpect) {
+    const unit = expect.request.slaveAddress;
+    const tcp = this.options.config.protocol === "tcp";
+    const transaction = tcp ? this.allocateTransactionId() : 0;
+    const request = { pdu: Array.from(pdu), response: codec.responseLength(expect) };
+    if (!validDevicePdu(request)) throw new RangeError("Invalid Modbus PDU or response length rule");
+    const envelope = devicePduParser(request, unit, tcp, transaction, true);
+    const parser: FrameParser = {
+      push(chunk) {
+        const result = envelope.push(chunk);
+        if (!result.done || !result.outcome.ok) return result;
+        const payload = tcp ? result.frame.subarray(7) : result.frame.subarray(1, -2);
+        return { ...result, outcome: codec.decodeResponse(payload, expect) };
+      },
+    };
+    return { frame: devicePduFrame(request, unit, tcp, transaction), expect, parser };
+  }
+
   /** 构建 codec 写尝试（frame + expect + parser）。 */
   private buildCodecWriteAttempt(
-    codec: ProtocolCodec,
+    codec: RegisteredCodec,
     entries: CodecWriteEntry[],
     route: ResolvedRequestRoute,
   ): {
@@ -1667,6 +1616,7 @@ export class CommunicationSession {
       kind: "write",
       request,
     };
+    if (codec.transport === "modbus") return this.pduAttempt(codec, codec.encodeWrite(request), expect);
     return {
       frame: codec.encodeWrite(request),
       expect,
@@ -1676,7 +1626,7 @@ export class CommunicationSession {
 
   /** 异常响应 → MamepError：优先 codec 自定义映射，缺省走通用设备异常。 */
   private mapCodecException(
-    codec: ProtocolCodec,
+    codec: RegisteredCodec,
     exceptionCode: number,
   ): MamepError {
     return (
@@ -1835,15 +1785,6 @@ export class CommunicationSession {
   } {
     if (this.protocol === "tcp") {
       const transactionId = this.allocateTransactionId();
-      const basicCodec = getBasicTablesTcpCodec(route.protocol);
-      if (basicCodec !== undefined) {
-        return basicCodec.buildReadAttempt(
-          transactionId,
-          route.unitAddress,
-          sentAddress,
-          quantity,
-        );
-      }
       return {
         frame: encodeTcpReadHoldingRegistersRequest({
           transactionId,
@@ -1886,15 +1827,6 @@ export class CommunicationSession {
   } {
     if (this.protocol === "tcp") {
       const transactionId = this.allocateTransactionId();
-      const basicCodec = getBasicTablesTcpCodec(route.protocol);
-      if (basicCodec !== undefined) {
-        return basicCodec.buildWriteAttempt(
-          transactionId,
-          route.unitAddress,
-          sentAddress,
-          values,
-        );
-      }
       return {
         frame: encodeTcpWriteMultipleRegistersRequest({
           transactionId,
@@ -1935,7 +1867,7 @@ export class CommunicationSession {
 
   /** 日志字段 slaveAddressOrUnitId：RTU 为当前从站地址，TCP 为 Unit ID。 */
   private logUnitAddress(): number {
-    return this.protocol === "tcp" || this.codec?.transport === "tcp"
+    return this.options.config.protocol === "tcp"
       ? this.unitId
       : this.slaveAddress;
   }

@@ -25,7 +25,7 @@ WinForm 宿主在 Windows 原生窗口中内嵌 WebView2，运行 `apps/web` 的
 | D3 | 工作区与插件存储走 **IndexedDB** | 与浏览器、Android 同路径；数据位于 WebView2 用户数据目录 `%LOCALAPPDATA%\mamep2026\WebView2`。不新增存储格式，因此不触发迁移（兼容性门槛见 [兼容性](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)）。 |
 | D4 | 宿主类 `WinFormAppHost` **继承 `BrowserAppHost`**，不复用 `AndroidAppHost` | `vite.config.ts` 的平台宿主边界检查禁止 winform 产物包含 android 宿主文件。代价：TCP 路由逻辑与 Android 相似，见第 9 节的后续项。 |
 | D5 | 生产页面经**虚拟 https 域名**加载 | `SetVirtualHostNameToFolderMapping` 提供安全上下文（Web Serial 要求）并使生产 CSP 的 `'self'` 生效；不使用 `file://`。 |
-| D6 | 平台判定依赖宿主注入的**版本化标记** | `window.mamepWinForm = { platform: "winform", bridgeVersion: 1 }`。WebView2 通用的 `chrome.webview` 不作为判定依据，避免其他 WebView2 宿主被误判。 |
+| D6 | 平台判定依赖宿主注入的**版本化标记** | `window.mamepWinForm = { platform: "winform", bridgeVersion: 0 }`。WebView2 通用的 `chrome.webview` 不作为判定依据，避免其他 WebView2 宿主被误判。 |
 
 ## 3. 组件与代码位置
 
@@ -48,7 +48,7 @@ WinForm 宿主在 Windows 原生窗口中内嵌 WebView2，运行 `apps/web` 的
 信封与 TypeScript 侧 Schema（`webview2-protocol.ts`）同源：
 
 ```text
-{ channel: "mamep-transport", v: 1, type: "request" | "response" | "event", ... }
+{ channel: "mamep-transport", v: 0, type: "request" | "response" | "event", ... }
 ```
 
 ### 4.1 方法（页面 → 宿主）

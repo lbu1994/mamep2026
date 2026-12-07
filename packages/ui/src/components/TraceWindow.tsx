@@ -198,7 +198,7 @@ export function TraceWindow({ rowId, windowIndex = 0 }: TraceWindowProps): React
 
   const stopAndAverage = (): void => {
     setTracePlaying(rowId, false);
-    const average = computeTraceAverage(samples);
+    const average = computeTraceAverage(samples, useAppStore.getState().dataTypeResolver);
     if (average === null) {
       setTraceAverage(rowId, null, null);
       return;

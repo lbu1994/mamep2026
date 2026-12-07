@@ -43,6 +43,7 @@ import type {
   WriteOutcome,
 } from "@mamep2026/communication";
 import { TcpSessionHost } from "@mamep2026/application";
+import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import type { ApplicationMessage } from "@mamep2026/logging";
 import type {
   OpenTextFileResponse,
@@ -102,6 +103,8 @@ export interface AndroidAppHostOptions {
   syncRegistries?: PluginHostSyncRegistries | undefined;
   resolveAddressTransform?:
     ((transformId: string) => AddressTransform | null) | undefined;
+  /** 当前激活的数据类型解析器：透传 inner 与本地 TCP 会话（表格服务的类型校验与写入解析）。 */
+  getDataTypeResolver?: (() => DataTypeResolver) | undefined;
   /** 平台宿主（默认用注入的 bridge 构造 `AndroidPlatformHost`；测试可注入）。 */
   platformHost?: PlatformHost | undefined;
   /** 时钟（默认取平台宿主时钟）。 */
@@ -214,6 +217,9 @@ export class AndroidAppHost
       ...(options.resolveAddressTransform !== undefined
         ? { resolveAddressTransform: options.resolveAddressTransform }
         : {}),
+      ...(options.getDataTypeResolver !== undefined
+        ? { getDataTypeResolver: options.getDataTypeResolver }
+        : {}),
     });
     this.pluginRegistry = this.inner.pluginRegistry;
     this.pluginRegistry.subscribe(() => {
@@ -223,8 +229,12 @@ export class AndroidAppHost
 
     // TCP 会话（本地）：传输经平台宿主打开；自动重连复用同一工厂。
     this.tcp = new TcpSessionHost({
+      ...(options.codecRegistry ? { codecRegistry: options.codecRegistry } : {}),
       ...(options.resolveAddressTransform
         ? { resolveAddressTransform: options.resolveAddressTransform }
+        : {}),
+      ...(options.getDataTypeResolver !== undefined
+        ? { getDataTypeResolver: options.getDataTypeResolver }
         : {}),
       clock: options.clock ?? this.platformHost.clock,
       events: {

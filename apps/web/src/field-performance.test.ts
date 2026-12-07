@@ -93,7 +93,7 @@ describe("field performance", () => {
       isFieldPerformanceOptInEnabled(
         storage(
           JSON.stringify({
-            version: 1,
+            version: 0,
             enabled: true,
           }),
         ),

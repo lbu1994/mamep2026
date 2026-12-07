@@ -49,7 +49,7 @@ interface Plugin {
     apiVersion: string;
     description: string;
     requiredCapabilities?: string[];
-    executionRequirements?: { version: 1; requiredExecution: Mode };
+    executionRequirements?: { version: 0; requiredExecution: Mode };
     platform: { web: boolean; node: boolean };
     permissions: string[];
     contributes: Record<string, unknown>;
@@ -58,7 +58,7 @@ interface Plugin {
   entrySource: string;
   integrity?: { algorithm: "SHA-256"; encoding: "utf-8"; digest: string };
   executionMode: Mode;
-  approval?: { version: 1; contentDigest: string; permissions: string[] };
+  approval?: { version: 0; contentDigest: string; permissions: string[] };
 }
 interface Store {
   schemaVersion: 0;
@@ -159,7 +159,7 @@ async function saveStore(frame: Frame, data: Store): Promise<void> {
 /** Compare the UI-created approval against an independent SHA-256 calculation. */
 function expectApproval(plugin: Plugin): void {
   const content = {
-    approvalVersion: 1,
+    approvalVersion: 0,
     integrity: plugin.integrity,
     manifest: plugin.manifest,
     entrySource: plugin.entrySource,
@@ -177,7 +177,7 @@ function expectApproval(plugin: Plugin): void {
     return value;
   };
   expect(plugin.approval).toEqual({
-    version: 1,
+    version: 0,
     contentDigest: createHash("sha256")
       .update(JSON.stringify(sortKeys(content)))
       .digest("hex"),
@@ -394,7 +394,7 @@ class VSCodeStorageRun {
         schemaVersion: 0;
         plugins: Array<Omit<Plugin, "entrySource"> & { entryFile?: string }>;
       };
-      expect(index.storageVersion).toBe(1);
+      expect(index.storageVersion).toBe(0);
       expect(JSON.stringify(index)).not.toContain('"entrySource"');
       return {
         schemaVersion: index.schemaVersion,
@@ -1090,7 +1090,7 @@ storageTest(
       const record = unapproved(id, `Consent ${change}`, "");
       record.manifest.platform.node = true;
       record.manifest.executionRequirements = {
-        version: 1,
+        version: 0,
         requiredExecution: change === "mode" ? "isolated" : "same-process",
       };
       // Top-level markers detect imports even when activate later fails or is never called.

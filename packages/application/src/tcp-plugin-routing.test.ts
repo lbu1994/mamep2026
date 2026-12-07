@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createCodecRegistry,
-  type ProtocolCodec,
+  type FullFrameCodec,
   type CommunicationLogEvent,
 } from "@mamep2026/communication";
 import {
@@ -16,7 +16,7 @@ import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
 import { TcpSessionHost } from "./tcp-session-host";
 
 // A test-only MBAP codec uses distinct function bytes; it cannot pass as RTU.
-function codec(): ProtocolCodec {
+function codec(): FullFrameCodec {
   let transaction = 0;
   return {
     protocolId: "test-tcp",

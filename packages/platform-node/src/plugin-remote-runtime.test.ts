@@ -102,7 +102,7 @@ describe("NodePluginRemoteRuntime（ADR-044 Phase F-2）", () => {
             resolve(message.result);
           }
           parentPort.on('message', receive);
-          parentPort.postMessage({ version: 1, type: 'communication-request', id, op: 'write',
+          parentPort.postMessage({ version: 0, type: 'communication-request', id, op: 'write',
             payload: { pluginId, req: { address: 0, values: [123] } } });
         });
         if (result.ok || result.error.code !== 'PLUGIN_PERMISSION_DENIED') throw new Error('unexpected grant');

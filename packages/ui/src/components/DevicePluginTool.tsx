@@ -98,7 +98,7 @@ export function DevicePluginTool({
   );
   const invoke = async (request: Omit<ToolRequest, "version" | "toolId">) => {
     const reply = await host.pluginRegistry.invokeTool(pluginId, {
-      version: 1,
+      version: 0,
       toolId: tool.id,
       ...request,
     });
@@ -137,7 +137,7 @@ export function DevicePluginTool({
     const confirmation = dismissConfirmation;
     void host.pluginRegistry
       .invokeTool(pluginId, {
-        version: 1,
+        version: 0,
         toolId: tool.id,
         event: "change",
         sessionId: "configuration",
@@ -162,7 +162,7 @@ export function DevicePluginTool({
       else
         void host.pluginRegistry
           .invokeTool(pluginId, {
-            version: 1,
+            version: 0,
             toolId: tool.id,
             event: "release",
             sessionId: resultSession.current,
@@ -227,7 +227,7 @@ export function DevicePluginTool({
       if (transferToken === undefined || host.deviceTransfer === undefined)
         throw new Error("Device transfer is unavailable.");
       const response = await host.deviceTransfer({
-        version: 1,
+        version: 0,
         action: "exchange",
         pluginId,
         token: transferToken,
@@ -274,7 +274,7 @@ export function DevicePluginTool({
       }
       if (job.cancelled || !mounted.current) return;
       const opened = await host.deviceTransfer({
-        version: 1,
+        version: 0,
         action: "open",
         pluginId,
         unitAddress: Number(valuesRef.current[definition.addressField]),
@@ -344,7 +344,7 @@ export function DevicePluginTool({
         }
         try {
           await host.deviceTransfer?.({
-            version: 1,
+            version: 0,
             action: "close",
             pluginId,
             token: transferToken,

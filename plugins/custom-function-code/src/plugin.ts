@@ -29,15 +29,15 @@ export const CUSTOM_PLUGIN_DATA_TYPE = "custom-function-code:scaled";
 export const customFunctionManifest: PluginManifest = {
   id: CUSTOM_FUNCTION_PLUGIN_ID,
   name: "Custom Function Code",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   executionRequirements: {
-    version: 1,
+    version: 0,
     requiredExecution: "same-process",
     reason: "Registers a synchronous protocol codec and data type.",
   },
   description:
-    "Example plugin demonstrating a custom Modbus RTU protocol (0x65 read / 0x66 write) plus a plugin data type (ADR-043 E-3/E-4).",
+    "Example plugin demonstrating a custom Modbus RTU/TCP functions (0x65 read / 0x66 write) plus a plugin data type (ADR-043 E-3/E-4).",
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },
@@ -53,10 +53,10 @@ export const customFunctionManifest: PluginManifest = {
       customFunctionTitle: "自定义 65H/66H（示例插件）",
     },
   },
-  requiredCapabilities: ["modbus-rtu"],
+  requiredCapabilities: [],
   permissions: ["communication", "device-write", "ui-contribution"],
   contributes: {
-    protocolExtension: {
+    protocolExtension: { framing: "modbus-pdu",
       protocolId: CUSTOM_FUNCTION_PROTOCOL_ID,
       titleKey: "plugin-custom-function-code:customFunctionTitle",
     },
@@ -92,6 +92,7 @@ export const customFunctionManifest: PluginManifest = {
  * 插件 dataType 处理函数：值语义 = 单元格文本为原始值 ÷ 10（一位小数，无符号）。
  */
 const CUSTOM_PLUGIN_DATA_TYPE_HANDLERS: PluginDataTypeHandlers = {
+  unitCount: 1,
   parse: (text) => {
     const match = /^(\d+)(?:\.(\d))?$/.exec(text.trim());
     if (match === null) {
@@ -121,9 +122,12 @@ const CUSTOM_PLUGIN_DATA_TYPE_HANDLERS: PluginDataTypeHandlers = {
         },
       };
     }
-    return { ok: true as const, value };
+    return { ok: true as const, value: { units: [value] } };
   },
-  format: (raw) => `${Math.trunc(raw / 10)}.${raw % 10}`,
+  format: (units) => {
+    const raw = units[0] ?? 0;
+    return `${Math.trunc(raw / 10)}.${raw % 10}`;
+  },
 };
 
 /**
@@ -134,7 +138,8 @@ const CUSTOM_PLUGIN_DATA_TYPE_HANDLERS: PluginDataTypeHandlers = {
 export const manifest: PluginManifest = customFunctionManifest;
 
 export function activate(ctx: PluginContext): void {
-  ctx.registries.codec.register(new CustomFunctionCodec());
+  const protocol = ctx.registries.protocol.registerPdu(new CustomFunctionCodec());
+  if (!protocol.ok) throw new Error(protocol.error.technicalMessage);
   const registered = ctx.registries.dataType.register(
     CUSTOM_PLUGIN_DATA_TYPE,
     CUSTOM_PLUGIN_DATA_TYPE_HANDLERS,

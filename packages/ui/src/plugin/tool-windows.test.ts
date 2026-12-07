@@ -5,7 +5,7 @@ import { useAppStore } from "../app-store";
 import { useToolWindows, toolWindowKey } from "./tool-windows";
 import { readToolState, saveToolState, removeToolState } from "./tool-state";
 const tool: ToolDefinition = {
-  version: 3,
+  version: 0,
   id: "echo",
   title: { "en-US": "Echo" },
   fields: [

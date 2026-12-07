@@ -14,7 +14,7 @@ it("sends only the owner's saved table to its current Node generation", async ()
       workspace.ok && workspace.value.sheets.map((value) => value.sheetId),
     ).toEqual([sheet.sheetId]);
     return ok({
-      schemaVersion: 1 as const,
+      schemaVersion: 0 as const,
       revision: 1,
       plugins: [],
       error: null,

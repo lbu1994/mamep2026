@@ -34,5 +34,6 @@ export const createBrowserHost: PlatformHostFactory = ({ context }) => {
     // 插件同步贡献注册面 + 地址变换解析。
     syncRegistries: context.syncRegistries,
     resolveAddressTransform: context.resolveAddressTransform,
+    getDataTypeResolver: () => context.dataTypeResolver,
   });
 };

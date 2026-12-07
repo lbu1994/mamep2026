@@ -13,7 +13,7 @@ const write = z
 export const pluginWorkerEventSchema = z.union([
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       type: z.literal("tool-response"),
       id: z.number().int().nonnegative(),
       reply: toolReplySchema,
@@ -21,28 +21,28 @@ export const pluginWorkerEventSchema = z.union([
     .strict(),
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       type: z.literal("pong"),
       id: z.number().int().nonnegative(),
     })
     .strict(),
   z.object({
-    version: z.literal(1),
+    version: z.literal(0),
     type: z.literal("ready"),
     manifest: z.unknown(),
   }),
   z.object({
-    version: z.literal(1),
+    version: z.literal(0),
     type: z.enum(["load-error", "error"]),
     message: z.string(),
   }),
   z.object({
-    version: z.literal(1),
+    version: z.literal(0),
     type: z.enum(["activated", "deactivated"]),
   }),
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       type: z.literal("communication-request"),
       id: z.number().int().nonnegative(),
       op: z.literal("read"),
@@ -51,7 +51,7 @@ export const pluginWorkerEventSchema = z.union([
     .strict(),
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       type: z.literal("communication-request"),
       id: z.number().int().nonnegative(),
       op: z.literal("write"),

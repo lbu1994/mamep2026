@@ -188,14 +188,28 @@ export async function startAppHost(
   }
 }
 
-/** Expose only registered types contributed by active plugins. */
+/**
+ * Expose only registered types contributed by active plugins: dataType contributions,
+ * plus the scalar types declared by active table types (those types only exist for their table).
+ */
+/**
+ * Expose only registered types contributed by active plugins: dataType contributions,
+ * plus the scalar types declared by active table types (those types only exist for their table).
+ */
 function activeDataTypeResolver(host: AppHost, context: PlatformHostContext) {
-  return restrictDataTypeResolver(
-    context.dataTypeResolver,
-    host.pluginRegistry
+  const registry = host.pluginRegistry;
+  return restrictDataTypeResolver(context.dataTypeResolver, [
+    ...registry
       .getContributions<{ id: string }>("dataType")
       .map(({ payload }) => payload.id),
-  );
+    ...registry
+      .getContributions<{ addressLayout?: { scalarTypes?: { type: string }[] } }>(
+        "tableType",
+      )
+      .flatMap(({ payload }) =>
+        (payload.addressLayout?.scalarTypes ?? []).map(({ type }) => type),
+      ),
+  ]);
 }
 
 /** Wire and start a host once, after checking cancellation. */

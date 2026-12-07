@@ -14,7 +14,7 @@ import {
 } from "./tools";
 
 const tool: ToolDefinition = {
-  version: 3,
+  version: 0,
   id: "echo",
   title: { "en-US": "Echo" },
   fields: [
@@ -78,7 +78,7 @@ describe("tool contracts", () => {
     for (const point of BUILTIN_CONTRIBUTION_POINTS)
       registry.registerPoint(point);
     for (const declaration of [
-      { ...legacy, version: 1 },
+      { ...legacy, version: 0 },
       { ...legacy, version: 2, messages: { calculate: tool.title } },
       common,
       { ...tool, sections, messages: {} },
@@ -94,7 +94,7 @@ describe("tool contracts", () => {
       title: tool.title,
       id: tool.id,
       outputs: [],
-      version: 1,
+      version: 0,
       mode: "device",
       device: { resourceField: "resource", addressField: "address" },
       fields: [
@@ -187,7 +187,7 @@ describe("tool contracts", () => {
     ).toBe(false);
     expect(
       toolRequestSchema.safeParse({
-        version: 1,
+        version: 0,
         toolId: "echo",
         sessionId: "x",
         event: "chunk",
@@ -223,7 +223,7 @@ describe("tool contracts", () => {
       expect(registry.canUseToolFiles("echo")).toBe(false);
       await expect(
         registry.invokeTool("echo", {
-          version: 1,
+          version: 0,
           toolId: "echo",
           sessionId: "a",
           event: "start",
@@ -232,7 +232,7 @@ describe("tool contracts", () => {
       ).rejects.toThrow(/authorized/);
       await expect(
         registry.invokeTool("echo", {
-          version: 1,
+          version: 0,
           toolId: "missing",
           sessionId: "a",
           event: "change",
@@ -256,7 +256,7 @@ describe("tool contracts", () => {
       approvedPermissions: ["ui-contribution"],
     });
     const pending = registry.invokeTool("echo", {
-      version: 1,
+      version: 0,
       toolId: "echo",
       sessionId: "a",
       event: "change",

@@ -1,3 +1,4 @@
+import { PROTOCOL_EXTENSION_CONTRIBUTION_SCHEMA } from "./builtin-contribution-points";
 import { z } from "zod";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import { PLUGIN_API_VERSION, pluginManifestSchema } from "./manifest";
@@ -27,6 +28,9 @@ export const pluginPackageSchema = z
   })
   .strict()
   .superRefine((value, context) => {
+    const extension = value.manifest.contributes.protocolExtension;
+    if (extension !== undefined && !PROTOCOL_EXTENSION_CONTRIBUTION_SCHEMA.safeParse(extension).success)
+      context.addIssue({ code: "custom", message: "Invalid protocol extension framing" });
     if ((value.entrySource === undefined) !== (value.integrity === undefined)) {
       context.addIssue({
         // Avoid loading Zod's compatibility constants in the startup path.

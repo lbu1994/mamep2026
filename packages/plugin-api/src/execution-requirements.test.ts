@@ -41,9 +41,9 @@ describe("declared plugin execution requirements", () => {
     expect(getRequiredPluginExecution(manifest)).toBe("isolated");
     for (const executionRequirements of [
       { version: 2, requiredExecution: "same-process" },
-      { version: 1, requiredExecution: "automatic" },
+      { version: 0, requiredExecution: "automatic" },
       { requiredExecution: "same-process" },
-      { version: 1, requiredExecution: "same-process", reason: " " },
+      { version: 0, requiredExecution: "same-process", reason: " " },
     ]) {
       expect(
         pluginManifestSchema.safeParse({ ...manifest, executionRequirements })
@@ -68,7 +68,7 @@ describe("declared plugin execution requirements", () => {
       manifest: {
         ...manifest,
         executionRequirements: {
-          version: 1 as const,
+          version: 0 as const,
           requiredExecution: "same-process" as const,
         },
       },

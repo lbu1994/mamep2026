@@ -17,7 +17,7 @@ function callMain(op, payload) {
   return new Promise(function (resolve) {
     var id = nextId++;
     pendingMap[id] = resolve;
-    port.postMessage({ version: 1, type: "communication-request", id: id, op: op, payload: payload });
+    port.postMessage({ version: 0, type: "communication-request", id: id, op: op, payload: payload });
   });
 }
 
@@ -42,10 +42,10 @@ function init(entrySource) {
       toolFn = typeof mod.handleToolRequest === "function" ? mod.handleToolRequest : null;
       activateFn = typeof mod.activate === "function" ? mod.activate : null;
       deactivateFn = typeof mod.deactivate === "function" ? mod.deactivate : null;
-      port.postMessage({ version: 1, type: "ready", manifest: manifestValue });
+      port.postMessage({ version: 0, type: "ready", manifest: manifestValue });
     })
     .catch(function (err) {
-      port.postMessage({ version: 1, type: "load-error", message: String((err && err.message) || err) });
+      port.postMessage({ version: 0, type: "load-error", message: String((err && err.message) || err) });
     });
 }
 
@@ -55,33 +55,33 @@ function runActivate(pluginId) {
       if (!activateFn) throw new Error("plugin entry has no activate export");
       return activateFn({ pluginId: pluginId, communication: communicationApi(pluginId) });
     })
-    .then(function () { port.postMessage({ version: 1, type: "activated" }); })
+    .then(function () { port.postMessage({ version: 0, type: "activated" }); })
     .catch(function (err) {
-      port.postMessage({ version: 1, type: "error", message: String((err && err.message) || err) });
+      port.postMessage({ version: 0, type: "error", message: String((err && err.message) || err) });
     });
 }
 
 function runDeactivate() {
   return Promise.resolve()
     .then(function () { if (deactivateFn) return deactivateFn(); })
-    .then(function () { port.postMessage({ version: 1, type: "deactivated" }); })
-    .catch(function (err) { port.postMessage({ version: 1, type: "error", message: String((err && err.message) || err) }); });
+    .then(function () { port.postMessage({ version: 0, type: "deactivated" }); })
+    .catch(function (err) { port.postMessage({ version: 0, type: "error", message: String((err && err.message) || err) }); });
 }
 
 port.on("message", function (msg) {
   if (!msg || typeof msg.type !== "string") return;
-  if (msg.type === "tool-request" && msg.version === 1) {
+  if (msg.type === "tool-request" && msg.version === 0) {
     Promise.resolve().then(function () {
       if (!toolFn) throw new Error("Tool controller is unavailable.");
       return toolFn(msg.request);
     }).then(function (reply) {
-      port.postMessage({ version: 1, type: "tool-response", id: msg.id, reply: reply });
+      port.postMessage({ version: 0, type: "tool-response", id: msg.id, reply: reply });
     }).catch(function (error) {
-      port.postMessage({ version: 1, type: "tool-response", id: msg.id, reply: { error: String(error && error.message || error).slice(0, 1000) } });
+      port.postMessage({ version: 0, type: "tool-response", id: msg.id, reply: { error: String(error && error.message || error).slice(0, 1000) } });
     });
     return;
   }
-  if (msg.type === "ping") { port.postMessage({ version: 1, type: "pong", id: msg.id }); return; }
+  if (msg.type === "ping") { port.postMessage({ version: 0, type: "pong", id: msg.id }); return; }
   if (msg.type === "init") { void init(msg.entrySource); return; }
   if (msg.type === "activate") { void runActivate(msg.pluginId); return; }
   if (msg.type === "deactivate") { void runDeactivate(); return; }

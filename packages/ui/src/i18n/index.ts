@@ -683,6 +683,7 @@ export const en = {
     addressOutOfRange: "Address exceeds the range of this table.",
     addressRangeReversed: "Range end is before range start.",
     dataTooManyDecimals: "Too many decimal places for this type.",
+    invalidWriteMask: "Masked writes require one 16-bit mask for a single unit on a supported protocol.",
     dataInvalidNumber: "Invalid number.",
     dataOutOfRange:
       "Data exceeds the range or length allowed by the selected type and register count.",
@@ -1392,6 +1393,7 @@ export const zh: TranslationResources = {
     addressOutOfRange: "地址超出本表的范围。",
     addressRangeReversed: "范围终点小于起点。",
     dataTooManyDecimals: "小数位数超过该类型精度。",
+    invalidWriteMask: "掩码写入需要协议支持，且只能为一个单元指定一个 16 位掩码。",
     dataInvalidNumber: "数字格式无效。",
     dataOutOfRange: "数据超出所选类型和寄存器数量允许的范围或长度。",
     dataInvalidRegisterCount: "寄存器数量与该类型不匹配。",

@@ -139,7 +139,7 @@ function ensureHostPlugins(): HostPluginRuntime {
   return hostPlugins;
 }
 
-/** 主进程会话事件 → 推送渲染进程（HostMessage v2 event Envelope；无窗口时静默丢弃）。 */
+/** 主进程会话事件 → 推送渲染进程（HostMessage v0 event Envelope；无窗口时静默丢弃）。 */
 function postSessionEvent(event: HostEventMessage): void {
   if (mainWindow !== null && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(MAMEP_IPC_EVENT_CHANNEL, event);
@@ -151,6 +151,7 @@ function ensureSessionHost(): ElectronSessionHost {
   if (electronSessionHost === null) {
     electronSessionHost = new ElectronSessionHost({
       platform: new NodeTcpPlatformHost(),
+    getDataTypeResolver: () => ensureHostPlugins().getDataTypeResolver(),
       codecRegistry: ensureHostPlugins().getCodecRegistry(),
       // 地址变换解析（宿主侧插件运行时）：
       // 读当前插件注册表（安装/禁用/卸载后自动跟随，无需重启）。

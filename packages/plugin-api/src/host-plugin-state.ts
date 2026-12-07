@@ -34,7 +34,7 @@ export const hostPluginStateSchema = z.object({
 
 /** Full replacement snapshots also serve as change events; revision rejects late responses. */
 export const hostPluginSnapshotSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(0),
   storedSheetAccepted: z.boolean().nullable().optional(),
   revision: z.number().int().nonnegative(),
   plugins: z.array(hostPluginStateSchema),

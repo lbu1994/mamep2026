@@ -1,5 +1,15 @@
 import type { DataType } from "@mamep2026/domain";
-import { formatScalar, decodeFloatWords, isFloatType, interpretRawValueAsNumber } from "@mamep2026/data-conversion";
+import {
+  createDataTypeResolver,
+  decodeFloatWords,
+  isFloatType,
+  interpretRawValueAsNumber,
+  type DataTypeResolver,
+} from "@mamep2026/data-conversion";
+
+const builtinResolver: DataTypeResolver = createDataTypeResolver();
+/** 十进制显示文本（可含小数与指数）才参与平均；十六进制、二进制等文本不参与。 */
+const DECIMAL_TEXT = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export interface TraceNumericSample {
   scalar?: boolean;
@@ -20,6 +30,7 @@ export interface TraceAverage {
 /** 对当前缓冲区内仍有明确数值语义的样本计算平均值。 */
 export function computeTraceAverage(
   samples: readonly TraceNumericSample[],
+  resolver: DataTypeResolver = builtinResolver,
 ): TraceAverage | null {
   let sum = 0;
   let sampleCount = 0;
@@ -27,7 +38,7 @@ export function computeTraceAverage(
   let lastNo: number | null = null;
 
   for (const sample of samples) {
-    const value = traceNumericValue(sample);
+    const value = traceNumericValue(sample, resolver);
     if (value === null) continue;
     sum += value;
     sampleCount += 1;
@@ -45,13 +56,17 @@ export function computeTraceAverage(
 }
 
 /** Decode floating-point samples from their original words, never a combined Number. */
-export function traceNumericValue(sample: TraceNumericSample): number | null {
+export function traceNumericValue(
+  sample: TraceNumericSample,
+  resolver: DataTypeResolver = builtinResolver,
+): number | null {
   if (sample.scalar) {
-    const numericType = sample.dataType.replace(/hex|bin/, "uint");
-    const text = formatScalar(sample.rawValues ?? [sample.rawValue], numericType, sample.address ?? 0);
-    if (!text.ok) return null;
-    const value = Number(text.value);
-    return Number.isFinite(value) && (numericType.startsWith("be:float") || Number.isSafeInteger(value)) ? value : null;
+    const text = resolver
+      .formatUnits(sample.rawValues ?? [sample.rawValue], sample.dataType, sample.address ?? 0)
+      .trim();
+    if (!DECIMAL_TEXT.test(text)) return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : null;
   }
   if (isFloatType(sample.dataType)) {
     const decoded = decodeFloatWords(sample.rawValues ?? [], sample.dataType);

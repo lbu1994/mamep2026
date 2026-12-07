@@ -12,7 +12,7 @@
  */
 import {
   RawRegisterValue,
-  declaredScalarWidth,
+  declaresScalarType,
   type RegisterAddressLayout,
   type DataType,
   type RegisterRow,
@@ -21,8 +21,6 @@ import {
 import { ok } from "@mamep2026/domain";
 import {
   createDataTypeResolver,
-  parseScalar,
-  formatScalar,
   formatRawValues,
   parseCompositeText,
   type DataTypeResolver,
@@ -47,12 +45,14 @@ function canonicalizeCell(
   layout?: RegisterAddressLayout,
 ): Result<CanonicalizedCell> {
   const resolve = resolver ?? defaultResolver;
-  if (declaredScalarWidth(layout, row.dataType)) {
+  if (declaresScalarType(layout, row.dataType)) {
     const address = row.addressValue?.value ?? 0;
-    const parsed = parseScalar(text, row.dataType, address);
+    const parsed = resolve.parseUnits(text, row.dataType, address);
     if (!parsed.ok) return parsed;
-    const formatted = formatScalar(parsed.value, row.dataType, address);
-    return formatted.ok ? ok({text: formatted.value, values: parsed.value}) : formatted;
+    return ok({
+      text: resolve.formatUnits(parsed.value.units, row.dataType, address),
+      values: parsed.value.units,
+    });
   }
   if (row.registerCount > 1) {
     const parsed = parseCompositeText(text, row.dataType, row.registerCount);

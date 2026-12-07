@@ -61,7 +61,7 @@ function approved(entrySource = source): StoredPlugin {
     enabled: true,
     executionMode: "same-process",
     approval: {
-      version: 1,
+      version: 0,
       contentDigest: createHash("sha256")
         .update(
           pluginApprovalContent(
@@ -314,29 +314,22 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
     }
   });
 
-  it("rejects the RTU vendor codec on TCP before sending any request", async () => {
+  it("wraps the installed vendor PDU in MBAP on a TCP connection", async () => {
     const fixture = setup();
     try {
       await fixture.runtime.sync();
-      expect(
-        () =>
-          new CommunicationSession({
-            transport: fixture.transport,
-            clock: fixture.clock,
-            config: {
-              ...createDefaultTcpProfile(),
-              host: "127.0.0.1",
-              retryCount: 0,
-            },
-            protocol,
-            codecRegistry: fixture.codecs,
-          }),
-      ).toThrow(
-        expect.objectContaining({ code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" }),
-      );
-      expect(fixture.transport.sentFrames).toHaveLength(0);
-    } finally {
-      fixture.runtime.dispose();
-    }
+      const session = new CommunicationSession({
+        transport: fixture.transport, clock: fixture.clock, config: createDefaultTcpProfile(),
+        protocol, codecRegistry: fixture.codecs, unitId: 1,
+      });
+      await session.connect();
+      try {
+        const pending = session.readRegistersAt([0x24, 0x28], {source: "manual-read"});
+        for (let n = 0; n < 80 && !fixture.transport.sentFrames.length; n++) await Promise.resolve();
+        expect(Array.from(fixture.transport.sentFrames[0] ?? [])).toEqual([0, 0, 0, 0, 0, 10, ...request.slice(0,-2)]);
+        fixture.transport.simulateData(Uint8Array.from([0,0,0,0,0,10, ...response.slice(0,-2)]));
+        expect(await pending).toEqual(ok([0x1770, 0x03e8]));
+      } finally { await session.disconnect(); }
+    } finally { fixture.runtime.dispose(); }
   });
 });

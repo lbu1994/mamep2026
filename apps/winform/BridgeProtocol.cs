@@ -5,13 +5,13 @@ namespace Mamep.WinForm;
 /// <summary>
 /// WebView2 字节传输桥的协议纯逻辑（不依赖 WebView2 控件，便于单元测试）。
 /// 信封与 packages/platform-winform/src/webview2-protocol.ts 同源：
-/// <c>{ channel: "mamep-transport", v: 1, type: "request" | "response" | "event", ... }</c>。
+/// <c>{ channel: "mamep-transport", v: 0, type: "request" | "response" | "event", ... }</c>。
 /// 入站逐字段校验；校验失败不静默吞掉（能回包的一律回 BRIDGE_PAYLOAD_INVALID）。
 /// </summary>
 internal static class BridgeProtocol
 {
     internal const string Channel = "mamep-transport";
-    internal const int Version = 1;
+    internal const int Version = 0;
 
     internal const int MaxIdLength = 128;
     internal const int MaxMethodLength = 64;

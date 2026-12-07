@@ -23,7 +23,7 @@ function createHarness() {
   return { posted, bridge, dispatch };
 }
 
-describe("createVscodeBridge（HostMessage v2 编解码）", () => {
+describe("createVscodeBridge（HostMessage v0 编解码）", () => {
   it("loads the host workspace with an empty request", async () => {
     const { posted, bridge, dispatch } = createHarness();
     const promise = bridge.workspaceLoad();

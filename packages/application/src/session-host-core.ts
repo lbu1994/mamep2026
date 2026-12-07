@@ -9,7 +9,7 @@
  * 职责边界：
  * - 打开/关闭会话、单行读/写、全表读取、WP 轮询、TM 追踪；
  * - 设备拔出（interrupted）策略：停止轮询与追踪并上报消息（§16.2.5）；
- * - 所有事件经 events 回调外抛，由宿主分发到本地订阅者或经 HostMessage v2 推送；
+ * - 所有事件经 events 回调外抛，由宿主分发到本地订阅者或经 HostMessage v0 推送；
  * - 不感知串口库/协议细节：传输与会话由协议专用宿主打开/构建后注入。
  */
 import type {
@@ -42,7 +42,10 @@ import {
   type Result,
 } from "@mamep2026/domain";
 import type { ApplicationMessage } from "@mamep2026/logging";
-import { RegisterTableService } from "@mamep2026/register-table";
+import {
+  RegisterTableService,
+  type TableServiceDeps,
+} from "@mamep2026/register-table";
 
 /** 会话编排对外事件（宿主负责分发到本地订阅者或经 RPC 推送）。 */
 export interface SessionHostEvents {
@@ -65,6 +68,11 @@ export interface SessionHostCoreOptions {
   resolveAddressTransform?: (transformId: string) => AddressTransform | null;
   /** codec 注册表： 宿主据此构建 codec 会话；协议无关，仅透传。 */
   codecRegistry?: CodecRegistry;
+  /**
+   * 当前激活的数据类型解析器（插件类型与标量表的类型校验、写入解析经它转发）。
+   * 每次调用取值，插件启停后自动生效；缺省仅内置类型。
+   */
+  getDataTypeResolver?: TableServiceDeps["getDataTypeResolver"];
 }
 
 export class SessionHostCore {
@@ -125,6 +133,9 @@ export class SessionHostCore {
       getSession: () => this.session,
       getAddressTransform: () => this.getAddressTransform(),
       clock: options.clock,
+      ...(options.getDataTypeResolver !== undefined
+        ? { getDataTypeResolver: options.getDataTypeResolver }
+        : {}),
     });
   }
 

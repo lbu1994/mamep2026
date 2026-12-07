@@ -276,7 +276,7 @@ describe("IndexedDBWorkspaceRepository", () => {
     expect((await repo.createBackup()).ok).toBe(false);
     const exported = await repo.exportRecovery();
     expect(exported.ok && JSON.parse(exported.value)).toMatchObject({
-      version: 1,
+      version: 0,
       source: "workspace",
       data: original,
     });

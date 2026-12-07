@@ -19,7 +19,7 @@ export const SCHNEIDER_GREEN_THEME_PLUGIN_ID = "schneider-green-theme";
 export const schneiderGreenThemeManifest: PluginManifest = {
   id: SCHNEIDER_GREEN_THEME_PLUGIN_ID,
   name: "Schneider Green Theme",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   description:
     "Contributes the Schneider brand green (#009E4D) as an optional theme color preset.",

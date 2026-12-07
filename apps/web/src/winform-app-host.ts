@@ -92,8 +92,12 @@ export class WinFormAppHost extends BrowserAppHost {
 
     // TCP 会话（本地）：传输经 WebView2 字节桥打开。
     this.tcp = new TcpSessionHost({
+      ...(options.codecRegistry ? { codecRegistry: options.codecRegistry } : {}),
       ...(options.resolveAddressTransform
         ? { resolveAddressTransform: options.resolveAddressTransform }
+        : {}),
+      ...(options.getDataTypeResolver !== undefined
+        ? { getDataTypeResolver: options.getDataTypeResolver }
         : {}),
       clock: browserClock,
       events: {

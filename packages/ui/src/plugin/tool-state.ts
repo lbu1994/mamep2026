@@ -10,7 +10,7 @@ import { useAppStore } from "../app-store";
 
 const stateSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(0),
     values: toolValuesSchema,
     text: z.string().max(TOOL_LIMITS.textBytes),
   })
@@ -57,7 +57,7 @@ export function saveToolState(
       .filter((field) => field.persist !== false)
       .map((field) => [field.id, values[field.id] ?? field.initial]),
   );
-  const checked = stateSchema.safeParse({ version: 1, values: declared, text });
+  const checked = stateSchema.safeParse({ version: 0, values: declared, text });
   if (
     !checked.success ||
     new TextEncoder().encode(text).length > TOOL_LIMITS.textBytes

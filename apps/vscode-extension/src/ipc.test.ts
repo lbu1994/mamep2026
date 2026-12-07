@@ -431,7 +431,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
   it("拒绝插件消息和错误版本时不会调用模拟仓储", async () => {
     const deps = makeDeps();
     const messages = [
-      { type: "plugin-store-save", version: 1 },
+      { type: "plugin-store-save", version: 0 },
       request("plugin-store-save", { data: { schemaVersion: 7, plugins: [] } }),
     ];
     for (const message of messages) {
@@ -1024,7 +1024,7 @@ describe("host plugin synchronization", () => {
 
   it("returns snapshots and passes only the requested plugin ID to reload", async () => {
     const snapshot = {
-      schemaVersion: 1 as const,
+      schemaVersion: 0 as const,
       revision: 4,
       plugins: [],
       error: null,

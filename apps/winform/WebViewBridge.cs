@@ -16,15 +16,41 @@ internal sealed class WebViewBridge : IDisposable
     private readonly CoreWebView2 _core;
     private TcpLink? _tcp;
 
-    public WebViewBridge(WebView2 view)
+    private readonly Uri _appUri;
+    private readonly SynchronizationContext _ui;
+    private bool _disposed;
+    private long _document;
+
+    internal static bool IsTrustedSource(Uri appUri, string source) =>
+        Uri.TryCreate(source, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && uri.Scheme == appUri.Scheme && uri.IdnHost == appUri.IdnHost && uri.Port == appUri.Port;
+
+    public WebViewBridge(WebView2 view, Uri appUri)
     {
+        _appUri = appUri;
+        _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("UI thread required");
         _view = view;
         _core = view.CoreWebView2;
+        _core.NavigationStarting += OnNavigationStarting;
         _core.WebMessageReceived += OnWebMessageReceived;
+    }
+
+    private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (!IsTrustedSource(_appUri, e.Uri))
+        {
+            e.Cancel = true;
+            return;
+        }
+        ++_document;
+        CloseTcp();
     }
 
     private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (_disposed || !IsTrustedSource(_appUri, e.Source) || !IsTrustedSource(_appUri, _core.Source)) return;
+        var document = _document;
         var inbound = BridgeProtocol.ParseInbound(e.WebMessageAsJson);
         switch (inbound.Disposition)
         {
@@ -43,6 +69,7 @@ internal sealed class WebViewBridge : IDisposable
         catch (Exception ex)
         {
             // 边界兜底：任何未预期异常都回报给页面（不让 async void 事件处理器崩溃宿主）。
+            if (document != _document) return;
             PostJson(BridgeProtocol.BuildError(inbound.Id, BridgeProtocol.ErrorUnknown, ex.Message));
         }
     }
@@ -89,30 +116,42 @@ internal sealed class WebViewBridge : IDisposable
         // 单连接语义：新连接前关闭旧连接（页面侧已保证串行，这里是防御）。
         CloseTcp();
 
+        var document = _document;
         TcpLink? link = null;
         link = new TcpLink(
-            bytes => PostJson(BridgeProtocol.BuildEvent("data", new { data = Convert.ToBase64String(bytes), bytes = bytes.Length })),
-            (code, message) => OnLinkClosed(link, code, message));
+            bytes => _ui.Post(_ =>
+            {
+                if (link != null && ReferenceEquals(link, _tcp))
+                    PostJson(BridgeProtocol.BuildEvent("data", new { data = Convert.ToBase64String(bytes), bytes = bytes.Length }));
+            }, null),
+            (code, message) => _ui.Post(_ =>
+            {
+                if (link == null || !ReferenceEquals(link, _tcp)) return;
+                CloseTcp();
+                PostJson(BridgeProtocol.BuildEvent("closed", new { code, message }));
+            }, null));
+
+        // 登记正在连接的对象，使 close、导航和窗口关闭均能取消它。
+        _tcp = link;
 
         try
         {
             await link.ConnectAsync(args.Host, args.Port, args.ConnectTimeoutMs, CancellationToken.None).ConfigureAwait(true);
         }
-        catch (OperationCanceledException)
-        {
-            link.Dispose();
-            PostJson(BridgeProtocol.BuildError(id, TcpLink.ConnectFailed, "tcp connect timed out"));
-            return;
-        }
         catch (Exception ex)
         {
-            // SocketException / IOException / 参数类异常统一为连接失败，并释放刚创建的连接。
-            link.Dispose();
-            PostJson(BridgeProtocol.BuildError(id, TcpLink.ConnectFailed, ex.Message));
+            if (ReferenceEquals(_tcp, link)) CloseTcp();
+            if (document == _document)
+                PostJson(BridgeProtocol.BuildError(id, TcpLink.ConnectFailed, ex.Message));
             return;
         }
 
-        _tcp = link;
+        if (!ReferenceEquals(_tcp, link))
+        {
+            if (document == _document)
+                PostJson(BridgeProtocol.BuildError(id, TcpLink.ConnectFailed, "tcp open was cancelled"));
+            return;
+        }
         // 先发应答，再开始读：保证页面已标记 open 后才会收到首批字节（见 CapacitorTcpTransport.handleDataEvent）。
         PostJson(BridgeProtocol.BuildOk(id));
         link.StartReading();
@@ -126,6 +165,7 @@ internal sealed class WebViewBridge : IDisposable
             return;
         }
 
+        var document = _document;
         var link = _tcp;
         if (link is null)
         {
@@ -136,22 +176,14 @@ internal sealed class WebViewBridge : IDisposable
         try
         {
             await link.WriteAsync(bytes).ConfigureAwait(true);
+            if (document != _document) return;
             PostJson(BridgeProtocol.BuildOk(id));
         }
         catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
         {
+            if (document != _document) return;
             PostJson(BridgeProtocol.BuildError(id, TcpLink.WriteFailed, ex.Message));
         }
-    }
-
-    private void OnLinkClosed(TcpLink? link, string code, string message)
-    {
-        if (link is not null && ReferenceEquals(_tcp, link))
-        {
-            _tcp = null;
-        }
-        link?.Dispose();
-        PostJson(BridgeProtocol.BuildEvent("closed", new { code, message }));
     }
 
     private void CloseTcp()
@@ -161,24 +193,9 @@ internal sealed class WebViewBridge : IDisposable
         link?.Dispose();
     }
 
-    /// <summary>发送到页面。读线程调用时切回 UI 线程（WebView2 要求在 UI 线程调用 PostWebMessageAsJson）。</summary>
     private void PostJson(string json)
     {
-        if (_view.IsDisposed)
-        {
-            return;
-        }
-        if (_view.InvokeRequired)
-        {
-            _view.BeginInvoke(new Action(() => PostOnUiThread(json)));
-            return;
-        }
-        PostOnUiThread(json);
-    }
-
-    private void PostOnUiThread(string json)
-    {
-        if (!_view.IsDisposed)
+        if (!_disposed && !_view.IsDisposed && IsTrustedSource(_appUri, _core.Source))
         {
             _core.PostWebMessageAsJson(json);
         }
@@ -186,6 +203,10 @@ internal sealed class WebViewBridge : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        ++_document;
+        _core.NavigationStarting -= OnNavigationStarting;
         _core.WebMessageReceived -= OnWebMessageReceived;
         CloseTcp();
     }

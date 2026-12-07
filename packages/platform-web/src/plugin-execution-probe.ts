@@ -34,7 +34,7 @@ export const PLUGIN_EXECUTION_PROBE_ENTRY = `
 export const manifest = {
   id: "mamep-plugin-runtime-probe",
   name: "Mamep Plugin Runtime Probe",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: "0.0",
   description: "Internal capability probe (not a real plugin).",
   platform: { web: true, node: false },

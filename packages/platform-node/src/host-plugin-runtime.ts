@@ -120,7 +120,7 @@ export class HostPluginRuntime {
   /** Return a detached snapshot; callers cannot change runtime state. */
   getSnapshot(): HostPluginSnapshot {
     return structuredClone({
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: this.revision,
       plugins: [...this.states.values()],
       error: this.storeError,
@@ -162,6 +162,10 @@ export class HostPluginRuntime {
   }
 
   /** 宿主会话用 codec 注册表（含插件注册的 codec）。 */
+  getDataTypeResolver(): DataTypeResolver {
+    return this.dataTypeResolver;
+  }
+
   getCodecRegistry(): CodecRegistry {
     return this.codecRegistry;
   }

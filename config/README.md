@@ -9,7 +9,7 @@
 ```jsonc
 {
   // 格式版本（当前 1）。
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   // 默认连接对象 id（测试脚本可忽略；可为 null）。
   "activeConnectionId": "rtu-com4-master",
   "connections": [

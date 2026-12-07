@@ -1,7 +1,7 @@
 /**
  * AndroidAppHost 单测（apps/web 组合根）。
  * 覆盖：平台标识/能力矩阵/兼容性提示抑制、串口能力错误、TCP 连接（含 Android 默认超时覆盖）、
- * FC03 读闭环（穿过 TcpSessionHost + TcpFrameParser）、Unit ID 动态修改、事件转发与释放。
+ * FC03 读闭环（穿过 TCP 会话与宿主分帧器）、Unit ID 动态修改、事件转发与释放。
  * 传输桥注入 `platform-android/testing` 的 FakeTransportBridge（无需 Android 环境）。
  */
 import { describe, expect, it, vi } from "vitest";
@@ -23,6 +23,8 @@ import {
   type AndroidFileBridge,
 } from "@mamep2026/platform-android";
 import { FakeTransportBridge } from "@mamep2026/platform-android/testing";
+import { createCodecRegistry } from "@mamep2026/communication";
+import { WinFormAppHost } from "./winform-app-host";
 import { AndroidAppHost } from "./android-app-host";
 
 async function flushMicrotasks(times = 12): Promise<void> {
@@ -89,11 +91,11 @@ describe("Android file host wiring", () => {
   it("uses the injected file bridge while release capability flags stay disabled", async () => {
     const fileBridge = {
       openTextFile: vi.fn<AndroidFileBridge["openTextFile"]>(async () => ({
-        version: 1,
+        version: 0,
         content: "{}",
       })),
       saveTextFile: vi.fn<AndroidFileBridge["saveTextFile"]>(async () => ({
-        version: 1,
+        version: 0,
         saved: true,
         filePath: null,
       })),
@@ -117,7 +119,7 @@ describe("Android file host wiring", () => {
         }),
       ).toEqual({ ok: true, value: { saved: true, filePath: null } });
       expect(fileBridge.saveTextFile).toHaveBeenCalledWith({
-        version: 1,
+        version: 0,
         suggestedName: "log.csv",
         content: "Address,Data\r\n1,2",
         mimeType: "text/csv",
@@ -193,6 +195,38 @@ function lastRequest(bridge: FakeTransportBridge): Uint8Array {
   if (!decoded.ok) throw new Error("request is not valid base64");
   return decoded.value;
 }
+
+describe.each(["android", "winform"] as const)("%s plugin TCP wiring", platform => {
+  it("uses the active plugin registry for the table route on the native byte bridge", async () => {
+    const bridge = new FakeTransportBridge();
+    const codecRegistry = createCodecRegistry();
+    const scope = codecRegistry.createScope("fixture");
+    const protocolId = "fixture:word";
+    expect(scope.register({
+      transport: "modbus",
+      protocolId,
+      encodeRead: () => Uint8Array.of(0x41, 10),
+      encodeWrite: () => { throw new Error("Unexpected write"); },
+      responseLength: () => [{ size: 2 }],
+      decodeResponse: pdu => ({ ok: true, value: { kind: "read", values: [pdu[1] ?? 0] } }),
+    }).ok).toBe(true);
+    const options = { bridge, codecRegistry, repository: new InMemoryWorkspaceRepository() };
+    const host = platform === "android"
+      ? new AndroidAppHost(options)
+      : new WinFormAppHost({ ...options, platform: null, mockTransport: false });
+    try {
+      expect((await host.connectTcp(tcpProfile())).ok).toBe(true);
+      const read = host.readRow(makeRow(10), { protocol: protocolId, unitAddress: 12 });
+      await flushMicrotasks();
+      expect([...lastRequest(bridge)]).toEqual([0, 0, 0, 0, 0, 3, 12, 0x41, 10]);
+      bridge.emitData(Uint8Array.of(0, 0, 0, 0, 0, 3, 12, 0x41, 42));
+      expect(await read).toEqual({ ok: true, value: 42 });
+    } finally {
+      await host.dispose();
+      scope.dispose();
+    }
+  });
+});
 
 describe("Android core TCP table wiring", () => {
   it.each([

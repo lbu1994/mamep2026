@@ -7,7 +7,8 @@
  */
 import {
   createEmptyRow,
-  declaredScalarWidth,
+  declaresScalarType,
+  validateWordWriteMask,
   type RegisterAddressLayout,
   isBasicSheetType,
   isBuiltinDataType,
@@ -31,8 +32,6 @@ import {
 } from "@mamep2026/communication";
 import {
   createDataTypeResolver,
-  parseScalar,
-  scalarByteMask,
   parseCompositeText,
   decodeFloatWords,
   isFloatType,
@@ -51,7 +50,11 @@ export interface TableServiceDeps {
   getAddressTransform: () => AddressTransform | null;
   /** 时钟（写后回读延迟用）：由调用方注入（测试用 Virtual Clock）。 */
   clock: Clock;
-  /** 数据类型解析器：缺省仅内置；插件类型由 UI 装配点注入。 */
+  /**
+   * 当前激活的数据类型解析器（每次调用时取值，插件启停后自动生效）。
+   * 缺省仅内置；会话宿主装配点必须注入，否则插件类型（含标量表）会被判为无法识别。
+   */
+  getDataTypeResolver?: () => DataTypeResolver;
   dataTypeResolver?: DataTypeResolver;
 }
 
@@ -114,6 +117,11 @@ export class RegisterTableService {
     this.deps = deps;
   }
 
+  /** 取当前激活的数据类型解析器（未注入时为 undefined，回退内置解析器）。 */
+  private dataTypeResolver(): DataTypeResolver | undefined {
+    return this.deps.getDataTypeResolver?.() ?? this.deps.dataTypeResolver;
+  }
+
   /** 单行读取（多寄存器行一次 FC03 读全部）：校验连接/地址/地址变换后经统一调度器。 */
   async readRow(
     row: RegisterRow,
@@ -126,7 +134,7 @@ export class RegisterTableService {
     const typeError = serviceRowTypeError(
       sheetTypeForProtocol(route?.protocol ?? session.getProtocol()),
       row,
-      this.deps.dataTypeResolver,
+      this.dataTypeResolver(),
       session.addressLayoutForRoute(route),
     );
     if (typeError !== null) return fail(typeError);
@@ -164,8 +172,8 @@ export class RegisterTableService {
   ): Result<RegisterRow> {
     const layout = this.deps.getSession()?.addressLayoutForRoute(route);
     return Array.isArray(raw)
-      ? applyReadValuesToRow(row, raw, layout)
-      : applyReadValueToRow(row, raw, this.deps.dataTypeResolver, layout);
+      ? applyReadValuesToRow(row, raw, layout, this.dataTypeResolver())
+      : applyReadValueToRow(row, raw, this.dataTypeResolver(), layout);
   }
 
   /**
@@ -205,23 +213,35 @@ export class RegisterTableService {
     const typeError = serviceRowTypeError(
       sheetType,
       row,
-      this.deps.dataTypeResolver,
+      this.dataTypeResolver(),
       layout,
     );
     if (typeError !== null) return fail(typeError);
     const writeVerify = options.writeVerify;
 
-    const width = declaredScalarWidth(layout, row.dataType);
-    if (width) {
-      const parsed = parseScalar(row.cellText, row.dataType, address);
+    if (declaresScalarType(layout, row.dataType)) {
+      const parsed = (this.dataTypeResolver() ?? defaultResolver).parseUnits(
+        row.cellText,
+        row.dataType,
+        address,
+      );
       if (!parsed.ok) return parsed;
+      // 插件掩码交给会话的单寄存器读-改-写路径（仅支持 1 个单元）。
+      const mask = parsed.value.writeMask;
+      if (mask !== undefined) {
+        const error = validateWordWriteMask(
+          Array.isArray(mask) && mask.length === 1 ? mask[0] : undefined,
+          parsed.value.units.length,
+        );
+        if (error) return fail(error);
+      }
       const meta = {
         userAddress: address,
         ...(route && { route }),
-        ...(width === 8 && { wordMask: scalarByteMask(address) }),
+        ...(mask !== undefined && { wordMask: mask[0] }),
       };
       const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
-      return coordinator.writeWithVerifyMany(sent.value, parsed.value,
+      return coordinator.writeWithVerifyMany(sent.value, parsed.value.units,
         writeVerify ?? { mode: "off", delayMs: null }, meta);
     }
 
@@ -248,9 +268,10 @@ export class RegisterTableService {
       });
     }
 
-    const parsed = (this.deps.dataTypeResolver ?? defaultResolver).parse(
+    const parsed = (this.dataTypeResolver() ?? defaultResolver).parse(
       row.cellText,
       row.dataType,
+      address,
     );
     if (!parsed.ok) return parsed;
     if (writeVerify === undefined || writeVerify.mode === "off") {

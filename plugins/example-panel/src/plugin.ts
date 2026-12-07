@@ -17,7 +17,7 @@ export const EXAMPLE_PANEL_PLUGIN_ID = "example-panel";
 export const examplePanelManifest: PluginManifest = {
   id: EXAMPLE_PANEL_PLUGIN_ID,
   name: "Example Panel",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   description:
     "An example plugin that demonstrates contributing a declarative panel via the panels contribution point.",

@@ -23,14 +23,19 @@ function makeRowWithCount(dataType: DataType, registerCount: number) {
 
 describe("commitCellText", () => {
   it("keeps same-named plugin formatters independent of scalar tables", () => {
-    const row = makeRow("be:hex8");
+    const row = makeRow("my-plugin:byte");
     const resolver = createDataTypeResolver();
-    resolver.register(row.dataType, {parse: () => ok(0x1234), format: word => `raw-${word}`});
-    expect(commitCellText(row, "custom", resolver)).toMatchObject({ value: {cellText:"raw-4660"} });
-    expect(applyReadValueToRow(row, 0x1234, resolver)).toMatchObject({ value: {cellText:"raw-4660"} });
-    const layout: RegisterAddressLayout = {bits:32, stride:2, scalarTypes:[{type:row.dataType, label:"Byte"}]};
-    expect(applyReadValueToRow(row, 0x1234, resolver, layout))
-      .toMatchObject({ value: {cellText:"12"} });
+    resolver.register(row.dataType, {
+      unitCount: 1,
+      parse: (text) => ok({ units: [Number(text)] }),
+      format: (units, { address }) => `raw-${units[0]}@${address}`,
+    });
+    expect(commitCellText(row, "4660", resolver)).toMatchObject({ value: {cellText:"raw-4660@0"} });
+    expect(applyReadValueToRow(row, 0x1234, resolver)).toMatchObject({ value: {cellText:"raw-4660@0"} });
+    // 标量表声明的插件类型：文本与单元值都由插件的处理函数决定，地址随行传入。
+    const layout: RegisterAddressLayout = {bits:32, stride:1, scalarTypes:[{type:row.dataType, label:"Byte"}]};
+    expect(applyReadValueToRow(row, 0x12, resolver, layout))
+      .toMatchObject({ value: {cellText:"raw-18@0"} });
   });
   it("提交合法值：更新 cellText 并返回新行（不改原行）", () => {
     const row = makeRow("unsigned");
@@ -92,9 +97,10 @@ describe("commitCellText", () => {
     // 注入 resolver（注册插件处理函数）后成功。
     const resolver = createDataTypeResolver();
     resolver.register("my-plugin:speed", {
+      unitCount: 1,
       parse: (text) =>
-        ({ ok: true as const, value: Number(text) || 0 }) as const,
-      format: (raw) => `${raw} rpm`,
+        ({ ok: true as const, value: { units: [Number(text) || 0] } }) as const,
+      format: (units) => `${units[0]} rpm`,
     });
     const withResolver = commitCellText(row, "1500", resolver);
     expect(withResolver.ok).toBe(true);
@@ -211,9 +217,10 @@ describe("canonicalCellText（ADR-051：提交/粘贴后规范化）", () => {
   it("插件类型经 resolver 格式化", () => {
     const resolver = createDataTypeResolver();
     resolver.register("my-plugin:speed", {
+      unitCount: 1,
       parse: (text) =>
-        ({ ok: true as const, value: Number(text) || 0 }) as const,
-      format: (raw) => `${raw} rpm`,
+        ({ ok: true as const, value: { units: [Number(text) || 0] } }) as const,
+      format: (units) => `${units[0]} rpm`,
     });
     const result = canonicalCellText(
       makeRow("my-plugin:speed" as DataType),
@@ -336,9 +343,10 @@ describe("retargetRowDataType（ADR-053：Type/Scale 切换即时刷新显示）
   it("插件类型经 resolver 格式化（ADR-043 E-3）", () => {
     const resolver = createDataTypeResolver();
     resolver.register("my-plugin:speed", {
+      unitCount: 1,
       parse: (text) =>
-        ({ ok: true as const, value: Number(text) || 0 }) as const,
-      format: (raw) => `${raw} rpm`,
+        ({ ok: true as const, value: { units: [Number(text) || 0] } }) as const,
+      format: (units) => `${units[0]} rpm`,
     });
     const next = retargetRowDataType(
       rowWith("hex", "00AB"),

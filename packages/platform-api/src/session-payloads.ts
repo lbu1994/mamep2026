@@ -1,5 +1,5 @@
 /**
- * RTU 会话 RPC 载荷（HostMessage v2，VSCode 端接线，docs/TECH_DESIGN.md §22/§23）。
+ * RTU 会话 RPC 载荷（HostMessage v0，VSCode 端接线，docs/TECH_DESIGN.md §22/§23）。
  *
  * 跨边界传输的领域对象用「可序列化投影」：Zod schema 产出纯 JSON 载荷类型，
  * 配合 toXxxPayload / xxxFromPayload 在边界往返。品牌化 ID（ConnectionProfileId /
@@ -444,7 +444,7 @@ export function toAppMessagePayload(
 }
 
 // ---- 插件存储（plugin-store-load / plugin-store-save；v2）----
-// 已安装插件（manifest + 启用状态）为应用级资产，三端经 HostMessage v2 往返：
+// 已安装插件（manifest + 启用状态）为应用级资产，三端经 HostMessage v0 往返：
 // 浏览器直连 IndexedDB（不跨边界）；Electron 主进程 userData plugins.json；
 // VSCode Extension Host globalState。manifest 投影与 @mamep2026/plugin-api 的
 // PluginManifest v2 结构一致（结构收窄，非蒙混），由消费层做 FromPayload 重建。
@@ -457,7 +457,7 @@ export type PluginManifestPayload = z.infer<typeof pluginManifestPayloadSchema>;
 export const storedPluginPayloadSchema = z.object({
   approval: z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       contentDigest: z.string().regex(/^[a-f0-9]{64}$/),
       permissions: pluginManifestPayloadSchema.shape.permissions,
     })

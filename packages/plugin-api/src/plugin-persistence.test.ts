@@ -94,7 +94,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     expect(saved).toHaveLength(2);
     expect(saved[1]?.plugins[0]?.enabled).toBe(false);
     registry.applyHostSnapshot({
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: 1,
       plugins: [],
       error: null,

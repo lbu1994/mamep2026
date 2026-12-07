@@ -155,7 +155,11 @@ describe("store and communication guards", () => {
   it("stops an active Trace when its plugin type becomes unavailable", () => {
     const { row, host } = setup("holding-register", "example:word");
     const resolver = createDataTypeResolver();
-    resolver.register("example:word", { parse: () => ok(1), format: String });
+    resolver.register("example:word", {
+      unitCount: 1,
+      parse: () => ok({ units: [1] }),
+      format: (units) => String(units[0]),
+    });
     const store = useAppStore.getState();
     store.setDataTypeResolver(
       restrictDataTypeResolver(resolver, ["example:word"]),

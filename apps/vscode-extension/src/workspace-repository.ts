@@ -32,7 +32,7 @@ export const WORKSPACE_STATE_KEY = "mamep2026.workspace.v1";
 const MAX_PENDING_OPERATIONS = 32;
 
 interface StoredWorkspace {
-  storageVersion: 1;
+  storageVersion: 0;
   main: string | null;
   backup: string | null;
   file: string | null;
@@ -49,7 +49,7 @@ function legacySharedWorkspace(raw: string | null): boolean {
     const shared: unknown = JSON.parse(decodeText(raw));
     return (
       record(shared) &&
-      shared.storageVersion === 1 &&
+      shared.storageVersion === 0 &&
       isLegacyWorkspace(shared.workspace)
     );
   } catch {
@@ -60,7 +60,7 @@ function legacySharedWorkspace(raw: string | null): boolean {
 function readState(value: unknown): StoredWorkspace {
   if (
     !record(value) ||
-    value.storageVersion !== 1 ||
+    value.storageVersion !== 0 ||
     !["main", "backup", "file", "local"].every(
       (key) => value[key] === null || typeof value[key] === "string",
     ) ||
@@ -71,7 +71,7 @@ function readState(value: unknown): StoredWorkspace {
     );
   }
   return {
-    storageVersion: 1,
+    storageVersion: 0,
     main: value.main as string | null,
     backup: value.backup as string | null,
     file: value.file as string | null,
@@ -99,7 +99,7 @@ function split(workspace: Workspace): { shared: string; local: string } {
   } = data;
   return {
     shared: JSON.stringify({
-      storageVersion: 1,
+      storageVersion: 0,
       workspace: {
         ...shared,
         sheets: shared.sheets.map(
@@ -131,7 +131,7 @@ function join(sharedText: string, localText: string | null): Workspace {
   const local: unknown = localText === null ? {} : JSON.parse(localText);
   if (
     !record(shared) ||
-    shared.storageVersion !== 1 ||
+    shared.storageVersion !== 0 ||
     !record(shared.workspace) ||
     !record(local)
   )
@@ -321,7 +321,7 @@ export class VscodeWorkspaceRepository {
         const stored: unknown = this.store.get(WORKSPACE_STATE_KEY);
         if (stored === undefined) {
           await this.publish({
-            storageVersion: 1,
+            storageVersion: 0,
             main: serializeWorkspace(createEmptyWorkspace()),
             backup: null,
             file: null,
@@ -364,7 +364,7 @@ export class VscodeWorkspaceRepository {
             state.file === null ? WORKSPACE_STATE_KEY : `${state.file}.bak`;
           const key = `mamep2026.workspace.archive.backup.${contentDigest(JSON.stringify([source, backup]))}`;
           const archive = JSON.stringify({
-            version: 1,
+            version: 0,
             source,
             encoding: state.file === null ? "utf8" : "base64",
             data: backup,
@@ -416,7 +416,7 @@ export class VscodeWorkspaceRepository {
           pending: true,
         };
         const archive = JSON.stringify({
-          version: 1,
+          version: 0,
           source: state.file ?? WORKSPACE_STATE_KEY,
           encoding: state.file === null ? "utf8" : "base64",
           missing: this.original === null,
@@ -586,7 +586,7 @@ export class VscodeWorkspaceRepository {
           content:
             this.archive ??
             JSON.stringify({
-              version: 1,
+              version: 0,
               source: state.file ?? WORKSPACE_STATE_KEY,
               encoding: state.file === null ? "utf8" : "base64",
               missing: this.original === null,
@@ -647,7 +647,7 @@ export class VscodeWorkspaceRepository {
         join(decodeText(target), parts.local);
       }
       await this.publish({
-        storageVersion: 1,
+        storageVersion: 0,
         main: null,
         backup: null,
         file,
@@ -668,7 +668,7 @@ export class VscodeWorkspaceRepository {
         throw new Error("The shared workspace is missing");
       const main = serializeWorkspace(this.decode(this.original, state));
       await this.publish({
-        storageVersion: 1,
+        storageVersion: 0,
         main,
         backup: null,
         file: null,

@@ -23,7 +23,7 @@ import type { AppHost } from "../host";
 import { readToolState, saveToolState } from "../plugin/tool-state";
 
 const tool: ToolDefinition = {
-  version: 1,
+  version: 0,
   id: "device",
   mode: "device",
   title: { "en-US": "Device fixture" },
@@ -258,7 +258,7 @@ it("runs user-driven steps at the selected address, saves exact bytes and closes
   expect(screen.queryByText("No device connected")).toBeNull();
   await waitFor(() =>
     expect(deviceTransfer).toHaveBeenLastCalledWith({
-      version: 1,
+      version: 0,
       action: "close",
       pluginId: "device-fixture",
       token: "lease",

@@ -6,7 +6,7 @@ import type { PluginExecutionMode, StoredPlugin } from "./plugin-store";
 
 export const pluginApprovalSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(0),
     contentDigest: z.string().regex(/^[a-f0-9]{64}$/),
     permissions: z.array(z.enum(PERMISSION_IDS)),
   })
@@ -37,7 +37,7 @@ export function pluginApprovalContent(
   return JSON.stringify(
     canonical({
       ...(integrity !== undefined ? { integrity } : {}),
-      approvalVersion: 1,
+      approvalVersion: 0,
       manifest,
       entrySource: entrySource ?? null,
       executionMode: executionMode ?? null,
@@ -54,7 +54,7 @@ export async function createPluginApproval(
   hash: PluginContentHasher,
 ): Promise<PluginApproval> {
   return {
-    version: 1,
+    version: 0,
     contentDigest: await hash(
       pluginApprovalContent(
         plugin.manifest,

@@ -54,13 +54,24 @@ export interface FrameParser {
     | { done: true; outcome: Result<CodecDecodedResponse>; frame: Uint8Array };
 }
 
-/** 协议编解码器。 */
-export interface ProtocolCodec {
+/** 标准 Modbus 功能码扩展。宿主处理串口与 TCP 封装。 */
+export interface ModbusPduCodec extends Pick<FullFrameCodec,
+  "protocolId" | "addressLayout" | "maxRead" | "maxWrite" | "mapException"> {
+  readonly transport: "modbus";
+  encodeRead(request: CodecReadRequest): Uint8Array;
+  encodeWrite(request: CodecWriteRequest): Uint8Array;
+  responseLength(expect: CodecExpect): import("@mamep2026/domain").PduLengthRule[];
+  decodeResponse(pdu: Uint8Array, expect: CodecExpect): Result<CodecDecodedResponse>;
+}
+
+export type RegisteredCodec = FullFrameCodec | ModbusPduCodec;
+
+export interface FullFrameCodec {
   readonly addressLayout?: RegisterAddressLayout;
   /** 协议唯一 ID（如 "yaskawa-memobus"），即会话 protocol 的 codecId。 */
   protocolId: string;
-  /** TCP codecs must opt in. Existing codecs retain their RTU transport contract. */
-  transport?: "rtu" | "tcp";
+  /** 自定义整帧协议须显式声明承载。 */
+  transport: "rtu" | "tcp";
   /** 单次读上限（缺省 125，对齐 FC03 语义）。 */
   maxRead?: number;
   /** 单次写上限（缺省 123，对齐 FC0x10 语义）。 */
@@ -82,14 +93,14 @@ export interface ProtocolCodec {
 
 /** One plugin activation owns this scope. Disposal permanently rejects registration. */
 export interface CodecRegistrationScope {
-  register(codec: ProtocolCodec): Result<void>;
+  register(codec: RegisteredCodec): Result<void>;
   list(): string[];
   dispose(): void;
 }
 
 /** A session retains this registration; replacement never revives an old lease. */
 export interface CodecLease {
-  readonly codec: ProtocolCodec;
+  readonly codec: RegisteredCodec;
   readonly pluginId: string | null;
   isCurrent(): boolean;
 }
@@ -97,8 +108,8 @@ export interface CodecLease {
 /** Core registrations and plugin activation scopes share one lookup surface. */
 export interface CodecRegistry {
   /** Register a core codec. Plugin scopes cannot replace it. */
-  register(codec: ProtocolCodec): void;
-  get(id: string): ProtocolCodec | undefined;
+  register(codec: RegisteredCodec): void;
+  get(id: string): RegisteredCodec | undefined;
   list(): string[];
   /** Capture the current registration, including its identity. */
   capture(id: string): CodecLease | undefined;
@@ -109,7 +120,7 @@ export interface CodecRegistry {
 export function createCodecRegistry(): CodecRegistry {
   const codecs = new Map<
     string,
-    { codec: ProtocolCodec; owner: { pluginId: string } | null }
+    { codec: RegisteredCodec; owner: { pluginId: string } | null }
   >();
   const list = () => Array.from(codecs.keys());
   return {

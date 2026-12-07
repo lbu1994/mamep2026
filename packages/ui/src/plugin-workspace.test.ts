@@ -76,7 +76,8 @@ it("retains hidden rows across reload and removes only an active owner's confirm
         runtime: {
           ...(acceptsStoredSheet ? { acceptsStoredSheet } : {}),
           activate(ctx) {
-            ctx.registries.codec.register({
+            ctx.registries.protocol.registerFrame({
+              transport: "rtu",
               protocolId: "separate-protocol",
               ...(layout && { addressLayout: layout }),
               encodeRead: () => new Uint8Array(),
@@ -130,7 +131,7 @@ it("retains hidden rows across reload and removes only an active owner's confirm
     legacy.rows = [{ ...old, name: "Saved", addressDraft: "00000000-00000002",
       addressValue: {value:0}, cellText:"1234 ABCD", registerCount:2 }];
     useAppStore.getState().setWorkspace({...workspace, sheets:[legacy]});
-    const layout = {...oldLayout, scalarTypes:[{type:"be:hex16", label:"Word"}]};
+    const layout = {...oldLayout, scalarTypes:[{type:"words:hex16", label:"Word"}]};
     expect(install(undefined, "words", layout).ok).toBe(true);
     const upgraded = saved().sheets[0];
     const retained = upgraded?.rows[0];
@@ -138,10 +139,11 @@ it("retains hidden rows across reload and removes only an active owner's confirm
     expect(retained).toEqual(legacy.rows[0]);
     expect(upgraded.registerRadix).toBe("hex");
     expect(rowDataTypeError(upgraded.type, retained, undefined, upgraded.addressLayout)?.code).toBe("ROW_REPAIR_REQUIRED");
-    useAppStore.getState().setRowDataType(retained.rowId, "be:hex16");
+    useAppStore.getState().setRowDataType(retained.rowId, "words:hex16");
     expect(saved().sheets[0]?.rows[0]).toMatchObject({addressDraft:retained.addressDraft, addressValue:null, cellText:"1234 ABCD"});
     expect(useAppStore.getState().commitRowAddress(retained.rowId, "00000003")).toMatchObject({
-      ok:true, value:{name:"Saved", addressDraft:"00000002", registerCount:1, cellText:"1234 ABCD"},
+      // 插件标量类型不按类型宽度对齐地址：00000003 保持原样。
+      ok:true, value:{name:"Saved", addressDraft:"00000003", registerCount:1, cellText:"1234 ABCD"},
     });
 
     const blank = owned.rows[1];
@@ -149,11 +151,11 @@ it("retains hidden rows across reload and removes only an active owner's confirm
     registry.unregister("neutral-owner");
     useAppStore.getState().setWorkspace({...workspace, sheets:[{
       ...upgraded,
-      rows:[retained, {...blank, dataType:"be:hex16"}, {...blank, rowId:newRowId(), dataType:"be:hex16", updatedAt:blank.createdAt + 1}],
+      rows:[retained, {...blank, dataType:"words:hex16"}, {...blank, rowId:newRowId(), dataType:"words:hex16", updatedAt:blank.createdAt + 1}],
     }]});
-    const newLayout = {...layout, scalarTypes:[{type:"be:int8", label:"Byte"}, ...layout.scalarTypes]};
+    const newLayout = {...layout, scalarTypes:[{type:"words:int8", label:"Byte"}, ...layout.scalarTypes]};
     expect(install(undefined, "words", newLayout).ok).toBe(true);
-    expect(saved().sheets[0]?.rows.map(r => r.dataType)).toEqual([retained.dataType, "be:int8", "be:hex16"]);
+    expect(saved().sheets[0]?.rows.map(r => r.dataType)).toEqual([retained.dataType, "words:int8", "words:hex16"]);
   } finally {
     off();
     await registry.dispose();

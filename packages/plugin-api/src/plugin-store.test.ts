@@ -65,7 +65,7 @@ describe("plugin store v4（ADR-054：删除随包插件机制）", () => {
 
   it("v1 且 plugins 非数组 → 视为损坏（PLUGIN_STORE_SCHEMA_INVALID）", () => {
     const result = parsePluginStoreData({
-      schemaVersion: 1,
+      schemaVersion: 0,
       plugins: "oops",
     });
     expect(result.ok).toBe(false);

@@ -5,7 +5,7 @@
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import { requestRouteForSheet, sheetRouteError } from "./request-route";
-import { declaredScalarWidth, discardLegacyStorage, scalarWidth } from "@mamep2026/domain";
+import { declaresScalarType, discardLegacyStorage } from "@mamep2026/domain";
 import { traceUnavailableReason } from "./trace-availability";
 import { combineRadixScale } from "./type-split";
 import type {
@@ -576,8 +576,8 @@ function retargetSnapshotRowTypes(
     if (live === undefined || live.dataType === row.dataType) return row;
     changed = true;
     if (restored.addressLayout?.scalarTypes) {
-      if (!declaredScalarWidth(restored.addressLayout, row.dataType)) return row;
-      const retargeted = retargetScalarRow({ ...row, dataType: live.dataType, cellText: live.cellText }, row.dataType, restored.addressLayout);
+      if (!declaresScalarType(restored.addressLayout, row.dataType)) return row;
+      const retargeted = retargetScalarRow({ ...row, dataType: live.dataType, cellText: live.cellText }, row.dataType, restored.addressLayout, resolver);
       return { ...row, cellText: retargeted.cellText };
     }
     return retargetRowDataType(
@@ -886,7 +886,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             !row.cellText && !row.registerValues && !row.registers && !row.bitNames && !row.bitComments &&
             row.createdAt === row.updatedAt && row.dataType === previousDefault;
           return untouched ? { ...row, dataType: firstType,
-            registerCount: Math.ceil(scalarWidth(firstType) / 16) } : row;
+            registerCount: state.dataTypeResolver.unitCount(firstType) ?? 1 } : row;
         }) }];
       }
       for (const row of sheet.rows) stopped.add(row.rowId);
@@ -1192,7 +1192,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
-    const result = commitAddress(row, draft, sheet.registerRadix, sheet.addressLayout);
+    const result = commitAddress(row, draft, sheet.registerRadix, sheet.addressLayout, get().dataTypeResolver);
     // Keep the floating-point selection aligned with the committed range.
     // Unsupported widths retain the type and use the existing validation error.
     if (result.ok && isFloatType(result.value.dataType)) {
@@ -1235,7 +1235,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const withType = applyTypeValidation(
         next,
         rowId,
-        result.ok ? rowTypeCountError(result.value, sheet.addressLayout) : null,
+        result.ok ? rowTypeCountError(result.value, sheet.addressLayout, get().dataTypeResolver) : null,
       );
       if (result.ok && isUnixTimestampType(result.value.dataType)) {
         const key = `${rowId}:data`;
@@ -1466,11 +1466,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         if (last === undefined) {
           return {
             ...sheet,
-            rows: renumberRows([createEmptyRow(sheet.type, sheet.addressLayout)]),
+            rows: renumberRows([createEmptyRow(sheet.type, sheet.addressLayout, (type) => get().dataTypeResolver.unitCount(type) ?? 1)]),
             updatedAt: Date.now(),
           };
         }
-        return addRowAfter(sheet, last.rowId);
+        return addRowAfter(sheet, last.rowId, get().dataTypeResolver);
       });
       return {
         workspace: { ...state.workspace, sheets, updatedAt: Date.now() },
@@ -1592,7 +1592,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       workspace: {
         ...state.workspace,
         sheets: state.workspace.sheets.map((sheet) =>
-          sheet.sheetId === sheetId ? addRowAfter(sheet, rowId) : sheet,
+          sheet.sheetId === sheetId ? addRowAfter(sheet, rowId, get().dataTypeResolver) : sheet,
         ),
         updatedAt: Date.now(),
       },
@@ -1611,7 +1611,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       workspace: {
         ...state.workspace,
         sheets: state.workspace.sheets.map((sheet) =>
-          sheet.sheetId === sheetId ? insertRowBefore(sheet, rowId) : sheet,
+          sheet.sheetId === sheetId ? insertRowBefore(sheet, rowId, get().dataTypeResolver) : sheet,
         ),
         updatedAt: Date.now(),
       },
@@ -1800,6 +1800,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           readResult.value,
           get().dataTypeResolver.list(),
           sheet.addressLayout,
+          get().dataTypeResolver,
         );
         payload = decoded.rows;
         issues = decoded.issues;
@@ -1862,7 +1863,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const firstType = addressLayout?.scalarTypes?.[0]?.type;
       if (firstType) {
         sheet.registerRadix = "hex";
-        sheet.rows = sheet.rows.map(row => ({ ...row, dataType: firstType, registerCount: Math.ceil(scalarWidth(firstType) / 16) }));
+        sheet.rows = sheet.rows.map(row => ({ ...row, dataType: firstType, registerCount: get().dataTypeResolver.unitCount(firstType) ?? 1 }));
       }
       return {
         workspace: {
@@ -2177,7 +2178,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     // 原始值不变、绝不按新进制重解释；解析失败/空文本保留原文。不算编辑（不置脏标记/完成态）。
     get().updateRow(rowId, (row) => {
       return options && sheet.addressLayout
-        ? retargetScalarRow(row, dataType, sheet.addressLayout)
+        ? retargetScalarRow(row, dataType, sheet.addressLayout, get().dataTypeResolver)
         : retargetRowDataType(row, dataType, get().dataTypeResolver);
     });
     // 撤销入栈：Type 修改（可撤销，§24.4）。
@@ -2199,7 +2200,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const next = applyTypeValidation(
         { ...state, cellValidationErrors: state.cellValidationErrors },
         rowId,
-        rowTypeCountError(row, sheet.addressLayout),
+        rowTypeCountError(row, sheet.addressLayout, get().dataTypeResolver),
       );
       return { cellValidationErrors: next.cellValidationErrors };
     });

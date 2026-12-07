@@ -18,7 +18,7 @@
  */
 import { createMamepError, type MamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
-import { fail } from "@mamep2026/domain";
+import { fail, ok } from "@mamep2026/domain";
 import { appendCrc, crc16Modbus } from "./crc16";
 
 import {
@@ -80,7 +80,8 @@ export type ExpectedResponse = PduExpectedResponse & { slaveAddress: number };
 export type DecodedRtuResponse = DecodedPduResponse;
 
 /** Wrap a PDU with a slave address and CRC. */
-function buildRtuFrame(slaveAddress: number, pdu: Uint8Array): Uint8Array {
+export function buildRtuFrame(slaveAddress: number, pdu: Uint8Array): Uint8Array {
+  if (pdu.length < 1 || pdu.length > 253) throw new RangeError("Invalid Modbus PDU length");
   return appendCrc(Uint8Array.from([slaveAddress, ...pdu]));
 }
 
@@ -193,7 +194,15 @@ export function decodeRtuResponse(
   frame: Uint8Array,
   expected: ExpectedResponse,
 ): Result<DecodedRtuResponse> {
-  if (frame.length < 4) {
+  const pdu = decodeRtuEnvelope(frame, expected);
+  return pdu.ok ? decodeResponsePdu(pdu.value, expected, "RTU") : pdu;
+}
+
+export function decodeRtuEnvelope(
+  frame: Uint8Array,
+  expected: { slaveAddress: number },
+): Result<Uint8Array> {
+  if (frame.length < 4 || frame.length > 256) {
     return fail(
       protocolError(
         "RTU_INVALID_LENGTH",
@@ -226,9 +235,5 @@ export function decodeRtuResponse(
     );
   }
 
-  return decodeResponsePdu(
-    frame.subarray(1, frame.length - 2),
-    expected,
-    "RTU",
-  );
+  return ok(frame.subarray(1, frame.length - 2));
 }

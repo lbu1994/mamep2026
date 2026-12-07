@@ -74,7 +74,7 @@ describe("PluginFileStore", () => {
     plugin.executionMode = "same-process";
     plugin.manifest = {
       ...plugin.manifest,
-      executionRequirements: { version: 1, requiredExecution: "same-process" },
+      executionRequirements: { version: 0, requiredExecution: "same-process" },
     };
     plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
     plugin.approval = await createPluginApproval(plugin, hash);
@@ -231,7 +231,7 @@ describe("PluginFileStore", () => {
   it("非法数据（schema 不合法）拒绝落盘", async () => {
     const { repo } = await makeRepo();
     const result = await repo.save({
-      schemaVersion: 1,
+      schemaVersion: 0,
       plugins: [{ manifest: { id: "x" }, enabled: true }],
     } as unknown as PluginStoreData);
     expect(result.ok).toBe(false);

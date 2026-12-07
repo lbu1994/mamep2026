@@ -9,7 +9,7 @@ import java.nio.charset.CodingErrorAction
 
 /** UTF-8 limits shared with file-bridge-contract.ts. No Android or workspace dependencies. */
 internal object TextFileIo {
-    const val BRIDGE_VERSION = 1
+    const val BRIDGE_VERSION = 0
     const val MAX_BYTES = 16 * 1024 * 1024
     const val MAX_NAME_LENGTH = 255
     private const val READ_CHUNK_BYTES = 8192

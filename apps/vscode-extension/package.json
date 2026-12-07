@@ -2,7 +2,7 @@
   "name": "@mamep2026/vscode-extension",
   "displayName": "Mamep2026",
   "description": "Mamep2026 Modbus 开发调试工具（VSCode 端）",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "publisher": "mamep2026",
   "private": true,
   "engines": {

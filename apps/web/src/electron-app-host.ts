@@ -44,6 +44,7 @@ import type {
   AddressTransform,
   AddressTransformConfig,
 } from "@mamep2026/domain";
+import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import type { ApplicationMessage } from "@mamep2026/logging";
 import {
   commLogEventFromPayload,
@@ -115,6 +116,8 @@ export interface ElectronAppHostOptions {
   syncRegistries?: PluginHostSyncRegistries | undefined;
   /** 地址变换解析：透传 inner（RTU 本地会话按表应用）。 */
   resolveAddressTransform?: (transformId: string) => AddressTransform | null;
+  /** 当前激活的数据类型解析器：透传 inner（表格服务的类型校验与写入解析）。 */
+  getDataTypeResolver?: (() => DataTypeResolver) | undefined;
 }
 
 export class ElectronAppHost
@@ -206,6 +209,7 @@ export class ElectronAppHost
       // 同步贡献注册面 + 地址变换解析。
       syncRegistries: options.syncRegistries,
       resolveAddressTransform: options.resolveAddressTransform,
+      getDataTypeResolver: options.getDataTypeResolver,
     });
     this.pluginRegistry = this.inner.pluginRegistry;
     this.pluginRegistry.configureStoredSheetCheck(hostStoredSheetCheck(bridge));

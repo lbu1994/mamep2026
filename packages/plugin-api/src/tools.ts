@@ -159,12 +159,12 @@ export type ToolVisibility = z.infer<typeof visibility>;
 
 export const toolDefinitionSchema = z.discriminatedUnion("mode", [
   toolFormSchema.extend({
-    version: z.literal(3),
+    version: z.literal(0),
     mode: z.undefined().optional(),
     sections: z.array(section).min(1).max(12),
   }),
   toolFormSchema.extend({
-    version: z.literal(1),
+    version: z.literal(0),
     mode: z.literal("device"),
     input: z
       .object({ title, formatField: identifier, fileValue: z.string().max(80) })
@@ -292,7 +292,7 @@ export const toolsContributionSchema = z
   });
 export const toolRequestSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(0),
     toolId: identifier,
     sessionId: z.string().min(1).max(100),
     event: z.enum([

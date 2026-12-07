@@ -35,7 +35,7 @@ export type DevicePdu = z.infer<typeof devicePduSchema>;
 export const deviceTransferRequestSchema = z.discriminatedUnion("action", [
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       action: z.literal("open"),
       pluginId: z.string().min(1).max(100),
       unitAddress: z.number().int().min(1).max(255),
@@ -43,7 +43,7 @@ export const deviceTransferRequestSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       action: z.literal("exchange"),
       pluginId: z.string().min(1).max(100),
       token: z.string().min(1).max(150),
@@ -52,7 +52,7 @@ export const deviceTransferRequestSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
-      version: z.literal(1),
+      version: z.literal(0),
       action: z.literal("close"),
       pluginId: z.string().min(1).max(100),
       token: z.string().min(1).max(150),

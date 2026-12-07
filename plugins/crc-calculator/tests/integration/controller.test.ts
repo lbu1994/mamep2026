@@ -16,7 +16,7 @@ import {
 const defaults: ToolValues = Object.fromEntries(
   calculator.fields.map((field) => [field.id, field.initial]),
 );
-const base = { version: 1 as const, toolId: "calculator", sessionId: "test" };
+const base = { version: 0 as const, toolId: "calculator", sessionId: "test" };
 beforeEach(activate);
 describe("calculator controller", () => {
   it("preserves a leading Unicode BOM character in text", () => {

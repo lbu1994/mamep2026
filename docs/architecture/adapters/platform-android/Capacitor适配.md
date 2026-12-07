@@ -71,7 +71,7 @@ Handler 调度延迟可能推迟实际回调执行，后续输入也检查期限
 当前无可用测试环境，缺少已授权 Android 真机及可执行持续输入、物理拔插的 USB
 串口对端，接收聚合与拔插专项暂不进行测试验证；架构结论不代表上述真机用例已通过。
 
-桥契约采用与 HostMessage v2 相同的安全姿态：版本化信封 + Zod 校验 + 方法白名单（`packages/platform-android/src/bridge-contract.ts`）。
+桥契约采用与 HostMessage v0 相同的安全姿态：版本化信封 + Zod 校验 + 方法白名单（`packages/platform-android/src/bridge-contract.ts`）。
 
 超时从 `transport.write()` resolve 后开始计时，Capacitor 桥的往返延迟也计入预算。
 Android composition root 因而使用 300 ms / 2 次的本平台默认值，不修改全局
@@ -100,8 +100,8 @@ Android composition root 因而使用 300 ms / 2 次的本平台默认值，不�
 
 | 方法 | 请求 | 成功响应 |
 | --- | --- | --- |
-| `openTextFile` | `{ version: 1, suggestedName?: string }` | `{ version: 1, content: string \| null }` |
-| `saveTextFile` | `{ version: 1, suggestedName: string, content: string, mimeType: string }` | `{ version: 1, saved: boolean, filePath: null }` |
+| `openTextFile` | `{ version: 0, suggestedName?: string }` | `{ version: 0, content: string \| null }` |
+| `saveTextFile` | `{ version: 0, suggestedName: string, content: string, mimeType: string }` | `{ version: 0, saved: boolean, filePath: null }` |
 
 文件选择遵循 [Android SAF 契约](https://developer.android.com/training/data-storage/shared/documents-files)。
 打开使用 `ACTION_OPEN_DOCUMENT` 与 `CATEGORY_OPENABLE`。为兼容将 JSON 标记为二进制的

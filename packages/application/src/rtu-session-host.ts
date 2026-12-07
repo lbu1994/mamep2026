@@ -29,7 +29,10 @@ import type {
   AddressTransformConfig,
   RequestRoute,
 } from "@mamep2026/domain";
-import type { SessionHostEvents } from "./session-host-core";
+import type {
+  SessionHostCoreOptions,
+  SessionHostEvents,
+} from "./session-host-core";
 import { SessionHostCore } from "./session-host-core";
 
 /** 兼容既有命名导出：会话事件接口（定义于 session-host-core）。 */
@@ -54,6 +57,8 @@ export interface RtuSessionHostOptions {
   events: RtuSessionHostEvents;
   /** 从本次激活的地址变换注册表解析。 */
   resolveAddressTransform?: (transformId: string) => AddressTransform | null;
+  /** 当前激活的数据类型解析器（插件类型与标量表的类型校验经它转发）。 */
+  getDataTypeResolver?: SessionHostCoreOptions["getDataTypeResolver"];
 }
 
 export class RtuSessionHost {
@@ -69,6 +74,9 @@ export class RtuSessionHost {
       getPollingIntervalMs: () => 0,
       ...(options.resolveAddressTransform !== undefined
         ? { resolveAddressTransform: options.resolveAddressTransform }
+        : {}),
+      ...(options.getDataTypeResolver !== undefined
+        ? { getDataTypeResolver: options.getDataTypeResolver }
         : {}),
     });
   }

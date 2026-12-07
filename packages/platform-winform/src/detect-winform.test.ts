@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isWinFormPlatform, resolveWebView2Messaging } from "./detect-winform";
 
-const winformMarker = { platform: "winform", bridgeVersion: 1 };
+const winformMarker = { platform: "winform", bridgeVersion: 0 };
 const messaging = {
   postMessage: () => undefined,
   addEventListener: () => undefined,
@@ -14,7 +14,7 @@ describe("isWinFormPlatform", () => {
 
   it.each([
     ["没有标记", {}],
-    ["其他平台标记", { mamepWinForm: { platform: "electron", bridgeVersion: 1 } }],
+    ["其他平台标记", { mamepWinForm: { platform: "electron", bridgeVersion: 0 } }],
     ["不支持的桥版本", { mamepWinForm: { platform: "winform", bridgeVersion: 2 } }],
     ["只有 WebView2 通用对象（无 WinForm 标记）", { chrome: { webview: messaging } }],
     ["标记是字符串", { mamepWinForm: "winform" }],

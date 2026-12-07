@@ -44,6 +44,7 @@ export const createAndroidHost: PlatformHostFactory = async ({
     codecRegistry: context.codecRegistry,
     syncRegistries: context.syncRegistries,
     resolveAddressTransform: context.resolveAddressTransform,
+    getDataTypeResolver: () => context.dataTypeResolver,
     mockTransport: context.mockTransport,
   });
   subscribeAppStateChange(host, appLifecycle, signal);

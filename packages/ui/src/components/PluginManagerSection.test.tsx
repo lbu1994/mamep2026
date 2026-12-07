@@ -31,7 +31,7 @@ it("updates host errors reactively and reloads without reinstalling", async () =
   registry.register(manifestJson, { source: "installed" });
   const reloadHostPlugin = vi.fn(async () => {
     registry.applyHostSnapshot({
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: 2,
       error: null,
       plugins: [
@@ -55,7 +55,7 @@ it("updates host errors reactively and reloads without reinstalling", async () =
   renderSection();
   act(() =>
     registry.applyHostSnapshot({
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: 1,
       error: null,
       plugins: [
@@ -817,7 +817,7 @@ describe("PluginManagerSection", () => {
                 ok: true,
                 value: {
                   ...manifestJson,
-                  executionRequirements: { version: 1, requiredExecution },
+                  executionRequirements: { version: 0, requiredExecution },
                 },
               };
             },
@@ -959,7 +959,7 @@ describe("PluginManagerSection", () => {
       const requiredManifest: PluginManifest = {
         ...manifestJson,
         executionRequirements: {
-          version: 1,
+          version: 0,
           requiredExecution: "same-process",
           reason: "Registers a codec.",
         },

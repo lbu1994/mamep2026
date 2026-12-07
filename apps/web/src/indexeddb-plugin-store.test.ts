@@ -101,7 +101,7 @@ describe("IndexedDBPluginStore", () => {
   });
 
   it("损坏数据返回结构化错误（category plugin）", async () => {
-    const { kv } = makeKv({ schemaVersion: 1, plugins: "oops" });
+    const { kv } = makeKv({ schemaVersion: 0, plugins: "oops" });
     const store = new IndexedDBPluginStore(kv);
     const result = await store.load();
     expect(result.ok).toBe(false);
@@ -115,7 +115,7 @@ describe("IndexedDBPluginStore", () => {
     const { kv, stored } = makeKv(undefined);
     const store = new IndexedDBPluginStore(kv);
     const result = await store.save({
-      schemaVersion: 1,
+      schemaVersion: 0,
       plugins: [{ manifest: { id: "x" }, enabled: true }],
     } as unknown as PluginStoreData);
     expect(result.ok).toBe(false);

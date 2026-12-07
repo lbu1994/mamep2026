@@ -77,7 +77,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
     platform: { web: true, node: false },
     permissions: [],
     requiredCapabilities: [],
-    executionRequirements: { version: 1, requiredExecution: "same-process" },
+    executionRequirements: { version: 0, requiredExecution: "same-process" },
     translations: { "en-US": { offsetTitle: "Offset mapping" } },
     contributes: {
       addressTransform: {

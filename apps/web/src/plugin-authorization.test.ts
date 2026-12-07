@@ -225,7 +225,7 @@ describe("host consent and runtime lifecycle", () => {
     "retains corrupted %s records disabled and rejects enabling before import",
     async (executionMode) => {
       manifest.executionRequirements = {
-        version: 1,
+        version: 0,
         requiredExecution: executionMode,
       };
       const record: StoredPlugin = {
@@ -261,7 +261,7 @@ describe("host consent and runtime lifecycle", () => {
     "rejects a requested %s mode that differs from the manifest before loading",
     async (requested) => {
       manifest.executionRequirements = {
-        version: 1,
+        version: 0,
         requiredExecution:
           requested === "isolated" ? "same-process" : "isolated",
       };
@@ -279,7 +279,7 @@ describe("host consent and runtime lifecycle", () => {
 
   it("installs a declared same-process plugin only after a matching preview and confirmation", async () => {
     manifest.executionRequirements = {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
       reason: "Registers a codec.",
     };
@@ -306,7 +306,7 @@ describe("host consent and runtime lifecycle", () => {
     expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
       manifest: { executionRequirements: manifest.executionRequirements },
       executionMode: "same-process",
-      approval: { version: 1 },
+      approval: { version: 0 },
     });
     await host.dispose();
   });
@@ -315,7 +315,7 @@ describe("host consent and runtime lifecycle", () => {
     "restores disabled %s metadata, loads once on enable, and stays disabled after another restart",
     async (executionMode) => {
       manifest.executionRequirements = {
-        version: 1,
+        version: 0,
         requiredExecution: executionMode,
       };
       const record: StoredPlugin = {
@@ -437,7 +437,7 @@ describe("host consent and runtime lifecycle", () => {
     "rejects %s tampering on restart and explicit enable before executing source",
     async (change) => {
       manifest.executionRequirements = {
-        version: 1,
+        version: 0,
         requiredExecution: change === "mode" ? "isolated" : "same-process",
       };
       const record: StoredPlugin = {
@@ -469,7 +469,7 @@ describe("host consent and runtime lifecycle", () => {
 
   it("does not replace a same-source reinstall with an older enable operation", async () => {
     manifest.executionRequirements = {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     };
     const record: StoredPlugin = {
@@ -519,7 +519,7 @@ describe("host consent and runtime lifecycle", () => {
 
   it("does not import same-process code when the host closes during approval", async () => {
     manifest.executionRequirements = {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     };
     const { host } = fixture();
@@ -615,7 +615,7 @@ describe("host consent and runtime lifecycle", () => {
 
   it("preserves unapproved or disabled executable records without evaluating source", async () => {
     manifest.executionRequirements = {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     };
     const record: StoredPlugin = {
@@ -653,7 +653,7 @@ describe("host consent and runtime lifecycle", () => {
 
   it("rejects a source change before importing approved same-process code", async () => {
     manifest.executionRequirements = {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     };
     const record: StoredPlugin = {

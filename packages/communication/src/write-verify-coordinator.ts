@@ -173,7 +173,9 @@ export class WriteVerifyCoordinator {
     const readValues = readResult.value;
     const matched =
       readValues.length === values.length &&
-      readValues.every((value, index) => (meta.wordMask === undefined ? value : value & meta.wordMask) === values[index]);
+      readValues.every((value, index) => meta.wordMask === undefined
+        ? value === values[index]
+        : (value & meta.wordMask) === ((values[index] ?? 0) & meta.wordMask));
     if (matched) {
       return ok({ kind: "write-succeeded-verify-matched", readValues });
     }

@@ -3,7 +3,7 @@
  * 只包含领域结构与受控工厂；运行时状态（连接、任务、Timer）不得进入该模型。
  */
 import { defaultConfig } from "./config";
-import { scalarWidth, type RegisterAddress, type RegisterAddressLayout } from "./register-address";
+import type { RegisterAddress, RegisterAddressLayout } from "./register-address";
 import type { RawRegisterValue } from "./raw-value";
 import type { Result } from "./result";
 import type { TcpConnectionProfile } from "./tcp-profile";
@@ -529,12 +529,17 @@ export function createDefaultTcpProfile(name = "TCP"): TcpConnectionProfile {
   };
 }
 
-/** 创建新的空寄存器行。 */
+/**
+ * 创建新的空寄存器行。
+ * `unitCountOf` 给出插件标量类型占用的单元数（由调用方的数据类型解析器提供），缺省为 1。
+ */
 export function createEmptyRow(
   sheetType: SheetType = "holding-register",
   layout?: RegisterAddressLayout,
+  unitCountOf: (type: string) => number = () => 1,
 ): RegisterRow {
   const now = Date.now();
+  const firstScalar = layout?.scalarTypes?.[0]?.type;
   return {
     rowId: newRowId(),
     order: 0,
@@ -542,7 +547,7 @@ export function createEmptyRow(
     comment: "",
     addressDraft: "",
     addressValue: null,
-    registerCount: Math.max(1, Math.ceil(scalarWidth(layout?.scalarTypes?.[0]?.type ?? "") / 16)),
+    registerCount: firstScalar === undefined ? 1 : unitCountOf(firstScalar),
     dataType: layout?.scalarTypes?.[0]?.type ?? coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
     pollingEnabled: false,
     cellText: "",

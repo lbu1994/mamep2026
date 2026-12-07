@@ -45,7 +45,7 @@ export function supportsPluginCapability(
 /** Versioned execution requirements describe the runtime; they never grant consent. */
 export const pluginExecutionRequirementsSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(0),
     requiredExecution: z.enum(["isolated", "same-process"]),
     reason: z.string().trim().min(1).max(1000).optional(),
   })

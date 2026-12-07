@@ -7,7 +7,7 @@ import {
 
 function report(metrics) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 0,
     kind: "mamep-local-web-performance",
     generatedAt: "2026-11-21T00:00:00.000Z",
     privacy: {

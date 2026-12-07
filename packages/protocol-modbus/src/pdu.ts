@@ -150,7 +150,7 @@ export function encodeWritePdu(
 export function decodeResponsePdu(
   frame: Uint8Array,
   expected: PduExpectedResponse,
-  errorPrefix: "RTU" | "TCP",
+  errorPrefix: "RTU" | "TCP" | "MODBUS",
 ): Result<DecodedPduResponse> {
   const functionCode = frame[0] ?? -1;
 

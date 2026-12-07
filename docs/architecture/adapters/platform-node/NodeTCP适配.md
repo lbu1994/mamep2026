@@ -23,7 +23,7 @@ Adapter 与协议会话的边界：
 
 - `NodeTcpTransport` 负责 DNS/Socket、连接、原始字节、关闭和错误映射；
 - `TcpConnectionProfile` 是 Domain/Workspace 中的可持久化连接参数；
-- `TcpFrameParser` 在 `CommunicationSession` 中按 MBAP Length 分帧，并隔离半包、粘包、非法
+- `devicePduParser` 在 `CommunicationSession` 中按 MBAP Length 分帧，并隔离半包、粘包、非法
   Length 与迟到响应；
 - Transaction ID 由会话层按每次尝试分配，Adapter 不解释功能码或事务语义。
 

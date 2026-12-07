@@ -19,7 +19,7 @@ export const TECHNOPRO_BLUE_THEME_PLUGIN_ID = "technopro-blue-theme";
 export const technoproBlueThemeManifest: PluginManifest = {
   id: TECHNOPRO_BLUE_THEME_PLUGIN_ID,
   name: "Technopro Blue Theme",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   description:
     "Contributes the Technopro brand blue (#007F9F) as an optional theme color preset.",

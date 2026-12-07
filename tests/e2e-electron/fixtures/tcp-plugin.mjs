@@ -8,12 +8,12 @@ export const manifest = {
   platform: { web: true, node: true },
   permissions: [],
   executionRequirements: {
-    version: 1,
+    version: 0,
     requiredExecution: "same-process",
     reason: "Synchronous TCP codec fixture",
   },
   contributes: {
-    protocolExtension: { protocolId: "fixture-tcp", titleKey: "TCP fixture" },
+    protocolExtension: { framing: "custom-frame", protocolId: "fixture-tcp", titleKey: "TCP fixture" },
     tableType: {
       id: "registers",
       protocolId: "fixture-tcp",
@@ -119,7 +119,7 @@ export function activate(ctx) {
       };
     },
   };
-  const registered = ctx.registries.codec.register(codec);
+  const registered = ctx.registries.protocol.registerFrame(codec);
   if (!registered.ok) throw new Error(registered.error.code);
   const transform = ctx.registries.addressTransform.register({
     id: "fixture.offset",

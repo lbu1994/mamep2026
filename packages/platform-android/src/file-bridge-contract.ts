@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Version shared with the native MamepFiles plugin. */
-export const ANDROID_FILE_BRIDGE_VERSION = 1;
+export const ANDROID_FILE_BRIDGE_VERSION = 0;
 /** Maximum UTF-8 bytes per file. The native reader enforces this while streaming. */
 export const ANDROID_TEXT_FILE_MAX_BYTES = 16 * 1024 * 1024;
 export const ANDROID_FILE_NAME_MAX_LENGTH = 255;

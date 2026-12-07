@@ -12,7 +12,6 @@ import {
   type PluginHostSyncRegistries,
   runtimeFromLocalEntry,
   type PluginContext,
-  type PluginSyncRegistries,
 } from "@mamep2026/plugin-api";
 import * as pluginEntry from "./plugin";
 import { ADDRESS_ADJUST_PLUGIN_ID, manifest } from "./plugin";
@@ -45,11 +44,11 @@ function makeSyncRegistries(
 }
 
 /** 插件上下文：由装配层/注册表注入。 */
-function makeContext(registries: PluginSyncRegistries): PluginContext {
+function makeContext(registries: PluginHostSyncRegistries): PluginContext {
   return {
     pluginId: ADDRESS_ADJUST_PLUGIN_ID,
     communication: createUnavailableCommunicationApi(),
-    registries,
+    registries: { ...registries, protocol: createUnavailableSyncRegistries().protocol },
   };
 }
 
@@ -58,7 +57,7 @@ describe("address-adjust 插件（ADR-054：用户手动安装的单文件插件
     expect(manifest.id).toBe(ADDRESS_ADJUST_PLUGIN_ID);
     expect(manifest.apiVersion).toBe(PLUGIN_API_VERSION);
     expect(manifest.executionRequirements).toMatchObject({
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     });
     expect(manifest.contributes.addressTransform).toMatchObject({

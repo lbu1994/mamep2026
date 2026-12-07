@@ -31,6 +31,7 @@ import {
   ok,
   type BrowserCompatibility,
 } from "@mamep2026/domain";
+import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import { RtuSessionHost } from "@mamep2026/application";
 import { createPluginCommunicationApi } from "@mamep2026/application";
 import {
@@ -143,7 +144,7 @@ export interface AppHostOptions {
    */
   pluginStore?: PluginStorePort | undefined;
   /**
-   * codec 注册表：插件 activate 经 ctx.registries.codec 填充；connect 时按
+   * codec 注册表：插件 activate 经 ctx.registries.protocol 注册；connect 时按
    * 活动表类型路由 codecId 会话（软件仅提供调用接口）。缺省不装配（纯 RTU/TCP）。
    */
   codecRegistry?: CodecRegistry | undefined;
@@ -158,6 +159,8 @@ export interface AppHostOptions {
    */
   resolveAddressTransform?:
     ((transformId: string) => AddressTransform | null) | undefined;
+  /** 当前激活的数据类型解析器：表格服务的类型校验与写入解析经它转发（插件启停即时生效）。 */
+  getDataTypeResolver?: (() => DataTypeResolver) | undefined;
   /** 插件恢复逐项让出主线程（测试可注入；默认 Scheduler.yield / setTimeout）。 */
   yieldToMainThread?: (() => Promise<void>) | undefined;
 }
@@ -250,6 +253,7 @@ export class BrowserAppHost
   /** 地址变换解析：address-adjust 插件注册表经装配注入。 */
   private readonly resolveAddressTransform:
     ((transformId: string) => AddressTransform | null) | null;
+  private readonly getDataTypeResolver: (() => DataTypeResolver) | null;
   private readonly yieldToMainThread: () => Promise<void>;
   /** RTU 会话宿主（Application 层）：会话/轮询/追踪/读写的单一编排，浏览器与 VSCode 共用。 */
   private readonly rtu: RtuSessionHost;
@@ -396,6 +400,7 @@ export class BrowserAppHost
       if (event.type === "unregistered") this.cancelPluginLoad(event.pluginId);
     });
     this.resolveAddressTransform = options.resolveAddressTransform ?? null;
+    this.getDataTypeResolver = options.getDataTypeResolver ?? null;
     this.yieldToMainThread =
       options.yieldToMainThread ?? defaultYieldToMainThread;
     // codec 注册表：插件 activate 填充；connect 按活动表协议路由。
@@ -427,6 +432,9 @@ export class BrowserAppHost
       },
       ...(this.resolveAddressTransform !== null
         ? { resolveAddressTransform: this.resolveAddressTransform }
+        : {}),
+      ...(this.getDataTypeResolver !== null
+        ? { getDataTypeResolver: this.getDataTypeResolver }
         : {}),
     });
   }

@@ -2,10 +2,10 @@
  * 寄存器行操作（不可变更新，docs/TECH_DESIGN.md §6.8）。
  * 行号只表示表格顺序，不等于寄存器地址；增删移动后自动重排。
  */
-import { formatScalar, parseRegisterAddressDraft } from "@mamep2026/data-conversion";
+import { parseRegisterAddressDraft } from "@mamep2026/data-conversion";
 import {
   createEmptyRow,
-  declaredScalarWidth,
+  declaresScalarType,
   type RegisterAddressLayout,
   createMamepError,
   newRowId,
@@ -28,6 +28,12 @@ import {
 /** 模块级缺省解析器（仅内置插件类型由 UI 注入 resolver）。 */
 const defaultResolver: DataTypeResolver = createDataTypeResolver();
 
+/** 新行的单元数查询：插件类型按解析器声明，未注册时为 1。 */
+function unitCountOf(resolver?: DataTypeResolver): (type: string) => number {
+  const resolve = resolver ?? defaultResolver;
+  return (type) => resolve.unitCount(type) ?? 1;
+}
+
 /** 应用读取成功结果（单寄存器）：按 Type 格式化并强制覆盖单元格（单一当前值模型，§15.1）。 */
 export function applyReadValueToRow(
   row: RegisterRow,
@@ -41,7 +47,7 @@ export function applyReadValueToRow(
       : formatFloatWords([raw], row.dataType);
     if (!formatted.ok) return formatted;
   }
-  if (declaredScalarWidth(layout, row.dataType)) return applyReadValuesToRow(row, [raw], layout);
+  if (declaresScalarType(layout, row.dataType)) return applyReadValuesToRow(row, [raw], layout, resolver);
   if (row.dataType === "bool" && raw !== 0 && raw !== 1) {
     return fail(
       createMamepError({
@@ -63,12 +69,23 @@ export function applyReadValueToRow(
 }
 
 /** 应用读取成功结果（多寄存器）：按组合类型格式化并覆盖单元格。
- *  组合格式化保持内置契约（插件类型仅单寄存器，E-3 范围收敛，无需 resolver）。 */
+ *  标量行（表声明的插件类型）的单元数必须与解析器声明一致，由插件格式化。 */
 export function applyReadValuesToRow(
   row: RegisterRow,
   values: readonly number[],
   layout?: RegisterAddressLayout,
+  resolver?: DataTypeResolver,
 ): Result<RegisterRow> {
+  const resolve = resolver ?? defaultResolver;
+  const scalar = declaresScalarType(layout, row.dataType);
+  if (scalar && values.length !== (resolve.unitCount(row.dataType) ?? 1)) {
+    return fail(createMamepError({
+      code: "DATA_INVALID_REGISTER_COUNT",
+      category: "validation",
+      userMessageKey: "errors.dataInvalidNumber",
+      technicalMessage: "read width does not match the scalar type",
+    }));
+  }
   if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     if (values.length !== row.registerCount) {
       return fail(createMamepError({
@@ -83,9 +100,6 @@ export function applyReadValuesToRow(
       : formatFloatWords(values, row.dataType);
     if (!formatted.ok) return formatted;
   }
-  const scalar = declaredScalarWidth(layout, row.dataType)
-    ? formatScalar(values, row.dataType, row.addressValue?.value ?? 0) : null;
-  if (scalar && !scalar.ok) return scalar;
   const registerValues: RawRegisterValue[] = [];
   for (const value of values) {
     const created = RawRegisterValue.create(value);
@@ -94,8 +108,9 @@ export function applyReadValuesToRow(
   }
   return ok({
     ...row,
-    // 多寄存器组合格式化保持内置契约（插件类型仅单寄存器，E-3 范围收敛）。
-    cellText: scalar?.value ?? formatRawValues([...values], row.dataType),
+    cellText: scalar
+      ? resolve.formatUnits(values, row.dataType, row.addressValue?.value ?? 0)
+      : formatRawValues([...values], row.dataType),
     registerValues,
     updatedAt: Date.now(),
   });
@@ -108,9 +123,10 @@ export function renumberRows(rows: readonly RegisterRow[]): RegisterRow[] {
 export function addRowAfter(
   sheet: RegisterSheet,
   afterRowId: string,
+  resolver?: DataTypeResolver,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === afterRowId);
-  const newRow = createEmptyRow(sheet.type, sheet.addressLayout);
+  const newRow = createEmptyRow(sheet.type, sheet.addressLayout, unitCountOf(resolver));
   const rows =
     index === -1
       ? [...sheet.rows, newRow]
@@ -199,9 +215,10 @@ export function moveRowToIndex(
 export function insertRowBefore(
   sheet: RegisterSheet,
   rowId: string,
+  resolver?: DataTypeResolver,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === rowId);
-  const newRow = createEmptyRow(sheet.type, sheet.addressLayout);
+  const newRow = createEmptyRow(sheet.type, sheet.addressLayout, unitCountOf(resolver));
   const rows =
     index === -1
       ? [...sheet.rows, newRow]

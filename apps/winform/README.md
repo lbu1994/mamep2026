@@ -81,7 +81,7 @@ pnpm test
 
 1. 设置 `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9223"` 后启动 exe。
 2. 通过 DevTools 协议连接 `http://127.0.0.1:9223/json/list` 中 `https://mamep.local` 的页面目标。
-3. 在页面内用信封 `{ channel: "mamep-transport", v: 1, type: "request", ... }` 调用 `window.chrome.webview.postMessage`，
+3. 在页面内用信封 `{ channel: "mamep-transport", v: 0, type: "request", ... }` 调用 `window.chrome.webview.postMessage`，
    可验证 `openTcp` / `write` / `data` / `close` / `setKeepScreenOn` 与未知方法错误。
 
 真机验证（RTU 串口与真实从站 TCP）仍需手动执行；模拟测试不能替代真机（AGENTS.md §6）。

@@ -6,7 +6,7 @@ namespace Mamep.WinForm.Tests;
 /// <summary>WebView2 字节桥协议纯逻辑的单元测试（不需要 WebView2 运行时）。</summary>
 public sealed class BridgeProtocolInboundTests
 {
-    private const string Envelope = "\"channel\":\"mamep-transport\",\"v\":1,";
+    private const string Envelope = "\"channel\":\"mamep-transport\",\"v\":0,";
 
     [Fact]
     public void ValidRequest_IsAccepted_WithIdMethodAndClonedParams()
@@ -46,7 +46,7 @@ public sealed class BridgeProtocolInboundTests
     [Fact]
     public void OtherChannel_IsIgnored()
     {
-        var json = "{\"channel\":\"some-other-script\",\"v\":1,\"type\":\"request\",\"id\":\"x\",\"method\":\"close\"}";
+        var json = "{\"channel\":\"some-other-script\",\"v\":0,\"type\":\"request\",\"id\":\"x\",\"method\":\"close\"}";
 
         Assert.Equal(BridgeProtocol.Disposition.Ignore, BridgeProtocol.ParseInbound(json).Disposition);
     }
@@ -247,7 +247,7 @@ public sealed class BridgeProtocolMessageTests
         var root = ParseRoot(BridgeProtocol.BuildOk("r-1"));
 
         Assert.Equal("mamep-transport", root.GetProperty("channel").GetString());
-        Assert.Equal(1, root.GetProperty("v").GetInt32());
+        Assert.Equal(0, root.GetProperty("v").GetInt32());
         Assert.Equal("response", root.GetProperty("type").GetString());
         Assert.Equal("r-1", root.GetProperty("id").GetString());
         Assert.True(root.GetProperty("ok").GetBoolean());
@@ -307,6 +307,6 @@ public sealed class BridgeContractCodeTests
     public void Envelope_MatchesTheTypeScriptProtocol()
     {
         Assert.Equal("mamep-transport", BridgeProtocol.Channel);
-        Assert.Equal(1, BridgeProtocol.Version);
+        Assert.Equal(0, BridgeProtocol.Version);
     }
 }

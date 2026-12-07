@@ -30,7 +30,7 @@ function fixture(
 ) {
   let receive: (input: unknown) => void = () => {};
   let crash: (error: Error) => void = () => {};
-  const emit = (event: object) => receive({ version: 1, ...event });
+  const emit = (event: object) => receive({ version: 0, ...event });
   const terminate = vi.fn();
   const postMessage = vi.fn((input: unknown) => {
     if (options.throwSend) throw new Error("clone failed");
@@ -309,7 +309,7 @@ describe("bounded plugin generation", () => {
     const shared = { value: 1 };
     expect(isPluginMessageWithinBudget([shared, shared])).toBe(true);
     expect(
-      isPluginMessageWithinBudget({ version: 1, type: "ready", manifest }),
+      isPluginMessageWithinBudget({ version: 0, type: "ready", manifest }),
     ).toBe(true);
   });
 });
@@ -320,7 +320,7 @@ describe("tool RPC lifecycle", () => {
     await f.runtime.load();
     await f.activate();
     const pending = f.runtime.handleToolRequest({
-      version: 1,
+      version: 0,
       toolId: "echo",
       sessionId: "a",
       event: "change",
@@ -332,7 +332,7 @@ describe("tool RPC lifecycle", () => {
     });
     expect(await pending).toEqual({ outputs: { result: "ok" } });
     const cancelled = f.runtime.handleToolRequest({
-      version: 1,
+      version: 0,
       toolId: "echo",
       sessionId: "b",
       event: "change",
@@ -352,7 +352,7 @@ describe("tool RPC lifecycle", () => {
     await f.runtime.load();
     await f.activate();
     const pending = f.runtime.handleToolRequest({
-      version: 1,
+      version: 0,
       toolId: "echo",
       sessionId: "a",
       event: "finish",

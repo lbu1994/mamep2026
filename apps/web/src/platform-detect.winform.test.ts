@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { MamepHostApi } from "@mamep2026/platform-api";
 import { detectAppPlatform } from "./platform-detect";
 
-const winformGlobal = { mamepWinForm: { platform: "winform", bridgeVersion: 1 } };
+const winformGlobal = { mamepWinForm: { platform: "winform", bridgeVersion: 0 } };
 const electronBridge = { platform: "electron" } as MamepHostApi;
 
 describe("detectAppPlatform（WinForm）", () => {

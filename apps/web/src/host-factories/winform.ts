@@ -33,5 +33,6 @@ export const createWinFormHost: PlatformHostFactory = ({ context }) => {
     codecRegistry: context.codecRegistry,
     syncRegistries: context.syncRegistries,
     resolveAddressTransform: context.resolveAddressTransform,
+    getDataTypeResolver: () => context.dataTypeResolver,
   });
 };

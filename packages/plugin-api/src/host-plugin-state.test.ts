@@ -23,7 +23,7 @@ function setup(web = true) {
       platform: { web, node: true },
       permissions: [],
       contributes: {
-        protocolExtension: { protocolId: "vendor-codec", titleKey: "Vendor" },
+        protocolExtension: { framing: "custom-frame", protocolId: "vendor-codec", titleKey: "Vendor" },
         tableType: {
           id: "registers",
           protocolId: "vendor-codec",
@@ -37,7 +37,7 @@ function setup(web = true) {
     { source: "installed" },
   );
   const snapshot: HostPluginSnapshot = {
-    schemaVersion: 1,
+    schemaVersion: 0,
     revision: 1,
     error: null,
     plugins: [

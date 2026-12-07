@@ -70,7 +70,7 @@ export function useToolSession(
   const invoke = async (request: Omit<ToolRequest, "version" | "toolId">) => {
     const reply = await host.pluginRegistry.invokeTool(pluginId, {
       ...request,
-      version: 1,
+      version: 0,
       toolId: tool.id,
     });
     if (reply.error !== undefined) throw new ToolReplyError(reply.error);
@@ -124,7 +124,7 @@ export function useToolSession(
       if (id !== null)
         void host.pluginRegistry
           .invokeTool(pluginId, {
-            version: 1,
+            version: 0,
             toolId: tool.id,
             event: "cancel",
             sessionId: id,

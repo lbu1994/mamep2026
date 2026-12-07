@@ -14,7 +14,7 @@ import {
   type Workspace,
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
-import { scalarTypePattern, alignAddress } from "@mamep2026/domain";
+import { pluginScalarTypePattern } from "@mamep2026/domain";
 import { z } from "zod";
 import { hydrateWorkspaceData } from "./hydrate-workspace";
 
@@ -67,14 +67,14 @@ const sheetSchema = z.object({
   addressLayout: z.object({
     bits: z.union([z.literal(16), z.literal(32)]),
     stride: z.union([z.literal(1), z.literal(2)]),
+    containingUnit: z.boolean().optional(),
     padShortHex: z.boolean().optional(),
     scalarTypes: z.array(z.object({
-      type: z.string().regex(scalarTypePattern),
+      type: z.string().regex(pluginScalarTypePattern),
       label: z.string().min(1).max(64),
     }).strict()).min(1).max(18).refine(options => new Set(options.map(o => o.type)).size === options.length).optional(),
   }).strict().refine(layout => !layout.padShortHex || !!layout.scalarTypes,
-    "Short hex input requires a scalar table").refine(layout => !layout.scalarTypes || layout.stride === 2,
-    "Scalar rows require byte-addressed words").optional(),
+    "Short hex input requires a scalar table").optional(),
   sheetId: z.string(),
   name: z.string(),
   /** 表类型：核心 "holding-register" / "coil" / "discrete-input" / "input-register"，
@@ -140,7 +140,7 @@ const sheetSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["addressLayout"], message: "Core table addresses are fixed" });
   }
   sheet.rows.forEach((row, index) => {
-    if (row.addressValue !== null && !registerRangeFits(sheet.addressLayout?.scalarTypes ? alignAddress(row.addressValue, sheet.addressLayout.stride) : row.addressValue, sheet.addressLayout ? row.registerCount : 1, sheet.addressLayout)) {
+    if (row.addressValue !== null && !registerRangeFits(row.addressValue, sheet.addressLayout ? row.registerCount : 1, sheet.addressLayout)) {
       ctx.addIssue({ code: "custom", path: ["rows", index, "addressValue"], message: "Address range exceeds table limits" });
     }
   });

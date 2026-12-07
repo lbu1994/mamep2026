@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  BasicTablesRtuCodec,
+  BasicTablesCodec,
   createCodecRegistry,
 } from "@mamep2026/communication";
 import {
@@ -28,7 +28,7 @@ async function setup(type: "coil" | "discrete-input" | "input-register") {
   };
   const host = new RtuSessionHost({ clock, events });
   const codecRegistry = createCodecRegistry();
-  codecRegistry.register(new BasicTablesRtuCodec(type));
+  codecRegistry.register(new BasicTablesCodec(type));
   const protocol = `modbus-basic-tables:${type}`;
   const profile = {
     ...createDefaultRtuProfile(),

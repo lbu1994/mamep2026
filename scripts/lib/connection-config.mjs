@@ -26,7 +26,7 @@ export const CONNECTION_CONFIG_PATH = path.join(
 export function loadConnectionConfig() {
   const raw = readFileSync(CONNECTION_CONFIG_PATH, "utf8");
   const parsed = JSON.parse(raw);
-  if (parsed.schemaVersion !== 1) {
+  if (parsed.schemaVersion !== 0) {
     throw new Error(
       `不支持的连接配置文件版本: ${String(parsed.schemaVersion)}（${CONNECTION_CONFIG_PATH}）`,
     );

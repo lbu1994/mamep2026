@@ -20,7 +20,7 @@ function validateReport(report) {
   if (typeof report !== "object" || report === null) {
     throw new Error("performance report must be a JSON object");
   }
-  if (report.schemaVersion !== 1) {
+  if (report.schemaVersion !== 0) {
     throw new Error(
       `unsupported report schemaVersion: ${report.schemaVersion}`,
     );

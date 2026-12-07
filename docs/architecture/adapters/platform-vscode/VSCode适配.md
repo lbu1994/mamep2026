@@ -5,11 +5,11 @@
 **Base behavior**：`VscodeAppHost` 使用 Webview IndexedDB，Extension Host 拒绝工作区仓储请求。
 
 **Current behavior**：[Webview 仓储](../../../../apps/web/src/file-workspace-repository.ts)
-通过现有 HostMessage v2 调用
+通过现有 HostMessage v0 调用
 [宿主仓储](../../../../apps/vscode-extension/src/workspace-repository.ts)。
 打开文件夹或 `.code-workspace` 时使用 `workspaceState`；空窗口使用 `globalState`。
 多根工作区共用该 VSCode 工作区的状态，不自动选择其中一个文件夹。
-状态键为 `mamep2026.workspace.v1`，记录包含 `storageVersion: 1`、主快照、备份、
+状态键为 `mamep2026.workspace.v1`，记录包含 `storageVersion: 0`、主快照、备份、
 共享文件绑定和本地字段。未绑定文件时，完整工作区存入状态仓储。
 
 ### 1.1 共享文件与本地字段
@@ -21,7 +21,7 @@
 | 共享文件 | 工作区 ID、名称、创建/更新时间、表及其顺序和打开状态、寄存器行、数据、备注、表级协议配置、默认名称计数、迁移历史 |
 | VSCode 状态 | `activeSheetId`、`activeConnectionProfileId`、`connectionProfiles`、`pollingSettings`、`panelLayout`、`preferences`、`pluginStates`、按 `sheetId` 保存的列宽与列顺序 |
 
-共享文件结构为 `{ storageVersion: 1, workspace: { ...共享字段 } }`。
+共享文件结构为 `{ storageVersion: 0, workspace: { ...共享字段 } }`。
 `workspace.schemaVersion` 固定为数字 `0`，旧数据的处置规则见[持久化兼容与迁移门槛](../../quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)；该文件不等同于 Settings 中完整工作区导入导出的交换文件。
 宿主读取后补入本地字段，并执行完整工作区校验。其他机器没有列布局时使用默认布局；
 原活动表不存在时选择第一个打开的表。共享文件中的本地字段不能覆盖 VSCode 状态，

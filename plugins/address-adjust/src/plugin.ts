@@ -23,10 +23,10 @@ export const ADDRESS_ADJUST_PLUGIN_ID = "builtin-address-adjust";
 export const addressAdjustManifest: PluginManifest = {
   id: ADDRESS_ADJUST_PLUGIN_ID,
   name: "Address Adjust",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   executionRequirements: {
-    version: 1,
+    version: 0,
     requiredExecution: "same-process",
     reason: "Registers a synchronous address transform.",
   },

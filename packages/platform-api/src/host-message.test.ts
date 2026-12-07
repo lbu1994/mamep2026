@@ -52,7 +52,7 @@ describe("host-message protocol v2", () => {
   });
   it("validates host plugin snapshot events and response payloads", () => {
     const snapshot = {
-      schemaVersion: 1,
+      schemaVersion: 0,
       revision: 2,
       plugins: [],
       error: null,
@@ -909,7 +909,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
             ...manifestPayload,
             requiredCapabilities: [],
             executionRequirements: {
-              version: 1,
+              version: 0,
               requiredExecution: "same-process",
               reason: "Registers a codec.",
             },
@@ -923,7 +923,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
           },
           executionMode: "same-process",
           approval: {
-            version: 1,
+            version: 0,
             contentDigest: "a".repeat(64),
             permissions: [],
           },

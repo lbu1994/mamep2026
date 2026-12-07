@@ -82,7 +82,8 @@ function entrySource(opts: {
     opts.protocolId === undefined
       ? ""
       : `
-  ctx.registries.codec.register({
+  ctx.registries.protocol.registerFrame({
+    transport: "rtu",
     protocolId: ${JSON.stringify(opts.protocolId)},
     encodeRead: () => new Uint8Array([1]),
     encodeWrite: () => new Uint8Array([2]),
@@ -97,7 +98,7 @@ export const manifest = {
   name: ${JSON.stringify(opts.pluginId)},
   version: "1.0.0",
   apiVersion: ${JSON.stringify(opts.apiVersion ?? PLUGIN_API_VERSION)},
-  executionRequirements: { version: 1, requiredExecution: "same-process" },
+  executionRequirements: { version: 0, requiredExecution: "same-process" },
   description: "host plugin test",
   platform: { web: true, node: true },
   permissions: [],
@@ -125,7 +126,7 @@ function storedPlugin(opts: {
       name: opts.pluginId,
       version: "1.0.0",
       apiVersion: opts.apiVersion ?? PLUGIN_API_VERSION,
-      executionRequirements: { version: 1, requiredExecution: "same-process" },
+      executionRequirements: { version: 0, requiredExecution: "same-process" },
       description: "host plugin test",
       platform: { web: true, node: true },
       requiredCapabilities: [],
@@ -151,7 +152,7 @@ function storedPlugin(opts: {
       .digest("hex"),
   };
   record.approval = {
-    version: 1,
+    version: 0,
     contentDigest: createHash("sha256")
       .update(
         pluginApprovalContent(
@@ -444,7 +445,7 @@ describe("host execution snapshots", () => {
 it("rejects same-process source whose approved manifest requires isolation before import", async () => {
   const record = storedPlugin({ pluginId: "declared-isolated" });
   record.manifest.executionRequirements = {
-    version: 1,
+    version: 0,
     requiredExecution: "isolated",
   };
   record.entrySource = "globalThis.__unexpectedExecution = true;";
@@ -456,7 +457,7 @@ it("rejects same-process source whose approved manifest requires isolation befor
       .digest("hex"),
   };
   record.approval = {
-    version: 1,
+    version: 0,
     contentDigest: createHash("sha256")
       .update(
         pluginApprovalContent(

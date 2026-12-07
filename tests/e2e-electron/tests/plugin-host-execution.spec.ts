@@ -64,7 +64,7 @@ test("reports host-only activation failure and recovers through the production b
     permissions: [],
     contributes: {},
     executionRequirements: {
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
       reason: "Host result regression",
     },

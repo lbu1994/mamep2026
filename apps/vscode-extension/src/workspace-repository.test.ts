@@ -84,7 +84,7 @@ describe("VSCode workspace storage", () => {
         });
         const backup = validBackup ? snapshot("valid") : source;
         state.values.set(WORKSPACE_STATE_KEY, {
-          storageVersion: 1,
+          storageVersion: 0,
           main: source,
           backup,
           file: null,
@@ -156,7 +156,7 @@ describe("VSCode workspace storage", () => {
     const { repository, file, state } = await fixture();
     value(await repository.bind(file, true));
     const shared = JSON.parse(await readFile(file, "utf8"));
-    expect(shared.storageVersion).toBe(1);
+    expect(shared.storageVersion).toBe(0);
     expect(shared.workspace.notes).toBe("Shared notes");
     for (const key of [
       "panelLayout",
@@ -297,7 +297,7 @@ describe("VSCode workspace storage", () => {
     const state = new State();
     const repository = new VscodeWorkspaceRepository(state);
     state.values.set(WORKSPACE_STATE_KEY, {
-      storageVersion: 1,
+      storageVersion: 0,
       main: "broken legacy",
       backup: snapshot("backup"),
       file: null,
@@ -440,7 +440,7 @@ describe("VSCode workspace storage", () => {
     value(await repository.bind(file, true));
     value(await repository.createBackup());
     value(await repository.clear());
-    expect(JSON.parse(await readFile(file, "utf8")).storageVersion).toBe(1);
+    expect(JSON.parse(await readFile(file, "utf8")).storageVersion).toBe(0);
     expect(await readdir(directory)).toEqual(["shared.json"]);
     expect(value(await repository.load()).recoveryInfo).toBeNull();
   });

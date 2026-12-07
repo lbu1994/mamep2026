@@ -1,5 +1,5 @@
 import { createMamepError, fail, ok, type DevicePdu } from "@mamep2026/domain";
-import { appendCrc, crc16Modbus } from "@mamep2026/protocol-modbus";
+import { buildRtuFrame, buildTcpFrame, decodeRtuEnvelope, decodeTcpEnvelope } from "@mamep2026/protocol-modbus";
 import type { FrameParser } from "./codec";
 
 /** Build standard transport framing; vendor commands remain opaque PDU bytes. */
@@ -9,14 +9,8 @@ export function devicePduFrame(
   tcp: boolean,
   transaction: number,
 ): Uint8Array {
-  if (!tcp) return appendCrc(Uint8Array.from([unit, ...request.pdu]));
-  const frame = new Uint8Array(7 + request.pdu.length);
-  const view = new DataView(frame.buffer);
-  view.setUint16(0, transaction);
-  view.setUint16(4, request.pdu.length + 1);
-  frame[6] = unit;
-  frame.set(request.pdu, 7);
-  return frame;
+  const pdu = Uint8Array.from(request.pdu);
+  return tcp ? buildTcpFrame(transaction, unit, pdu) : buildRtuFrame(unit, pdu);
 }
 
 /** Bounded incremental RTU/TCP parser. Stale addresses and TCP transactions are discarded. */
@@ -25,6 +19,7 @@ export function devicePduParser(
   unit: number,
   tcp: boolean,
   transaction: number,
+  resync = false,
 ): FrameParser {
   const buffer: number[] = [];
   const invalid = (message: string) => ({
@@ -51,8 +46,11 @@ export function devicePduParser(
         let frameSize = 0;
         if (tcp) {
           const length = (buffer[4] ?? 0) * 256 + (buffer[5] ?? 0);
-          if (buffer[2] !== 0 || buffer[3] !== 0 || length < 2 || length > 254)
-            return invalid("Invalid MBAP header.");
+          if (buffer[2] !== 0 || buffer[3] !== 0 || length < 2 || length > 254) {
+            if (!resync) return invalid("Invalid MBAP header.");
+            buffer.shift();
+            continue;
+          }
           frameSize = 6 + length;
           if (buffer.length < frameSize) return { done: false };
           if (
@@ -69,7 +67,11 @@ export function devicePduParser(
         const fc = buffer[start];
         const exception = fc === ((request.pdu[0] ?? 0) | 0x80);
         if (!exception && fc !== request.pdu[0]) {
-          if (tcp) return invalid("Unexpected response function.");
+          if (tcp) {
+            if (!resync) return invalid("Unexpected response function.");
+            buffer.splice(0, frameSize);
+            continue;
+          }
           buffer.shift();
           continue;
         }
@@ -78,7 +80,7 @@ export function devicePduParser(
           let waiting = false;
           for (const rule of request.response) {
             if (rule.match !== undefined) {
-              if (buffer.length <= start + rule.match.offset) {
+              if ((tcp ? frameSize : buffer.length) <= start + rule.match.offset) {
                 waiting = true;
                 continue;
               }
@@ -88,8 +90,8 @@ export function devicePduParser(
             pduSize = rule.size;
             if (rule.lengthField !== undefined) {
               const { offset, bytes, endian } = rule.lengthField;
-              if (buffer.length < start + offset + bytes)
-                return { done: false };
+              if ((tcp ? frameSize : buffer.length) < start + offset + bytes)
+                return tcp ? invalid("Truncated PDU length field.") : { done: false };
               const first = buffer[start + offset] ?? 0;
               const second = buffer[start + offset + 1] ?? 0;
               pduSize +=
@@ -101,7 +103,8 @@ export function devicePduParser(
             }
             break;
           }
-          if (pduSize === 0 && waiting) return { done: false };
+          if (pduSize === 0 && waiting)
+            return tcp ? invalid("Truncated PDU discriminator.") : { done: false };
           if (pduSize < 1 || pduSize > 253)
             return invalid(
               "Response length does not match the declared rules.",
@@ -112,13 +115,15 @@ export function devicePduParser(
         if (!tcp) frameSize = start + pduSize + 2;
         if (buffer.length < frameSize) return { done: false };
         const frame = Uint8Array.from(buffer.slice(0, frameSize));
-        if (
-          !tcp &&
-          crc16Modbus(frame, 0, frame.length - 2) !==
-            ((frame[frame.length - 2] ?? 0) |
-              ((frame[frame.length - 1] ?? 0) << 8))
-        )
-          return invalid("Response CRC is invalid.");
+        const decoded = tcp
+          ? decodeTcpEnvelope(frame, { transactionId: transaction, unitId: unit })
+          : decodeRtuEnvelope(frame, { slaveAddress: unit });
+        if (!decoded.ok && resync) {
+          buffer.shift();
+          continue;
+        }
+        buffer.splice(0, frameSize);
+        if (!decoded.ok) return { done: true, frame, outcome: decoded };
         return {
           done: true,
           frame,

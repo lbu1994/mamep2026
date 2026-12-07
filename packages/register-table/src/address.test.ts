@@ -1,3 +1,4 @@
+import { createDataTypeResolver } from "@mamep2026/data-conversion";
 import { describe, expect, it } from "vitest";
 import {
   RawRegisterValue,
@@ -16,6 +17,25 @@ import {
 } from "./address";
 
 describe("commitAddress (hex)", () => {
+  it("requires the entire scalar value to fit the address space", () => {
+    const resolver = createDataTypeResolver();
+    const dataType = "example:qword";
+    resolver.register(dataType, {
+      unitCount: 8,
+      parse: () => ok({ units: Array(8).fill(0) }),
+      format: () => "0",
+    });
+    const layout = { bits: 32, stride: 1, scalarTypes: [{ type: dataType, label: "QWORD" }] } as const;
+    const row = { ...createEmptyRow(), dataType };
+    const addressLayout = { ...layout, scalarTypes: [...layout.scalarTypes] };
+    expect(commitAddress(row, "FFFFFFF8", "hex", addressLayout, resolver).ok).toBe(true);
+    for (const address of ["FFFFFFF9", "FFFFFFFF"]) {
+      expect(commitAddress(row, address, "hex", addressLayout, resolver)).toMatchObject({
+        ok: false, error: { code: "REGISTER_ADDRESS_OUT_OF_RANGE" },
+      });
+    }
+  });
+
   it("commits a valid hex draft and normalizes to 4-digit uppercase", () => {
     const row = createEmptyRow();
     const result = commitAddress(row, "  ab ", "hex");

@@ -57,7 +57,7 @@ import type {
 } from "@mamep2026/domain";
 import {
   basicTablesProtocolId,
-  declaredScalarWidth,
+  declaresScalarType,
   CORE_TABLE_TYPES,
   isCoreSheetType,
   DEFAULT_BOTTOM_PANEL_HEIGHT,
@@ -65,7 +65,8 @@ import {
   createDefaultRtuProfile,
   defaultConfig,
 } from "@mamep2026/domain";
-import { formatScalar, formatFloatWords, isFloatType, isUnixTimestampType, formatTimestampWords } from "@mamep2026/data-conversion";
+import { formatFloatWords, isFloatType, isUnixTimestampType, formatTimestampWords } from "@mamep2026/data-conversion";
+import { ok } from "@mamep2026/domain";
 import { mergeThemeConfig } from "@mamep2026/ui-theme";
 import { connectionButtonSpec } from "./connection-button";
 import {
@@ -751,9 +752,9 @@ function MamepAppContent({
       const row = sheet?.rows.find((r) => r.rowId === sample.key);
       if (row === undefined) return;
       if (isUnixTimestampType(row.dataType) && sample.rawValues?.length !== row.registerCount) return;
-      const scalar = declaredScalarWidth(sheet?.addressLayout, row.dataType) > 0;
+      const scalar = declaresScalarType(sheet?.addressLayout, row.dataType);
       const compositeText = scalar
-        ? formatScalar(sample.rawValues ?? [sample.rawValue], row.dataType, sample.address)
+        ? ok(state.dataTypeResolver.formatUnits(sample.rawValues ?? [sample.rawValue], row.dataType, sample.address))
         : isUnixTimestampType(row.dataType)
         ? formatTimestampWords(sample.rawValues ?? [])
         : isFloatType(row.dataType)

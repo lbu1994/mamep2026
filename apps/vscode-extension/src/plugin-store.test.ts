@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 function fileIndex(data: PluginStoreData) {
-  return { storageVersion: 1, ...data, obsoleteFiles: [] };
+  return { storageVersion: 0, ...data, obsoleteFiles: [] };
 }
 
 const manifest: PluginManifest = {
@@ -153,7 +153,7 @@ describe("GlobalStatePluginStore", () => {
     plugin.executionMode = "same-process";
     plugin.manifest = {
       ...plugin.manifest,
-      executionRequirements: { version: 1, requiredExecution: "same-process" },
+      executionRequirements: { version: 0, requiredExecution: "same-process" },
     };
     plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
     plugin.approval = await createPluginApproval(plugin, hash);
@@ -191,7 +191,7 @@ describe("GlobalStatePluginStore", () => {
     ).toBe(false);
     const persisted = values.get("mamep2026.plugins.v0");
     expect(JSON.stringify(persisted)).not.toContain("entrySource");
-    expect(persisted).toMatchObject({ storageVersion: 1, schemaVersion: 0 });
+    expect(persisted).toMatchObject({ storageVersion: 0, schemaVersion: 0 });
   });
 
   it.each(["0.20.0", "1.0.0"])(
@@ -207,7 +207,7 @@ describe("GlobalStatePluginStore", () => {
       const directory = join(storageRoot, "plugin-sources");
       const file = join(directory, `${createHash("sha256").update("original source").digest("hex")}.mjs`);
       for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
-        const old = { schemaVersion, plugins: [], storageVersion: 1 };
+        const old = { schemaVersion, plugins: [], storageVersion: 0 };
         keys.set("mamep2026.plugins", old);
         await fs.mkdir(directory, { recursive: true });
         await fs.writeFile(file, "original source");
@@ -257,7 +257,7 @@ describe("GlobalStatePluginStore", () => {
   });
 
   it("损坏数据返回结构化错误（category plugin）", async () => {
-    const { memento } = makeMemento({ schemaVersion: 1, plugins: "oops" });
+    const { memento } = makeMemento({ schemaVersion: 0, plugins: "oops" });
     const store = new GlobalStatePluginStore(memento, storageRoot);
     const result = await store.load();
     expect(result.ok).toBe(false);
@@ -271,7 +271,7 @@ describe("GlobalStatePluginStore", () => {
     const { memento, stored } = makeMemento(undefined);
     const store = new GlobalStatePluginStore(memento, storageRoot);
     const result = await store.save({
-      schemaVersion: 1,
+      schemaVersion: 0,
       plugins: [{ manifest: { id: "x" }, enabled: true }],
     } as unknown as PluginStoreData);
     expect(result.ok).toBe(false);

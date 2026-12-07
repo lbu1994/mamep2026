@@ -74,7 +74,7 @@ export async function readRowById(
     deps.updateRow(rowId, (r) => {
       const resolver = useAppStore.getState().dataTypeResolver;
       const applied = Array.isArray(result.value)
-        ? applyReadValuesToRow(r, result.value, sheet.addressLayout)
+        ? applyReadValuesToRow(r, result.value, sheet.addressLayout, resolver)
         : applyReadValueToRow(r, result.value, resolver, sheet.addressLayout);
       return applied.ok ? applied.value : r;
     });
@@ -118,7 +118,7 @@ function applyReadBackValue(
     const applied =
       raws.length === 1
         ? applyReadValueToRow(row, raws[0] ?? 0, resolver, layout)
-        : applyReadValuesToRow(row, raws, layout);
+        : applyReadValuesToRow(row, raws, layout, resolver);
     return applied.ok ? applied.value : row;
   });
 }

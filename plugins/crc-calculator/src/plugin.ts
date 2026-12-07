@@ -19,14 +19,14 @@ export { calculator };
 export const manifest: PluginManifest = {
   id: "crc-calculator",
   name: "CRC Calculator",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   description:
     "Calculate CRC checksums locally from text, HEX, Base64 or files.",
   author: "Mamep2026 Team",
   platform: { web: true, node: false },
   entry: { web: "plugin.js" },
-  executionRequirements: { version: 1, requiredExecution: "isolated" },
+  executionRequirements: { version: 0, requiredExecution: "isolated" },
   requiredCapabilities: [],
   permissions: ["ui-contribution", "file-read"],
   contributes: { tools: [calculator] },

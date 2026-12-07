@@ -36,7 +36,7 @@ it("loads the real bundled entry in an isolated worker and processes binary chun
     const invoke = runtime.handleToolRequest?.bind(runtime);
     if (invoke === undefined) throw new Error("Missing tool bridge");
     const base = {
-      version: 1 as const,
+      version: 0 as const,
       toolId: "calculator",
       sessionId: "worker-test",
     };

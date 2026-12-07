@@ -131,7 +131,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
     const sourceText = originalText(raw);
     const exported = JSON.stringify(
       {
-        version: 1,
+        version: 0,
         source: key,
         capturedAt,
         encoding: "json-value",
@@ -152,7 +152,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
       : `workspace-recovery-backup-${id}`;
     if ((await this.store.get(archiveKey)) === undefined)
       await this.store.put(archiveKey, {
-        version: 1,
+        version: 0,
         source: key,
         capturedAt,
         encoding: "json-value",

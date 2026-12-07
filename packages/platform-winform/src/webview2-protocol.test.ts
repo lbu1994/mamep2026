@@ -10,7 +10,7 @@ import {
 describe("webView2ResponseSchema", () => {
   it("接受成功应答", () => {
     expect(
-      webView2ResponseSchema.safeParse({ channel: "mamep-transport", v: 1, type: "response", id: "r-1", ok: true })
+      webView2ResponseSchema.safeParse({ channel: "mamep-transport", v: 0, type: "response", id: "r-1", ok: true })
         .success,
     ).toBe(true);
   });
@@ -19,7 +19,7 @@ describe("webView2ResponseSchema", () => {
     expect(
       webView2ResponseSchema.safeParse({
         channel: "mamep-transport",
-        v: 1,
+        v: 0,
         type: "response",
         id: "r-2",
         ok: false,
@@ -30,7 +30,7 @@ describe("webView2ResponseSchema", () => {
 
   it("失败应答缺少 error 视为契约违规", () => {
     expect(
-      webView2ResponseSchema.safeParse({ channel: "mamep-transport", v: 1, type: "response", id: "r-3", ok: false })
+      webView2ResponseSchema.safeParse({ channel: "mamep-transport", v: 0, type: "response", id: "r-3", ok: false })
         .success,
     ).toBe(false);
   });
@@ -39,7 +39,7 @@ describe("webView2ResponseSchema", () => {
     expect(
       webView2ResponseSchema.safeParse({
         channel: "mamep-transport",
-        v: 1,
+        v: 0,
         type: "response",
         id: "r-4",
         ok: false,
@@ -56,13 +56,13 @@ describe("webView2ResponseSchema", () => {
 describe("webView2EventSchema", () => {
   it.each(["data", "closed", "error"])("接受事件 %s", (event) => {
     expect(
-      webView2EventSchema.safeParse({ channel: "mamep-transport", v: 1, type: "event", event, payload: {} }).success,
+      webView2EventSchema.safeParse({ channel: "mamep-transport", v: 0, type: "event", event, payload: {} }).success,
     ).toBe(true);
   });
 
   it("拒绝未知事件名", () => {
     expect(
-      webView2EventSchema.safeParse({ channel: "mamep-transport", v: 1, type: "event", event: "serial", payload: {} })
+      webView2EventSchema.safeParse({ channel: "mamep-transport", v: 0, type: "event", event: "serial", payload: {} })
         .success,
     ).toBe(false);
   });

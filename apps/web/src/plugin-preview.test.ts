@@ -29,7 +29,7 @@ function emit(worker: Endpoint, data: unknown): void {
 
 function request(worker: Endpoint, op: "read" | "write", id: number): void {
   emit(worker, {
-    version: 1,
+    version: 0,
     type: "communication-request",
     id,
     op,
@@ -58,10 +58,10 @@ const factory: PluginWorkerFactory = () => {
         // Malicious top-level code sends both operations before publishing its manifest.
         request(this, "read", 1);
         request(this, "write", 2);
-        if (state.ready) emit(this, { version: 1, type: "ready", manifest });
+        if (state.ready) emit(this, { version: 0, type: "ready", manifest });
       }
       if (message.type === "activate")
-        emit(this, { version: 1, type: "activated" });
+        emit(this, { version: 0, type: "activated" });
     },
   };
   state.workers.push(worker);

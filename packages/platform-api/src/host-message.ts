@@ -58,7 +58,7 @@ import {
 } from "./session-payloads";
 
 /** 消息协议版本：与 appVersion / 插件 apiVersion / 工作区 schemaVersion 相互独立。 */
-export const HOST_MESSAGE_PROTOCOL_VERSION = 2 as const;
+export const HOST_MESSAGE_PROTOCOL_VERSION = 0 as const;
 
 /** Validate state responses before exposing host results to renderer callers. */
 export function parseHostPluginResult(
@@ -945,7 +945,7 @@ export interface VscodeHostApi extends Omit<
   /** 开发/测试探针：扩展宿主内部状态（生产构建返回 fail）。 */
   getDebugState(): Promise<Result<VscodeHostDebugState | null>>;
 
-  // ---- VSCode RTU 接线：远程会话 RPC（HostMessage v2）----
+  // ---- VSCode RTU 接线：远程会话 RPC（HostMessage v0）----
 
   /** 枚举系统串口（serial-enumerate；VSCode 无浏览器授权手势约束，直接返回列表）。 */
   enumerateSerialPorts(): Promise<Result<SerialPortOption[]>>;
@@ -1014,7 +1014,7 @@ export interface VscodeHostApi extends Omit<
  * Electron 能力矩阵（扩展 TCP 接线文件持久化）：
  * 串口经 Web Serial API（Renderer navigator.serial，serialPorts:"enumerated" 下拉选择）；
  * Modbus TCP 已接线——会话承载在主进程（Node TCP Adapter + TcpSessionHost），
- * Renderer 经 HostMessage v2 远程代理（modbusTcp:true）；文件持久化经主进程——
+ * Renderer 经 HostMessage v0 远程代理（modbusTcp:true）；文件持久化经主进程——
  * 主进程应用数据目录版本化 JSON，Renderer 经 workspace-load/save/clear 薄桥（filesystem:"full"）。
  */
 export const electronCapabilities: PlatformCapabilities = Object.freeze({

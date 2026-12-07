@@ -34,7 +34,7 @@ function output(
   };
 }
 export const calculator: ToolDefinition = {
-  version: 3,
+  version: 0,
   id: "calculator",
   title: title("CRC Calculator", "CRC 计算器"),
   fields: [

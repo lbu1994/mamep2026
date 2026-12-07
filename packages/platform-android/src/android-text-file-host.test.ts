@@ -10,11 +10,11 @@ import {
 function fixture() {
   const bridge = {
     openTextFile: vi.fn<AndroidFileBridge["openTextFile"]>(async () => ({
-      version: 1,
+      version: 0,
       content: "工作区 😀",
     })),
     saveTextFile: vi.fn<AndroidFileBridge["saveTextFile"]>(async () => ({
-      version: 1,
+      version: 0,
       saved: true,
       filePath: null,
     })),
@@ -36,7 +36,7 @@ describe("Android SAF text-file host", () => {
       value: { saved: true },
     });
     expect(bridge.saveTextFile).toHaveBeenCalledWith({
-      version: 1,
+      version: 0,
       ...options,
     });
     expect(
@@ -60,7 +60,7 @@ describe("Android SAF text-file host", () => {
       await host.openTextFile({ suggestedName: "workspace.json" }),
     ).toEqual({ ok: true, value: { content: "工作区 😀" } });
     expect(bridge.openTextFile).toHaveBeenCalledWith({
-      version: 1,
+      version: 0,
       suggestedName: "workspace.json",
     });
     for (const [mimeType, suggestedName, content] of [
@@ -71,7 +71,7 @@ describe("Android SAF text-file host", () => {
         await host.saveTextFile({ mimeType, suggestedName, content }),
       ).toEqual({ ok: true, value: { saved: true, filePath: null } });
       expect(bridge.saveTextFile).toHaveBeenLastCalledWith({
-        version: 1,
+        version: 0,
         mimeType: mimeType.split(";")[0],
         suggestedName,
         content,
@@ -81,18 +81,18 @@ describe("Android SAF text-file host", () => {
 
   it("distinguishes empty files from cancellation and permits another operation", async () => {
     const { host, bridge } = fixture();
-    bridge.openTextFile.mockResolvedValueOnce({ version: 1, content: null });
+    bridge.openTextFile.mockResolvedValueOnce({ version: 0, content: null });
     expect(await host.openTextFile()).toEqual({
       ok: true,
       value: { content: null },
     });
-    bridge.openTextFile.mockResolvedValueOnce({ version: 1, content: "" });
+    bridge.openTextFile.mockResolvedValueOnce({ version: 0, content: "" });
     expect(await host.openTextFile()).toEqual({
       ok: true,
       value: { content: "" },
     });
     bridge.saveTextFile.mockResolvedValueOnce({
-      version: 1,
+      version: 0,
       saved: false,
       filePath: null,
     });
@@ -132,8 +132,8 @@ describe("Android SAF text-file host", () => {
     null,
     {},
     { version: 2, content: "text" },
-    { version: 1, content: 3 },
-    { version: 1, content: "text", uri: "content://private" },
+    { version: 0, content: 3 },
+    { version: 0, content: "text", uri: "content://private" },
   ])("rejects malformed read result %j", async (response) => {
     const { host, bridge } = fixture();
     bridge.openTextFile.mockResolvedValueOnce(response);
@@ -144,9 +144,9 @@ describe("Android SAF text-file host", () => {
   });
 
   it.each([
-    { version: 1, saved: "true", filePath: null },
+    { version: 0, saved: "true", filePath: null },
     { version: 2, saved: true, filePath: null },
-    { version: 1, saved: true, filePath: "content://private" },
+    { version: 0, saved: true, filePath: "content://private" },
   ])("rejects malformed save result %j", async (response) => {
     const { host, bridge } = fixture();
     bridge.saveTextFile.mockResolvedValueOnce(response);
@@ -202,13 +202,13 @@ describe("Android SAF text-file host", () => {
     ).toBe(false);
     expect(
       androidOpenTextFileParamsSchema.safeParse({
-        version: 1,
+        version: 0,
         path: "/private",
       }).success,
     ).toBe(false);
     expect(
       androidSaveTextFileParamsSchema.safeParse({
-        version: 1,
+        version: 0,
         suggestedName: "x.txt",
         content: "x",
         mimeType: "text/plain",
@@ -238,7 +238,7 @@ describe("Android SAF text-file host", () => {
     ).toMatchObject({ ok: false, error: { code: "FILE_BUSY" } });
     expect(bridge.openTextFile).toHaveBeenCalledTimes(1);
     expect(bridge.saveTextFile).not.toHaveBeenCalled();
-    complete({ version: 1, content: null });
+    complete({ version: 0, content: null });
     expect((await reading).ok).toBe(true);
     expect((await host.openTextFile()).ok).toBe(true);
   });
@@ -256,7 +256,7 @@ describe("Android SAF text-file host", () => {
     );
     const reading = host.openTextFile();
     host.dispose();
-    complete({ version: 1, content: "stale" });
+    complete({ version: 0, content: "stale" });
     expect(await reading).toMatchObject({
       ok: false,
       error: { code: "FILE_HOST_CLOSED" },

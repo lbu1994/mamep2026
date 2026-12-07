@@ -915,9 +915,6 @@ importers:
       '@mamep2026/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
-      '@mamep2026/protocol-modbus':
-        specifier: workspace:*
-        version: link:../../packages/protocol-modbus
     devDependencies:
       '@mamep2026/communication':
         specifier: workspace:*
@@ -928,6 +925,9 @@ importers:
       '@mamep2026/platform-node':
         specifier: workspace:*
         version: link:../../packages/platform-node
+      '@mamep2026/protocol-modbus':
+        specifier: workspace:*
+        version: link:../../packages/protocol-modbus
       '@mamep2026/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
@@ -8410,7 +8410,7 @@ snapshots:
       '@types/debug': 4.1.13
       builder-util-runtime: 9.7.0(supports-color@8.1.1)
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@8.1.1)
       fs-extra: 10.1.0
       http-proxy-agent: 7.0.0(supports-color@8.1.1)

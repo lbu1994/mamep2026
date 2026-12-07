@@ -10,15 +10,15 @@ export interface DevicePdu {
   response: PduLengthRule[];
 }
 export type DeviceTransferRequest =
-  | { version: 1; action: "open"; pluginId: string; unitAddress: number }
+  | { version: 0; action: "open"; pluginId: string; unitAddress: number }
   | {
-      version: 1;
+      version: 0;
       action: "exchange";
       pluginId: string;
       token: string;
       request: DevicePdu;
     }
-  | { version: 1; action: "close"; pluginId: string; token: string };
+  | { version: 0; action: "close"; pluginId: string; token: string };
 export interface DeviceTransferReply {
   token?: string | undefined;
   pdu?: number[] | undefined;

@@ -3,7 +3,7 @@ import * as path from "node:path";
  * VSCode 端骨架 e2e（真实 VSCode + 扩展，生产构建路径）：
  * 1) 激活 → 命令 mamep2026.openMainPanel 打开主面板；
  * 2) Webview 生产 HTML：asWebviewUri 资源 + bridge 注入 + CSP style-src + 不含 dev server；
- * 3) Webview 内 bridge 启动后向上发送 get-color-theme request（HostMessage v2 类型化 RPC
+ * 3) Webview 内 bridge 启动后向上发送 get-color-theme request（HostMessage v0 类型化 RPC
  *    上行，VscodeAppHost 初始化主题的真实路径）——扩展宿主 handleVscodeInvoke 已接
  *    onDidReceiveMessage 并响应（响应/错误路径由 apps/vscode-extension/src/ipc.test.ts 覆盖）。
  * 运行：pnpm test:e2e:vscode（自动先 build:vscode）。
@@ -14,8 +14,8 @@ import * as fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 const VIEW_TYPE = "mamep2026.mainPanel";
-// HostMessage v2 协议版本字面量（本测试包为 CJS/node10 解析，无法 import 共享包 TS 源码）。
-const HOST_MESSAGE_PROTOCOL_VERSION = 2 as const;
+// HostMessage v0 协议版本字面量（本测试包为 CJS/node10 解析，无法 import 共享包 TS 源码）。
+const HOST_MESSAGE_PROTOCOL_VERSION = 0 as const;
 const RTU_ROUTE = { unitAddress: 1, protocol: "rtu" };
 const TCP_ROUTE = { unitAddress: 0, protocol: "tcp" };
 const BASIC_COIL_ROUTE = {
@@ -27,7 +27,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** HostMessage v2 request Envelope（debug:rpc 真实路径校验用）。 */
+/** HostMessage v0 request Envelope（debug:rpc 真实路径校验用）。 */
 function hostRequest(
   kind: string,
   payload: Record<string, unknown> | null = {},
@@ -223,7 +223,7 @@ async function runRtuLoop(): Promise<void> {
 /**
  * VSCode 基础表 codec 闭环：经真实 HostMessage RPC 路径验证
  * session-connect 携带 protocol（modbus-basic-tables:coil）路由到 Extension Host
- * codecRegistry 的 BasicTablesRtuCodec → FC01 读线圈 / FC0F 写线圈。
+ * codecRegistry 的 BasicTablesCodec → FC01 读线圈 / FC0F 写线圈。
  */
 async function runBasicTableLoop(): Promise<void> {
   // 1. session-connect 带 protocol（线圈表 codecId）。
@@ -854,12 +854,12 @@ async function runPluginHostLoop(): Promise<void> {
   };
   // The fixture models consent produced by the renderer confirmation step.
   const approval = {
-    version: 1,
+    version: 0,
     contentDigest: createHash("sha256")
       .update(
         JSON.stringify(
           canonical({
-            approvalVersion: 1,
+            approvalVersion: 0,
             integrity,
             manifest: normalizedManifest,
             entrySource,

@@ -62,7 +62,7 @@ describe("createWebView2TransportBridge", () => {
     const request = lastRequest(fake.posted);
     expect(request).toMatchObject({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "request",
       method: "openTcp",
       params: { host: "192.168.0.10", port: 502, connectTimeoutMs: 3000 },
@@ -70,7 +70,7 @@ describe("createWebView2TransportBridge", () => {
 
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "response",
       id: request.id,
       ok: true,
@@ -86,7 +86,7 @@ describe("createWebView2TransportBridge", () => {
     const request = lastRequest(fake.posted);
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "response",
       id: request.id,
       ok: false,
@@ -153,7 +153,7 @@ describe("createWebView2TransportBridge", () => {
     // 迟到应答不得抛错，也不得影响后续请求。
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "response",
       id: request.id,
       ok: true,
@@ -162,7 +162,7 @@ describe("createWebView2TransportBridge", () => {
     const nextRequest = lastRequest(fake.posted);
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "response",
       id: nextRequest.id,
       ok: true,
@@ -180,7 +180,7 @@ describe("createWebView2TransportBridge", () => {
 
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "event",
       event: "data",
       payload: { data: "AQID", bytes: 3 },
@@ -188,7 +188,7 @@ describe("createWebView2TransportBridge", () => {
     await handle.remove();
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "event",
       event: "data",
       payload: { data: "BA==", bytes: 1 },
@@ -207,7 +207,7 @@ describe("createWebView2TransportBridge", () => {
 
     fake.dispatch({
       channel: "mamep-transport",
-      v: 1,
+      v: 0,
       type: "response",
       ok: "yes",
     });

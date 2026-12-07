@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createCodecRegistry,
   registerBasicTablesCodecs,
-  type ProtocolCodec,
+  type FullFrameCodec,
 } from "@mamep2026/communication";
 import { createDataTypeResolver } from "@mamep2026/data-conversion";
 import {
@@ -12,7 +12,8 @@ import {
 } from "@mamep2026/plugin-api";
 import { createPluginSyncRegistries } from "./sync-registries";
 
-const codec: ProtocolCodec = {
+const codec: FullFrameCodec = {
+  transport: "rtu",
   protocolId: "vendor",
   encodeRead: () => new Uint8Array([1]),
   encodeWrite: () => new Uint8Array([2]),
@@ -52,11 +53,12 @@ function setup() {
         runtime: {
           activate(ctx) {
             contexts.push(ctx);
-            expect(ctx.registries.codec.register(codec).ok).toBe(true);
+            expect(ctx.registries.protocol.registerFrame(codec).ok).toBe(true);
             expect(
               ctx.registries.dataType.register("sample", {
-                parse: () => ({ ok: true, value: 1 }),
-                format: String,
+                unitCount: 1,
+                parse: () => ({ ok: true, value: { units: [1] } }),
+                format: (units) => String(units[0]),
               }).ok,
             ).toBe(true);
             expect(
@@ -107,7 +109,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
       {
         runtime: {
           async activate(ctx) {
-            expect(ctx.registries.codec.register(codec).ok).toBe(false);
+            expect(ctx.registries.protocol.registerFrame(codec).ok).toBe(false);
             expect(
               ctx.registries.addressTransform.register({
                 id: "mapped",
@@ -117,8 +119,9 @@ describe("plugin codec scopes in the shared host adapter", () => {
             ).toBe(false);
             expect(
               ctx.registries.dataType.register("pending", {
-                parse: () => ({ ok: true, value: 2 }),
-                format: String,
+                unitCount: 1,
+                parse: () => ({ ok: true, value: { units: [2] } }),
+                format: (units) => String(units[0]),
               }).ok,
             ).toBe(true);
             await gate;
@@ -159,11 +162,11 @@ describe("plugin codec scopes in the shared host adapter", () => {
       expect(dataTypes.isKnown("sample")).toBe(false);
       expect(transforms.get("mapped")).toBeUndefined();
       expect(lease?.isCurrent()).toBe(false);
-      expect(contexts[0]?.registries.codec.register(codec)).toMatchObject({
+      expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
         ok: false,
       });
       expect(contexts[0]?.registries).not.toHaveProperty("createCodecScope");
-      expect(contexts[0]?.registries.codec).not.toHaveProperty("dispose");
+      expect(contexts[0]?.registries.protocol).not.toHaveProperty("dispose");
       await registry.dispose();
     },
   );
@@ -183,10 +186,10 @@ describe("plugin codec scopes in the shared host adapter", () => {
       }
       expect(codecs.get("vendor")).toBe(codec);
       expect(lease?.isCurrent()).toBe(false);
-      expect(contexts[0]?.registries.codec.register(codec)).toMatchObject({
+      expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
         ok: false,
       });
-      expect(contexts[1]?.registries.codec.register(codec).ok).toBe(true);
+      expect(contexts[1]?.registries.protocol.registerFrame(codec).ok).toBe(true);
       await registry.dispose();
     },
   );
@@ -206,7 +209,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
     expect(codecs.list()).toEqual(coreIds);
     expect(dataTypes.isKnown("sample")).toBe(false);
     expect(transforms.get("mapped")).toBeUndefined();
-    expect(contexts[0]?.registries.codec.register(codec)).toMatchObject({
+    expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
       ok: false,
     });
     await registry.dispose();

@@ -69,6 +69,7 @@ import {
   type PluginRemoteRuntime,
   type PluginRuntime,
   type PluginSyncRegistries,
+  type PluginRegisteredCodec,
   type PluginHostSyncRegistries,
 } from "./lifecycle";
 import {
@@ -151,7 +152,7 @@ export interface PluginRegistryOptions {
 }
 
 /** 同步注册面不可用时的兜底（未注入注册表的宿主 / 测试）。 */
-export function createUnavailableSyncRegistries(): PluginHostSyncRegistries {
+export function createUnavailableSyncRegistries(): PluginHostSyncRegistries & PluginSyncRegistries {
   const unavailable = () =>
     fail(
       createMamepError({
@@ -163,6 +164,7 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries {
       }),
     );
   return {
+    protocol: { registerPdu: unavailable, registerFrame: unavailable, list: () => [] },
     codec: { register: unavailable, list: () => [] },
     createCodecScope: () => ({
       register: unavailable,
@@ -1305,7 +1307,7 @@ export class PluginRegistry {
     if (!this.options.syncRegistries) {
       const { codec, dataType, addressTransform } = this.syncRegistries;
       return {
-        codec,
+        protocol: { registerPdu: codec.register, registerFrame: codec.register, list: codec.list },
         dataType: {
           register: dataType.register,
           get: dataType.get,
@@ -1377,37 +1379,51 @@ export class PluginRegistry {
       for (const id of ids.dataTypes) host.dataType.remove(id);
       for (const id of ids.transforms) host.addressTransform.remove(id);
     });
+    const registerCodec = (codec: PluginRegisteredCodec, framing: "modbus-pdu" | "custom-frame") => {
+      const extension = plugin.manifest.contributes.protocolExtension;
+      if (framing !== (codec.transport === "modbus" ? "modbus-pdu" : "custom-frame") ||
+          (codec.transport !== "modbus" && codec.transport !== "rtu" && codec.transport !== "tcp") ||
+          extension !== undefined && (typeof extension !== "object" || extension === null ||
+          !("framing" in extension) || extension.framing !== framing)) {
+        return fail(createMamepError({
+          code: "PLUGIN_FRAMING_MISMATCH", category: "plugin",
+          userMessageKey: "errors.pluginRuntimeNotAvailable",
+          technicalMessage: "Codec framing differs from the manifest",
+        }));
+      }
+      const table = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(plugin.manifest.contributes.tableType);
+      if (table.success && table.data.protocolId === codec.protocolId) {
+        const declared = table.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+        const actual = codec.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+        if (actual.bits !== declared.bits || actual.stride !== declared.stride ||
+            !!actual.containingUnit !== !!declared.containingUnit ||
+            JSON.stringify(actual.scalarTypes?.map(o => o.type)) !== JSON.stringify(declared.scalarTypes?.map(o => o.type))) {
+          return fail(createMamepError({
+            code: "PLUGIN_ADDRESS_LAYOUT_MISMATCH", category: "plugin",
+            userMessageKey: "errors.pluginRuntimeNotAvailable",
+            technicalMessage: "Table and codec address layouts must match",
+          }));
+        }
+      }
+      if (!published && current) {
+        if (
+          stagedProtocols.has(codec.protocolId) ||
+          scope.list().includes(codec.protocolId) ||
+          ["rtu", "tcp"].includes(codec.protocolId)
+        )
+          return conflict(codec.protocolId);
+        stagedProtocols.add(codec.protocolId);
+      }
+      return register(() => {
+        const result = scope.register(codec);
+        if (result.ok) ids.protocols.add(codec.protocolId);
+        return result;
+      });
+    };
     plugin.syncRegistries = {
-      codec: {
-        register: (codec) => {
-          const table = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(plugin.manifest.contributes.tableType);
-          if (table.success && table.data.protocolId === codec.protocolId) {
-            const declared = table.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-            const actual = codec.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-            if (actual.bits !== declared.bits || actual.stride !== declared.stride ||
-                JSON.stringify(actual.scalarTypes?.map(o => o.type)) !== JSON.stringify(declared.scalarTypes?.map(o => o.type))) {
-              return fail(createMamepError({
-                code: "PLUGIN_ADDRESS_LAYOUT_MISMATCH", category: "plugin",
-                userMessageKey: "errors.pluginRuntimeNotAvailable",
-                technicalMessage: "Table and codec address layouts must match",
-              }));
-            }
-          }
-          if (!published && current) {
-            if (
-              stagedProtocols.has(codec.protocolId) ||
-              scope.list().includes(codec.protocolId) ||
-              ["rtu", "tcp"].includes(codec.protocolId)
-            )
-              return conflict(codec.protocolId);
-            stagedProtocols.add(codec.protocolId);
-          }
-          return register(() => {
-            const result = scope.register(codec);
-            if (result.ok) ids.protocols.add(codec.protocolId);
-            return result;
-          });
-        },
+      protocol: {
+        registerPdu: codec => registerCodec(codec, "modbus-pdu"),
+        registerFrame: codec => registerCodec(codec, "custom-frame"),
         list: () => [...new Set([...scope.list(), ...stagedProtocols])],
       },
       dataType: {

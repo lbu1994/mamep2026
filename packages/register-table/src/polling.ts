@@ -200,7 +200,7 @@ export function applyPollResult(
       return null;
     // 多寄存器行：一次请求读回 values[]，按组合类型格式化。
     if (Array.isArray(raw)) {
-      const applied = applyReadValuesToRow(row, raw, sheet.addressLayout);
+      const applied = applyReadValuesToRow(row, raw, sheet.addressLayout, options?.dataTypeResolver);
       return applied.ok ? applied.value : null;
     }
     if (

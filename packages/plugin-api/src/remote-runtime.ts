@@ -87,7 +87,7 @@ export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
         reject,
         cancel: () => timer.cancel(),
       });
-      this.send({ version: 1, type: "tool-request", id, request: parsed.data });
+      this.send({ version: 0, type: "tool-request", id, request: parsed.data });
     });
   }
 

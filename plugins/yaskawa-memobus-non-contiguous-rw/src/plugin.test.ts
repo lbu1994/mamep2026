@@ -64,7 +64,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
     expect(pluginEntry.manifest.id).toBe(YASKAWA_MEMOBUS_PLUGIN_ID);
     expect(pluginEntry.manifest.apiVersion).toBe(PLUGIN_API_VERSION);
     expect(pluginEntry.manifest.executionRequirements).toMatchObject({
-      version: 1,
+      version: 0,
       requiredExecution: "same-process",
     });
   });

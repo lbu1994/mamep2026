@@ -1,6 +1,6 @@
 /** 本地性能采样的存储键和启动期轻量读取；不加载观察器或报告实现。 */
 export const FIELD_PERFORMANCE_STORAGE_KEY = "mamep:field-performance";
-export const FIELD_PERFORMANCE_STORAGE_VERSION = 1;
+export const FIELD_PERFORMANCE_STORAGE_VERSION = 0;
 
 /** Show development controls only when explicitly requested, including production builds. */
 export function isFieldPerformanceSettingsVisible(search: string): boolean {

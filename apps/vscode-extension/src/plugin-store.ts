@@ -45,7 +45,7 @@ const sourceFiles: PluginSourceFiles = {
   remove: (path) => fs.unlink(path),
 };
 const STORE_KEY = "mamep2026.plugins.v0";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 0;
 const MAX_PENDING_PLUGIN_SAVES = 32;
 const SOURCE_FILE = /^[a-f0-9]{64}\.mjs$/;
 const filePluginSchema = storedPluginSchema

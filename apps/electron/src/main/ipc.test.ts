@@ -940,7 +940,7 @@ describe("host plugin synchronization", () => {
 
   it("returns snapshots and passes only the requested plugin ID to reload", async () => {
     const snapshot = {
-      schemaVersion: 1 as const,
+      schemaVersion: 0 as const,
       revision: 4,
       plugins: [],
       error: null,

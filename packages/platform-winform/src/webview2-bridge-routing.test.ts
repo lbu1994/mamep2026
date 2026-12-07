@@ -44,7 +44,7 @@ function requestOf(message: unknown): SentRequest {
 }
 
 function okResponse(id: string) {
-  return { channel: "mamep-transport", v: 1, type: "response", id, ok: true };
+  return { channel: "mamep-transport", v: 0, type: "response", id, ok: true };
 }
 
 describe("WebView2 桥路由（按 id 关联应答）", () => {
@@ -101,7 +101,7 @@ describe("WebView2 桥路由（按 id 关联应答）", () => {
     void bridge.close();
     const request = fake.sent[0];
     if (request === undefined) throw new Error("expected a request");
-    fake.dispatch({ channel: "mamep-transport", v: 1, type: "response", id: request.id, ok: false });
+    fake.dispatch({ channel: "mamep-transport", v: 0, type: "response", id: request.id, ok: false });
 
     expect(errors).toEqual([expect.objectContaining({ code: "BRIDGE_PAYLOAD_INVALID" })]);
   });
@@ -114,9 +114,9 @@ describe("WebView2 桥路由（按 id 关联应答）", () => {
       closedPayloads.push(payload);
     });
 
-    fake.dispatch({ channel: "mamep-transport", v: 1, type: "event", event: "closed", payload: { code: "REMOTE_CLOSED" } });
+    fake.dispatch({ channel: "mamep-transport", v: 0, type: "event", event: "closed", payload: { code: "REMOTE_CLOSED" } });
     await handle.remove();
-    fake.dispatch({ channel: "mamep-transport", v: 1, type: "event", event: "closed", payload: { code: "X" } });
+    fake.dispatch({ channel: "mamep-transport", v: 0, type: "event", event: "closed", payload: { code: "X" } });
 
     expect(closedPayloads).toEqual([{ code: "REMOTE_CLOSED" }]);
   });

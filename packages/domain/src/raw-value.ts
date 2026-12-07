@@ -5,6 +5,17 @@
 import { createMamepError, type MamepError } from "./errors";
 import { fail, ok, type Result } from "./result";
 
+export function validateWordWriteMask(mask: unknown, unitCount: number): MamepError | null {
+  if (unitCount === 1 && typeof mask === "number" && Number.isInteger(mask) && mask >= 0 && mask <= 0xffff)
+    return null;
+  return createMamepError({
+    code: "DATA_WRITE_MASK_UNSUPPORTED",
+    category: "validation",
+    userMessageKey: "errors.invalidWriteMask",
+    technicalMessage: "Expected one unsigned 16-bit mask for one unit",
+  });
+}
+
 export class RawRegisterValue {
   readonly value: number;
 

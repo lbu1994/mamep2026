@@ -13,7 +13,7 @@
 export const BOOT_PREFERENCES_KEY = "mamep:preferences";
 
 /** 载荷版本：结构变更时递增，旧版本一律视为无效（退回默认值）。 */
-export const BOOT_PREFERENCES_VERSION = 1;
+export const BOOT_PREFERENCES_VERSION = 0;
 
 /** 缓存缺失 / 无效、且没有宿主标记时使用的首屏主题。 */
 export const BOOT_DEFAULT_THEME = "light";

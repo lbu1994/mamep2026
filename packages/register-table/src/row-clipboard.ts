@@ -12,7 +12,6 @@ import { rowDataTypeError } from "./type-validation";
 import {
   createEmptyRow,
   dataTypes,
-  scalarWidth,
   RegisterAddress,
   registerRangeFits,
   DEFAULT_ADDRESS_LAYOUT,
@@ -108,7 +107,7 @@ export function pasteClipboardRows(
 ): { sheet: RegisterSheet; issues: ClipboardIssue[] } {
   const issues: ClipboardIssue[] = [];
   const newRows = payload.map((data, index) => {
-    const row = createEmptyRow(sheet.type, sheet.addressLayout);
+    const row = createEmptyRow(sheet.type, sheet.addressLayout, (type) => resolver?.unitCount(type) ?? 1);
     row.name = data.name;
     row.comment = data.comment;
     row.dataType = data.dataType;
@@ -118,7 +117,7 @@ export function pasteClipboardRows(
     row.registers = resizeRegisters(row, data.registerCount);
     if (sheet.addressLayout?.scalarTypes) {
       const draft = data.addressValue === null ? "" : formatRegisterAddressRange(data.addressValue, 1, "hex", sheet.addressLayout);
-      const committed = commitAddress(row, draft, "hex", sheet.addressLayout);
+      const committed = commitAddress(row, draft, "hex", sheet.addressLayout, resolver);
       const updated = committed.ok ? committed.value : { ...row, addressDraft: draft };
       if (!committed.ok) issues.push({ rowIndex: index, code: "INVALID_ADDRESS" });
       const canonical = canonicalCellText(updated, data.cellText, resolver, sheet.addressLayout);
@@ -256,6 +255,7 @@ export function decodeClipboardCsv(
   text: string,
   knownTypes?: readonly string[],
   layout = DEFAULT_ADDRESS_LAYOUT,
+  resolver?: DataTypeResolver,
 ): {
   rows: RowClipboardData[];
   issues: ClipboardIssue[];
@@ -327,7 +327,7 @@ export function decodeClipboardCsv(
       if (layout.scalarTypes) dataType = typeText;
       issues.push({ rowIndex, code: "UNKNOWN_TYPE" });
     }
-    if (layout.scalarTypes) registerCount = Math.max(1, Math.ceil(scalarWidth(dataType) / 16));
+    if (layout.scalarTypes) registerCount = Math.max(1, resolver?.unitCount(dataType) ?? 1);
     rows.push({
       name,
       addressValue,

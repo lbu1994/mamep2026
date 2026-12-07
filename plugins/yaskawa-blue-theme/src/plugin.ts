@@ -19,7 +19,7 @@ export const YASKAWA_BLUE_THEME_PLUGIN_ID = "yaskawa-blue-theme";
 export const yaskawaBlueThemeManifest: PluginManifest = {
   id: YASKAWA_BLUE_THEME_PLUGIN_ID,
   name: "Yaskawa Blue Theme",
-  version: "1.0.0",
+  version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   description:
     "Contributes the Yaskawa brand blue (#005BB6) as an optional theme color preset.",

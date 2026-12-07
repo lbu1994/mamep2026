@@ -542,7 +542,8 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
         source: "installed",
         runtime: {
           activate(ctx) {
-            ctx.registries.codec.register({
+            ctx.registries.protocol.registerFrame({
+              transport: "rtu",
               protocolId: "custom",
               encodeRead: () => new Uint8Array(),
               encodeWrite: () => new Uint8Array(),
@@ -557,7 +558,7 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
             });
             captured = {
               pluginId: ctx.pluginId,
-              codecList: ctx.registries.codec.list(),
+              codecList: ctx.registries.protocol.list(),
             };
           },
         },
@@ -578,7 +579,8 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
         runtime: {
           activate(ctx) {
             const result = ctx.registries.dataType.register("x", {
-              parse: () => ok(0),
+              unitCount: 1,
+              parse: () => ok({ units: [0] }),
               format: () => "0",
             });
             if (!result.ok) errorCode = result.error.code;

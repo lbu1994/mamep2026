@@ -25,7 +25,7 @@ import { MamepApp } from "../MamepApp";
 import "./PluginTool";
 
 const tool: ToolDefinition = {
-  version: 3,
+  version: 0,
   id: "echo",
   title: { "en-US": "Echo tool" },
   fields: [
@@ -68,7 +68,7 @@ const tool: ToolDefinition = {
   ],
 };
 const singleButton: ToolDefinition = {
-  version: 3,
+  version: 0,
   id: "ping",
   title: { "en-US": "Ping tool" },
   fields: [],

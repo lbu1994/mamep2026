@@ -38,7 +38,7 @@ function fakeWorkerFactory(
 
 /** 触发 fake worker 的 onmessage（把消息从「主线程侧」注入 runtime）。 */
 function emit(fake: FakeWorker, event: Record<string, unknown>): void {
-  fake.onmessage?.({ data: { version: 1, ...event } } as MessageEvent);
+  fake.onmessage?.({ data: { version: 0, ...event } } as MessageEvent);
 }
 
 describe("WebPluginRemoteRuntime（ADR-044 Phase F-2）", () => {

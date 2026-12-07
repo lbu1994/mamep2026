@@ -8,32 +8,31 @@ import { fail, ok, type Result } from "./result";
 export interface RegisterAddressLayout {
   bits: 16 | 32;
   stride: 1 | 2;
+  /** A sub-unit address selects its containing unit when checking the covered range. */
+  containingUnit?: boolean | undefined;
   /** Accept a shorter hex draft for a scalar row and pad it at commit. */
   padShortHex?: boolean | undefined;
-  /** Fixed-width big-endian scalar rows. The first option is the new-row default. */
+  /**
+   * Scalar rows. Each type is a plugin data type (`<pluginId>:<typeId>`), which
+   * decides its own unit count and text conversion. The first option is the new-row default.
+   */
   scalarTypes?: { type: string; label: string }[] | undefined;
 }
 
-export const scalarTypePattern = /^be:(?:(?:int|uint|hex|bin)(?:8|16|32|64)|float(?:32|64))$/;
+/** 插件标量类型 ID：`<pluginId>:<typeId>`，两段均为小写字母、数字与连字符。 */
+export const pluginScalarTypePattern = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/;
 
-export function scalarWidth(type: string): number {
-  if (!scalarTypePattern.test(type)) return 0;
-  return Number(type.match(/\d+$/)?.[0]);
-}
-
-export function declaredScalarWidth(layout: RegisterAddressLayout | undefined, type: string): number {
-  return layout?.scalarTypes?.some(option => option.type === type) ? scalarWidth(type) : 0;
-}
-
-export function alignAddress(address: number, bytes: number): number {
-  return address - address % bytes;
+/** 行的数据类型是否由该表的标量声明提供（标量行只能从表声明中选类型）。 */
+export function declaresScalarType(layout: RegisterAddressLayout | undefined, type: string): boolean {
+  return layout?.scalarTypes?.some(option => option.type === type) === true;
 }
 
 export const DEFAULT_ADDRESS_LAYOUT: Readonly<RegisterAddressLayout> = { bits: 16, stride: 1 };
 
 export function registerRangeFits(start: number, count: number, layout = DEFAULT_ADDRESS_LAYOUT): boolean {
+  const firstUnit = layout.containingUnit ? start - (start % layout.stride) : start;
   return Number.isInteger(start) && start >= 0 && Number.isInteger(count) && count > 0 &&
-    start + count * layout.stride <= 2 ** layout.bits;
+    firstUnit + count * layout.stride <= 2 ** layout.bits;
 }
 
 export class RegisterAddress {
