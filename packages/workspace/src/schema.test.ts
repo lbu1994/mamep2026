@@ -3,6 +3,7 @@ import {
   createEmptyWorkspace,
   createDefaultTcpProfile,
   createRegisterSheet,
+  DEFAULT_SIDEBAR_WIDTH,
   RawRegisterValue,
   RegisterAddress,
   type RtuConnectionProfile,
@@ -869,7 +870,8 @@ describe("panelLayout persistence", () => {
     const parsed = parseWorkspace(legacy);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.panelLayout.sidebarWidth).toBe(160);
+    // 0 是「随视口取默认宽度」的哨兵值（DEFAULT_SIDEBAR_WIDTH），不是固定像素。
+    expect(parsed.value.panelLayout.sidebarWidth).toBe(DEFAULT_SIDEBAR_WIDTH);
   });
 });
 
