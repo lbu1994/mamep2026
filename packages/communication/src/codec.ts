@@ -11,6 +11,7 @@ import {
   fail,
   ok,
   type MamepError,
+  type RegisterAddressLayout,
   type Result,
 } from "@mamep2026/domain";
 
@@ -55,6 +56,7 @@ export interface FrameParser {
 
 /** 协议编解码器。 */
 export interface ProtocolCodec {
+  readonly addressLayout?: RegisterAddressLayout;
   /** 协议唯一 ID（如 "yaskawa-memobus"），即会话 protocol 的 codecId。 */
   protocolId: string;
   /** TCP codecs must opt in. Existing codecs retain their RTU transport contract. */

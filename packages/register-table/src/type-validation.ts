@@ -1,5 +1,7 @@
 import {
   createMamepError,
+  scalarWidth,
+  type RegisterAddressLayout,
   isTableDataTypeSupported,
   isBuiltinDataType,
   type MamepError,
@@ -17,9 +19,21 @@ const builtinResolver = createDataTypeResolver();
 export function rowDataTypeError(
   sheetType: SheetType,
   row: Pick<RegisterRow, "dataType" | "registerCount"> &
-    Partial<Pick<RegisterRow, "registers">>,
+    Partial<Pick<RegisterRow, "registers" | "addressDraft" | "addressValue">>,
   resolver: DataTypeResolver = builtinResolver,
+  layout?: RegisterAddressLayout,
 ): MamepError | null {
+  if (layout?.scalarTypes) {
+    const width = scalarWidth(row.dataType);
+    const value = row.addressValue?.value;
+    const draft = row.addressDraft;
+    const validAddress = !draft || (draft.length === layout.bits / 4 && /^[0-9a-f]+$/i.test(draft) &&
+      value === Number.parseInt(draft, 16) && value % (width / 8) === 0);
+    return layout.scalarTypes.some(option => option.type === row.dataType) &&
+      row.registerCount === Math.ceil(width / 16) && validAddress &&
+      !(value !== undefined && draft === "")
+      ? null : typeError("ROW_REPAIR_REQUIRED", "errors.rowRepairRequired");
+  }
   if (!isTableDataTypeSupported(sheetType, row.dataType)) {
     return typeError(
       "DATA_TYPE_TABLE_MISMATCH",

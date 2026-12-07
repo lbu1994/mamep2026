@@ -7,6 +7,8 @@
  */
 import {
   createEmptyRow,
+  declaredScalarWidth,
+  type RegisterAddressLayout,
   isBasicSheetType,
   isBuiltinDataType,
   coreTableTypeMeta,
@@ -29,6 +31,8 @@ import {
 } from "@mamep2026/communication";
 import {
   createDataTypeResolver,
+  parseScalar,
+  scalarByteMask,
   parseCompositeText,
   decodeFloatWords,
   isFloatType,
@@ -84,13 +88,14 @@ function serviceRowTypeError(
   sheetType: SheetType,
   row: RegisterRow,
   resolver?: DataTypeResolver,
+  layout?: RegisterAddressLayout,
 ): MamepError | null {
   if (
-    isBuiltinDataType(row.dataType) ||
+    layout?.scalarTypes || isBuiltinDataType(row.dataType) ||
     coreTableTypeMeta(sheetType)?.bitValue ||
     resolver !== undefined
   ) {
-    return rowDataTypeError(sheetType, row, resolver);
+    return rowDataTypeError(sheetType, row, resolver, layout);
   }
   return row.registerCount === 1
     ? null
@@ -122,6 +127,7 @@ export class RegisterTableService {
       sheetTypeForProtocol(route?.protocol ?? session.getProtocol()),
       row,
       this.deps.dataTypeResolver,
+      session.addressLayoutForRoute(route),
     );
     if (typeError !== null) return fail(typeError);
     const sent = applyAddressTransform(
@@ -154,10 +160,12 @@ export class RegisterTableService {
   applyReadResult(
     row: RegisterRow,
     raw: number | number[],
+    route?: RequestRoute,
   ): Result<RegisterRow> {
+    const layout = this.deps.getSession()?.addressLayoutForRoute(route);
     return Array.isArray(raw)
-      ? applyReadValuesToRow(row, raw)
-      : applyReadValueToRow(row, raw);
+      ? applyReadValuesToRow(row, raw, layout)
+      : applyReadValueToRow(row, raw, this.deps.dataTypeResolver, layout);
   }
 
   /**
@@ -193,13 +201,29 @@ export class RegisterTableService {
           technicalMessage: "table is read-only",
         }),
       );
+    const layout = session.addressLayoutForRoute(route);
     const typeError = serviceRowTypeError(
       sheetType,
       row,
       this.deps.dataTypeResolver,
+      layout,
     );
     if (typeError !== null) return fail(typeError);
     const writeVerify = options.writeVerify;
+
+    const width = declaredScalarWidth(layout, row.dataType);
+    if (width) {
+      const parsed = parseScalar(row.cellText, row.dataType, address);
+      if (!parsed.ok) return parsed;
+      const meta = {
+        userAddress: address,
+        ...(route && { route }),
+        ...(width === 8 && { wordMask: scalarByteMask(address) }),
+      };
+      const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
+      return coordinator.writeWithVerifyMany(sent.value, parsed.value,
+        writeVerify ?? { mode: "off", delayMs: null }, meta);
+    }
 
     // 多寄存器行：组合值一次 FC0x10 写全部连续寄存器。
     if (row.registerCount > 1) {

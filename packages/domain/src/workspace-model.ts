@@ -3,7 +3,7 @@
  * 只包含领域结构与受控工厂；运行时状态（连接、任务、Timer）不得进入该模型。
  */
 import { defaultConfig } from "./config";
-import type { RegisterAddress } from "./register-address";
+import { scalarWidth, type RegisterAddress, type RegisterAddressLayout } from "./register-address";
 import type { RawRegisterValue } from "./raw-value";
 import type { Result } from "./result";
 import type { TcpConnectionProfile } from "./tcp-profile";
@@ -328,6 +328,7 @@ export function sheetTypeWritable(
 }
 
 export interface RegisterSheet {
+  addressLayout?: RegisterAddressLayout | undefined;
   sheetId: SheetId;
   name: string;
   /** 表类型：核心表类型或插件贡献的 <pluginId>:<tableTypeId>。 */
@@ -531,6 +532,7 @@ export function createDefaultTcpProfile(name = "TCP"): TcpConnectionProfile {
 /** 创建新的空寄存器行。 */
 export function createEmptyRow(
   sheetType: SheetType = "holding-register",
+  layout?: RegisterAddressLayout,
 ): RegisterRow {
   const now = Date.now();
   return {
@@ -540,8 +542,8 @@ export function createEmptyRow(
     comment: "",
     addressDraft: "",
     addressValue: null,
-    registerCount: 1,
-    dataType: coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
+    registerCount: Math.max(1, Math.ceil(scalarWidth(layout?.scalarTypes?.[0]?.type ?? "") / 16)),
+    dataType: layout?.scalarTypes?.[0]?.type ?? coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
     pollingEnabled: false,
     cellText: "",
     registerValues: null,

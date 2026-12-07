@@ -1,25 +1,29 @@
 /**
  * 寄存器地址格式化与草稿解析（docs/AGENTS.md §16.6、§17.2）。
- * - HEX：显示 4 位大写十六进制；输入仅 1~4 位十六进制字符（不接受 0x 前缀）；
- * - DEC：显示十进制；输入仅十进制数字 0~65535（超范围报错）；
+ * - HEX：按地址位宽显示大写十六进制；输入只接受十六进制字符（不接受 0x 前缀）；
+ * - DEC：显示十进制；输入仅接受表地址空间内的十进制数字（超范围报错）；
  * - 范围行：支持 `start-end`（HEX `0400-0401` / DEC `1000-1001`），
  *   解析为 { value: 起始地址, count: 覆盖寄存器数 }；
  * - 校验失败必须返回结构化错误，调用方保留用户输入（不得清空）。
  */
 import {
   createMamepError,
+  DEFAULT_ADDRESS_LAYOUT,
+  MAX_ROW_REGISTER_COUNT,
+  registerRangeFits,
   type RegisterRadix,
   type Result,
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
 
-/** 按进制格式化地址值：HEX 4 位大写补零；DEC 十进制（不补零）。 */
+/** 按进制格式化地址值：HEX 按位宽大写补零；DEC 十进制（不补零）。 */
 export function formatRegisterAddress(
   value: number,
   radix: RegisterRadix,
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): string {
   if (radix === "hex") {
-    return value.toString(16).toUpperCase().padStart(4, "0");
+    return value.toString(16).toUpperCase().padStart(layout.bits / 4, "0");
   }
   return String(value);
 }
@@ -29,11 +33,14 @@ export function formatRegisterAddressRange(
   value: number,
   count: number,
   radix: RegisterRadix,
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): string {
-  if (count <= 1) return formatRegisterAddress(value, radix);
-  return `${formatRegisterAddress(value, radix)}-${formatRegisterAddress(
-    value + count - 1,
+  if (layout.scalarTypes) return formatRegisterAddress(value, "hex", layout);
+  if (count <= 1) return formatRegisterAddress(value, radix, layout);
+  return `${formatRegisterAddress(value, radix, layout)}-${formatRegisterAddress(
+    value + (count - 1) * layout.stride,
     radix,
+    layout,
   )}`;
 }
 
@@ -47,20 +54,33 @@ export interface ParsedRegisterAddress {
 export function parseRegisterAddressDraft(
   text: string,
   radix: RegisterRadix,
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): Result<ParsedRegisterAddress | null> {
   const trimmed = text.trim();
-  if (trimmed === "") return ok(null);
+  if ((layout.scalarTypes ? text : trimmed) === "") return ok(null);
 
+  if (layout.scalarTypes) {
+    const digits = layout.bits / 4;
+    if (text.length > digits || (!layout.padShortHex && text.length !== digits) || /[^0-9a-f]/i.test(text)) {
+      return fail(createMamepError({
+        code: "ADDRESS_FIXED_HEX",
+        category: "validation",
+        userMessageKey: layout.padShortHex ? "errors.addressSingleHex" : "errors.addressFixedHex",
+        technicalMessage: `Expected ${layout.padShortHex ? "1 to " : ""}${digits} hexadecimal digits`,
+      }));
+    }
+    return ok({ value: Number.parseInt(text, 16), count: 1 });
+  }
   const parts = trimmed.split("-");
   if (parts.length === 1) {
-    const single = parseAddressPart(parts[0] ?? "", radix);
+    const single = parseAddressPart(parts[0] ?? "", radix, layout);
     if (!single.ok) return single;
     return ok({ value: single.value, count: 1 });
   }
   if (parts.length === 2) {
-    const start = parseAddressPart(parts[0] ?? "", radix);
+    const start = parseAddressPart(parts[0] ?? "", radix, layout);
     if (!start.ok) return start;
-    const end = parseAddressPart(parts[1] ?? "", radix);
+    const end = parseAddressPart(parts[1] ?? "", radix, layout);
     if (!end.ok) return end;
     if (end.value < start.value) {
       return fail(
@@ -72,7 +92,15 @@ export function parseRegisterAddressDraft(
         }),
       );
     }
-    return ok({ value: start.value, count: end.value - start.value + 1 });
+    const count = (end.value - start.value) / layout.stride + 1;
+    if (!Number.isInteger(count) || count > MAX_ROW_REGISTER_COUNT) {
+      return fail(createMamepError({
+        code: "ADDRESS_RANGE_INVALID", category: "validation",
+        userMessageKey: "errors.addressRangeInvalid",
+        technicalMessage: `invalid register count for stride ${layout.stride}: ${count}`,
+      }));
+    }
+    return ok({ value: start.value, count });
   }
   return fail(
     createMamepError({
@@ -84,8 +112,8 @@ export function parseRegisterAddressDraft(
   );
 }
 
-/** 解析范围单段（HEX 1~4 位 / DEC 0~65535）。 */
-function parseAddressPart(part: string, radix: RegisterRadix): Result<number> {
+/** 解析并验证单个寄存器的起始地址。 */
+function parseAddressPart(part: string, radix: RegisterRadix, layout: typeof DEFAULT_ADDRESS_LAYOUT): Result<number> {
   if (radix === "hex") {
     if (!/^[0-9a-fA-F]+$/.test(part)) {
       return fail(
@@ -97,21 +125,17 @@ function parseAddressPart(part: string, radix: RegisterRadix): Result<number> {
         }),
       );
     }
-    if (part.length > 4) {
+    if (part.length > layout.bits / 4) {
       return fail(
         createMamepError({
           code: "ADDRESS_TOO_LONG",
           category: "validation",
           userMessageKey: "errors.addressTooLong",
-          technicalMessage: `address draft has more than 4 hex digits: ${JSON.stringify(part)}`,
+          technicalMessage: `address draft has more than ${layout.bits / 4} hex digits: ${JSON.stringify(part)}`,
         }),
       );
     }
-    return ok(Number.parseInt(part, 16));
-  }
-
-  // DEC：仅十进制数字，值域 0~65535。
-  if (!/^[0-9]+$/.test(part)) {
+  } else if (!/^[0-9]+$/.test(part)) {
     return fail(
       createMamepError({
         code: "ADDRESS_INVALID_CHARACTERS",
@@ -121,14 +145,14 @@ function parseAddressPart(part: string, radix: RegisterRadix): Result<number> {
       }),
     );
   }
-  const value = Number.parseInt(part, 10);
-  if (value > 65535) {
+  const value = Number.parseInt(part, radix === "dec" ? 10 : 16);
+  if (!registerRangeFits(value, 1, layout)) {
     return fail(
       createMamepError({
         code: "ADDRESS_OUT_OF_RANGE",
         category: "validation",
         userMessageKey: "errors.addressOutOfRange",
-        technicalMessage: `address draft exceeds 65535: ${JSON.stringify(part)}`,
+        technicalMessage: `address draft exceeds ${layout.bits}-bit address space: ${JSON.stringify(part)}`,
       }),
     );
   }

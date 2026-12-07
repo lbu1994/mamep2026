@@ -331,6 +331,7 @@ async function startDeferredServices(
           sheet.type,
           row,
           activeDataTypeResolver(host, context),
+          sheet.addressLayout,
         ) !== null
       )
         return;

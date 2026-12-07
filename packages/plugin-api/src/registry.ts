@@ -9,6 +9,7 @@
  */
 import {
   createMamepError,
+  DEFAULT_ADDRESS_LAYOUT,
   fail,
   ok,
   type RegisterSheet,
@@ -884,6 +885,9 @@ export class PluginRegistry {
     if (!declared.success) return "unavailable";
     if (declared.data.id !== sheet.type.slice(separator + 1))
       return "incompatible";
+    const storedLayout = sheet.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+    const layout = declared.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+    if (storedLayout.bits !== layout.bits || storedLayout.stride !== layout.stride) return "unavailable";
     const available = this.getContributions<{ id: string }>("tableType").some(
       ({ pluginId, payload }) =>
         pluginId === owner && payload.id === declared.data.id,
@@ -1376,6 +1380,19 @@ export class PluginRegistry {
     plugin.syncRegistries = {
       codec: {
         register: (codec) => {
+          const table = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(plugin.manifest.contributes.tableType);
+          if (table.success && table.data.protocolId === codec.protocolId) {
+            const declared = table.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+            const actual = codec.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+            if (actual.bits !== declared.bits || actual.stride !== declared.stride ||
+                JSON.stringify(actual.scalarTypes?.map(o => o.type)) !== JSON.stringify(declared.scalarTypes?.map(o => o.type))) {
+              return fail(createMamepError({
+                code: "PLUGIN_ADDRESS_LAYOUT_MISMATCH", category: "plugin",
+                userMessageKey: "errors.pluginRuntimeNotAvailable",
+                technicalMessage: "Table and codec address layouts must match",
+              }));
+            }
+          }
           if (!published && current) {
             if (
               stagedProtocols.has(codec.protocolId) ||

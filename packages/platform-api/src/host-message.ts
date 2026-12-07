@@ -245,7 +245,7 @@ export type HostResultPayload = z.infer<typeof hostResultPayloadSchema>;
 export const pollResultEventPayloadSchema = z.object({
   key: z.string(),
   sheetId: z.string(),
-  address: z.number().int().min(0).max(0xffff),
+  address: z.number().int().min(0).max(0xffffffff),
   route: requestRoutePayloadSchema,
   requestGeneration: z.number().int().nonnegative(),
   connectionGeneration: z.number().int().nonnegative(),

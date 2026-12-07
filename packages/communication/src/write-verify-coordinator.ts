@@ -27,6 +27,7 @@ import type { Clock, TimeoutHandle } from "./clock";
 import type { CommunicationSession, WriteOutcome } from "./session";
 
 export interface WriteVerifyMeta {
+  wordMask?: number;
   /** 用户输入地址（Address Adjust 之前的地址，日志用）。 */
   userAddress?: number;
   /** 外部取消令牌：延迟中取消 → cancelled-before-verify；缺省仅受 disconnect 影响。 */
@@ -71,6 +72,8 @@ export class WriteVerifyCoordinator {
     // 阶段 1：写入（FC0x10，多值）。
     const writeResult = await this.session.writeRegisters(sentAddress, values, {
       source: "manual-write",
+      ...(meta.wordMask !== undefined && { wordMask: meta.wordMask }),
+      ...(meta.cancelToken && { cancelToken: meta.cancelToken }),
       beforeSend,
       ...(meta.userAddress !== undefined
         ? { userAddress: meta.userAddress }
@@ -170,7 +173,7 @@ export class WriteVerifyCoordinator {
     const readValues = readResult.value;
     const matched =
       readValues.length === values.length &&
-      readValues.every((value, index) => value === values[index]);
+      readValues.every((value, index) => (meta.wordMask === undefined ? value : value & meta.wordMask) === values[index]);
     if (matched) {
       return ok({ kind: "write-succeeded-verify-matched", readValues });
     }

@@ -22,7 +22,7 @@ export function hydrateWorkspaceData(data: WorkspaceData): Workspace {
       const addressResult =
         row.addressValue === null
           ? null
-          : RegisterAddress.create(row.addressValue);
+          : RegisterAddress.create(row.addressValue, sheet.addressLayout);
       if (addressResult !== null && !addressResult.ok) {
         throw new Error(`stored address invalid: ${String(row.addressValue)}`);
       }

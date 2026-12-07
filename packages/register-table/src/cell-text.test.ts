@@ -4,7 +4,8 @@
  * 成功提交写回规范显示文本（与设备读回后格式化同源）。
  */
 import { describe, expect, it } from "vitest";
-import { createEmptyRow, type DataType } from "@mamep2026/domain";
+import { applyReadValueToRow } from "./row-operations";
+import { ok, createEmptyRow, type DataType, type RegisterAddressLayout } from "@mamep2026/domain";
 import { createDataTypeResolver } from "@mamep2026/data-conversion";
 import {
   canonicalCellText,
@@ -21,6 +22,16 @@ function makeRowWithCount(dataType: DataType, registerCount: number) {
 }
 
 describe("commitCellText", () => {
+  it("keeps same-named plugin formatters independent of scalar tables", () => {
+    const row = makeRow("be:hex8");
+    const resolver = createDataTypeResolver();
+    resolver.register(row.dataType, {parse: () => ok(0x1234), format: word => `raw-${word}`});
+    expect(commitCellText(row, "custom", resolver)).toMatchObject({ value: {cellText:"raw-4660"} });
+    expect(applyReadValueToRow(row, 0x1234, resolver)).toMatchObject({ value: {cellText:"raw-4660"} });
+    const layout: RegisterAddressLayout = {bits:32, stride:2, scalarTypes:[{type:row.dataType, label:"Byte"}]};
+    expect(applyReadValueToRow(row, 0x1234, resolver, layout))
+      .toMatchObject({ value: {cellText:"12"} });
+  });
   it("提交合法值：更新 cellText 并返回新行（不改原行）", () => {
     const row = makeRow("unsigned");
     const result = commitCellText(row, "42");

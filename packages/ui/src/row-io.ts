@@ -60,7 +60,7 @@ export async function readRowById(
   const { sheet, row } = found;
   const typeError =
     sheetRouteError(host, sheet) ??
-    rowDataTypeError(sheet.type, row, useAppStore.getState().dataTypeResolver);
+    rowDataTypeError(sheet.type, row, useAppStore.getState().dataTypeResolver, sheet.addressLayout);
   const result =
     typeError === null
       ? await host.readRow(row, requestRouteForSheet(host, sheet))
@@ -74,8 +74,8 @@ export async function readRowById(
     deps.updateRow(rowId, (r) => {
       const resolver = useAppStore.getState().dataTypeResolver;
       const applied = Array.isArray(result.value)
-        ? applyReadValuesToRow(r, result.value)
-        : applyReadValueToRow(r, result.value, resolver);
+        ? applyReadValuesToRow(r, result.value, sheet.addressLayout)
+        : applyReadValueToRow(r, result.value, resolver, sheet.addressLayout);
       return applied.ok ? applied.value : r;
     });
   }
@@ -101,6 +101,7 @@ function canApplyResult(sheet: RegisterSheet, row: RegisterRow): boolean {
       current.sheet.type,
       current.row,
       useAppStore.getState().dataTypeResolver,
+      current.sheet.addressLayout,
     ) === null
   );
 }
@@ -110,13 +111,14 @@ function applyReadBackValue(
   deps: Pick<RowIoDeps, "updateRow">,
   rowId: RowId,
   raws: readonly number[],
+  layout: RegisterSheet["addressLayout"],
 ): void {
   deps.updateRow(rowId, (row) => {
     const resolver = useAppStore.getState().dataTypeResolver;
     const applied =
       raws.length === 1
-        ? applyReadValueToRow(row, raws[0] ?? 0, resolver)
-        : applyReadValuesToRow(row, raws);
+        ? applyReadValueToRow(row, raws[0] ?? 0, resolver, layout)
+        : applyReadValuesToRow(row, raws, layout);
     return applied.ok ? applied.value : row;
   });
 }
@@ -143,7 +145,7 @@ export async function writeRowById(
   };
   const typeError =
     sheetRouteError(host, sheet) ??
-    rowDataTypeError(sheet.type, row, state.dataTypeResolver);
+    rowDataTypeError(sheet.type, row, state.dataTypeResolver, sheet.addressLayout);
   if (
     typeError !== null ||
     !sheetTypeWritable(
@@ -180,18 +182,20 @@ export async function writeRowById(
     result.ok ? { writeOutcome: result.value } : undefined,
   );
   if (!result.ok) {
+    const pluginMessage = result.error.userMessageKey.startsWith("plugin-");
+    const detail = pluginMessage ? result.error.technicalMessage : result.error.code;
     deps.appendMessage({
       timestamp: Date.now(),
       level: "error",
-      messageKey: "messages.writeFailed",
-      params: { detail: result.error.code },
-      detail: result.error.code,
+      messageKey: pluginMessage ? result.error.userMessageKey : "messages.writeFailed",
+      params: { detail },
+      detail,
     });
     return;
   }
   const outcome = result.value;
   if (outcome.kind === "write-succeeded-verify-matched") {
-    applyReadBackValue(deps, rowId, outcome.readValues);
+    applyReadBackValue(deps, rowId, outcome.readValues, sheet.addressLayout);
     deps.appendMessage({
       timestamp: Date.now(),
       level: "info",
@@ -200,7 +204,7 @@ export async function writeRowById(
       detail: null,
     });
   } else if (outcome.kind === "write-succeeded-verify-mismatched") {
-    applyReadBackValue(deps, rowId, outcome.readValues);
+    applyReadBackValue(deps, rowId, outcome.readValues, sheet.addressLayout);
     deps.appendMessage({
       timestamp: Date.now(),
       level: "warning",

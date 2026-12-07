@@ -14,6 +14,8 @@ import { devicePduFrame, devicePduParser } from "./device-pdu";
 import {
   createMamepError,
   snapshotRequestRoute,
+  DEFAULT_ADDRESS_LAYOUT,
+  registerRangeFits,
   type MamepError,
   type AddressTransform,
   type RequestRoute,
@@ -119,6 +121,8 @@ export interface ReadRequestContext {
 
 /** 写请求元数据（多寄存器 values 由 writeRegisters 传入）。 */
 export interface WriteRegistersMeta {
+  /** Preserve bits outside this mask by reading inside the same scheduler task. */
+  wordMask?: number;
   /** Recheck host authorization before each physical send, including retries. */
   beforeSend?: (() => Result<void>) | undefined;
   cancelToken?: CancellationToken;
@@ -319,14 +323,6 @@ function unexpectedResponseKindError(
     userMessageKey: "errors.unexpectedResponse",
     technicalMessage: `unexpected response kind for ${operation}: ${String(decoded)}`,
   });
-}
-
-/** 连续地址列表（codec 路径把 sentAddress+quantity 映射为地址列表）。 */
-function contiguousAddresses(start: number, quantity: number): number[] {
-  return Array.from(
-    { length: quantity },
-    (_, index) => (start + index) & 0xffff,
-  );
 }
 
 type ParseOutcome =
@@ -626,6 +622,11 @@ export class CommunicationSession {
   }
 
   /** Accept compatible routes on one connection and scheduler. */
+  addressLayoutForRoute(route?: RequestRoute) {
+    const resolved = this.resolveRequestRoute(route);
+    return resolved.ok ? this.requestCodec(resolved.value)?.addressLayout : undefined;
+  }
+
   supportsProtocol(protocol: string): boolean {
     return (
       this.supportsFixedProtocol(protocol) ||
@@ -1094,6 +1095,14 @@ export class CommunicationSession {
     if (!prepared.ok) return Promise.resolve(prepared);
     const request = prepared.value;
     const writeValues = [...values];
+    const mask = meta.wordMask;
+    const connectionId = this.connectionId;
+    if (mask !== undefined) {
+      if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress))
+        return Promise.resolve(fail(broadcastReadNotAllowedError()));
+      if (!codec || values.length !== 1 || (mask !== 0xff00 && mask !== 0x00ff))
+        return Promise.resolve(fail(quantityOutOfRangeError("write", values.length)));
+    }
     if (isRtuBroadcast(this.options.config.protocol, route.value.unitAddress)) {
       const broadcastEntries = writeValues.map((value, index) => ({
         address: request.addresses[index] ?? sentAddress,
@@ -1134,15 +1143,31 @@ export class CommunicationSession {
     }
     const run =
       codec !== null
-        ? () =>
-            this.executeCodecWrite(
+        ? async () => {
+            let writeMeta = request.meta;
+            if (mask !== undefined) {
+              writeMeta = {
+                ...request.meta,
+                beforeSend: () => this.connectionId !== connectionId || meta.cancelToken?.cancelled
+                  ? fail(cancelledError("partial-write-cancelled"))
+                  : request.meta.beforeSend?.() ?? ok(undefined),
+              };
+              const current = await this.executeCodecRead(request.addresses, writeMeta, route.value);
+              if (!current.ok) return current;
+              const word = current.value[0];
+              if (current.value.length !== 1 || word === undefined || !Number.isInteger(word) || word < 0 || word > 0xffff)
+                return fail(unexpectedResponseKindError("partial word update", current.value));
+              writeValues[0] = (word & ~mask) | ((writeValues[0] ?? 0) & mask);
+            }
+            return this.executeCodecWrite(
               writeValues.map((value, index) => ({
                 address: request.addresses[index] ?? sentAddress,
                 value,
               })),
-              request.meta,
+              writeMeta,
               route.value,
-            )
+            );
+          }
         : () =>
             this.executeWrite(
               request.addresses[0] ?? sentAddress,
@@ -1239,16 +1264,17 @@ export class CommunicationSession {
       );
   }
 
-  /** Preserve TCP range overflow for validation instead of wrapping to address zero. */
+  /** Expand register indices in the active codec's address units before validation. */
   private requestAddresses(
     start: number,
     quantity: number,
     route: ResolvedRequestRoute,
   ): number[] {
-    return this.options.config.protocol === "tcp" ||
-      route.addressTransform?.enabled
-      ? Array.from({ length: quantity }, (_, index) => start + index)
-      : contiguousAddresses(start, quantity);
+    const layout = this.requestCodec(route)?.addressLayout;
+    const stride = layout?.stride ?? 1;
+    const base = layout?.scalarTypes && Number.isInteger(start) && start >= 0
+      ? start - start % stride : start;
+    return Array.from({ length: quantity }, (_, index) => base + index * stride);
   }
 
   /** Capture the request address mapping and reject a missing or replaced transform. */
@@ -1258,9 +1284,7 @@ export class CommunicationSession {
     route: ResolvedRequestRoute,
   ): Result<{ addresses: number[]; meta: T; isCurrent: () => boolean }> {
     const config = route.addressTransform;
-    if (this.options.config.protocol !== "tcp" && !config?.enabled) {
-      return ok({ addresses, meta, isCurrent: () => true });
-    }
+    const layout = this.requestCodec(route)?.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
     const invalid = (detail: string) =>
       fail(
         createMamepError({
@@ -1274,10 +1298,10 @@ export class CommunicationSession {
     if (
       addresses.some(
         (address) =>
-          !Number.isInteger(address) || address < 0 || address > 65535,
+          !registerRangeFits(address, 1, layout),
       )
     ) {
-      return invalid("Address range must stay within 0..65535");
+      return invalid(`Address exceeds the ${layout.bits}-bit range`);
     }
     if (!config?.enabled) return ok({ addresses, meta, isCurrent: () => true });
     const transform = this.options.resolveAddressTransform?.(
@@ -1298,11 +1322,7 @@ export class CommunicationSession {
         if (validated !== undefined && !validated.ok) return validated;
         const result = transform.apply(address, parameters);
         if (!result.ok) return result;
-        if (
-          !Number.isInteger(result.value) ||
-          result.value < 0 ||
-          result.value > 65535
-        ) {
+        if (!registerRangeFits(result.value, 1, layout)) {
           return invalid(`transformed address out of range: ${result.value}`);
         }
         if (

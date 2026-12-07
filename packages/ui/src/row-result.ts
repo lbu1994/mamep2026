@@ -95,7 +95,9 @@ export function applyManualResult(
   if (!result.ok) {
     const rowResults = setFailure(state.rowResults, rowId, {
       messageKey: result.error.userMessageKey,
-      detail: result.error.code,
+      detail: result.error.userMessageKey.startsWith("plugin-")
+        ? result.error.technicalMessage
+        : result.error.code,
     });
     const rowSuccess = removeSuccess(state.rowSuccess, rowId);
     if (rowResults === state.rowResults && rowSuccess === state.rowSuccess) {

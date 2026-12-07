@@ -593,6 +593,25 @@ describe("setSheetAddressTransform（ADR-042）/ setThemePrimary（2026-09-02，
 });
 
 describe("commitRowAddress radix", () => {
+  it("uses the plugin table's word spacing and blocks a previous target after invalid input", () => {
+    const store = useAppStore.getState();
+    const layout = { bits: 32, stride: 2 } as const;
+    store.addSheet("example:wide", "Wide", layout);
+    const sheet = useAppStore.getState().workspace.sheets.at(-1);
+    const first = sheet?.rows[0];
+    if (!sheet || !first) throw new Error("Missing new sheet");
+    store.setSheetRegisterRadix(sheet.sheetId, "hex");
+    const result = store.commitRowAddress(first.rowId, "fffe-10000");
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.addressDraft).toBe("0000FFFE-00010000");
+    const tree = buildTreeRows([result.value], sheet.addressLayout);
+    expect(tree).toMatchObject({ ok: true, value: [{ children: [
+      { __virtualChild: { address: 0xfffe } }, { __virtualChild: { address: 0x10000 } },
+    ] }] });
+    expect(store.commitRowAddress(first.rowId, "100000000").ok).toBe(false);
+    expect(rowInSheet(sheet.sheetId)).toMatchObject({ addressDraft: "100000000", addressValue: null });
+  });
+
   function rowInSheet(sheetId: SheetId) {
     const sheet = useAppStore
       .getState()

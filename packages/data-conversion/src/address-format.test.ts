@@ -23,6 +23,14 @@ describe("formatRegisterAddress", () => {
 });
 
 describe("parseRegisterAddressDraft (hex)", () => {
+  it("requires a scalar table to opt into short hex drafts", () => {
+    const layout = {bits: 16 as const, stride: 2 as const, scalarTypes: [{type: "be:int8", label: "Byte"}]};
+    expect(parseRegisterAddressDraft("a", "hex", layout).ok).toBe(false);
+    const padded = { ...layout, padShortHex: true };
+    expect(parseRegisterAddressDraft("a", "hex", padded)).toEqual({ok:true, value:{value:10, count:1}});
+    for (const input of ["12345", "0xA", "A-A", " A", "A\n"])
+      expect(parseRegisterAddressDraft(input, "hex", padded).ok).toBe(false);
+  });
   it("parses 1-4 digit hex, lowercase or uppercase, no 0x prefix needed", () => {
     const cases: Array<[string, number]> = [
       ["1", 1],

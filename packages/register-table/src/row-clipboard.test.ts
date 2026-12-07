@@ -80,6 +80,17 @@ describe("row clipboard data extraction", () => {
 });
 
 describe("pasteClipboardRows", () => {
+  it("uses the destination table's hex input policy for pasted CSV rows", () => {
+    const sheet = sheetWithRows(0);
+    const layout = {bits: 16 as const, stride: 2 as const, scalarTypes: [{type: "be:int8", label: "I8"}]};
+    const csv = "Byte,aB,3,be:int8,";
+    expect(decodeClipboardCsv(csv, [], layout).issues).toEqual([{rowIndex:0, code:"INVALID_ADDRESS"}]);
+    sheet.addressLayout = {...layout, padShortHex:true};
+    const decoded = decodeClipboardCsv(csv, [], sheet.addressLayout);
+    expect(decoded.issues).toEqual([]);
+    expect(pasteClipboardRows(sheet, null, decoded.rows, "hex").sheet.rows[0])
+      .toMatchObject({addressDraft:"00AB", addressValue:{value:0xab}, cellText:"3"});
+  });
   const payload: RowClipboardData[] = [
     {
       name: "X",

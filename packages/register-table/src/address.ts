@@ -9,6 +9,10 @@
  */
 import {
   RegisterAddress,
+  alignAddress,
+  declaredScalarWidth,
+  type RegisterAddressLayout,
+  DEFAULT_ADDRESS_LAYOUT,
   type AddressTransform,
   type AddressTransformConfig,
   type RegisterRadix,
@@ -18,6 +22,7 @@ import {
 import { ok } from "@mamep2026/domain";
 import {
   formatRegisterAddressRange,
+  formatScalar,
   isValidRegisterCount,
   isUnixTimestampType,
   parseTimestampWords,
@@ -32,19 +37,23 @@ export function commitAddress(
   row: RegisterRow,
   draft: string,
   radix: RegisterRadix,
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): Result<RegisterRow> {
-  const parsed = parseRegisterAddressDraft(draft, radix);
+  const parsed = parseRegisterAddressDraft(draft, radix, layout);
   if (!parsed.ok) return parsed;
-  const parsedValue = parsed.value;
+  const width = declaredScalarWidth(layout, row.dataType);
+  const parsedValue = width && parsed.value
+    ? { value: alignAddress(parsed.value.value, width / 8), count: Math.ceil(width / 16) }
+    : parsed.value;
   const addressResult =
-    parsedValue === null ? null : RegisterAddress.create(parsedValue.value);
+    parsedValue === null ? null : RegisterAddress.create(parsedValue.value, layout);
   if (addressResult !== null && !addressResult.ok) return addressResult;
-  const count = parsedValue === null ? 1 : parsedValue.count;
+  const count = parsedValue === null ? Math.max(1, Math.ceil(width / 16)) : parsedValue.count;
   // 规范化：HEX 4 位大写补零；DEC 去前导零；范围行两端各自规范化；空输入归一为 ""。
   const normalizedDraft =
     parsedValue === null
       ? ""
-      : formatRegisterAddressRange(parsedValue.value, count, radix);
+      : formatRegisterAddressRange(parsedValue.value, count, radix, layout);
   let cellText = row.cellText;
   if (isUnixTimestampType(row.dataType) && count !== row.registerCount && cellText !== "") {
     const parsedText = parseTimestampWords(cellText, count);
@@ -60,7 +69,7 @@ export function commitAddress(
     addressValue: addressResult === null ? null : addressResult.value,
     registerCount: count,
     // 范围长度变化时旧读值不再对齐，清空 registerValues。
-    registerValues: count === row.registerCount ? row.registerValues : null,
+    registerValues: count === row.registerCount && (!width || addressResult?.value.value === row.addressValue?.value) ? row.registerValues : null,
     // 子行元数据按索引保留/截断/补齐（不随值清空）。
     registers: resizeRegisters(row, count),
     // 位级注释/名称按寄存器序号保留/截断/补齐（不随值清空）。
@@ -70,18 +79,37 @@ export function commitAddress(
   });
 }
 
+/** A user type change can adjust the address and word count. Preserve uncorrected drafts for repair. */
+export function retargetScalarRow(row: RegisterRow, dataType: string, layout: typeof DEFAULT_ADDRESS_LAYOUT): RegisterRow {
+  const width = declaredScalarWidth(layout, dataType);
+  if (!width) return row;
+  const next = {
+    ...row, dataType, registerCount: Math.ceil(width / 16), registerValues: null,
+  };
+  const aligned = commitAddress(next, row.addressDraft, "hex", layout);
+  if (!aligned.ok) return { ...next, addressValue: null, pollingEnabled: false };
+  const raw = row.registerValues;
+  if (raw?.length !== next.registerCount || row.addressValue?.value !== aligned.value.addressValue?.value ||
+      declaredScalarWidth(layout, row.dataType) < width) return aligned.value;
+  const formatted = formatScalar(raw.map(word => word.value), dataType, row.addressValue?.value ?? 0);
+  return formatted.ok ? { ...aligned.value, cellText: formatted.value, registerValues: raw } : aligned.value;
+}
+
 /** 校验行「范围长度 × 类型合法集」：不匹配时禁止读写并在类型列报错。 */
 export function isRowTypeCountValid(
   row: Pick<RegisterRow, "dataType" | "registerCount">,
+  layout?: RegisterAddressLayout,
 ): boolean {
-  return isValidRegisterCount(row.dataType, row.registerCount);
+  const width = declaredScalarWidth(layout, row.dataType);
+  return width ? row.registerCount === Math.ceil(width / 16) : isValidRegisterCount(row.dataType, row.registerCount);
 }
 
 /** 类型列校验错误（范围长度与类型合法集不匹配）：null=合法。 */
 export function rowTypeCountError(
   row: Pick<RegisterRow, "dataType" | "registerCount">,
+  layout?: RegisterAddressLayout,
 ): { messageKey: string; detail: string } | null {
-  if (isRowTypeCountValid(row)) return null;
+  if (isRowTypeCountValid(row, layout)) return null;
   return {
     messageKey: "errors.dataInvalidRegisterCount",
     detail: "DATA_INVALID_REGISTER_COUNT",

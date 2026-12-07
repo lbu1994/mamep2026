@@ -7,12 +7,14 @@ import {
   DEFAULT_SIDEBAR_WIDTH,
   defaultConfig,
   MAX_ROW_REGISTER_COUNT,
+  registerRangeFits,
   validateWorkspaceExpansion,
   workspaceSchemaVersion,
   type Result,
   type Workspace,
 } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
+import { scalarTypePattern, alignAddress } from "@mamep2026/domain";
 import { z } from "zod";
 import { hydrateWorkspaceData } from "./hydrate-workspace";
 
@@ -28,7 +30,7 @@ const rowSchema = z.object({
   name: z.string(),
   comment: z.string(),
   addressDraft: z.string(),
-  addressValue: z.number().int().min(0).max(65535).nullable(),
+  addressValue: z.number().int().min(0).max(0xffffffff).nullable(),
   /** 覆盖的连续寄存器数：默认 1（单寄存器） */
   registerCount: z
     .number()
@@ -62,6 +64,17 @@ const rowSchema = z.object({
 });
 
 const sheetSchema = z.object({
+  addressLayout: z.object({
+    bits: z.union([z.literal(16), z.literal(32)]),
+    stride: z.union([z.literal(1), z.literal(2)]),
+    padShortHex: z.boolean().optional(),
+    scalarTypes: z.array(z.object({
+      type: z.string().regex(scalarTypePattern),
+      label: z.string().min(1).max(64),
+    }).strict()).min(1).max(18).refine(options => new Set(options.map(o => o.type)).size === options.length).optional(),
+  }).strict().refine(layout => !layout.padShortHex || !!layout.scalarTypes,
+    "Short hex input requires a scalar table").refine(layout => !layout.scalarTypes || layout.stride === 2,
+    "Scalar rows require byte-addressed words").optional(),
   sheetId: z.string(),
   name: z.string(),
   /** 表类型：核心 "holding-register" / "coil" / "discrete-input" / "input-register"，
@@ -122,6 +135,15 @@ const sheetSchema = z.object({
     .default(null),
   createdAt: z.number(),
   updatedAt: z.number(),
+}).superRefine((sheet, ctx) => {
+  if (sheet.addressLayout && !sheet.type.includes(":")) {
+    ctx.addIssue({ code: "custom", path: ["addressLayout"], message: "Core table addresses are fixed" });
+  }
+  sheet.rows.forEach((row, index) => {
+    if (row.addressValue !== null && !registerRangeFits(sheet.addressLayout?.scalarTypes ? alignAddress(row.addressValue, sheet.addressLayout.stride) : row.addressValue, sheet.addressLayout ? row.registerCount : 1, sheet.addressLayout)) {
+      ctx.addIssue({ code: "custom", path: ["rows", index, "addressValue"], message: "Address range exceeds table limits" });
+    }
+  });
 });
 
 /**

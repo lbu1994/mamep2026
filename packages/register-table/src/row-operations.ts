@@ -2,9 +2,11 @@
  * 寄存器行操作（不可变更新，docs/TECH_DESIGN.md §6.8）。
  * 行号只表示表格顺序，不等于寄存器地址；增删移动后自动重排。
  */
-import { parseRegisterAddressDraft } from "@mamep2026/data-conversion";
+import { formatScalar, parseRegisterAddressDraft } from "@mamep2026/data-conversion";
 import {
   createEmptyRow,
+  declaredScalarWidth,
+  type RegisterAddressLayout,
   createMamepError,
   newRowId,
   RawRegisterValue,
@@ -31,6 +33,7 @@ export function applyReadValueToRow(
   row: RegisterRow,
   raw: number,
   resolver?: DataTypeResolver,
+  layout?: RegisterAddressLayout,
 ): Result<RegisterRow> {
   if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     const formatted = isUnixTimestampType(row.dataType)
@@ -38,6 +41,7 @@ export function applyReadValueToRow(
       : formatFloatWords([raw], row.dataType);
     if (!formatted.ok) return formatted;
   }
+  if (declaredScalarWidth(layout, row.dataType)) return applyReadValuesToRow(row, [raw], layout);
   if (row.dataType === "bool" && raw !== 0 && raw !== 1) {
     return fail(
       createMamepError({
@@ -63,6 +67,7 @@ export function applyReadValueToRow(
 export function applyReadValuesToRow(
   row: RegisterRow,
   values: readonly number[],
+  layout?: RegisterAddressLayout,
 ): Result<RegisterRow> {
   if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     if (values.length !== row.registerCount) {
@@ -78,6 +83,9 @@ export function applyReadValuesToRow(
       : formatFloatWords(values, row.dataType);
     if (!formatted.ok) return formatted;
   }
+  const scalar = declaredScalarWidth(layout, row.dataType)
+    ? formatScalar(values, row.dataType, row.addressValue?.value ?? 0) : null;
+  if (scalar && !scalar.ok) return scalar;
   const registerValues: RawRegisterValue[] = [];
   for (const value of values) {
     const created = RawRegisterValue.create(value);
@@ -87,7 +95,7 @@ export function applyReadValuesToRow(
   return ok({
     ...row,
     // 多寄存器组合格式化保持内置契约（插件类型仅单寄存器，E-3 范围收敛）。
-    cellText: formatRawValues([...values], row.dataType),
+    cellText: scalar?.value ?? formatRawValues([...values], row.dataType),
     registerValues,
     updatedAt: Date.now(),
   });
@@ -102,7 +110,7 @@ export function addRowAfter(
   afterRowId: string,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === afterRowId);
-  const newRow = createEmptyRow(sheet.type);
+  const newRow = createEmptyRow(sheet.type, sheet.addressLayout);
   const rows =
     index === -1
       ? [...sheet.rows, newRow]
@@ -193,7 +201,7 @@ export function insertRowBefore(
   rowId: string,
 ): RegisterSheet {
   const index = sheet.rows.findIndex((row) => row.rowId === rowId);
-  const newRow = createEmptyRow(sheet.type);
+  const newRow = createEmptyRow(sheet.type, sheet.addressLayout);
   const rows =
     index === -1
       ? [...sheet.rows, newRow]
@@ -262,7 +270,7 @@ export function sortRowsByAddress(
 ): RegisterSheet {
   const ranked = sheet.rows.map((row) => {
     const [first = ""] = row.addressDraft.split("-", 1);
-    const parsed = parseRegisterAddressDraft(first, sheet.registerRadix);
+    const parsed = parseRegisterAddressDraft(first, sheet.registerRadix, sheet.addressLayout);
     const start = parsed.ok ? parsed.value?.value : undefined;
     const group = start !== undefined ? 0 : row.addressDraft.trim() ? 1 : 2;
     return { row, start, group };

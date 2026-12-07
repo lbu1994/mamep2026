@@ -7,6 +7,7 @@
  * 说明：payload 为声明式数据（可 JSON 序列化，与 manifest 一致）；交互代码（组件/handler）
  * 在随插件 runtime 提供。
  */
+import { scalarTypePattern } from "@mamep2026/domain";
 import { z } from "zod";
 import { toolsContributionSchema } from "./tools";
 import type { ContributionPointId } from "./contributions";
@@ -55,6 +56,17 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
   titleKey: z.string().min(1),
   columns: z.array(z.string()).optional(),
   rowActions: z.array(z.string()).optional(),
+  addressLayout: z.object({
+    bits: z.union([z.literal(16), z.literal(32)]),
+    stride: z.union([z.literal(1), z.literal(2)]),
+    padShortHex: z.boolean().optional(),
+    scalarTypes: z.array(z.object({
+      type: z.string().regex(scalarTypePattern),
+      label: z.string().min(1).max(64),
+    }).strict()).min(1).max(18).refine(options => new Set(options.map(o => o.type)).size === options.length).optional(),
+  }).strict().refine(layout => !layout.padShortHex || !!layout.scalarTypes,
+    "Short hex input requires a scalar table").refine(layout => !layout.scalarTypes || layout.stride === 2,
+    "Scalar rows require byte-addressed words").optional(),
   hiddenTypeOptions: z.array(z.string().min(1).max(200)).max(128).optional(),
 });
 

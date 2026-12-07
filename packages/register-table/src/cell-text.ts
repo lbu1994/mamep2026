@@ -12,6 +12,8 @@
  */
 import {
   RawRegisterValue,
+  declaredScalarWidth,
+  type RegisterAddressLayout,
   type DataType,
   type RegisterRow,
   type Result,
@@ -19,6 +21,8 @@ import {
 import { ok } from "@mamep2026/domain";
 import {
   createDataTypeResolver,
+  parseScalar,
+  formatScalar,
   formatRawValues,
   parseCompositeText,
   type DataTypeResolver,
@@ -37,11 +41,19 @@ interface CanonicalizedCell {
  * 解析失败原样返回结构化错误（调用方保留用户输入，§23）。
  */
 function canonicalizeCell(
-  row: Pick<RegisterRow, "dataType" | "registerCount">,
+  row: Pick<RegisterRow, "dataType" | "registerCount"> & Partial<Pick<RegisterRow, "addressValue">>,
   text: string,
   resolver?: DataTypeResolver,
+  layout?: RegisterAddressLayout,
 ): Result<CanonicalizedCell> {
   const resolve = resolver ?? defaultResolver;
+  if (declaredScalarWidth(layout, row.dataType)) {
+    const address = row.addressValue?.value ?? 0;
+    const parsed = parseScalar(text, row.dataType, address);
+    if (!parsed.ok) return parsed;
+    const formatted = formatScalar(parsed.value, row.dataType, address);
+    return formatted.ok ? ok({text: formatted.value, values: parsed.value}) : formatted;
+  }
   if (row.registerCount > 1) {
     const parsed = parseCompositeText(text, row.dataType, row.registerCount);
     if (!parsed.ok) return parsed;
@@ -65,11 +77,12 @@ function canonicalizeCell(
  * 解析失败返回结构化错误（调用方保留用户输入，§23）。提交与粘贴共用本函数。
  */
 export function canonicalCellText(
-  row: Pick<RegisterRow, "dataType" | "registerCount">,
+  row: Pick<RegisterRow, "dataType" | "registerCount"> & Partial<Pick<RegisterRow, "addressValue">>,
   text: string,
   resolver?: DataTypeResolver,
+  layout?: RegisterAddressLayout,
 ): Result<string> {
-  const canonical = canonicalizeCell(row, text, resolver);
+  const canonical = canonicalizeCell(row, text, resolver, layout);
   return canonical.ok ? ok(canonical.value.text) : canonical;
 }
 
@@ -81,8 +94,9 @@ export function commitCellText(
   row: RegisterRow,
   text: string,
   resolver?: DataTypeResolver,
+  layout?: RegisterAddressLayout,
 ): Result<RegisterRow> {
-  const canonical = canonicalizeCell(row, text, resolver);
+  const canonical = canonicalizeCell(row, text, resolver, layout);
   if (!canonical.ok) return canonical;
   const registerValues: RawRegisterValue[] = [];
   for (const value of canonical.value.values) {

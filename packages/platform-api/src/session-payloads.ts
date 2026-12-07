@@ -140,7 +140,7 @@ export type RequestRoutePayload = z.infer<typeof requestRoutePayloadSchema>;
 const dataTypeEnumSchema = z.string().min(1);
 
 export const registerAddressPayloadSchema = z.object({
-  value: z.number(),
+  value: z.number().int().min(0).max(0xffffffff),
 });
 export type RegisterAddressPayload = z.infer<
   typeof registerAddressPayloadSchema
@@ -199,7 +199,7 @@ export function registerRowFromPayload(
   const address =
     payload.addressValue === null
       ? null
-      : RegisterAddress.create(payload.addressValue.value);
+      : RegisterAddress.create(payload.addressValue.value, { bits: 32, stride: 1 });
   const registerValues =
     payload.registerValues === null
       ? null
@@ -411,7 +411,7 @@ export const traceSamplePayloadSchema = z.object({
   sheetId: z.string().min(1),
   rowId: z.string().min(1),
   generation: z.number().int().nonnegative(),
-  address: z.number().int().min(0).max(65535),
+  address: z.number().int().min(0).max(0xffffffff),
   quantity: z.number().int().min(1),
   route: requestRoutePayloadSchema,
   key: z.string(),

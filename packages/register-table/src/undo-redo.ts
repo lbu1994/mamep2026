@@ -122,6 +122,7 @@ export interface SheetEditSnapshot {
   order: number;
   open: boolean;
   registerRadix: RegisterRadix;
+  addressLayout?: RegisterSheet["addressLayout"];
   slaveAddress: number;
   writeVerify: ReadVerifySettings;
   /** 表级地址变换配置：撤销/重做携带。 */
@@ -137,6 +138,7 @@ export function snapshotSheet(sheet: RegisterSheet): SheetEditSnapshot {
     type: sheet.type,
     order: sheet.order,
     open: sheet.open,
+    addressLayout: sheet.addressLayout,
     registerRadix: sheet.registerRadix,
     slaveAddress: sheet.slaveAddress,
     writeVerify: sheet.writeVerify,
@@ -176,6 +178,7 @@ export function applySheetSnapshot(
     type: snapshot.type,
     order: snapshot.order,
     open: snapshot.open,
+    addressLayout: snapshot.addressLayout,
     registerRadix: snapshot.registerRadix,
     slaveAddress: snapshot.slaveAddress,
     writeVerify: snapshot.writeVerify,
@@ -194,6 +197,7 @@ export function sheetFromSnapshot(snapshot: SheetEditSnapshot): RegisterSheet {
     order: snapshot.order,
     open: snapshot.open,
     rows: renumberRows(snapshot.rows.map((snap) => snap.full)),
+    addressLayout: snapshot.addressLayout,
     registerRadix: snapshot.registerRadix,
     slaveAddress: snapshot.slaveAddress,
     // 布局（列宽/列序）不纳入撤销（用户决策），重建时用默认。

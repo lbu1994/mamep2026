@@ -11,6 +11,8 @@
  */
 import type { RegisterRow, RowId, Result } from "@mamep2026/domain";
 import {
+  DEFAULT_ADDRESS_LAYOUT,
+  type RegisterAddressLayout,
   singleRegisterDataType,
   validateRowExpansion,
   ok,
@@ -27,6 +29,7 @@ export interface VirtualChildInfo {
   parentOrder: number;
   /** 该寄存器实际地址 = 父行起始地址 + index。 */
   address: number;
+  addressLayout?: RegisterAddressLayout;
   /** 该寄存器原始值格式化文本（未读取时为 null）。 */
   dataText: string | null;
 }
@@ -52,6 +55,7 @@ export interface VirtualBitInfo {
   maskText: string;
   /** 该位所在寄存器的实际地址（父行起始地址 + registerIndex）；Address 列展示用。 */
   address: number;
+  addressLayout?: RegisterAddressLayout;
   /** 该位当前值；null=该寄存器尚未读取。 */
   value: 0 | 1 | null;
 }
@@ -106,6 +110,7 @@ function buildBitRows(
   row: RegisterRow,
   registerIndex: number,
   registerRowId: RowId,
+  layout: RegisterAddressLayout,
 ): VirtualBitRow[] {
   const baseAddress = row.addressValue?.value ?? 0;
   return buildBitEntries(row, registerIndex).map((entry) => ({
@@ -130,24 +135,26 @@ function buildBitRows(
       parentRowId: row.rowId,
       parentOrder: row.order,
       maskText: entry.maskText,
-      address: baseAddress + registerIndex,
+      address: baseAddress + registerIndex * layout.stride,
+      addressLayout: layout,
       value: entry.value,
     },
   }));
 }
 
 /** Build register and bit children, or return a structured error before allocation. */
-export function buildTreeRows(rows: readonly RegisterRow[]): Result<TreeRow[]> {
+export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADDRESS_LAYOUT): Result<TreeRow[]> {
   // Validate the whole input before allocating any register or bit children.
   const expansion = validateRowExpansion(rows);
   if (!expansion.ok) return expansion;
+  if (layout.scalarTypes) return ok([...rows]);
   const treeRows = rows.map((row) => {
     // 单寄存器行：binary 时展开位明细。
     if (row.registerCount <= 1) {
       if (!supportsBitDetail(row.dataType)) return row;
       return {
         ...row,
-        children: buildBitRows(row, 0, row.rowId),
+        children: buildBitRows(row, 0, row.rowId, layout),
       } as TreeRow;
     }
     const baseAddress = row.addressValue?.value ?? 0;
@@ -179,12 +186,13 @@ export function buildTreeRows(rows: readonly RegisterRow[]): Result<TreeRow[]> {
           index: i,
           parentRowId: row.rowId,
           parentOrder: row.order,
-          address: baseAddress + i,
+          address: baseAddress + i * layout.stride,
+          addressLayout: layout,
           dataText,
         },
         // 该寄存器自身为 binary 时可再展开位明细。
         ...(supportsBitDetail(childType)
-          ? { children: buildBitRows(row, i, childRowId) }
+          ? { children: buildBitRows(row, i, childRowId, layout) }
           : {}),
       } as VirtualChildRow);
     }

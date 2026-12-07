@@ -12,7 +12,11 @@ import { rowDataTypeError } from "./type-validation";
 import {
   createEmptyRow,
   dataTypes,
+  scalarWidth,
   RegisterAddress,
+  registerRangeFits,
+  DEFAULT_ADDRESS_LAYOUT,
+  MAX_ROW_REGISTER_COUNT,
   type DataType,
   type RegisterRadix,
   type RegisterRow,
@@ -20,8 +24,10 @@ import {
 } from "@mamep2026/domain";
 import {
   formatRegisterAddressRange,
+  parseRegisterAddressDraft,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
+import { commitAddress } from "./address";
 import { canonicalCellText } from "./cell-text";
 import { resizeRegisters } from "./child-register";
 import { renumberRows } from "./row-operations";
@@ -102,7 +108,7 @@ export function pasteClipboardRows(
 ): { sheet: RegisterSheet; issues: ClipboardIssue[] } {
   const issues: ClipboardIssue[] = [];
   const newRows = payload.map((data, index) => {
-    const row = createEmptyRow();
+    const row = createEmptyRow(sheet.type, sheet.addressLayout);
     row.name = data.name;
     row.comment = data.comment;
     row.dataType = data.dataType;
@@ -110,6 +116,14 @@ export function pasteClipboardRows(
     row.registerCount = data.registerCount;
     // 子行元数据初始化：按父行 dataType 生成默认数组（剪贴板不携带子行元数据）。
     row.registers = resizeRegisters(row, data.registerCount);
+    if (sheet.addressLayout?.scalarTypes) {
+      const draft = data.addressValue === null ? "" : formatRegisterAddressRange(data.addressValue, 1, "hex", sheet.addressLayout);
+      const committed = commitAddress(row, draft, "hex", sheet.addressLayout);
+      const updated = committed.ok ? committed.value : { ...row, addressDraft: draft };
+      if (!committed.ok) issues.push({ rowIndex: index, code: "INVALID_ADDRESS" });
+      const canonical = canonicalCellText(updated, data.cellText, resolver, sheet.addressLayout);
+      return { ...updated, cellText: canonical.ok ? canonical.value : data.cellText };
+    }
     // Data 文本规范化：成功写回规范文本；失败保留原文（错误在写入/编辑时按既有校验提示）。
     const canonical =
       rowDataTypeError(sheet.type, row, resolver) === null
@@ -117,14 +131,15 @@ export function pasteClipboardRows(
         : null;
     row.cellText = canonical?.ok ? canonical.value : data.cellText;
     if (data.addressValue !== null) {
-      const addressResult = RegisterAddress.create(data.addressValue);
-      if (addressResult.ok) {
+      const addressResult = RegisterAddress.create(data.addressValue, sheet.addressLayout);
+      if (addressResult.ok && registerRangeFits(data.addressValue, data.registerCount, sheet.addressLayout)) {
         row.addressValue = addressResult.value;
         // 地址按目标表进制规范化：范围行 "start-end"，单地址等同。
         row.addressDraft = formatRegisterAddressRange(
           addressResult.value.value,
           data.registerCount,
           radix,
+          sheet.addressLayout,
         );
       } else {
         issues.push({ rowIndex: index, code: "INVALID_ADDRESS" });
@@ -157,6 +172,7 @@ function csvEscape(field: string): string {
 /** 把载荷编码为系统剪贴板 CSV 文本（RFC4180 风格转义）。 */
 export function encodeClipboardCsv(
   payload: readonly RowClipboardData[],
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): string {
   const lines = [CSV_HEADER.join(",")];
   for (const row of payload) {
@@ -164,8 +180,9 @@ export function encodeClipboardCsv(
     const registerField =
       row.addressValue === null
         ? ""
+        : layout.scalarTypes ? formatRegisterAddressRange(row.addressValue, 1, "hex", layout)
         : row.registerCount > 1
-          ? `${row.addressValue}-${row.addressValue + row.registerCount - 1}`
+          ? `${row.addressValue}-${row.addressValue + (row.registerCount - 1) * layout.stride}`
           : String(row.addressValue);
     lines.push(
       [row.name, registerField, row.cellText, row.dataType, row.comment]
@@ -238,6 +255,7 @@ function parseCsv(text: string): string[][] {
 export function decodeClipboardCsv(
   text: string,
   knownTypes?: readonly string[],
+  layout = DEFAULT_ADDRESS_LAYOUT,
 ): {
   rows: RowClipboardData[];
   issues: ClipboardIssue[];
@@ -261,7 +279,11 @@ export function decodeClipboardCsv(
     let addressValue: number | null = null;
     let registerCount = 1;
     const registerText = register.trim();
-    if (registerText !== "") {
+    if (layout.scalarTypes) {
+      const parsedAddress = parseRegisterAddressDraft(register, "hex", layout);
+      if (parsedAddress.ok) addressValue = parsedAddress.value?.value ?? null;
+      else issues.push({ rowIndex, code: "INVALID_ADDRESS" });
+    } else if (registerText !== "") {
       // 单值或范围（"start-end"）：均为十进制。
       const rangeMatch = /^(\d+)-(\d+)$/.exec(registerText);
       const single = /^[0-9]+$/.test(registerText);
@@ -269,9 +291,9 @@ export function decodeClipboardCsv(
         const start = Number.parseInt(rangeMatch[1] ?? "", 10);
         const end = Number.parseInt(rangeMatch[2] ?? "", 10);
         if (end >= start) {
-          const count = end - start + 1;
-          const addressResult = RegisterAddress.create(start);
-          if (addressResult.ok && count <= 65536) {
+          const count = (end - start) / layout.stride + 1;
+          const addressResult = RegisterAddress.create(start, layout);
+          if (addressResult.ok && count <= MAX_ROW_REGISTER_COUNT && registerRangeFits(start, count, layout)) {
             addressValue = addressResult.value.value;
             registerCount = count;
           } else {
@@ -283,6 +305,7 @@ export function decodeClipboardCsv(
       } else if (single) {
         const addressResult = RegisterAddress.create(
           Number.parseInt(registerText, 10),
+          layout,
         );
         if (addressResult.ok) {
           addressValue = addressResult.value.value;
@@ -294,15 +317,17 @@ export function decodeClipboardCsv(
       }
     }
     const typeText = type.trim();
-    let dataType: DataType = "hex";
+    let dataType: DataType = layout.scalarTypes?.[0]?.type ?? "hex";
     if (
       (dataTypes as readonly string[]).includes(typeText) ||
-      (knownTypes ?? []).includes(typeText)
+      layout.scalarTypes?.some(o => o.type === typeText) || (knownTypes ?? []).includes(typeText)
     ) {
       dataType = typeText as DataType;
     } else if (typeText !== "") {
+      if (layout.scalarTypes) dataType = typeText;
       issues.push({ rowIndex, code: "UNKNOWN_TYPE" });
     }
+    if (layout.scalarTypes) registerCount = Math.max(1, Math.ceil(scalarWidth(dataType) / 16));
     rows.push({
       name,
       addressValue,

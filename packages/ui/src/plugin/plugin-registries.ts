@@ -3,7 +3,7 @@
  * 聚合贡献为只读注册表（查询用）；handler / 解析由插件 runtime 提供。
  */
 import type { Contribution } from "@mamep2026/plugin-api";
-import { basicTablesProtocolId, isBasicSheetType } from "@mamep2026/domain";
+import { type RegisterAddressLayout, basicTablesProtocolId, isBasicSheetType } from "@mamep2026/domain";
 
 /** command 贡献 payload（声明式；handler 随插件 runtime 提供）。 */
 export interface CommandContribution {
@@ -44,6 +44,7 @@ export interface TableTypeContribution {
   titleKey: string;
   columns?: string[];
   rowActions?: string[];
+  addressLayout?: RegisterAddressLayout;
   hiddenTypeOptions?: string[];
 }
 

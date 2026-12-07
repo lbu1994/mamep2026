@@ -854,7 +854,7 @@ function editableCellRowContext(
     const address =
       row.addressValue === null
         ? ""
-        : formatRegisterAddress(row.__virtualBit.address, radix);
+        : formatRegisterAddress(row.__virtualBit.address, radix, row.__virtualBit.addressLayout);
     return {
       rowNumber: row.__virtualBit.parentOrder,
       addressText:
@@ -869,7 +869,7 @@ function editableCellRowContext(
       addressText:
         row.addressValue === null
           ? ""
-          : formatRegisterAddress(row.__virtualChild.address, radix),
+          : formatRegisterAddress(row.__virtualChild.address, radix, row.__virtualChild.addressLayout),
     };
   }
   return { rowNumber: row.order, addressText: row.addressDraft };
@@ -1478,7 +1478,7 @@ function RowStatusDot({
   if (status === "error") {
     // 失败态：承载原因（§20 简短原因），messageKey 不存在时回退显示原文。
     const key = failure?.messageKey ?? "";
-    tip = i18n.exists(key) ? t(key) : key;
+    tip = i18n.exists(key) ? t(key, { detail: failure?.detail ?? "" }) : key;
   } else if (status === "dirty") {
     tip = t("rowStatus.dirty");
   } else {
@@ -1621,7 +1621,12 @@ function WriteControl({
   );
 }
 
+type RegisterRowLayout = NonNullable<TableTypeContribution["addressLayout"]>;
+
 interface TypeCellProps {
+  layout?: RegisterRowLayout | undefined;
+  addressDraft: string;
+  addressValue: RegisterRow["addressValue"];
   registers: RegisterRow["registers"];
   sheetType: SheetType;
   registerCount: number;
@@ -1633,7 +1638,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   const { t } = useTableTranslation();
   // Row memoization must not retain an error after validation clears it.
   const errorKey = useAppStore((s) => {
-    return rowDataTypeError(props.sheetType, props, s.dataTypeResolver)
+    return rowDataTypeError(props.sheetType, props, s.dataTypeResolver, props.layout)
       ?.userMessageKey;
   });
   const error =
@@ -1641,7 +1646,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
   const useNativeSelect = useContext(MobileNativeSelectContext);
   const placeholder = useDeferredCellPlaceholder();
   const labelKey = dataTypeLabelKey(props.dataType);
-  const label = labelKey === null ? String(props.dataType) : t(labelKey);
+  const label = props.layout?.scalarTypes?.find(o => o.type === props.dataType)?.label ?? (labelKey === null ? String(props.dataType) : t(labelKey));
   return placeholder &&
     !useNativeSelect &&
     !coreTableTypeMeta(props.sheetType)?.bitValue ? (
@@ -1653,7 +1658,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
       }`}
     >
       <span className="register-table__virtual-placeholder-select-value">
-        {registerTypeCaption(label, props.dataType)}
+        {registerTypeCaption(label, props.dataType)}{props.layout?.scalarTypes && error ? ` · ${t("errors.rowRepairRequired")}` : ""}
       </span>
       <span className="register-table__virtual-placeholder-select-arrow">
         <DownOutlined />
@@ -1665,6 +1670,7 @@ const TypeCell = memo(function TypeCell(props: TypeCellProps) {
 });
 
 function TypeControl({
+  layout,
   sheetType,
   registerCount,
   rowId,
@@ -1706,8 +1712,9 @@ function TypeControl({
         label={t("table.type")}
         scaleLabel={t("table.scale")}
         invalid={error !== undefined}
+        repairLabel={layout?.scalarTypes && error ? `${layout.scalarTypes.find(o => o.type === dataType)?.label ?? dataType} · ${t("errors.rowRepairRequired")}` : undefined}
         onChange={(nextType) => setRowDataType(rowId, nextType)}
-        options={[
+        options={layout?.scalarTypes?.map(o => ({value: o.type, label: o.label})) ?? [
           ...RADIX_OPTIONS.filter(
             (r) => coreTableTypeMeta(sheetType) === null || r !== "bool",
           ).map((r) => {
@@ -1796,7 +1803,7 @@ const ChildAddressCell = memo(function ChildAddressCell({
 }) {
   return (
     <span className="register-table__derived-address">
-      {formatRegisterAddress(row.__virtualChild.address, radix)}
+      {formatRegisterAddress(row.__virtualChild.address, radix, row.__virtualChild.addressLayout)}
     </span>
   );
 });
@@ -1966,7 +1973,7 @@ const BitRegisterCell = memo(function BitRegisterCell({
       className="register-table__derived-address"
       title={row.__virtualBit.maskText}
     >
-      {`${formatRegisterAddress(row.__virtualBit.address, radix)} ${t(
+      {`${formatRegisterAddress(row.__virtualBit.address, radix, row.__virtualBit.addressLayout)} ${t(
         "table.bitLabel",
         { bit: row.__virtualBit.bit },
       )}`}
@@ -2350,7 +2357,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
     if (tableReady) markUiStartup("table-ready");
   }, [tableReady]);
   // 范围行树形数据：registerCount>1 的行带 children（虚拟子行，只读展示）。
-  const treeRows = useMemo(() => buildTreeRows(rows), [rows]);
+  const addressLayout = useAppStore((s) => s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.addressLayout);
+  const treeRows = useMemo(() => buildTreeRows(rows, addressLayout), [rows, addressLayout]);
   const [searchText, setSearchText] = useState("");
   const query = searchText.trim().toLowerCase();
   const searchResult = useMemo(
@@ -2856,6 +2864,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
             sheet.type,
             row,
             useAppStore.getState().dataTypeResolver,
+            sheet.addressLayout,
           ) !== null
             ? null
             : (row.addressValue?.value ?? null),
@@ -3538,7 +3547,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
               rowNumber={row.order}
               addressDraft={row.addressDraft}
               pollingEnabled={row.pollingEnabled}
-              hasAddress={row.addressValue !== null}
+              hasAddress={row.addressValue !== null && (!addressLayout?.scalarTypes || !rowDataTypeError(sheetType, row, dataTypeResolver, addressLayout))}
               communicationReasonId={communicationReasonId}
             />
           ),
@@ -3556,7 +3565,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
               addressDraft={row.addressDraft}
               hasAddress={row.addressValue !== null}
               typeCountValid={
-                rowDataTypeError(sheetType, row, dataTypeResolver) === null
+                rowDataTypeError(sheetType, row, dataTypeResolver, addressLayout) === null
               }
               communicationReasonId={communicationReasonId}
             />
@@ -3622,7 +3631,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                     addressDraft={row.addressDraft}
                     hasAddress={row.addressValue !== null}
                     typeCountValid={
-                      rowDataTypeError(sheetType, row, dataTypeResolver) === null
+                      rowDataTypeError(sheetType, row, dataTypeResolver, addressLayout) === null
                     }
                     communicationReasonId={communicationReasonId}
                   />
@@ -3648,6 +3657,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         <ChildTypeCell row={row} sheetType={sheetType} />
                       ) : (
                         <TypeCell
+                          layout={addressLayout}
+                          addressDraft={row.addressDraft}
+                          addressValue={row.addressValue}
                           registers={row.registers}
                           sheetType={sheetType}
                           rowId={row.rowId}
@@ -3699,6 +3711,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     ],
     [
       t,
+      addressLayout,
       registerRadix,
       cellValidationErrors,
       sheetId,
@@ -3760,6 +3773,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
       radix: registerRadix,
       t,
       typeCaption: (type) => {
+        const scalar = addressLayout?.scalarTypes?.find(option => option.type === type);
+        if (scalar) return scalar.label;
         const key =
           dataTypeLabelKey(type) ??
           typeContributions.find(({ payload }) => payload.id === type)?.payload
@@ -4116,7 +4131,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     },
   ];
   const settingsItems: NonNullable<MenuProps["items"]> = [
-    {
+    ...(addressLayout?.scalarTypes ? [] : [{
       key: "address",
       icon: <NumberOutlined />,
       popupClassName: "register-command-submenu",
@@ -4131,7 +4146,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       children: (["dec", "hex"] as const).map((radix) => ({
         key: radix,
         label: t(radix === "dec" ? "table.radixDec" : "table.radixHex"),
-        role: "menuitemradio",
+        role: "menuitemradio" as const,
         "aria-checked": registerRadix === radix,
         icon: (
           <CheckOutlined
@@ -4144,7 +4159,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           if (radix !== registerRadix) setSheetRegisterRadix(sheetId, radix);
         },
       })),
-    },
+    }]),
     {
       key: "verify",
       icon: <CheckCircleOutlined />,

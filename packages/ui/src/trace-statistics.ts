@@ -1,9 +1,11 @@
 import type { DataType } from "@mamep2026/domain";
-import { decodeFloatWords, isFloatType, interpretRawValueAsNumber } from "@mamep2026/data-conversion";
+import { formatScalar, decodeFloatWords, isFloatType, interpretRawValueAsNumber } from "@mamep2026/data-conversion";
 
 export interface TraceNumericSample {
+  scalar?: boolean;
   no: number;
   rawValue: number;
+  address?: number;
   rawValues?: readonly number[] | undefined;
   dataType: DataType;
 }
@@ -44,6 +46,13 @@ export function computeTraceAverage(
 
 /** Decode floating-point samples from their original words, never a combined Number. */
 export function traceNumericValue(sample: TraceNumericSample): number | null {
+  if (sample.scalar) {
+    const numericType = sample.dataType.replace(/hex|bin/, "uint");
+    const text = formatScalar(sample.rawValues ?? [sample.rawValue], numericType, sample.address ?? 0);
+    if (!text.ok) return null;
+    const value = Number(text.value);
+    return Number.isFinite(value) && (numericType.startsWith("be:float") || Number.isSafeInteger(value)) ? value : null;
+  }
   if (isFloatType(sample.dataType)) {
     const decoded = decodeFloatWords(sample.rawValues ?? [], sample.dataType);
     return decoded.ok ? decoded.value : null;

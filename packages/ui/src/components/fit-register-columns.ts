@@ -147,9 +147,9 @@ export function fitRegisterColumns({
     const bit = isVirtualBitRow(row) ? row.__virtualBit : null;
     const child = isVirtualChildRow(row) ? row.__virtualChild : null;
     const address = bit
-      ? `${formatRegisterAddress(bit.address, radix)} ${t("table.bitLabel", { bit: bit.bit })}`
+      ? `${formatRegisterAddress(bit.address, radix, bit.addressLayout)} ${t("table.bitLabel", { bit: bit.bit })}`
       : child
-        ? formatRegisterAddress(child.address, radix)
+        ? formatRegisterAddress(child.address, radix, child.addressLayout)
         : row.addressDraft;
     if (!bit && !child) include("no", String(row.order), 34);
     include("address", address, 22);

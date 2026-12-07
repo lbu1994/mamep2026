@@ -57,6 +57,7 @@ import type {
 } from "@mamep2026/domain";
 import {
   basicTablesProtocolId,
+  declaredScalarWidth,
   CORE_TABLE_TYPES,
   isCoreSheetType,
   DEFAULT_BOTTOM_PANEL_HEIGHT,
@@ -64,7 +65,7 @@ import {
   createDefaultRtuProfile,
   defaultConfig,
 } from "@mamep2026/domain";
-import { formatRawValue, formatFloatWords, isFloatType, isUnixTimestampType, formatTimestampWords } from "@mamep2026/data-conversion";
+import { formatScalar, formatFloatWords, isFloatType, isUnixTimestampType, formatTimestampWords } from "@mamep2026/data-conversion";
 import { mergeThemeConfig } from "@mamep2026/ui-theme";
 import { connectionButtonSpec } from "./connection-button";
 import {
@@ -452,6 +453,7 @@ function MamepAppContent({
     const groups: Array<{
       key: string;
       sheetType: SheetType;
+      addressLayout?: TableTypeContribution["addressLayout"];
       titleKey: string;
     }> = [
       // 核心组：标准 Modbus 保持寄存器，恒存在。分组标题统一取核心表类型元数据
@@ -478,7 +480,7 @@ function MamepAppContent({
       const { id, protocolId, titleKey } = contribution.payload;
       if (!supportedProtocols.includes(protocolId)) continue;
       const sheetType = `${contribution.pluginId}:${id}` as SheetType;
-      groups.push({ key: sheetType, sheetType, titleKey });
+      groups.push({ key: sheetType, sheetType, titleKey, addressLayout: contribution.payload.addressLayout });
     }
     return groups;
   }, [host, tableTypeContributions]);
@@ -744,15 +746,15 @@ function MamepAppContent({
   useEffect(() => {
     if (host === null || host === undefined) return;
     return host.subscribeTraceSample((sample) => {
-      const sheet = useAppStore
-        .getState()
-        .workspace.sheets.find((sh) =>
-          sh.rows.some((r) => r.rowId === sample.key),
-        );
+      const state = useAppStore.getState();
+      const sheet = state.workspace.sheets.find(sh => sh.rows.some(row => row.rowId === sample.key));
       const row = sheet?.rows.find((r) => r.rowId === sample.key);
       if (row === undefined) return;
       if (isUnixTimestampType(row.dataType) && sample.rawValues?.length !== row.registerCount) return;
-      const compositeText = isUnixTimestampType(row.dataType)
+      const scalar = declaredScalarWidth(sheet?.addressLayout, row.dataType) > 0;
+      const compositeText = scalar
+        ? formatScalar(sample.rawValues ?? [sample.rawValue], row.dataType, sample.address)
+        : isUnixTimestampType(row.dataType)
         ? formatTimestampWords(sample.rawValues ?? [])
         : isFloatType(row.dataType)
           ? formatFloatWords(sample.rawValues ?? [], row.dataType)
@@ -761,7 +763,8 @@ function MamepAppContent({
       appendTraceSample(row.rowId, {
         ...sample,
         no: sample.sequence,
-        value: compositeText?.value ?? formatRawValue(sample.rawValue, row.dataType),
+        ...(scalar && { scalar }),
+        value: compositeText?.value ?? state.dataTypeResolver.format(sample.rawValue, row.dataType),
         rawValue: sample.rawValue,
         dataType: row.dataType,
       });
@@ -1022,7 +1025,7 @@ function MamepAppContent({
 
   const createSidebarTable = (group: (typeof sheetGroups)[number]) => {
     toolWindows.activate(null);
-    addSheet(group.sheetType, t(group.titleKey, { lng: "en-US" }));
+    addSheet(group.sheetType, t(group.titleKey, { lng: "en-US" }), group.addressLayout);
     if (isMobileLayout) setMobileSidebarOpen(false);
   };
   // 分组视图沿用按表类型新建及同组拖拽；平铺视图直接列出可用表。

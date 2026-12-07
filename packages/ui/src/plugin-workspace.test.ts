@@ -2,7 +2,9 @@ import { afterEach, expect, it } from "vitest";
 import {
   createEmptyWorkspace,
   createRegisterSheet,
+  newRowId,
   type RegisterSheet,
+  type RegisterAddressLayout,
 } from "@mamep2026/domain";
 import {
   BUILTIN_CONTRIBUTION_POINTS,
@@ -10,6 +12,7 @@ import {
   createUnavailableSyncRegistries,
   PluginRegistry,
 } from "@mamep2026/plugin-api";
+import { rowDataTypeError } from "@mamep2026/register-table";
 import { useAppStore } from "./app-store";
 import { initI18n } from "./i18n";
 import { makeHost } from "./test/make-app-host";
@@ -50,6 +53,7 @@ it("retains hidden rows across reload and removes only an active owner's confirm
   const install = (
     acceptsStoredSheet?: (sheet: Readonly<RegisterSheet>) => boolean,
     type = "words",
+    layout?: RegisterAddressLayout,
   ) =>
     registry.register(
       {
@@ -64,6 +68,7 @@ it("retains hidden rows across reload and removes only an active owner's confirm
             id: type,
             protocolId: "separate-protocol",
             titleKey: "Table",
+            ...(layout && { addressLayout: layout }),
           },
         },
       },
@@ -73,6 +78,7 @@ it("retains hidden rows across reload and removes only an active owner's confirm
           activate(ctx) {
             ctx.registries.codec.register({
               protocolId: "separate-protocol",
+              ...(layout && { addressLayout: layout }),
               encodeRead: () => new Uint8Array(),
               encodeWrite: () => new Uint8Array(),
               decodeResponse: () => ({ ok: true, value: { kind: "write" } }),
@@ -115,6 +121,39 @@ it("retains hidden rows across reload and removes only an active owner's confirm
     useAppStore.getState().setWorkspace(workspace);
     expect(saved().sheets).toContain(owned);
     expect(hidden()).toBe(true);
+
+    registry.unregister("neutral-owner");
+    const oldLayout = {bits: 32, stride: 2} as const;
+    const legacy = {...owned, addressLayout:oldLayout};
+    const old = legacy.rows[0];
+    if (!old) throw new Error("Missing saved row");
+    legacy.rows = [{ ...old, name: "Saved", addressDraft: "00000000-00000002",
+      addressValue: {value:0}, cellText:"1234 ABCD", registerCount:2 }];
+    useAppStore.getState().setWorkspace({...workspace, sheets:[legacy]});
+    const layout = {...oldLayout, scalarTypes:[{type:"be:hex16", label:"Word"}]};
+    expect(install(undefined, "words", layout).ok).toBe(true);
+    const upgraded = saved().sheets[0];
+    const retained = upgraded?.rows[0];
+    if (!upgraded || !retained) throw new Error("Lost saved row");
+    expect(retained).toEqual(legacy.rows[0]);
+    expect(upgraded.registerRadix).toBe("hex");
+    expect(rowDataTypeError(upgraded.type, retained, undefined, upgraded.addressLayout)?.code).toBe("ROW_REPAIR_REQUIRED");
+    useAppStore.getState().setRowDataType(retained.rowId, "be:hex16");
+    expect(saved().sheets[0]?.rows[0]).toMatchObject({addressDraft:retained.addressDraft, addressValue:null, cellText:"1234 ABCD"});
+    expect(useAppStore.getState().commitRowAddress(retained.rowId, "00000003")).toMatchObject({
+      ok:true, value:{name:"Saved", addressDraft:"00000002", registerCount:1, cellText:"1234 ABCD"},
+    });
+
+    const blank = owned.rows[1];
+    if (!blank) throw new Error("Missing spare row");
+    registry.unregister("neutral-owner");
+    useAppStore.getState().setWorkspace({...workspace, sheets:[{
+      ...upgraded,
+      rows:[retained, {...blank, dataType:"be:hex16"}, {...blank, rowId:newRowId(), dataType:"be:hex16", updatedAt:blank.createdAt + 1}],
+    }]});
+    const newLayout = {...layout, scalarTypes:[{type:"be:int8", label:"Byte"}, ...layout.scalarTypes]};
+    expect(install(undefined, "words", newLayout).ok).toBe(true);
+    expect(saved().sheets[0]?.rows.map(r => r.dataType)).toEqual([retained.dataType, "be:int8", "be:hex16"]);
   } finally {
     off();
     await registry.dispose();

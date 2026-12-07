@@ -82,7 +82,7 @@ export function buildPollingTargets(
       continue;
     for (const row of sheet.rows) {
       if (!row.pollingEnabled) continue;
-      if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver) !== null)
+      if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver, sheet.addressLayout) !== null)
         continue;
       const address = row.addressValue?.value;
       if (address === undefined) continue;
@@ -191,7 +191,7 @@ export function applyPollResult(
     if (sheet.sheetId !== event.sheetId) continue;
     const row = sheet.rows.find((candidate) => candidate.rowId === event.key);
     if (row === undefined) continue;
-    if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver) !== null)
+    if (rowDataTypeError(sheet.type, row, options?.dataTypeResolver, sheet.addressLayout) !== null)
       return null;
     if (
       (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) &&
@@ -200,18 +200,18 @@ export function applyPollResult(
       return null;
     // 多寄存器行：一次请求读回 values[]，按组合类型格式化。
     if (Array.isArray(raw)) {
-      const applied = applyReadValuesToRow(row, raw);
+      const applied = applyReadValuesToRow(row, raw, sheet.addressLayout);
       return applied.ok ? applied.value : null;
     }
     if (
-      row.registerValues !== null &&
+      !sheet.addressLayout?.scalarTypes && row.registerValues !== null &&
       row.registerValues[0]?.value === raw &&
       row.cellText ===
         (options?.dataTypeResolver ?? defaultResolver).format(raw, row.dataType)
     ) {
       return row;
     }
-    const applied = applyReadValueToRow(row, raw, options?.dataTypeResolver);
+    const applied = applyReadValueToRow(row, raw, options?.dataTypeResolver, sheet.addressLayout);
     return applied.ok ? applied.value : null;
   }
   return null;

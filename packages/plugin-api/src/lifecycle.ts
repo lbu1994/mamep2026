@@ -5,7 +5,7 @@
  * （web Worker / Node worker_threads）执行，经 PluginCommunicationApi 代理桥与主线程通信。
  * activate 抛错 → PLUGIN_HOOK_FAILED → 禁用故障贡献点 → 核心保持可用。
  */
-import type { MamepError, RegisterSheet, Result } from "@mamep2026/domain";
+import type { MamepError, RegisterSheet, RegisterAddressLayout, Result } from "@mamep2026/domain";
 import type { PluginCommunicationApi } from "./plugin-communication-api";
 import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
@@ -127,6 +127,7 @@ export interface PluginFrameParser {
  * 于 `pnpm typecheck` 阶段暴露。
  */
 export interface PluginProtocolCodec {
+  readonly addressLayout?: RegisterAddressLayout;
   transport?: "rtu" | "tcp";
   /** 协议唯一 ID（即会话 codecId）。 */
   protocolId: string;

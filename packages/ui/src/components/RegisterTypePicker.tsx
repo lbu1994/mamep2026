@@ -30,6 +30,7 @@ export function RegisterTypePicker({
   label,
   scaleLabel,
   invalid,
+  repairLabel,
   onChange,
 }: {
   options: RegisterTypeOption[];
@@ -37,6 +38,7 @@ export function RegisterTypePicker({
   label: string;
   scaleLabel: string;
   invalid?: boolean;
+  repairLabel?: string | undefined;
   onChange: (dataType: DataType) => void;
 }) {
   const wrapper = useRef<HTMLSpanElement>(null);
@@ -45,7 +47,7 @@ export function RegisterTypePicker({
   const [triggerWidth, setTriggerWidth] = useState<number | null>(null);
   const value =
     dataTypeLabelKey(dataType) === null ? dataType : dataTypeToRadix(dataType);
-  const caption = registerTypeCaption(
+  const caption = repairLabel ?? registerTypeCaption(
     options.find((o) => o.value === value)?.label ?? dataType,
     dataType,
   );

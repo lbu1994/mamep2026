@@ -5,7 +5,7 @@
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import { requestRouteForSheet, sheetRouteError } from "./request-route";
-import { discardLegacyStorage } from "@mamep2026/domain";
+import { declaredScalarWidth, discardLegacyStorage, scalarWidth } from "@mamep2026/domain";
 import { traceUnavailableReason } from "./trace-availability";
 import { combineRadixScale } from "./type-split";
 import type {
@@ -41,7 +41,7 @@ import type {
   ApplicationMessage,
 } from "@mamep2026/logging";
 import type { SaveStatus } from "@mamep2026/workspace";
-import type { Result } from "@mamep2026/domain";
+import type { RegisterAddressLayout, Result } from "@mamep2026/domain";
 import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import {
   createDataTypeResolver,
@@ -68,6 +68,7 @@ import {
   pasteClipboardRows,
   renumberRows,
   retargetRowDataType,
+  retargetScalarRow,
   rowTypeCountError,
   rowDataTypeError,
   setBitComment as setBitCommentUseCase,
@@ -122,6 +123,7 @@ const TRACE_CONTINUE_CAPACITY = 10000;
 let nextTraceGeneration = 0;
 
 export interface TraceWindowSample extends TraceSample {
+  scalar?: boolean;
   no: number;
   value: string;
   dataType: DataType;
@@ -405,7 +407,7 @@ export interface AppStoreState {
   /** 粘贴到 beforeRowId 上方；beforeRowId 为 null 时追加到表尾。 */
   pasteRows: (sheetId: SheetId, beforeRowId: RowId | null) => Promise<void>;
   /** Create a typed sheet; plugin callers may supply their English group title. */
-  addSheet: (type?: SheetType, englishTitle?: string) => void;
+  addSheet: (type?: SheetType, englishTitle?: string, addressLayout?: RegisterAddressLayout) => void;
   renameSheet: (sheetId: SheetId, name: string) => void;
   /** 关闭一张表（非破坏性）：表仍保留在工作区（侧边栏可见），仅从页签栏隐藏。 */
   closeSheet: (sheetId: SheetId) => void;
@@ -573,6 +575,11 @@ function retargetSnapshotRowTypes(
     const live = liveRows.get(row.rowId);
     if (live === undefined || live.dataType === row.dataType) return row;
     changed = true;
+    if (restored.addressLayout?.scalarTypes) {
+      if (!declaredScalarWidth(restored.addressLayout, row.dataType)) return row;
+      const retargeted = retargetScalarRow({ ...row, dataType: live.dataType, cellText: live.cellText }, row.dataType, restored.addressLayout);
+      return { ...row, cellText: retargeted.cellText };
+    }
     return retargetRowDataType(
       { ...row, dataType: live.dataType, cellText: live.cellText },
       row.dataType,
@@ -853,6 +860,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const transforms = registry.getContributions<{ id: string }>(
       "addressTransform",
     );
+    const tables = registry.getContributions<{id: string; addressLayout?: RegisterAddressLayout}>("tableType");
     const stopped = new Set<RowId>();
     const unavailable = new Set<SheetId>();
     const discardIncompatible = discardLegacyStorage(state.host?.appVersion);
@@ -866,7 +874,21 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         !transforms.some(
           ({ payload }) => payload.id === sheet.addressTransform?.transformId,
         );
-      if (status === "available" && !transformMissing) return [sheet];
+      if (status === "available" && !transformMissing) {
+        const layout = tables.find(({pluginId, payload}) => sheet.type === `${pluginId}:${payload.id}`)?.payload.addressLayout;
+        const firstType = layout?.scalarTypes?.[0]?.type;
+        if (!layout || !firstType || (sheet.registerRadix === "hex" &&
+          JSON.stringify(sheet.addressLayout) === JSON.stringify(layout))) return [sheet];
+        changed = true;
+        const previousDefault = sheet.addressLayout?.scalarTypes?.[0]?.type ?? "hex";
+        return [{ ...sheet, addressLayout: layout, registerRadix: "hex" as const, rows: sheet.rows.map(row => {
+          const untouched = !row.addressDraft && !row.addressValue && !row.name && !row.comment &&
+            !row.cellText && !row.registerValues && !row.registers && !row.bitNames && !row.bitComments &&
+            row.createdAt === row.updatedAt && row.dataType === previousDefault;
+          return untouched ? { ...row, dataType: firstType,
+            registerCount: Math.ceil(scalarWidth(firstType) / 16) } : row;
+        }) }];
+      }
       for (const row of sheet.rows) stopped.add(row.rowId);
       if (status === "incompatible" && discardIncompatible) {
         changed = true;
@@ -1170,7 +1192,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
-    const result = commitAddress(row, draft, sheet.registerRadix);
+    const result = commitAddress(row, draft, sheet.registerRadix, sheet.addressLayout);
     // Keep the floating-point selection aligned with the committed range.
     // Unsupported widths retain the type and use the existing validation error.
     if (result.ok && isFloatType(result.value.dataType)) {
@@ -1182,7 +1204,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     get().updateRow(rowId, (r) =>
       result.ok
         ? result.value
-        : { ...r, addressDraft: draft, updatedAt: Date.now() },
+        : { ...r, addressDraft: draft, ...(sheet.addressLayout && { addressValue: null }), updatedAt: Date.now() },
     );
     // 撤销入栈：地址提交成功才记录（校验失败不改编辑字段，不入栈）。
     if (result.ok && beforeSnapshot !== null) {
@@ -1213,7 +1235,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const withType = applyTypeValidation(
         next,
         rowId,
-        result.ok ? rowTypeCountError(result.value) : null,
+        result.ok ? rowTypeCountError(result.value, sheet.addressLayout) : null,
       );
       if (result.ok && isUnixTimestampType(result.value.dataType)) {
         const key = `${rowId}:data`;
@@ -1252,10 +1274,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
-    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver);
+    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver, sheet.addressLayout);
     const result =
       typeError === null
-        ? commitCellTextUseCase(row, text, get().dataTypeResolver)
+        ? commitCellTextUseCase(row, text, get().dataTypeResolver, sheet.addressLayout)
         : fail(typeError);
     // §23 校验失败保留用户输入：cellText 回写；成功时由 result.value 更新（原引用短路零更新）。
     get().updateRow(rowId, (r) =>
@@ -1307,7 +1329,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         },
       };
     }
-    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver);
+    const typeError = rowDataTypeError(sheet.type, row, get().dataTypeResolver, sheet.addressLayout);
     if (typeError !== null) return fail(typeError);
     const result = commitChildCellTextUseCase(
       row,
@@ -1444,7 +1466,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         if (last === undefined) {
           return {
             ...sheet,
-            rows: renumberRows([createEmptyRow(sheet.type)]),
+            rows: renumberRows([createEmptyRow(sheet.type, sheet.addressLayout)]),
             updatedAt: Date.now(),
           };
         }
@@ -1674,7 +1696,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     });
     if (canWrite) {
       void host
-        .copyTextToClipboard(encodeClipboardCsv(payload))
+        .copyTextToClipboard(encodeClipboardCsv(payload, sheet.addressLayout))
         .then((result) => {
           // An older write must not change the status of a newer row block.
           if (get().clipboardPayload === payload) {
@@ -1724,7 +1746,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
     if (canWrite) {
       void host
-        .copyTextToClipboard(encodeClipboardCsv(payload))
+        .copyTextToClipboard(encodeClipboardCsv(payload, sheet.addressLayout))
         .then((result) => {
           // Copy and cut share the same system clipboard fallback rule.
           if (get().clipboardPayload === payload) {
@@ -1777,6 +1799,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         const decoded = decodeClipboardCsv(
           readResult.value,
           get().dataTypeResolver.list(),
+          sheet.addressLayout,
         );
         payload = decoded.rows;
         issues = decoded.issues;
@@ -1827,7 +1850,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
 
-  addSheet: (type, englishTitle) => {
+  addSheet: (type, englishTitle, addressLayout) => {
     const beforeSheets = get().workspace.sheets;
     set((state) => {
       const { sheet, workspace } = createNamedSheet(
@@ -1835,6 +1858,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         type,
         englishTitle,
       );
+      if (addressLayout) sheet.addressLayout = addressLayout;
+      const firstType = addressLayout?.scalarTypes?.[0]?.type;
+      if (firstType) {
+        sheet.registerRadix = "hex";
+        sheet.rows = sheet.rows.map(row => ({ ...row, dataType: firstType, registerCount: Math.ceil(scalarWidth(firstType) / 16) }));
+      }
       return {
         workspace: {
           ...workspace,
@@ -2053,6 +2082,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       );
       // 副本继承源表的 Register 地址进制、列宽与列顺序（结构偏好随复制保留）。
       copy.registerRadix = source.registerRadix;
+      copy.addressLayout = source.addressLayout;
       copy.columnWidths = { ...source.columnWidths };
       copy.columnOrder =
         source.columnOrder === null ? null : [...source.columnOrder];
@@ -2129,23 +2159,27 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     );
     const currentRow = sheet?.rows.find((r) => r.rowId === rowId);
     if (currentRow === undefined || sheet === undefined) return;
+    const options = sheet.addressLayout?.scalarTypes;
+    if (options && !options.some(option => option.type === dataType)) return;
     // Explicit Bool repair may keep an invalid range; all other selections require a valid width.
     if (
-      !isTableDataTypeSupported(sheet.type, dataType) ||
+      !options && (!isTableDataTypeSupported(sheet.type, dataType) ||
       !state.dataTypeResolver.isKnown(dataType) ||
       (dataType !== "bool" &&
         !state.dataTypeResolver.isValidRegisterCount(
           dataType,
           currentRow.registerCount,
-        ))
+        )))
     )
       return;
     const beforeSnapshot = snapshotSheet(sheet);
     // Type/Scale 切换即时刷新显示文本：按旧 Type 解析当前文本 → 新 Type 格式化写回；
     // 原始值不变、绝不按新进制重解释；解析失败/空文本保留原文。不算编辑（不置脏标记/完成态）。
-    get().updateRow(rowId, (row) =>
-      retargetRowDataType(row, dataType, get().dataTypeResolver),
-    );
+    get().updateRow(rowId, (row) => {
+      return options && sheet.addressLayout
+        ? retargetScalarRow(row, dataType, sheet.addressLayout)
+        : retargetRowDataType(row, dataType, get().dataTypeResolver);
+    });
     // 撤销入栈：Type 修改（可撤销，§24.4）。
     const afterSheet = findSheetById(get().workspace, sheet.sheetId);
     if (afterSheet !== undefined) {
@@ -2165,7 +2199,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const next = applyTypeValidation(
         { ...state, cellValidationErrors: state.cellValidationErrors },
         rowId,
-        rowTypeCountError(row),
+        rowTypeCountError(row, sheet.addressLayout),
       );
       return { cellValidationErrors: next.cellValidationErrors };
     });
@@ -2173,7 +2207,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   setSheetRegisterRadix: (sheetId, radix) => {
     const before = findSheetById(get().workspace, sheetId);
-    if (before === undefined) return;
+    if (before === undefined || before.addressLayout?.scalarTypes) return;
     const beforeSnapshot = snapshotSheet(before);
     set((state) => ({
       workspace: {
@@ -2354,7 +2388,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       row?.addressValue == null ||
       state.unavailablePluginSheetIds.has(sheet.sheetId) ||
       sheetRouteError(state.host, sheet) !== null ||
-      rowDataTypeError(sheet.type, row, state.dataTypeResolver) !== null
+      rowDataTypeError(sheet.type, row, state.dataTypeResolver, sheet.addressLayout) !== null
     )
       return null;
     const binding = {
@@ -2687,7 +2721,7 @@ useAppStore.subscribe((state, previous) => {
       row.registerCount !== binding.quantity ||
       row.dataType !== binding.dataType ||
       (sheet !== undefined &&
-        rowDataTypeError(sheet.type, row, state.dataTypeResolver) !== null) ||
+        rowDataTypeError(sheet.type, row, state.dataTypeResolver, sheet.addressLayout) !== null) ||
       route?.protocol !== binding.route.protocol ||
       route.unitAddress !== binding.route.unitAddress ||
       JSON.stringify(route.addressTransform) !==

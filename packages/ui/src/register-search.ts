@@ -19,7 +19,7 @@ export function searchRegisterRows(rows: SearchRow[], query: string) {
     if (!detail && row.addressDraft.toLowerCase().includes(query)) return true;
     if (!row.addressValue) return false;
     const address = detail?.address ?? row.addressValue.value;
-    const hex = formatRegisterAddress(address, "hex").toLowerCase();
+    const hex = formatRegisterAddress(address, "hex", detail?.addressLayout).toLowerCase();
     return (
       address === hexValue ||
       String(address).includes(query) ||
