@@ -547,6 +547,7 @@ export const en = {
       electron: "Mamep2026 Electron Edition",
       vscode: "Mamep2026 for VS Code",
       android: "Mamep2026 for Android",
+      winform: "Mamep2026 for Windows (WinForm)",
     },
   },
   // ---- 工作区导入导出（PRD §8.3 P1）----
@@ -1270,6 +1271,7 @@ export const zh: TranslationResources = {
       electron: "Mamep2026 Electron 桌面版本",
       vscode: "Mamep2026 VS Code 扩展版本",
       android: "Mamep2026 Android 版本",
+      winform: "Mamep2026 Windows WinForm 版本",
     },
   },
   // ---- 工作区导入导出（PRD §8.3 P1）----

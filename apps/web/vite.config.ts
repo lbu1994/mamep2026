@@ -21,10 +21,18 @@ const RENDERER_DIST = path.resolve(ROOT, "apps/web/dist-electron");
 const RENDERER_DIST_VSCODE = path.resolve(ROOT, "apps/web/dist-vscode");
 /** Android（Capacitor）渲染器独立产物目录：Capacitor 的 webDir 指向它。 */
 const RENDERER_DIST_ANDROID = path.resolve(ROOT, "apps/web/dist-android");
+/** WinForm（WebView2）渲染器独立产物目录：apps/winform 构建时复制到输出目录 web\。 */
+const RENDERER_DIST_WINFORM = path.resolve(ROOT, "apps/web/dist-winform");
 /** E2E 生产预览产物目录：仅供 tests/e2e-web 的 vite preview 使用，不进入任何发布产物。 */
 const RENDERER_DIST_E2E = path.resolve(ROOT, "apps/web/dist-e2e");
 
-type BuildTarget = "auto" | "browser" | "electron" | "vscode" | "android";
+type BuildTarget =
+  | "auto"
+  | "browser"
+  | "electron"
+  | "vscode"
+  | "android"
+  | "winform";
 type PlatformFactoryName = Exclude<BuildTarget, "auto">;
 
 /**
@@ -50,6 +58,7 @@ function enforcePlatformHostBuildBoundary(
         "/apps/web/src/android-capabilities-probe.ts",
       ],
     ],
+    ["winform", ["/apps/web/src/winform-app-host.ts"]],
   ]);
   return {
     name: "mamep-enforce-platform-host-boundary",
@@ -63,7 +72,7 @@ function enforcePlatformHostBuildBoundary(
         for (const moduleId of output.moduleIds) {
           const normalized = moduleId.replaceAll("\\", "/");
           const match =
-            /\/apps\/web\/src\/host-factories\/(browser|electron|vscode|android)\.ts$/.exec(
+            /\/apps\/web\/src\/host-factories\/(browser|electron|vscode|android|winform)\.ts$/.exec(
               normalized,
             );
           if (match?.[1] !== undefined) {
@@ -216,9 +225,11 @@ export default defineConfig(({ command, mode }) => {
   const isVscode = mode === "vscode";
   // Android（Capacitor）模式：产物独立目录（apps/web/dist-android），base "./" 供 WebViewAssetLoader 加载。
   const isAndroid = mode === "android";
+  // WinForm（WebView2）模式：产物独立目录（apps/web/dist-winform），base "./" 供虚拟域名映射加载。
+  const isWinform = mode === "winform";
   // E2E 构建：生产优化产物，但保留 dev-only 测试门控（mock 传输等），见 App.tsx。
   const isE2e = mode === "e2e";
-  const isPlatformBuild = isElectron || isVscode || isAndroid;
+  const isPlatformBuild = isElectron || isVscode || isAndroid || isWinform;
   const buildTarget: BuildTarget =
     command === "build"
       ? isElectron
@@ -227,7 +238,9 @@ export default defineConfig(({ command, mode }) => {
           ? "vscode"
           : isAndroid
             ? "android"
-            : "browser"
+            : isWinform
+              ? "winform"
+              : "browser"
       : "auto";
   // 应用版本号取自根 package.json（三端共用版本），经 __APP_VERSION__ 注入，dev/build 均生效。
   const rootPkg = JSON.parse(
@@ -241,9 +254,11 @@ export default defineConfig(({ command, mode }) => {
       ? RENDERER_DIST_VSCODE
       : isAndroid
         ? RENDERER_DIST_ANDROID
-        : isE2e
-          ? RENDERER_DIST_E2E
-          : undefined;
+        : isWinform
+          ? RENDERER_DIST_WINFORM
+          : isE2e
+            ? RENDERER_DIST_E2E
+            : undefined;
 
   return {
     define: {

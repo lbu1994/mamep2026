@@ -5,6 +5,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!--
+      命令行构建不需要 VS Code C# DevKit 的 ProjectData 写入器。环境中若带有 EnableProjectDataOnBuild=true，
+      写入器会加载 .NET 10 任务程序集，在 .NET 8 SDK 下报 MSB4062。项目级设为 false 可覆盖环境变量。
+    -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
   </PropertyGroup>
 
   <ItemGroup>

@@ -10,9 +10,15 @@
  */
 import type { MamepHostApi, VscodeHostApi } from "@mamep2026/platform-api";
 import { isAndroidPlatform } from "@mamep2026/platform-android/detect-android";
+import { isWinFormPlatform } from "@mamep2026/platform-winform/detect-winform";
 
 /** 运行时平台标识（与 `AppHost.platform` 对齐）。 */
-export type AppPlatformName = "browser" | "electron" | "vscode" | "android";
+export type AppPlatformName =
+  | "browser"
+  | "electron"
+  | "vscode"
+  | "android"
+  | "winform";
 
 export interface AppPlatformDetectEnv {
   /** 宿主白名单桥（`window.mamepHost`）：Electron preload / VSCode webview bridge 暴露。 */
@@ -24,11 +30,13 @@ export interface AppPlatformDetectEnv {
 /**
  * 判定当前运行平台：
  * - 宿主桥存在 → `bridge.platform === "vscode"` 为 VSCode，否则 Electron；
+ * - 无宿主桥且宿主注入 WinForm 平台标记 → WinForm（WebView2）；
  * - 无宿主桥且 Capacitor 报 android → Android；其余为浏览器。
  */
 export function detectAppPlatform(env: AppPlatformDetectEnv): AppPlatformName {
   if (env.bridge !== undefined) {
     return env.bridge.platform === "vscode" ? "vscode" : "electron";
   }
+  if (isWinFormPlatform(env.globalObject)) return "winform";
   return isAndroidPlatform(env.globalObject) ? "android" : "browser";
 }

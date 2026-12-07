@@ -71,9 +71,10 @@ export interface HostIdentity {
   readonly appVersion: string;
   /**
    * 运行平台标识（侧边栏 footer 等按平台显示文案）：
-   * "browser" 浏览器端 / "electron" Electron 端 / "vscode" VSCode 插件端 / "android" Android（Capacitor）。
+   * "browser" 浏览器端 / "electron" Electron 端 / "vscode" VSCode 插件端 / "android" Android（Capacitor）/
+   * "winform" Windows WinForm（WebView2）端。
    */
-  readonly platform: "browser" | "electron" | "vscode" | "android";
+  readonly platform: "browser" | "electron" | "vscode" | "android" | "winform";
 }
 
 /** 工作区加载、恢复和自动保存。 */

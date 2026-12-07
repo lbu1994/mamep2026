@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>MamepWinForm</AssemblyName>
+    <RootNamespace>Mamep.WinForm</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <!-- 与 Electron / VSCode / Android 同源的应用图标（build/AppIcon.svg → scripts/generate-icons.mjs → build/icon.ico）。 -->
+    <ApplicationIcon>..\..\build\icon.ico</ApplicationIcon>
+    <!-- 同 tooling/serial-picker-agent：命令行构建不运行 C# DevKit 的 ProjectData 写入器（避免 MSB4062）。 -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <!-- 单元测试项目（apps/winform-tests）可访问协议纯逻辑与 TCP 管道的 internal 成员。 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="WinFormHost.Tests" />
+  </ItemGroup>
+
+  <!-- 窗口图标：同一份 icon.ico 嵌入程序集（LogicalName=icon.ico），由 MainForm 设置为 Form.Icon。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\build\icon.ico" LogicalName="icon.ico" />
+  </ItemGroup>
+
+  <!-- 生产页面：apps/web 的 winform 构建产物（pnpm build:winform → apps/web/dist-winform）复制到输出目录 web\ 下。 -->
+  <ItemGroup>
+    <Content Include="..\web\dist-winform\**\*"
+             Condition="Exists('..\web\dist-winform')"
+             Link="web\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    WebView2 包对 .NET 5+ 无条件引用 Microsoft.Web.WebView2.Wpf.dll，本宿主只用 WinForms，
+    该引用会与 WindowsBase 版本冲突（MSB3277）。在解析引用前移除，不屏蔽警告。
+  -->
+  <Target Name="MamepRemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

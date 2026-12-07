@@ -30,6 +30,10 @@ async function loadRuntimeDetectedHostFactory(
       const module = await import("./android");
       return module.createAndroidHost;
     }
+    case "winform": {
+      const module = await import("./winform");
+      return module.createWinFormHost;
+    }
     default:
       // 穷尽守卫：平台联合类型新增分支时必须在此显式处理（不得静默回退浏览器路径）。
       throw new Error(`Unsupported platform: ${String(platform)}`);

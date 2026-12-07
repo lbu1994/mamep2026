@@ -4,7 +4,12 @@ import type {
   RtuConnectionProfile,
 } from "@mamep2026/domain";
 
-export type SerialPlatform = "browser" | "electron" | "vscode" | "android";
+export type SerialPlatform =
+  | "browser"
+  | "electron"
+  | "vscode"
+  | "android"
+  | "winform";
 
 export const STANDARD_SERIAL_BAUD_RATES: readonly number[] = Object.freeze([
   1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200,
@@ -39,6 +44,8 @@ export const serialParameterSupport: Readonly<
 > = Object.freeze({
   browser: webSerialSupport,
   electron: webSerialSupport,
+  // WebView2 串口走页面内 Web Serial（与浏览器同一适配器限制）。
+  winform: webSerialSupport,
   vscode: nodeSerialSupport,
   android: Object.freeze({ ...nodeSerialSupport, customBaudRates: false }),
 });

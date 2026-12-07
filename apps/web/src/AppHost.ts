@@ -124,6 +124,11 @@ import { yieldToMainThread as defaultYieldToMainThread } from "./main-thread-sch
 export interface AppHostOptions {
   capabilities?: PlatformCapabilities;
   /**
+   * 运行平台标识（默认 "browser"）。WinForm（WebView2）宿主继承本类，以 "winform" 标识自身；
+   * 其余行为（Web Serial / IndexedDB）与浏览器路径一致。
+   */
+  platformName?: "browser" | "winform" | undefined;
+  /**
    * 浏览器兼容性检测输入（PRD §8.3 / §15.7）：默认从真实 window/navigator 读取；
    * 单测与 e2e 开发覆盖（?compatMiss=1）可注入。桌面端不适用。
    */
@@ -222,7 +227,7 @@ export class BrowserAppHost
     return deriveCapabilities(this.baseCapabilities, this.pluginRegistry);
   }
   readonly appVersion = __APP_VERSION__;
-  readonly platform = "browser" as const;
+  readonly platform: "browser" | "winform";
   readonly pluginRegistry: PluginRegistry;
   /** 贡献点注册表：注册内置贡献点并注入 PluginRegistry 校验插件 contributes。 */
   private readonly contributionRegistry: ContributionPointRegistry;
@@ -290,6 +295,7 @@ export class BrowserAppHost
   >();
 
   constructor(options: AppHostOptions) {
+    this.platform = options.platformName ?? "browser";
     this.baseCapabilities = options.capabilities ?? browserCapabilities;
     this.platformHost = options.platform;
     this.repository = options.repository;
