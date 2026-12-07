@@ -31,8 +31,7 @@ export interface TruncatedTextProps {
  * 文字省略提示：仅当文字被省略号截断（scrollWidth > clientWidth）时，悬停或聚焦
  * 才提示完整文字；未截断时不弹出，避免复述可见文字。
  *
- * 截断状态在挂载后与尺寸变化时预先测量，而不是在 focus/pointerenter 事件里测量：
- * antd 的焦点触发提示只在打开那一刻读取 title，事件内才设置的 title 不会弹出。
+ * 等提示被触发后再测量，避免表头挂载时强制布局；交互期间继续跟踪尺寸变化。
  */
 export function TruncatedText({
   text,
@@ -41,24 +40,31 @@ export function TruncatedText({
   focusable = false,
 }: TruncatedTextProps): ReactNode {
   const elementRef = useRef<HTMLSpanElement>(null);
-  const [truncated, setTruncated] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useLayoutEffect(() => {
     const element = elementRef.current;
-    if (element === null) return;
-    const measure = (): void => {
-      setTruncated(element.scrollWidth > element.clientWidth);
+    if (!open || element === null) return;
+    const closeIfTextFits = (): void => {
+      if (element.scrollWidth <= element.clientWidth) setOpen(false);
     };
-    measure();
+    closeIfTextFits();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(closeIfTextFits);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [text]);
+  }, [open, text]);
 
   return (
     <Tooltip
-      title={truncated ? text : undefined}
+      title={text}
+      open={open}
+      onOpenChange={(next) => {
+        const element = elementRef.current;
+        setOpen(
+          next && element !== null && element.scrollWidth > element.clientWidth,
+        );
+      }}
       trigger={focusable ? ["hover", "focus"] : ["hover"]}
     >
       <span

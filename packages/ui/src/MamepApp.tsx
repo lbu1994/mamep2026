@@ -4,6 +4,7 @@ import { removeToolState } from "./plugin/tool-state";
 import { ToolOutlined } from "@ant-design/icons";
 import {
   lazy,
+  memo,
   Suspense,
   useEffect,
   useMemo,
@@ -117,7 +118,7 @@ const PluginTool = lazy(() =>
 );
 const ConnectionSettingsModal = lazy(() =>
   loadConnectionSettingsModalModule().then((m) => ({
-    default: m.ConnectionSettingsModal,
+    default: memo(m.ConnectionSettingsModal),
   })),
 );
 const WorkspaceImportModal = lazy(() =>
@@ -152,6 +153,7 @@ const RegisterTable = lazy(() =>
 
 /** 折叠时底部面板仅保留标签栏的高度（px）。 */
 const COLLAPSED_BOTTOM_PANEL_HEIGHT = 40;
+const OVERLAY_FOCUS_CONFIG = { focusable: { focusTriggerAfterClose: true } };
 
 /** Sheet 名重命名入口来源：页签头（tab）或侧边栏（sidebar），决定编辑态落在哪一处。 */
 type RenameSource = "tab" | "sidebar";
@@ -1096,7 +1098,10 @@ function MamepAppContent({
     onClick: () => setGrouped(!grouped),
   });
 
-  const tablesSection = (
+  const sidebarMounted =
+    mobileSidebarMounted ||
+    (shellBodyReady && !isMobileLayout && !sidebarCollapsed);
+  const tablesSection = sidebarMounted && (
     <div className="sheet-sidebar__section">
       <span className="sheet-sidebar__section-title">
         {t("sidebar.registerTables")}
@@ -1206,7 +1211,7 @@ function MamepAppContent({
     );
   };
 
-  const toolsSection = (pluginGroups.length > 0 ||
+  const toolsSection = sidebarMounted && (pluginGroups.length > 0 ||
     availableTools.length > 0) && (
     <div className="sheet-sidebar__tool-section">
       <div className="sheet-sidebar__section">
@@ -1330,7 +1335,7 @@ function MamepAppContent({
     );
   }
 
-  const sidebarNav = (
+  const sidebarNav = sidebarMounted && (
     <div
       ref={isMobileLayout ? undefined : sidebarListRef}
       className="sheet-sidebar__groups"
@@ -1442,8 +1447,8 @@ function MamepAppContent({
   return (
     <ConfigProvider
       theme={effectiveThemeConfig}
-      drawer={{ focusable: { focusTriggerAfterClose: true } }}
-      modal={{ focusable: { focusTriggerAfterClose: true } }}
+      drawer={OVERLAY_FOCUS_CONFIG}
+      modal={OVERLAY_FOCUS_CONFIG}
     >
       <AntApp>
         <Layout className="workbench-shell">

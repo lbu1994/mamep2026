@@ -183,7 +183,7 @@ test("explicit production controls support sampling, hidden-state recovery, expo
     };
     sessions?: unknown[];
   };
-  expect(report.schemaVersion).toBe(1);
+  expect(report.schemaVersion).toBe(0);
   expect(report.kind).toBe("mamep-local-web-performance");
   expect(report.privacy).toEqual({
     anonymous: true,

@@ -2715,12 +2715,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const [tableBodyHeight, setTableBodyHeight] = useState(0);
   // 虚拟滚动需要确定的可视高度：表格可视区 = Flex 高度 − 工具栏高度；
   // 用 ResizeObserver 监听窗口缩放/面板拖拽引起的尺寸变化。
-  // 用 useLayoutEffect 同步测量：首帧绘制前即采用真实表体高度，避免先按错误高度渲染一帧。
-  // 依赖 tableReady：staged 启动时工具栏先于表格挂载，表头出现后需重新测量。
-  useLayoutEffect(() => {
+  // 观察器在布局完成后也会交付初始尺寸，避免在表头提交时强制布局并同步重绘整表。
+  useEffect(() => {
     const flexEl = flexRef.current;
-    if (flexEl === null) return;
-    const measure = (commitSync: boolean): void => {
+    if (!tableReady || flexEl === null) return;
+    const measure = (): void => {
       // 表体可视高度 = 容器底部 − 表头底部。antd Table 的 scroll.y 指「表体滚动区」高度
       // （表头固定在其上方），旧算法只减工具栏、未减表头（≈26px）与表格边框，导致 scroll.y 偏大
       // → 表体超出可视区，行数超一屏时最后一行被 .register-table-wrap 的 overflow:hidden 截断。
@@ -2741,14 +2740,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
       // 每次 Tab 切换重建 50 行 ≈ 1s 卡顿根因实测）。显示时高度不变 → React 跳过重渲染。
       // 已知限制：挂载即隐藏的表首显会补测一次（每表每会话一次 ~1s，根因是 useSortable 每行成本）。
       if (next <= 0) return;
-      if (commitSync) {
-        setTableBodyHeight(Math.max(next, 0));
-      } else {
-        startTransition(() => setTableBodyHeight(Math.max(next, 0)));
-      }
+      startTransition(() => setTableBodyHeight(next));
     };
-    measure(true);
-    const ro = new ResizeObserver(() => measure(false));
+    const ro = new ResizeObserver(measure);
     ro.observe(flexEl);
     const toolbar = flexEl.querySelector(".table-toolbar");
     if (toolbar) ro.observe(toolbar);
@@ -2757,6 +2751,14 @@ const RegisterTableContent = memo(function RegisterTableContent({
 
   const selectedRowIds = useAppStore((s) => s.selectedRowIds);
   const setSelectedRowIds = useAppStore((s) => s.setSelectedRowIds);
+  // Table 为整表生成选择属性；列宽、视口高度变化时复用已有的行标签。
+  const getCheckboxProps = useCallback(
+    (row: RegisterRow) => ({
+      disabled: isVirtualRow(row),
+      "aria-label": t("table.dragHandle", { row: row.order }),
+    }),
+    [t],
+  );
   useLayoutEffect(() => {
     if (!searchResult || !selectedRowIds.length) return;
     const state = useAppStore.getState();
@@ -3723,27 +3725,6 @@ const RegisterTableContent = memo(function RegisterTableContent({
       communicationReasonId,
     ],
   );
-  const [startupColumnLimit, setStartupColumnLimit] = useState(
-    deferBody && isMobileLayout ? 3 : Number.MAX_SAFE_INTEGER,
-  );
-  useEffect(() => {
-    if (
-      !deferBody ||
-      !isMobileLayout ||
-      startupColumnLimit >= baseColumns.length
-    ) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      startTransition(() => {
-        setStartupColumnLimit((current) =>
-          Math.min(baseColumns.length, current + 3),
-        );
-      });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [baseColumns.length, deferBody, isMobileLayout, startupColumnLimit]);
-
   function fitColumns(): void {
     const root = flexRef.current;
     if (!root) return;
@@ -3789,7 +3770,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     colWidthsRef.current = widths;
     setSheetColumnWidths(sheetId, widths);
   }
-  const orderedColumns = useMemo<ColumnsType<RegisterRow>>(
+  const columns = useMemo<ColumnsType<RegisterRow>>(
     () =>
       applyColumnOrder(baseColumns, columnOrder).map((col) => {
         const key = col.key !== undefined ? String(col.key) : undefined;
@@ -3855,27 +3836,17 @@ const RegisterTableContent = memo(function RegisterTableContent({
       isMobileLayout,
     ],
   );
-  const startupColumnsComplete =
-    !deferBody || startupColumnLimit >= orderedColumns.length;
   // 抓手列固定宽度，备注列弹性铺满，同时预留可扫读的文本宽度。
-  const tableScrollWidth = orderedColumns.reduce(
+  const tableScrollWidth = columns.reduce(
     (width, column) => width + (typeof column.width === "number" ? column.width : (colWidths.comment ?? 144)),
     GRIP_COLUMN_WIDTH,
   );
   useEffect(() => {
-    if (startupColumnsComplete) markUiStartup("table-columns-ready");
-    // Restore rows in separate tasks after the initial table geometry is committed.
-    if (tableReady && startupColumnsComplete) {
-      deferredCellRenderStore.setScrolling(false);
-    }
-  }, [tableReady, startupColumnsComplete, deferredCellRenderStore]);
-  const columns = useMemo<ColumnsType<RegisterRow>>(
-    () =>
-      startupColumnsComplete
-        ? orderedColumns
-        : orderedColumns.slice(0, startupColumnLimit),
-    [orderedColumns, startupColumnLimit, startupColumnsComplete],
-  );
+    if (!tableReady) return;
+    // 先提交最终列宽，再分批恢复行控件，避免窄屏逐批加列导致整表横移。
+    markUiStartup("table-columns-ready");
+    deferredCellRenderStore.setScrolling(false);
+  }, [tableReady, deferredCellRenderStore]);
 
   // ---- 列拖拽排序----
   // 水平方向排序；第一列（antd rowSelection Checkbox 列）在 HeaderCell 中按「无 id」判定禁拖。
@@ -4316,7 +4287,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           } as React.CSSProperties
         }
         ref={flexRef}
-        data-startup-hydrated={tableReady && startupColumnsComplete}
+        data-startup-hydrated={tableReady}
       >
         <header className="table-toolbar">
           <div className="register-table__summary" data-direct-actions={directActions.length > 0 || undefined}>
@@ -4732,10 +4703,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
                         onContextMenu: isVirtualRow(row) ? undefined : (event) =>
                           rowHandlersRef.current.onRowContextMenu(row.rowId, event),
                       }),
-                      getCheckboxProps: (row) => ({
-                        disabled: isVirtualRow(row),
-                        "aria-label": t("table.dragHandle", { row: row.order }),
-                      }),
+                      getCheckboxProps,
                       renderCell: (_checked, row, _index, originNode) =>
                         isVirtualRow(row) ? null : <RowGrip>{originNode}</RowGrip>,
                     }}

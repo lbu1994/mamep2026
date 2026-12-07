@@ -5,7 +5,6 @@ import { TruncatedText } from "./TruncatedText";
 
 /**
  * jsdom 无布局：以 mock 尺寸模拟文字是否被省略号截断。
- * 必须在挂载前设定，因为截断状态在挂载后即测量（见 TruncatedText 注释）。
  */
 function mockTruncation(truncated: boolean): void {
   vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(
@@ -57,7 +56,7 @@ describe("TruncatedText", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("可聚焦模式：截断时 Tab 聚焦即弹出完整文字（title 在聚焦前已就绪）", async () => {
+  it("可聚焦模式：截断时 Tab 聚焦即弹出完整文字", async () => {
     mockTruncation(true);
     const user = userEvent.setup();
     render(<TruncatedText text="Sidebar group" focusable />);
@@ -69,10 +68,14 @@ describe("TruncatedText", () => {
     );
   });
 
-  it("挂载后不测量也不会因 act 聚焦而误弹出（未截断）", () => {
+  it("首次聚焦前不测量文字宽度，聚焦未截断文字时不弹提示", () => {
     mockTruncation(false);
+    const width = vi.spyOn(Element.prototype, "scrollWidth", "get");
     render(<TruncatedText text="Plain" focusable />);
-    act(() => screen.getByLabelText("Plain").focus());
+    const element = screen.getByLabelText("Plain");
+    expect(width.mock.contexts).not.toContain(element);
+    act(() => element.focus());
+    expect(width.mock.contexts).toContain(element);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
