@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 /** 插件提供的靛蓝主题色（plugins/example-theme，与 theme-color-presets.spec.ts 同源）。 */
@@ -169,6 +170,9 @@ test("插件主题色：刷新后首帧即已应用（不等插件恢复）", as
   await openSettings(page);
   await selectThemeColor(page, "Indigo");
   await expect.poll(() => antdPrimary(page)).toContain(INDIGO);
+  // themePrimary 只经工作区自动保存（防抖）落盘；必须等落盘后再 reload，否则重载读回旧值、回落默认蓝。
+  // 放在关闭弹窗之前：关闭是新的用户输入，之后再等会要求新的写入。
+  await waitForAutosave(page);
   await closeSettings(page);
 
   await installThemeBootRecorder(page);

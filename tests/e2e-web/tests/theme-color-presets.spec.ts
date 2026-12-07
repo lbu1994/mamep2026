@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "./helpers/test";
+import { waitForAutosave } from "./helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 const INDIGO = "#4f46e5";
@@ -254,7 +255,9 @@ test("选中插件色：antd token 与 CSS 变量同步 + reload 持久化", asy
   await expect.poll(() => brandPrimary(page)).toBe(INDIGO);
   await expect.poll(() => activeTabAccent(page)).toBe("rgb(79, 70, 229)");
 
-  // 持久化：关闭弹窗 → 刷新 → 仍是靛蓝。
+  // 持久化：等自动保存落盘 → 关闭弹窗 → 刷新 → 仍是靛蓝。
+  // 选色后立即 reload 会赶在防抖自动保存之前，重载后回落默认蓝（与 plugin-theme-color-first-paint 同源）。
+  await waitForAutosave(page);
   await closeSettings(page);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
