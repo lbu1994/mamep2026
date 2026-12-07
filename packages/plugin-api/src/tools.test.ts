@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PluginRegistry } from "./registry";
+import { ContributionPointRegistry } from "./contributions";
+import { BUILTIN_CONTRIBUTION_POINTS } from "./builtin-contribution-points";
 import { PLUGIN_API_VERSION } from "./manifest";
 import {
   encodeToolBytes,
@@ -12,7 +14,7 @@ import {
 } from "./tools";
 
 const tool: ToolDefinition = {
-  version: 1,
+  version: 3,
   id: "echo",
   title: { "en-US": "Echo" },
   fields: [
@@ -23,12 +25,36 @@ const tool: ToolDefinition = {
       initial: "text",
     },
   ],
-  input: {
-    title: { "en-US": "Input" },
-    formatField: "format",
-    fileValue: "file",
-  },
-  outputs: [],
+  sections: [
+    {
+      id: "main",
+      title: { "en-US": "Echo controls" },
+      controls: [
+        {
+          type: "textInput",
+          title: { "en-US": "Input" },
+          tooLarge: { "en-US": "Input too long" },
+        },
+        {
+          type: "actions",
+          buttons: [
+            {
+              title: { "en-US": "Run echo" },
+              action: {
+                type: "run",
+                id: "echo",
+                input: {
+                  type: "text",
+                  tooLarge: { "en-US": "Input too long" },
+                },
+              },
+            },
+          ],
+        },
+        { type: "output", id: "result", title: { "en-US": "Result" } },
+      ],
+    },
+  ],
 };
 const manifest = {
   id: "echo",
@@ -41,9 +67,34 @@ const manifest = {
   contributes: { tools: [tool] },
 };
 describe("tool contracts", () => {
-  it("validates optional file resource declarations without requiring them on older tools", () => {
+  it("withdraws legacy and incomplete calculation declarations from the tool list", () => {
+    const { sections, ...common } = tool;
+    const legacy = {
+      ...common,
+      input: { title: tool.title, formatField: "format", fileValue: "file" },
+      outputs: [],
+    };
+    const registry = new ContributionPointRegistry();
+    for (const point of BUILTIN_CONTRIBUTION_POINTS)
+      registry.registerPoint(point);
+    for (const declaration of [
+      { ...legacy, version: 1 },
+      { ...legacy, version: 2, messages: { calculate: tool.title } },
+      common,
+      { ...tool, sections, messages: {} },
+    ]) {
+      expect(
+        registry.addContributions("echo", { tools: [declaration] }),
+      ).toHaveLength(1);
+      expect(registry.getContributions("tools")).toEqual([]);
+    }
+  });
+  it("validates optional device file resource declarations", () => {
     const device = {
-      ...tool,
+      title: tool.title,
+      id: tool.id,
+      outputs: [],
+      version: 1,
       mode: "device",
       device: { resourceField: "resource", addressField: "address" },
       fields: [
@@ -59,7 +110,7 @@ describe("tool contracts", () => {
         },
         { id: "address", title: tool.title, type: "text", initial: "1" },
       ],
-      input: { ...tool.input, formatField: "resource" },
+      input: { title: tool.title, fileValue: "file", formatField: "resource" },
     };
     expect(toolsContributionSchema.safeParse([device]).success).toBe(true);
     for (const fileResources of [[], ["package"], ["data", "package"]])
@@ -112,17 +163,24 @@ describe("tool contracts", () => {
         },
       ]).success,
     ).toBe(false);
-    expect(
-      toolsContributionSchema.safeParse([
+    const output = { type: "output", id: "out", title: tool.title };
+    for (const controls of [
+      [output, output],
+      [{ type: "fields", items: [{ field: "unknown" }] }],
+      [{ type: "progress", visibleWhen: { field: "unknown", equals: true } }],
+      [
         {
-          ...tool,
-          outputs: [
-            { id: "out", title: tool.title },
-            { id: "out", title: tool.title },
-          ],
+          type: "actions",
+          buttons: [{ title: tool.title, action: { type: "unknown" } }],
         },
-      ]).success,
-    ).toBe(false);
+      ],
+    ]) {
+      expect(
+        toolsContributionSchema.safeParse([
+          { ...tool, sections: [{ id: "main", title: tool.title, controls }] },
+        ]).success,
+      ).toBe(false);
+    }
     expect(
       toolsContributionSchema.safeParse([{ ...tool, html: "<script>" }])
         .success,

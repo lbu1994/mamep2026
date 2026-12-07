@@ -42,7 +42,7 @@ export function DevicePluginTool({
 }: {
   host: AppHost;
   pluginId: string;
-  tool: ToolDefinition;
+  tool: Extract<ToolDefinition, { mode: "device" }>;
 }): React.ReactNode {
   const { i18n } = useTranslation();
   const { modal } = App.useApp();
@@ -102,7 +102,8 @@ export function DevicePluginTool({
       toolId: tool.id,
       ...request,
     });
-    if (reply.error !== undefined) throw new Error(reply.error);
+    if (reply.error !== undefined)
+      throw new Error(typeof reply.error === "string" ? reply.error : label(reply.error));
     return reply;
   };
   const query = async (

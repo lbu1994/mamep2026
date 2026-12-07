@@ -5,7 +5,6 @@ import {
   encodeToolBytes,
   toolRequestSchema,
   type PluginManifest,
-  type ToolDefinition,
   type ToolValues,
   type ToolReply,
   type ToolRequest,
@@ -13,116 +12,10 @@ import {
 import { Crc, polynomialFormula, type CrcParameters } from "./crc";
 import { PRESETS } from "./presets";
 import { parseInput } from "./input";
+import { CalculatorError } from "./i18n";
+import { calculator } from "./view";
+export { calculator };
 
-const title = (en: string, zh = en) => ({ "en-US": en, "zh-CN": zh });
-const option = (value: string, en: string, zh = en) => ({
-  value,
-  title: title(en, zh),
-});
-const customOnly = { field: "algorithm", equals: "custom" };
-export const calculator: ToolDefinition = {
-  version: 1,
-  id: "calculator",
-  title: title("CRC Calculator", "CRC 计算器"),
-  input: {
-    title: title("Input data", "输入数据"),
-    formatField: "format",
-    fileValue: "file",
-  },
-  fields: [
-    {
-      id: "format",
-      title: title("Input format", "输入格式"),
-      type: "select",
-      initial: "hex",
-      options: [
-        option("hex", "HEX"),
-        option("text", "Text", "文本"),
-        option("base64", "Base64"),
-        option("file", "File", "文件"),
-      ],
-    },
-    {
-      id: "encoding",
-      title: title("Character encoding", "字符编码"),
-      type: "select",
-      initial: "utf8",
-      enabledWhen: { field: "format", equals: "text" },
-      options: [
-        option("utf8", "UTF-8"),
-        option("ascii", "ASCII"),
-        option("utf16le", "UTF-16LE"),
-        option("utf16be", "UTF-16BE"),
-        option("utf32le", "UTF-32LE"),
-        option("utf32be", "UTF-32BE"),
-        option("latin1", "Latin-1"),
-      ],
-    },
-    {
-      id: "algorithm",
-      title: title("Algorithm", "算法"),
-      type: "select",
-      initial: "crc16-modbus",
-      options: [
-        ...PRESETS.map((preset) => option(preset.id, preset.name)),
-        option("custom", "Custom", "自定义"),
-      ],
-    },
-    {
-      id: "width",
-      title: title("Width (bits)", "宽度（位）"),
-      type: "select",
-      initial: "16",
-      enabledWhen: customOnly,
-      options: [8, 16, 24, 32, 64].map((width) =>
-        option(String(width), String(width)),
-      ),
-    },
-    {
-      id: "poly",
-      title: title("POLY (HEX)"),
-      type: "text",
-      initial: "8005",
-      enabledWhen: customOnly,
-    },
-    {
-      id: "init",
-      title: title("INIT (HEX)"),
-      type: "text",
-      initial: "FFFF",
-      enabledWhen: customOnly,
-    },
-    {
-      id: "xorout",
-      title: title("XOROUT (HEX)"),
-      type: "text",
-      initial: "0000",
-      enabledWhen: customOnly,
-    },
-    {
-      id: "refin",
-      title: title("Reflect input (REFIN)", "输入位反转（REFIN）"),
-      type: "boolean",
-      initial: true,
-      enabledWhen: customOnly,
-    },
-    {
-      id: "refout",
-      title: title("Reflect output (REFOUT)", "输出位反转（REFOUT）"),
-      type: "boolean",
-      initial: true,
-      enabledWhen: customOnly,
-    },
-  ],
-  outputs: [
-    { id: "hex", title: title("HEX") },
-    { id: "binary", title: title("BIN") },
-    {
-      id: "base64",
-      title: title("Base64 (big-endian bytes)", "Base64（大端字节）"),
-    },
-  ],
-};
 export const manifest: PluginManifest = {
   id: "crc-calculator",
   name: "CRC Calculator",
@@ -162,7 +55,11 @@ function parameters(values: ToolValues): CrcParameters {
     const preset = PRESETS.find(
       (candidate) => candidate.id === values.algorithm,
     );
-    if (preset === undefined) throw new Error("Select a valid CRC algorithm.");
+    if (preset === undefined)
+      throw new CalculatorError(
+        "Select a valid CRC algorithm.",
+        "请选择有效的 CRC 算法。",
+      );
     return preset;
   }
   const width = Number(values.width);
@@ -173,13 +70,17 @@ function parameters(values: ToolValues): CrcParameters {
       !/^[\da-fA-F]+$/.test(value) ||
       value.length > width / 4
     )
-      throw new Error(
+      throw new CalculatorError(
         `${key.toUpperCase()} must be a HEX value within the selected width.`,
+        `${key.toUpperCase()} 必须是所选位宽内的十六进制数。`,
       );
     return BigInt(`0x${value}`);
   };
   if (typeof values.refin !== "boolean" || typeof values.refout !== "boolean")
-    throw new Error("REFIN and REFOUT must be boolean values.");
+    throw new CalculatorError(
+      "REFIN and REFOUT must be boolean values.",
+      "REFIN 和 REFOUT 必须为布尔值。",
+    );
   const result = {
     width,
     poly: hex("poly"),
@@ -217,7 +118,17 @@ function configured(values: ToolValues): ToolReply {
 /** The host serializes chunks; a new session revokes the previous accumulator. */
 export function handleToolRequest(input: ToolRequest): ToolReply {
   const request = toolRequestSchema.parse(input);
-  if (request.toolId !== calculator.id) throw new Error("Unknown tool.");
+  try {
+    return processRequest(request);
+  } catch (error) {
+    if (error instanceof CalculatorError) return { error: error.text };
+    throw error;
+  }
+}
+
+function processRequest(request: ToolRequest): ToolReply {
+  if (request.toolId !== calculator.id)
+    throw new CalculatorError("Unknown tool.", "工具不存在。");
   if (request.event === "change") return configured(request.values ?? {});
   if (request.event === "cancel") {
     if (session?.id === request.sessionId) session = null;
@@ -228,7 +139,7 @@ export function handleToolRequest(input: ToolRequest): ToolReply {
     const values = request.values ?? {};
     const parameter = parameters(values);
     if (request.source === undefined)
-      throw new Error("Select an input source.");
+      throw new CalculatorError("Select an input source.", "请选择输入来源。");
     session = {
       id: request.sessionId,
       source: request.source,
@@ -242,7 +153,10 @@ export function handleToolRequest(input: ToolRequest): ToolReply {
   }
   const current = session;
   if (current === null || current.id !== request.sessionId)
-    throw new Error("Calculation is no longer active.");
+    throw new CalculatorError(
+      "Calculation is no longer active.",
+      "本次计算已结束，请重新计算。",
+    );
   try {
     if (request.event === "chunk") {
       const bytes = decodeToolBytes(request.data ?? "");
@@ -254,7 +168,10 @@ export function handleToolRequest(input: ToolRequest): ToolReply {
             ? TOOL_LIMITS.fileBytes
             : TOOL_LIMITS.textBytes)
       )
-        throw new Error("Input exceeds the size limit.");
+        throw new CalculatorError(
+          "Input exceeds the size limit.",
+          "输入超过大小限制。",
+        );
       if (current.source === "file") current.crc.update(bytes);
       else current.text.push(bytes);
       return {};

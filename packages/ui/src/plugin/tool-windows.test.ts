@@ -5,7 +5,7 @@ import { useAppStore } from "../app-store";
 import { useToolWindows, toolWindowKey } from "./tool-windows";
 import { readToolState, saveToolState, removeToolState } from "./tool-state";
 const tool: ToolDefinition = {
-  version: 1,
+  version: 3,
   id: "echo",
   title: { "en-US": "Echo" },
   fields: [
@@ -16,12 +16,36 @@ const tool: ToolDefinition = {
       initial: "text",
     },
   ],
-  input: {
-    title: { "en-US": "Input" },
-    formatField: "format",
-    fileValue: "file",
-  },
-  outputs: [],
+  sections: [
+    {
+      id: "main",
+      title: { "en-US": "Echo controls" },
+      controls: [
+        {
+          type: "textInput",
+          title: { "en-US": "Input" },
+          tooLarge: { "en-US": "Input too long" },
+        },
+        {
+          type: "actions",
+          buttons: [
+            {
+              title: { "en-US": "Run echo" },
+              action: {
+                type: "run",
+                id: "echo",
+                input: {
+                  type: "text",
+                  tooLarge: { "en-US": "Input too long" },
+                },
+              },
+            },
+          ],
+        },
+        { type: "output", id: "result", title: { "en-US": "Result" } },
+      ],
+    },
+  ],
 };
 beforeEach(() => {
   useToolWindows.setState({ active: null, open: [] });

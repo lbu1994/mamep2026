@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   act,
   cleanup,
@@ -25,7 +25,7 @@ import { MamepApp } from "../MamepApp";
 import "./PluginTool";
 
 const tool: ToolDefinition = {
-  version: 1,
+  version: 3,
   id: "echo",
   title: { "en-US": "Echo tool" },
   fields: [
@@ -36,12 +36,59 @@ const tool: ToolDefinition = {
       initial: "text",
     },
   ],
-  input: {
-    title: { "en-US": "Input" },
-    formatField: "format",
-    fileValue: "file",
-  },
-  outputs: [{ id: "result", title: { "en-US": "Result" } }],
+  sections: [
+    {
+      id: "main",
+      title: { "en-US": "Echo controls" },
+      controls: [
+        {
+          type: "textInput",
+          title: { "en-US": "Input" },
+          tooLarge: { "en-US": "Input too long" },
+        },
+        {
+          type: "actions",
+          buttons: [
+            {
+              title: { "en-US": "Run echo" },
+              action: {
+                type: "run",
+                id: "echo",
+                input: {
+                  type: "text",
+                  tooLarge: { "en-US": "Input too long" },
+                },
+              },
+            },
+          ],
+        },
+        { type: "output", id: "result", title: { "en-US": "Result" } },
+      ],
+    },
+  ],
+};
+const singleButton: ToolDefinition = {
+  version: 3,
+  id: "ping",
+  title: { "en-US": "Ping tool" },
+  fields: [],
+  sections: [
+    {
+      id: "main",
+      title: { "en-US": "Actions" },
+      controls: [
+        {
+          type: "actions",
+          buttons: [
+            {
+              title: { "en-US": "Send ping" },
+              action: { type: "run", id: "ping" },
+            },
+          ],
+        },
+      ],
+    },
+  ],
 };
 let registry: PluginRegistry;
 beforeEach(() => {
@@ -60,7 +107,7 @@ beforeEach(() => {
       apiVersion: PLUGIN_API_VERSION,
       platform: { web: true, node: false },
       permissions: ["ui-contribution"],
-      contributes: { tools: [tool] },
+      contributes: { tools: [tool, singleButton] },
     },
     {
       source: "installed",
@@ -104,11 +151,11 @@ it("opens one tool tab without register sheets and withdraws it on disable", asy
   });
   await waitFor(() =>
     expect(
-      (region.getByRole("button", { name: "Calculate" }) as HTMLButtonElement)
+      (region.getByRole("button", { name: "Run echo" }) as HTMLButtonElement)
         .disabled,
     ).toBe(false),
   );
-  fireEvent.click(region.getByRole("button", { name: "Calculate" }));
+  fireEvent.click(region.getByRole("button", { name: "Run echo" }));
   const result = region.getByLabelText<HTMLInputElement>("Result");
   await waitFor(
     () =>
@@ -125,4 +172,37 @@ it("opens one tool tab without register sheets and withdraws it on disable", asy
     useAppStore.getState().workspace.pluginStates[0]?.settings,
   ).toMatchObject({ "tool:echo": { text: "remember" } });
   // Rendering the complete themed application in jsdom costs more than a single control.
+}, 60000);
+
+it("renders only the declared button and dispatches its action without an input stream", async () => {
+  const invoke = vi.spyOn(registry, "invokeTool");
+  render(<MamepApp />);
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Ping tool/ }));
+  const region = within(
+    await screen.findByRole("region", { name: "Ping tool" }),
+  );
+  const button = region.getByRole<HTMLButtonElement>("button", {
+    name: "Send ping",
+  });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(region.getAllByRole("button")).toEqual([button]);
+  expect(region.queryByRole("textbox")).toBeNull();
+  expect(region.queryByRole("status")).toBeNull();
+  expect(region.queryByRole("progressbar")).toBeNull();
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "echo-plugin",
+      expect.objectContaining({ event: "finish" }),
+    ),
+  );
+  const requests = invoke.mock.calls.map(([, request]) => request);
+  expect(requests.find((request) => request.event === "start")).toMatchObject({
+    actionId: "ping",
+  });
+  expect(
+    requests.find((request) => request.event === "start"),
+  ).not.toHaveProperty("source");
+  expect(requests.some((request) => request.event === "chunk")).toBe(false);
+  expect(region.queryByRole("status")).toBeNull();
 }, 60000);

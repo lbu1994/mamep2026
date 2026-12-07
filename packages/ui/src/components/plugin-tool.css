@@ -27,25 +27,23 @@
 }
 .plugin-tool__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
-  grid-template-areas: "input parameters" "results parameters";
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0.75rem;
 }
-.plugin-tool__layout--simple {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "input" "results";
+@container plugin-tool (min-width: 48.01rem) {
+  .plugin-tool__layout--split {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
+    grid-auto-flow: row dense;
+  }
+  .plugin-tool__layout--split > section {
+    grid-column: 1;
+  }
+  .plugin-tool__layout--split > .plugin-tool__panel--side {
+    grid-column: 2;
+    grid-row: span 2;
+  }
 }
-.plugin-tool__input {
-  grid-area: input;
-}
-.plugin-tool__parameters {
-  grid-area: parameters;
-}
-.plugin-tool__results {
-  grid-area: results;
-}
-
 .plugin-tool__panel {
   min-width: 0;
   padding: 0 1rem 0.875rem;
@@ -174,12 +172,6 @@
   color: var(--ant-color-text-secondary);
 }
 
-.plugin-tool__results .plugin-tool__section-heading {
-  margin-bottom: 0;
-}
-.plugin-tool__results {
-  padding-bottom: 0.25rem;
-}
 .plugin-tool__output {
   display: grid;
   grid-template-columns: minmax(7rem, 24%) minmax(0, 1fr) auto;
@@ -223,15 +215,6 @@
   outline-offset: 2px;
 }
 
-@container plugin-tool (max-width: 48rem) {
-  .plugin-tool__layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "input" "parameters" "results";
-  }
-  .plugin-tool__layout--simple {
-    grid-template-areas: "input" "results";
-  }
-}
 @container plugin-tool (max-width: 36rem) {
   .plugin-tool__page {
     padding: 0 0.625rem 0.75rem;

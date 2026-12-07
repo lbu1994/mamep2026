@@ -247,3 +247,47 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
     )
     .toBe(true);
 });
+
+test("switching to Chinese localizes the active calculator and its validation error", async ({
+  page,
+}) => {
+  await page.goto(
+    `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`,
+  );
+  await expect(
+    page.getByRole("button", { name: "Settings", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await install(page);
+  await openCalculator(page);
+  const input = page.getByRole("textbox", { name: "Input data", exact: true });
+  await input.fill("F");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.locator(".plugin-tool").getByRole("alert")).toContainText(
+    "complete byte pairs",
+  );
+  await openSettings(page);
+  await page
+    .locator(".settings-modal")
+    .getByRole("tab", { name: "Appearance" })
+    .click();
+  await page.getByTestId("settings-language-select").click();
+  await page
+    .locator(".settings-select-popup")
+    .getByText("中文", { exact: true })
+    .click();
+  await closeSettings(page);
+  const tool = page.getByRole("region", { name: "CRC 计算器", exact: true });
+  await expect(tool.getByRole("alert")).toContainText(
+    "HEX 输入须每两位组成一个字节，请去掉 0x 前缀。",
+  );
+  await expect(tool.getByRole("heading", { name: "计算结果" })).toBeVisible();
+  await tool
+    .getByLabel("输入数据", { exact: true })
+    .fill("31 32 33 34 35 36 37 38 39");
+  await tool.getByRole("button", { name: "计算", exact: true }).click();
+  await expect(tool.getByLabel("HEX", { exact: true })).toHaveValue("4B37");
+  await expect(tool.getByRole("status")).toHaveText("已计算");
+  await expect(
+    tool.getByRole("button", { name: "复制 HEX", exact: true }),
+  ).toBeEnabled();
+});

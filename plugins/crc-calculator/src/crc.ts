@@ -1,3 +1,4 @@
+import { CalculatorError } from "./i18n";
 /** Parameters use the normal polynomial with the leading width bit omitted. */
 export interface CrcParameters {
   width: number;
@@ -34,7 +35,10 @@ export class Crc {
     this.parameters = parameters;
     const { width, poly, init, xorout } = parameters;
     if (![8, 16, 24, 32, 64].includes(width))
-      throw new Error("Width must be 8, 16, 24, 32 or 64.");
+      throw new CalculatorError(
+        "Width must be 8, 16, 24, 32 or 64.",
+        "位宽必须为 8、16、24、32 或 64。",
+      );
     this.mask = (1n << BigInt(width)) - 1n;
     if (
       poly <= 0n ||
@@ -44,8 +48,9 @@ export class Crc {
       xorout < 0n ||
       xorout > this.mask
     )
-      throw new Error(
+      throw new CalculatorError(
         "CRC parameters exceed the selected width or POLY is zero.",
+        "CRC 参数超出所选位宽，或 POLY 为零。",
       );
     this.shift = BigInt(width - 8);
     this.value = init;

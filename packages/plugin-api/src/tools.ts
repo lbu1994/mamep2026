@@ -22,20 +22,10 @@ export const toolValuesSchema = z
   .record(identifier, scalar)
   .refine((value) => Object.keys(value).length <= 40);
 const condition = z.object({ field: identifier, equals: scalar }).strict();
-export const toolDefinitionSchema = z
+const toolFormSchema = z
   .object({
-    version: z.literal(1),
     id: identifier,
     title,
-    mode: z.literal("device").optional(),
-    device: z
-      .object({
-        resourceField: identifier,
-        addressField: identifier,
-        fileResources: z.array(z.string().max(80)).max(100).optional(),
-      })
-      .strict()
-      .optional(),
     fields: z
       .array(
         z
@@ -54,12 +44,141 @@ export const toolDefinitionSchema = z
           .strict(),
       )
       .max(40),
+  })
+  .strict();
+// Local tools compose these bounded controls. Text and behavior are supplied by the declaration.
+const visibility = z.union([
+  condition.extend({ negate: z.literal(true).optional() }),
+  z.object({ phase: z.enum(["idle", "running", "complete"]) }).strict(),
+]);
+const visibleWhen = visibility.optional();
+const caption = z
+  .object({ title, visibleWhen, announce: z.boolean().optional() })
+  .strict();
+const button = z
+  .object({
+    title,
+    visibleWhen,
+    style: z.enum(["primary", "default", "text"]).optional(),
+    action: z.discriminatedUnion("type", [
+      z
+        .object({
+          type: z.literal("run"),
+          id: identifier,
+          input: z
+            .discriminatedUnion("type", [
+              z.object({ type: z.literal("text"), tooLarge: title }).strict(),
+              z.object({ type: z.literal("file"), missing: title }).strict(),
+            ])
+            .optional(),
+        })
+        .strict(),
+      z.object({ type: z.literal("cancel") }).strict(),
+      z.object({ type: z.literal("clearInput") }).strict(),
+    ]),
+  })
+  .strict();
+const control = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("fields"),
+      visibleWhen,
+      items: z
+        .array(
+          z
+            .object({ field: identifier, wide: z.boolean().optional() })
+            .strict(),
+        )
+        .min(1)
+        .max(40),
+      readOnlyWhenLocked: z.boolean().optional(),
+      booleanLabels: z.object({ on: title, off: title }).strict().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("textInput"),
+      visibleWhen,
+      title,
+      tooLarge: title,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("fileInput"),
+      visibleWhen,
+      title,
+      unavailable: title,
+      prompt: title.optional(),
+      sizeLabel: title.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("actions"),
+      visibleWhen,
+      buttons: z.array(button).min(1).max(20),
+    })
+    .strict(),
+  z.object({ type: z.literal("details"), visibleWhen }).strict(),
+  z.object({ type: z.literal("progress"), visibleWhen }).strict(),
+  z.object({ type: z.literal("error"), visibleWhen }).strict(),
+  z
+    .object({
+      type: z.literal("output"),
+      visibleWhen,
+      id: identifier,
+      title,
+      prominent: z.boolean().optional(),
+      copy: z
+        .object({
+          title,
+          copied: title,
+          accessibleTitle: title.optional(),
+          copiedAccessibleTitle: title.optional(),
+          failed: title,
+        })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+]);
+const section = z
+  .object({
+    id: identifier,
+    title,
+    accessibleTitle: title.optional(),
+    side: z.boolean().optional(),
+    captions: z.array(caption).max(20).optional(),
+    controls: z.array(control).min(1).max(40),
+  })
+  .strict();
+export type ToolControl = z.infer<typeof control>;
+export type ToolButton = z.infer<typeof button>;
+export type ToolVisibility = z.infer<typeof visibility>;
+
+export const toolDefinitionSchema = z.discriminatedUnion("mode", [
+  toolFormSchema.extend({
+    version: z.literal(3),
+    mode: z.undefined().optional(),
+    sections: z.array(section).min(1).max(12),
+  }),
+  toolFormSchema.extend({
+    version: z.literal(1),
+    mode: z.literal("device"),
     input: z
       .object({ title, formatField: identifier, fileValue: z.string().max(80) })
       .strict(),
     outputs: z.array(z.object({ id: identifier, title }).strict()).max(10),
-  })
-  .strict();
+    device: z
+      .object({
+        resourceField: identifier,
+        addressField: identifier,
+        fileResources: z.array(z.string().max(80)).max(100).optional(),
+      })
+      .strict(),
+  }),
+]);
 export const toolsContributionSchema = z
   .array(toolDefinitionSchema)
   .max(10)
@@ -68,20 +187,18 @@ export const toolsContributionSchema = z
       ctx.addIssue({ code: "custom", message: "Duplicate tool ID" });
     for (const tool of tools) {
       if (
-        (tool.mode === "device") !== (tool.device !== undefined) ||
-        (tool.device !== undefined &&
-          (!tool.fields.some(
+        tool.mode === "device" &&
+        (!tool.fields.some(
+          (field) =>
+            field.id === tool.device?.resourceField && field.type === "select",
+        ) ||
+          !tool.fields.some(
             (field) =>
-              field.id === tool.device?.resourceField &&
-              field.type === "select",
-          ) ||
-            !tool.fields.some(
-              (field) =>
-                field.id === tool.device?.addressField && field.type === "text",
-            )))
+              field.id === tool.device?.addressField && field.type === "text",
+          ))
       )
         ctx.addIssue({ code: "custom", message: "Invalid device tool fields" });
-      if (tool.device?.fileResources !== undefined) {
+      if (tool.mode === "device" && tool.device.fileResources !== undefined) {
         const resources = tool.fields.find(
           (field) => field.id === tool.device?.resourceField,
         )?.options;
@@ -97,14 +214,59 @@ export const toolsContributionSchema = z
       if (
         new Set(tool.fields.map((field) => field.id)).size !==
           tool.fields.length ||
-        !tool.fields.some((field) => field.id === tool.input.formatField)
+        (tool.mode === "device" &&
+          !tool.fields.some((field) => field.id === tool.input.formatField))
       )
         ctx.addIssue({ code: "custom", message: "Invalid tool fields" });
+      const outputs =
+        tool.mode === "device"
+          ? tool.outputs
+          : tool.sections.flatMap((section) =>
+              section.controls.filter((control) => control.type === "output"),
+            );
       if (
-        new Set(tool.outputs.map((output) => output.id)).size !==
-        tool.outputs.length
+        outputs.length > 10 ||
+        new Set(outputs.map((output) => output.id)).size !== outputs.length
       )
-        ctx.addIssue({ code: "custom", message: "Duplicate output ID" });
+        ctx.addIssue({ code: "custom", message: "Invalid output IDs" });
+      if (tool.mode !== "device") {
+        const fields = new Set(tool.fields.map((field) => field.id));
+        const shownFields = new Set<string>();
+        const checkVisibility = (value?: ToolVisibility) => {
+          if (value && "field" in value && !fields.has(value.field))
+            ctx.addIssue({
+              code: "custom",
+              message: "Unknown visibility field",
+            });
+        };
+        if (
+          new Set(tool.sections.map((item) => item.id)).size !==
+          tool.sections.length
+        )
+          ctx.addIssue({ code: "custom", message: "Duplicate section ID" });
+        for (const section of tool.sections) {
+          section.captions?.forEach((item) =>
+            checkVisibility(item.visibleWhen),
+          );
+          for (const control of section.controls) {
+            checkVisibility(control.visibleWhen);
+            if (control.type === "actions")
+              control.buttons.forEach((item) =>
+                checkVisibility(item.visibleWhen),
+              );
+            if (control.type === "fields") {
+              for (const { field } of control.items) {
+                if (!fields.has(field) || shownFields.has(field))
+                  ctx.addIssue({
+                    code: "custom",
+                    message: "Unknown or repeated field control",
+                  });
+                shownFields.add(field);
+              }
+            }
+          }
+        }
+      }
       for (const field of tool.fields) {
         if ((field.type === "boolean") !== (typeof field.initial === "boolean"))
           ctx.addIssue({
@@ -155,6 +317,7 @@ export const toolRequestSchema = z
     query: z.string().max(200).optional(),
     selection: z.string().max(200).optional(),
     values: toolValuesSchema.optional(),
+    actionId: identifier.optional(),
     changedField: identifier.optional(),
     source: z.enum(["text", "file"]).optional(),
     data: z
@@ -248,7 +411,7 @@ export const toolReplySchema = z
       .record(identifier, z.string().max(4096))
       .refine((value) => Object.keys(value).length <= 10)
       .optional(),
-    error: z.string().max(1000).optional(),
+    error: z.union([z.string().max(1000), title]).optional(),
   })
   .strict();
 export type ToolDefinition = z.infer<typeof toolDefinitionSchema>;

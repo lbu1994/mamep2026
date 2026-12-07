@@ -74,8 +74,11 @@ describe("calculator controller", () => {
       values: defaults,
     });
     handleToolRequest({ ...base, event: "cancel" });
-    expect(() => handleToolRequest({ ...base, event: "finish" })).toThrow(
-      /no longer/,
+    expect(handleToolRequest({ ...base, event: "finish" }).error).toMatchObject(
+      {
+        "en-US": expect.stringMatching(/no longer/),
+        "zh-CN": expect.any(String),
+      },
     );
     handleToolRequest({
       ...base,
@@ -90,13 +93,19 @@ describe("calculator controller", () => {
       source: "file",
       values: defaults,
     });
-    expect(() =>
-      handleToolRequest({ ...base, event: "chunk", data: "AA==" }),
-    ).toThrow(/no longer/);
+    expect(
+      handleToolRequest({ ...base, event: "chunk", data: "AA==" }).error,
+    ).toMatchObject({
+      "en-US": expect.stringMatching(/no longer/),
+      "zh-CN": expect.any(String),
+    });
     deactivate();
-    expect(() =>
-      handleToolRequest({ ...base, sessionId: "new", event: "finish" }),
-    ).toThrow(/no longer/);
+    expect(
+      handleToolRequest({ ...base, sessionId: "new", event: "finish" }).error,
+    ).toMatchObject({
+      "en-US": expect.stringMatching(/no longer/),
+      "zh-CN": expect.any(String),
+    });
   });
   it("enforces the text limit across chunks and clears a failed accumulator", () => {
     handleToolRequest({
@@ -112,11 +121,17 @@ describe("calculator controller", () => {
       count++
     )
       handleToolRequest({ ...base, event: "chunk", data });
-    expect(() =>
-      handleToolRequest({ ...base, event: "chunk", data: "AA==" }),
-    ).toThrow(/size limit/);
-    expect(() => handleToolRequest({ ...base, event: "finish" })).toThrow(
-      /no longer/,
+    expect(
+      handleToolRequest({ ...base, event: "chunk", data: "AA==" }).error,
+    ).toMatchObject({
+      "en-US": expect.stringMatching(/size limit/),
+      "zh-CN": expect.any(String),
+    });
+    expect(handleToolRequest({ ...base, event: "finish" }).error).toMatchObject(
+      {
+        "en-US": expect.stringMatching(/no longer/),
+        "zh-CN": expect.any(String),
+      },
     );
   });
   it("uses registry approval and withdraws contributions on disable and uninstall", async () => {
@@ -188,8 +203,11 @@ describe("calculator controller", () => {
       count++
     )
       handleToolRequest({ ...base, event: "chunk", data });
-    expect(() =>
-      handleToolRequest({ ...base, event: "chunk", data: "AA==" }),
-    ).toThrow(/size limit/);
+    expect(
+      handleToolRequest({ ...base, event: "chunk", data: "AA==" }).error,
+    ).toMatchObject({
+      "en-US": expect.stringMatching(/size limit/),
+      "zh-CN": expect.any(String),
+    });
   }, 30000);
 });
