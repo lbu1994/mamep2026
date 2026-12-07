@@ -86,7 +86,7 @@ async function confirmImport(page: Page): Promise<void> {
     .locator(".ant-modal-container")
     .filter({ hasText: "Format version" });
   await expect(preview).toBeVisible();
-  await preview.getByRole("button", { name: "Import", exact: true }).click();
+  await preview.getByRole("button", { name: "Replace Workspace", exact: true }).click();
   await expect(preview).toBeHidden();
 }
 
@@ -226,7 +226,7 @@ test("导入含 connectionProfiles 的工作区：Connection Settings 恢复连�
   await expect(
     modal
       .locator(".ant-form-item")
-      .filter({ hasText: "Speed" })
+      .filter({ hasText: /baud rate/i })
       .getByText("19200"),
   ).toBeVisible();
   // 导入入口已移除：弹窗内不再出现「Import JSON…」按钮。

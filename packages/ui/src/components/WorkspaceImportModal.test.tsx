@@ -78,7 +78,7 @@ describe("WorkspaceImportModal", () => {
       expect(warning !== null).toBe(
         platform === "browser" || platform === "electron",
       );
-      await user.click(screen.getByRole("button", { name: "Import" }));
+      await user.click(screen.getByRole("button", { name: "Replace Workspace" }));
       await waitFor(() =>
         expect(useAppStore.getState().workspaceImportDraft).toBeNull(),
       );
@@ -120,7 +120,7 @@ describe("WorkspaceImportModal", () => {
     // 覆盖风险提示。
     expect(screen.getByText(/replace the current workspace/i)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Import" }));
+    await user.click(screen.getByRole("button", { name: "Replace Workspace" }));
     await waitFor(() =>
       expect(useAppStore.getState().workspaceImportDraft).toBeNull(),
     );
@@ -171,7 +171,7 @@ describe("WorkspaceImportModal", () => {
       });
       renderModal();
 
-      fireEvent.click(screen.getByRole("button", { name: "Import" }));
+      fireEvent.click(screen.getByRole("button", { name: "Replace Workspace" }));
       // 排队提交持有草稿引用；关闭预览（或外部取消）清除草稿后，旧提交必须 no-op。
       useAppStore.getState().setWorkspaceImportDraft(null);
       act(() => vi.runAllTimers());

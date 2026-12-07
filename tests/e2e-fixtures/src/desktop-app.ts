@@ -24,7 +24,7 @@ const root = path.resolve(import.meta.dirname, "../../..");
 const require = createRequire(import.meta.url);
 
 export async function openConnectionSettings(ui: Page | Frame) {
-  const button = ui.getByRole("button", { name: "Connection settings", exact: true });
+  const button = ui.getByRole("button", { name: "Connection Settings", exact: true });
   if (!(await button.isVisible())) {
     await ui.getByRole("button", { name: /^(Open table list|Toggle sidebar)$/i }).click();
   }

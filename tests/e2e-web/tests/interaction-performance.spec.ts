@@ -175,7 +175,7 @@ test("Settings / Connection / Add Row / 1000 行导入的 Event Timing ≤200ms"
 
   const connectionStart = await interactionMark(page);
   await page
-    .getByRole("button", { name: "Connection settings", exact: true })
+    .getByRole("button", { name: "Connection Settings", exact: true })
     .click();
   const connectionModal = page.locator(".ant-modal-container:visible");
   await expect(connectionModal).toContainText("Connection Settings");
@@ -236,7 +236,7 @@ test("Settings / Connection / Add Row / 1000 行导入的 Event Timing ≤200ms"
   );
 
   const importCommitStart = await interactionMark(page);
-  await preview.getByRole("button", { name: "Import", exact: true }).click();
+  await preview.getByRole("button", { name: "Replace Workspace", exact: true }).click();
   await expect(preview).toBeHidden();
   await expect(page.locator(".table-toolbar__info").last()).toContainText(
     "1000",

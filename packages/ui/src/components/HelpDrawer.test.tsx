@@ -34,7 +34,7 @@ describe("HelpDrawer（PRD §8.3 完整用户帮助）", () => {
     expect(
       screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
     ).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Platform support" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Platform Support" })).toBeTruthy();
     // 默认内容（markdown 渲染的 # 标题）。
     expect(
       screen.getByRole("heading", { name: "Getting Started" }),
@@ -45,8 +45,8 @@ describe("HelpDrawer（PRD §8.3 完整用户帮助）", () => {
     render(<HelpTabs documentationContributions={[]} />);
     clickTab("Table");
     expect(screen.getByRole("heading", { name: "Table" })).toBeTruthy();
-    clickTab("Platform support");
-    expect(screen.getByRole("heading", { name: "Platform support" })).toBeTruthy();
+    clickTab("Platform Support");
+    expect(screen.getByRole("heading", { name: "Platform Support" })).toBeTruthy();
   });
 
   it("键盘快捷键页签渲染快捷键总览（app/table 两组）", () => {

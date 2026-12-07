@@ -130,7 +130,7 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   const confirm = page.locator(".ant-modal-container:visible");
   await expect(confirm).toContainText("Delete table");
   await confirm
-    .locator(".ant-btn-primary")
+    .locator(".ant-btn-dangerous")
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
     page
@@ -157,7 +157,7 @@ test("Close Others confirm cancels without effect and applies on OK", async ({
     .getByRole("menuitem", { name: "Close Others" })
     .evaluate((el) => (el as HTMLElement).click());
   let confirm = page.locator(".ant-modal-container:visible");
-  await expect(confirm).toContainText("Close other tables");
+  await expect(confirm).toContainText("Close Other Tables");
   await confirm
     .getByRole("button", { name: "Cancel" })
     .evaluate((el) => (el as HTMLElement).click());
@@ -172,7 +172,7 @@ test("Close Others confirm cancels without effect and applies on OK", async ({
     .getByRole("menuitem", { name: "Close Others" })
     .evaluate((el) => (el as HTMLElement).click());
   confirm = page.locator(".ant-modal-container:visible");
-  await expect(confirm).toContainText("Close other tables");
+  await expect(confirm).toContainText("Close Other Tables");
   await confirm
     .locator(".ant-btn-primary")
     .evaluate((el) => (el as HTMLElement).click());

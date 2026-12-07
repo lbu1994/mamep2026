@@ -80,7 +80,7 @@ it("updates host errors reactively and reloads without reinstalling", async () =
     }),
   );
   expect(screen.getByText(/Host dependency unavailable/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Reload on host" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reload on Host" }));
   await waitFor(() => expect(screen.getByText("Host: active")).toBeTruthy());
   expect(reloadHostPlugin).toHaveBeenCalledWith(manifestJson.id);
   expect(screen.queryByText(/Host dependency unavailable/)).toBeNull();

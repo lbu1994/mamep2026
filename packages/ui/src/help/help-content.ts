@@ -395,7 +395,7 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
   },
   about: {
     "en-US": md([
-      "# Platform support",
+      "# Platform Support",
       "",
       "Platforms: **browser**, **Electron**, **VS Code**, **Android**.",
       "",

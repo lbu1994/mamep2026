@@ -59,7 +59,7 @@ test("mock startup skips Connection Settings and auto-connects", async ({
   await expect(
     header.getByRole("button", { name: "Connection settings" }),
   ).toHaveCount(0);
-  await expect(page.locator(".sheet-sidebar__port")).toHaveAccessibleName("Connection settings");
+  await expect(page.locator(".sheet-sidebar__port")).toHaveAccessibleName("Connection Settings");
 });
 
 test("non-mock startup opens Connection Settings modal with RTU defaults", async ({

@@ -463,7 +463,7 @@ test("1000 行恢复、导入、滚动与编辑达到生产性能预算", async 
       }),
   );
   const importCommitStart = await interactionMark(page);
-  await preview.getByRole("button", { name: "Import", exact: true }).click();
+  await preview.getByRole("button", { name: "Replace Workspace", exact: true }).click();
   const importRenderMs = await importRenderProbe;
   const importCommitEventDurations = await eventDurationsSince(
     page,

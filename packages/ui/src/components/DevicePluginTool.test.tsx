@@ -216,7 +216,7 @@ it("runs user-driven steps at the selected address, saves exact bytes and closes
   expect(content.queryByRole("tab", { name: "Files" })).toBeNull();
   expect(
     content
-      .getByRole("tab", { name: "Decoded data" })
+      .getByRole("tab", { name: "Decoded Data" })
       .getAttribute("aria-selected"),
   ).toBe("true");
   fireEvent.click(content.getByRole("switch", { name: "Data option" }));
@@ -243,16 +243,16 @@ it("runs user-driven steps at the selected address, saves exact bytes and closes
   expect(deviceTransfer).not.toHaveBeenCalled();
   expect(
     screen
-      .getByRole("button", { name: "Read selected" })
+      .getByRole("button", { name: "Read Selected" })
       .hasAttribute("disabled"),
   ).toBe(true);
   act(() => connectionListener("connected"));
   expect(
     screen
-      .getByRole("button", { name: "Read selected" })
+      .getByRole("button", { name: "Read Selected" })
       .hasAttribute("disabled"),
   ).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Read selected" }));
+  fireEvent.click(screen.getByRole("button", { name: "Read Selected" }));
   await screen.findByText("Received data");
   expect(screen.queryByText("Fixture information banner")).toBeNull();
   expect(screen.queryByText("No device connected")).toBeNull();
@@ -272,13 +272,13 @@ it("runs user-driven steps at the selected address, saves exact bytes and closes
   act(() => connectionListener("disconnected"));
   expect(
     screen
-      .getByRole("button", { name: "Read selected" })
+      .getByRole("button", { name: "Read Selected" })
       .hasAttribute("disabled"),
   ).toBe(true);
   act(() => connectionListener("connected"));
   expect(
     screen
-      .getByRole("button", { name: "Read selected" })
+      .getByRole("button", { name: "Read Selected" })
       .hasAttribute("disabled"),
   ).toBe(false);
   expect(screen.getByText("Received data")).toBeDefined();

@@ -77,12 +77,12 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
   });
 
   const toolbar = page.locator(".register-table__summary:visible");
-  await expect(toolbar.getByRole("combobox", { name: /Slave Address/ })).toBeVisible();
+  await expect(toolbar.getByRole("combobox", { name: /slave address/i })).toBeVisible();
   await tapControl(page, toolbar.getByRole("button", { name: "Comm", exact: true }));
   await expect(page.getByRole("menuitem", { name: /Connect device/i })).toBeVisible();
   await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));
   const menu = page.getByRole("menu", { name: "Table", exact: true });
-  for (const name of [/Undo/, /Redo/, /Auto-fit Columns/, /Write verification/, /Address.*DEC/]) {
+  for (const name of [/Undo/, /Redo/, /Auto-fit Columns/, /write verification/i, /Address.*DEC/]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   }
   await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));

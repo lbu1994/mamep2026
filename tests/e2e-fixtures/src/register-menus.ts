@@ -25,7 +25,7 @@ export async function setRadixHex(scope: Page | Frame) {
 }
 
 export async function setWriteVerify(scope: Page | Frame, option: string) {
-  await openTableOption(scope, /Write verification/);
+  await openTableOption(scope, /write verification/i);
   await scope
     .getByRole("menuitemradio")
     .filter({ has: scope.getByText(option, { exact: true }) })
@@ -34,7 +34,7 @@ export async function setWriteVerify(scope: Page | Frame, option: string) {
 }
 
 export async function expectWriteVerify(scope: Page | Frame, option: string) {
-  await openTableOption(scope, /Write verification/);
+  await openTableOption(scope, /write verification/i);
   const item = scope
     .getByRole("menuitemradio")
     .filter({ has: scope.getByText(option, { exact: true }) });
@@ -53,6 +53,6 @@ export async function addHoldingTable(scope: Page | Frame) {
 export async function groupTablesByType(scope: Page | Frame) {
   await scope.getByRole("button", { name: "Table list options" }).click();
   await scope
-    .getByRole("menuitem", { name: "Group by table type", exact: true })
+    .getByRole("menuitem", { name: "Group by Table Type", exact: true })
     .click();
 }

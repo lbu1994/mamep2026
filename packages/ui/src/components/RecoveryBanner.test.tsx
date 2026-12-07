@@ -112,13 +112,13 @@ describe("RecoveryBanner", () => {
     };
     useAppStore.setState({ host });
     render(<RecoveryBanner recovery={recovery} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review recovery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review Recovery" }));
     expect(screen.getByText("Recovered backup")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(recoverWorkspace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Review recovery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review Recovery" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Export original data" }),
+      screen.getByRole("button", { name: "Export Original Data" }),
     );
     await waitFor(() =>
       expect(saveTextFile).toHaveBeenCalledWith(
@@ -129,12 +129,12 @@ describe("RecoveryBanner", () => {
     await waitFor(() =>
       expect(
         screen
-          .getByRole("button", { name: /Restore this backup/ })
+          .getByRole("button", { name: /Restore This Backup/ })
           .hasAttribute("disabled"),
       ).toBe(false),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: /Restore this backup/ }),
+      screen.getByRole("button", { name: /Restore This Backup/ }),
     );
     await waitFor(() =>
       expect(useAppStore.getState().workspace.name).toBe("Recovered backup"),
@@ -176,9 +176,9 @@ describe("RecoveryBanner", () => {
       },
     });
     render(<RecoveryBanner recovery={recovery} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review recovery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review Recovery" }));
     fireEvent.click(
-      screen.getByRole("button", { name: /Restore this backup/ }),
+      screen.getByRole("button", { name: /Restore This Backup/ }),
     );
     await screen.findByText(
       "Recovery action failed: PERSISTENCE_RECOVERY_FAILED",
@@ -200,10 +200,10 @@ describe("RecoveryBanner", () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Review recovery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review Recovery" }));
     expect(
       screen
-        .getByRole("button", { name: /Restore this backup/ })
+        .getByRole("button", { name: /Restore This Backup/ })
         .hasAttribute("disabled"),
     ).toBe(true);
     expect(screen.getByText(/No valid backup/)).toBeTruthy();

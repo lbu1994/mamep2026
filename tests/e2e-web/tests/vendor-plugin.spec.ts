@@ -158,11 +158,11 @@ test("an online browser reads register 1000 after install and reconnects after t
     0,
   );
   await page
-    .getByRole("button", { name: "Connection settings", exact: true })
+    .getByRole("button", { name: "Connection Settings", exact: true })
     .click();
   const settings = page.getByRole("dialog", { name: "Connection Settings" });
-  await settings.getByRole("button", { name: /DISCONNECT$/ }).click();
-  await settings.getByRole("button", { name: /api CONNECT$/ }).click();
+  await settings.getByRole("button", { name: /disconnect$/i }).click();
+  await settings.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(settings).toBeHidden();
   await expect(online).toBeVisible();
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();

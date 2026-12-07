@@ -382,7 +382,7 @@ export function TraceWindow({ rowId, windowIndex = 0 }: TraceWindowProps): React
                 ) : null}
                 <Button
                   size="small"
-                  icon={<PauseOutlined />}
+                  icon={<PauseOutlined aria-hidden="true" />}
                   disabled={!windowModel.playing}
                   onClick={() => setTracePlaying(rowId, false)}
                 >

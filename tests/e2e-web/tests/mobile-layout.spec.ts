@@ -185,11 +185,11 @@ test("移动工具栏：表格配置与通信操作分组，从站地址在工�
 
   const toolbar = page.locator(".register-table__summary:visible");
   await expect(toolbar.getByRole("button", { name: "Add Row" })).toHaveCount(0);
-  await expect(toolbar.getByRole("combobox", { name: /Slave Address/ })).toBeVisible();
+  await expect(toolbar.getByRole("combobox", { name: /slave address/i })).toBeVisible();
   const commMenu = await openCommandMenu(page, "Comm");
   await expect(commMenu.getByRole("menuitem", { name: /Read All/ })).toBeVisible();
   const menu = await openCommandMenu(page, "Table");
-  for (const name of [/Undo/, /Redo/, /Write verification/, /Address Adjust/, /Auto-fit Columns/]) {
+  for (const name of [/Undo/, /Redo/, /write verification/i, /Address Adjust/, /Auto-fit Columns/]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   }
   await setRadixHex(page);

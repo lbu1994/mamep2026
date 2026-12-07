@@ -151,7 +151,7 @@ export async function tapControl(page: Page, control: Locator): Promise<void> {
 /** 从手机触摸菜单选择写后回读模式。 */
 export async function expectWriteVerify(page: Page, option: string) {
   await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
-  await tapControl(page, page.getByRole("menuitem", { name: /Write verification/ }));
+  await tapControl(page, page.getByRole("menuitem", { name: /write verification/i }));
   const item = page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) });
   await expect(item).toHaveAttribute("aria-checked", "true");
   await tapControl(page, page.getByRole("columnheader", { name: "Name", exact: true }));
@@ -160,7 +160,7 @@ export async function expectWriteVerify(page: Page, option: string) {
 
 export async function setWriteVerify(page: Page, option: string) {
   await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
-  await tapControl(page, page.getByRole("menuitem", { name: /Write verification/ }));
+  await tapControl(page, page.getByRole("menuitem", { name: /write verification/i }));
   await tapControl(page, page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) }));
   await expectWriteVerify(page, option);
 }

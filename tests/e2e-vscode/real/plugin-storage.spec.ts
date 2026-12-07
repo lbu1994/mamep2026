@@ -681,7 +681,7 @@ storageTest(
     // Recover the fixture dependency without changing source or approval, then use the real retry button.
     await writeFile(marker, "ready");
     await pluginRow(frame, record.manifest.name)
-      .getByRole("button", { name: "Reload on host", exact: true })
+      .getByRole("button", { name: "Reload on Host", exact: true })
       .click();
     await expect(state).toContainText("Host: active");
     await expect(state).not.toContainText("Vendor dependency unavailable");

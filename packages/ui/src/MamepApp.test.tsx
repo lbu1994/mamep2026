@@ -246,7 +246,7 @@ describe("平台生命周期能力门控", () => {
 async function renderGroupedSidebar() {
   render(<MamepApp />);
   fireEvent.click(screen.getByRole("button", { name: "Table list options" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Group by table type" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Group by Table Type" }));
 }
 
 describe("侧边栏分组标题可访问名称", () => {

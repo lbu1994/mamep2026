@@ -62,7 +62,7 @@ describe("连接状态、动作与设置文案", () => {
       enConnecting: en.state.connecting,
       zhConnecting: zh.state.connecting,
     }).toEqual({
-      enSettings: "Connection settings",
+      enSettings: "Connection Settings",
       zhSettings: "连接设置",
       enConnecting: "Connecting…",
       zhConnecting: "连接中…",

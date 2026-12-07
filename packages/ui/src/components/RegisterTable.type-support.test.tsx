@@ -192,7 +192,7 @@ describe("store and communication guards", () => {
         <RegisterTable sheetId={sheet.sheetId} />
       </AntApp>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Communication/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Comm" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /Read All/ }));
     await waitFor(() => expect(host.readAllRows).toHaveBeenCalled());
     const sent = vi.mocked(host.readAllRows).mock.calls[0]?.[0];

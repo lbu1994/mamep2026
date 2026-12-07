@@ -46,8 +46,8 @@ test("Row menu opens Memory Trace and Play keeps the page responsive", async ({
   await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
   const traceWindow = page.locator(".trace-window");
   await expect(traceWindow).toBeVisible({ timeout: 15_000 });
-  await expect(traceWindow).toContainText("M@MEp2006 Advance [Memory Trace]");
-  await expect(traceWindow).toContainText("Buffer Size");
+  await expect(traceWindow).toContainText("Memory Trace");
+  await expect(traceWindow).toContainText(/buffer size/i);
   await expect(traceWindow).toContainText("Speed");
 
   // 打开窗口不应自动采样；只有 Play 才启动追踪。

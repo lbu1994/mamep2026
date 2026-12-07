@@ -120,7 +120,7 @@ export async function activate() {
     Reflect.set(globalThis, "__hostResultRecovered", true);
   });
   await section
-    .getByRole("button", { name: "Reload on host", exact: true })
+    .getByRole("button", { name: "Reload on Host", exact: true })
     .click();
   await expect(state).toContainText("Host: active");
   await expect(state).not.toContainText("Host result fixture unavailable");
