@@ -196,18 +196,6 @@
 .register-table__summary .table-menu-trigger[aria-expanded="true"] .anticon-down {
   transform: rotate(180deg);
 }
-[data-mamep-theme="light"][data-mamep-default-accent]
-  .ant-btn-primary.ant-btn-variant-solid:not(:disabled):not(
-    .ant-btn-dangerous
-  ) {
-  color: #080e19;
-}
-[data-mamep-theme="light"][data-mamep-default-accent]
-  .ant-btn-primary.ant-btn-variant-solid:not(:disabled):not(
-    .ant-btn-dangerous
-  ):active {
-  color: white;
-}
 :where(.ant-app, .ant-drawer, .ant-modal) a[href],
 .ant-btn.ant-btn-variant-link:not(:disabled):not(.ant-btn-dangerous) {
   color: var(--mamep-accent-ink);

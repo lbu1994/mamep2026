@@ -162,7 +162,7 @@ const REQUIREMENTS = (p) => [
   },
   {
     name: "主按钮文字 / 品牌色",
-    fg: p === LIGHT ? "#080e19" : "#ffffff",
+    fg: "#ffffff",
     bg: p.brandPrimary,
     min: 4.5,
     note: "Primary 按钮",

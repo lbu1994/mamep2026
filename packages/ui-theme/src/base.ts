@@ -77,7 +77,7 @@ export function buildTheme(dark: boolean): ThemeConfig {
       // 品牌蓝：**不覆盖** colorPrimary/colorLink/colorLinkHover/
       // colorLinkActive——直接采用 antd 默认种子（当前值即 antd 默认浅/暗主色），
       // 库升级改默认色自动跟随；覆盖会造成 antd 二次派生（暗色主色被再次映射）。
-      // 浅色默认蓝实心按钮使用深色文字，保留原色并满足小字号对比度。
+      // Filled buttons inherit Ant Design's white foreground, including icons.
       // 状态色（浅色加深以保证图形对象 ≥3:1，暗色用 antd 暗色派生态）：
       colorSuccess: dark ? "#49aa19" : "#389e0d",
       colorWarning: dark ? "#d89614" : "#c08a00",
