@@ -1,38 +1,57 @@
 # Mamep2026
 
-Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工具，可在浏览器、Electron、VSCode 插件和 Android 客户端中使用，通过同一套界面完成设备连接、寄存器监控与读写操作。
+Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工具，可在浏览器、Electron、VSCode、Android 和 WinForm 中使用同一套界面完成设备连接、寄存器监控与读写操作。
 
 它支持 Modbus RTU/TCP、多标签寄存器表、不连续地址和连续范围读写、单行与全表操作、周期轮询、写后回读、通信日志、数据追踪、工作区保存与导入导出，以及浅色/深色主题和中英文界面。厂商扩展功能通过插件提供，便于在不膨胀核心工具的前提下扩展协议、表类型和数据类型。
+
+## 功能与平台
+
+- 内置保持寄存器、线圈、离散输入和输入寄存器四种表；离散输入和输入寄存器只读。
+- 连接设置选择 RTU/TCP 和通信参数；表格操作栏设置当前表的从站地址或 TCP Unit ID。
+- 桌面侧栏可调整宽度，窄窗口改用抽屉导航；设置、帮助和插件管理通过设置窗口进入。
+- 插件可贡献协议、数据类型、地址变换、主题及交互工具；设备工具由宿主统一绘制导航、参数、等宽数据表格和 HEX 视图。
+
+| 平台     | Modbus RTU                                  | Modbus TCP         | 本地工作区保存位置                                 |
+| -------- | ------------------------------------------- | ------------------ | -------------------------------------------------- |
+| 浏览器   | Web Serial，需支持该 API 的浏览器并授权串口 | 不支持直连         | 当前站点的 IndexedDB                               |
+| Electron | 页面侧 Web Serial                           | Main 进程 TCP      | 应用数据目录中的 JSON 文件                         |
+| VSCode   | Extension Host 串口                         | Extension Host TCP | 当前工作区状态；空窗口使用全局状态；可绑定共享文件 |
+| Android  | 原生 USB-RS485                              | 原生 TCP 字节桥    | WebView 的 IndexedDB                               |
+| WinForm  | WebView2 Web Serial                         | C# TCP 字节桥      | WebView2 用户数据目录中的 IndexedDB                |
+
+平台能力并不完全相同：Android 当前未开放工作区导入、导出和通信日志导出；可执行插件需通过当前 WebView 的执行能力探测。上表说明代码支持的路径，不表示每个平台和每种真实设备均已验证。
 
 ## 技术栈
 
 - TypeScript（strict）+ pnpm 11 monorepo + Turborepo。
-- React 19、Vite 8、Ant Design 6，浏览器、Electron、VSCode 和 Android 共用同一套界面与领域模型。
+- React 19、Vite 8、Ant Design 6，五个平台共用界面与领域模型。
 - Zustand 管理界面与工作区状态，React Hook Form 和 Zod 负责表单及运行时校验，i18next 提供中英文界面。
-- 浏览器和 Android 使用 IndexedDB 保存本地工作区；Electron 使用应用数据目录中的版本化 JSON 文件；VSCode 使用宿主状态存储，并可绑定共享工作区文件。
+- 工作区使用版本化结构和运行时校验，各平台的保存位置见上表。
 - Electron 43 提供桌面壳和主进程能力；VSCode 扩展通过 Extension Host 与 Webview 运行共享界面；Android 使用 Capacitor 8、原生 TCP 及 USB-RS485 串口插件；Node 串口由 serialport 13 提供。
+- WinForm 使用 .NET 8 Windows Forms 和 WebView2，提供 TCP 字节桥与保持唤醒能力。
 - 跨进程与跨平台调用统一使用类型化消息、运行时校验和能力白名单，渲染界面不直接访问 Node.js 或原生设备 API。
-- 测试使用 Vitest、React Testing Library 和 Playwright，覆盖单元、验收、四端端到端测试及真实 RTU/TCP 设备联调。
+- 测试使用 Vitest、React Testing Library、Playwright 和 xUnit，分别提供共享代码、平台宿主、界面及端口联调检查；模拟和虚拟端口检查不能代替物理设备验证。
 
 ## 仓库结构
 
-- `apps/web/`：浏览器界面及 Electron Renderer，同时生成 VSCode 和 Android 使用的共享 UI 构建产物。
+- `apps/web/`：共享界面入口，生成浏览器、Electron Renderer、VSCode、Android 和 WinForm 使用的 UI 产物。
 - `apps/electron/`：Electron 主进程与 preload，负责窗口、安全消息桥、TCP 会话和本地工作区持久化。
 - `apps/vscode-extension/`：VSCode 扩展与 Extension Host，通过 Webview 加载共享界面并提供宿主侧通信能力。
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
+- `apps/winform/`：Windows Forms 与 WebView2 宿主；`apps/winform-tests/` 为 C# 宿主测试。
 - `packages/`：共享领域与基础设施包，包括寄存器模型、Modbus 协议、数据转换、通信会话、工作区、日志、插件 API、平台适配、共享 UI、主题和测试工具。
-- `plugins/`：手动安装的扩展，包括地址调整、自定义功能码、安川协议、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
+- `plugins/`：手动安装的扩展，包括 CRC Calculator、地址调整、自定义功能码、安川协议、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
 - `config/`：真实设备和自动化联调使用的连接参数。
 - `scripts/`：开发、构建、打包、图标、测试编排和 RTU/TCP 模拟从站工具。
 - `tests/`：验收测试，以及 Web、Electron、VSCode、Android 的端到端测试。
-- `tooling/`：仓库共享的 TypeScript 配置。
+- `tooling/`：共享 TypeScript 配置及串口选择器自动化辅助工具。
 
 ## 常用命令
 
 ### 开发与构建
 
 - `pnpm dev`：启动浏览器开发服务器，默认地址为 `http://localhost:5173`。
-- `pnpm dev:electron`：启动 Electron 模式的 Vite 开发服务器；另开终端执行 `pnpm start:electron` 打开桌面窗口。
+- `pnpm dev:electron`：启动 Vite 开发服务器，构建 Main/preload 后自动打开 Electron 窗口。
 - `pnpm dev:vscode`：构建扩展并启动 VSCode 开发窗口。
 - `pnpm dev:slave`、`pnpm dev:electron:slave`、`pnpm dev:vscode:slave`：同时启动对应的开发环境和 Modbus 从站。
 - `pnpm build`：构建浏览器版本。
@@ -40,48 +59,52 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `pnpm build:vscode`：构建 VSCode Webview 和 Extension Host。
 - `pnpm build:android`：同步 Android 工程并构建调试 APK。
 - `pnpm build:android:release`：构建发布 APK 和 AAB；未配置签名材料时生成未签名 APK。
+- `pnpm build:winform`：构建共享页面和 WinForm 宿主；`pnpm build:winform-web` 只构建页面。
 - `pnpm build:plugins`：构建可安装的外部插件到 `plugins/<pluginDirectory>/release/`。
 - `pnpm preview`：本地预览浏览器构建产物。
 
 ### 测试与检查
 
-- `pnpm test`：运行全仓库单元测试。
+- `pnpm test`：运行脚本检查与各 workspace 包测试，不包含独立验收、E2E 和 C# 宿主测试。
 - `pnpm test:acceptance`：运行核心验收测试。
-- `pnpm test:e2e:web`、`pnpm test:e2e:electron`、`pnpm test:e2e:vscode`：分别运行三端端到端测试。
+- `pnpm test:e2e:web`、`pnpm test:e2e:electron`、`pnpm test:e2e:vscode`：分别运行三端端到端测试。Web E2E 使用专用构建和 preview 服务，运行前释放 5173 端口。
 - `pnpm test:e2e:android`：连接已授权 Android 真机，运行 TCP 端到端测试。
-- `pnpm test:e2e:real`：编排并运行真实 RTU/TCP 设备测试；缺少设备环境时跳过。
+- `pnpm test:e2e:real`：编排 Web、Electron 和 VSCode 的实际端口联调，默认使用 com0com 串口对和仓库软件从站；缺少环境时输出跳过原因，不代表真实硬件通过。
 - `pnpm test:serial:virtual`：运行虚拟串口验证。
-- `pnpm test:all`：从干净环境运行单元测试、验收测试、三端端到端测试、真实端口测试、虚拟串口、lint 和类型检查。
+- `pnpm test:perf:production`：构建浏览器生产产物，运行系统 Edge 下的性能门禁。
+- `pnpm test:winform`：运行 C# 宿主专项测试，需要 .NET SDK 8。
+- `pnpm test:all`：依次运行三端实际端口联调、包测试、验收、Web E2E、生产 Web 性能门禁、Electron/VSCode E2E、虚拟串口、lint 和类型检查；失败即停止，不包含 Android 真机 E2E 或 C# 宿主专项。
 - `pnpm lint`、`pnpm typecheck`：运行全仓库 ESLint 与 TypeScript 检查。
 - `pnpm format`、`pnpm format:check`：格式化或检查格式。
 
-测试日志统一写入 `test-reports/run-<时间戳>/`。每项测试生成独立日志和 `summary.json`，全量回归额外生成 `result.json`。可通过 `MAMEP_TEST_ALL_STEPS=lint,typecheck` 只运行指定的全量回归步骤。
+通过根目录日志包装脚本运行的检查写入 `test-reports/run-<时间戳>/`，包含步骤日志和 `summary.json`；全量编排额外生成 `result.json`。`pnpm test:winform` 等直接调用工具的命令不经过该包装。Playwright 使用系统 Edge，不额外下载 Chromium。全量检查的准备条件和 `MAMEP_TEST_ALL_STEPS` 用法见[开发指南](docs/DEVELOPMENT_GUIDE.md)。
 
 ## 快速开始
 
-安装依赖后可直接启动浏览器版本：
+安装 Node.js 和根 `package.json` 指定的 pnpm 版本（当前为 `11.20.0`），在仓库根目录用 PowerShell 执行：
 
-```bash
+```powershell
 pnpm install
 pnpm dev
 ```
 
-打开 `http://localhost:5173` 后可配置真实设备。使用 `http://localhost:5173/?mockTransport=1` 可启用开发环境内置的模拟 Modbus RTU，无需串口即可体验连接、读写、轮询和追踪。模拟传输只在开发构建中启用。
+打开 `http://localhost:5173` 后，在连接设置中填写实际设备参数。使用 `http://localhost:5173/?mockTransport=1` 可启用模拟 Modbus RTU，无需串口即可体验连接、读写、轮询和追踪。模拟入口只在开发服务器与 E2E 专用构建中启用，正式构建不启用。
 
-浏览器仅支持 Modbus RTU；Electron、VSCode 和 Android 支持 Modbus TCP。Android 还支持 USB-RS485。真实设备参数在应用的连接设置中填写。
+浏览器连接需要 Web Serial 和安全上下文，本地开发使用 `localhost`。Electron、VSCode、Android 和 WinForm 均提供 RTU/TCP 连接入口；Android 的 RTU 使用 USB-RS485。
 
-### 启动四端
+### 启动五个平台
 
-| 端       | 命令                                                                 | 说明                                                                 |
-| -------- | -------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 浏览器   | `pnpm dev`                                                           | 在浏览器中打开 `http://localhost:5173`。                              |
-| Electron | `pnpm dev:electron`，再运行 `pnpm start:electron`                    | 开发模式连接 Vite 服务；生产模式加载 Electron 构建产物。             |
-| VSCode   | `pnpm dev:vscode`                                                    | 构建扩展并启动 VSCode 开发窗口，通过 Webview 加载共享界面。          |
-| Android  | `pnpm build:android`                                                 | 使用 JDK 24 或更低版本及 Android SDK 构建，然后通过 `adb install` 安装。 |
+| 端       | 命令                 | 说明                                                                                                   |
+| -------- | -------------------- | ------------------------------------------------------------------------------------------------------ |
+| 浏览器   | `pnpm dev`           | 在浏览器中打开 `http://localhost:5173`。                                                               |
+| Electron | `pnpm dev:electron`  | 自动启动开发窗口；生产构建后可用 `pnpm start:electron` 启动。                                          |
+| VSCode   | `pnpm dev:vscode`    | 构建扩展并启动 VSCode 开发窗口，通过 Webview 加载共享界面。                                            |
+| Android  | `pnpm build:android` | 需要 JDK 17～24 和 Android SDK；生成调试 APK 后用 `adb install` 安装。                                 |
+| WinForm  | `pnpm build:winform` | 需要 .NET SDK 8 和 WebView2 Runtime；运行 `apps/winform/bin/Release/net8.0-windows/MamepWinForm.exe`。 |
 
 ### 打包分发
 
-```bash
+```powershell
 pnpm dist:portable        # Windows x64 Electron 免安装版
 pnpm dist:vscode          # VSCode 扩展 VSIX
 pnpm build:android:release # Android 发布 APK 与 AAB
@@ -89,10 +112,21 @@ pnpm build:android:release # Android 发布 APK 与 AAB
 
 Electron 免安装版生成在 `release/win-unpacked/`，目标电脑无需安装 Node.js 或 pnpm。VSCode 扩展生成在 `release/mamep2026-<version>.vsix`。Android 发布产物位于 `apps/android/android/app/build/outputs/`；配置签名材料后生成已签名 APK，否则生成未签名 APK，AAB 用于应用市场发布。
 
+WinForm 的构建输出位于 `apps/winform/bin/Release/net8.0-windows/`，包含同目录的 `web/` 页面资源；当前命令执行普通 .NET 构建，不是自包含单文件发布，运行环境与分发说明见 [WinForm 使用说明](apps/winform/README.md)。
+
+### 安装插件
+
+执行 `pnpm build:plugins` 后，在设置 → 插件中选择 `plugins/<pluginDirectory>/release/` 下的安装包，检查所需权限并确认安装。插件由用户手动安装，构建或启动主程序不会自动安装它们。
+
+可执行插件默认隔离运行；需要同进程运行的插件须由用户明确授权。设备工具复用宿主当前连接，具体协议、操作和设备要求由插件说明。更新插件后需重新导入生成的安装包，主程序更新不会自动替换已安装插件。
+
+### 工作区和格式版本
+
+当前主程序版本为 `0.25.2`。正式发布 `1.0.0` 前，工作区、插件存储和安装包使用 `schemaVersion: 0`，插件 API 为 `0.0`。历史工作区 v1～v11 和插件资产 v1～v7 不做自动迁移；当前版本会清除应用自存的这些旧数据。外部导入文件和已有原文归档保留，导入失败不会覆盖当前工作区。具体边界见[持久化兼容规则](docs/architecture/quality/compatibility/兼容性.md)。
+
 ### VSCode 工作区存储
 
-默认自动保存到当前 VSCode 工作区；空窗口保存到 VSCode 全局状态。首次打开会迁移旧
-IndexedDB 工作区并保留旧副本，恢复后保持离线。
+默认自动保存到当前 VSCode 工作区；空窗口保存到 VSCode 全局状态。启动直接读取宿主存储，不从旧 IndexedDB 自动迁移工作区，恢复后保持离线。
 
 需要共享表格时，先等待自动保存完成并关闭 Mamep2026 主面板，再从命令面板执行：
 
@@ -107,4 +141,10 @@ IndexedDB 工作区并保留旧副本，恢复后保持离线。
 
 ## 文档索引
 
-TODO
+- [开发指南](docs/DEVELOPMENT_GUIDE.md)：环境准备、构建、检查和排障。
+- [系统设计总览](docs/architecture/总览.md)：分层、模块和架构文档导航。
+- [共享界面](docs/architecture/presentation/ui/共享界面.md)：连接、表格、工具页和响应式布局。
+- [插件契约](docs/architecture/ports/plugin-api/插件契约.md)：贡献点、权限和执行接口。
+- [Android 使用说明](apps/android/README.md)：构建、安装、签名和设备准备。
+- [WinForm 使用说明](apps/winform/README.md)：WebView2 宿主的构建与运行。
+- [产品需求](docs/ref/PRD.md)：产品范围与预期行为。
