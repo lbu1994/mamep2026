@@ -37,7 +37,10 @@ async function adjustControl(page: Page) {
 }
 
 async function closeAdjust(page: Page) {
-  await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
+  const dialog = page.getByRole("dialog", { name: "Address Adjust" });
+  await dialog.getByRole("button", { name: "Close" }).click();
+  // 等关闭动画结束并从 DOM 卸载，避免随后打开的弹窗与残留容器同时可见。
+  await expect(dialog).toHaveCount(0);
 }
 
 test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已移除全局项）", async ({
@@ -54,8 +57,8 @@ test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已�
   await page
     .getByRole("button", { name: "Connection settings" })
     .evaluate((el) => (el as HTMLElement).click());
-  const modal = page.locator(".ant-modal-container:visible");
-  await expect(modal).toContainText("Connection Settings");
+  const modal = page.getByRole("dialog", { name: "Connection Settings" });
+  await expect(modal).toBeVisible();
   await expect(modal).not.toContainText("Address Adjust");
   await modal
     .locator(".ant-modal-close")

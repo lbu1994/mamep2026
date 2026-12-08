@@ -4287,7 +4287,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           } as React.CSSProperties
         }
         ref={flexRef}
-        data-startup-hydrated={tableReady}
+        data-startup-hydrated={tableReady && tableBodyHeight > 0}
       >
         <header className="table-toolbar">
           <div className="register-table__summary" data-direct-actions={directActions.length > 0 || undefined}>

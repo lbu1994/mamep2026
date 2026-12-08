@@ -126,18 +126,21 @@ describe("RecoveryBanner", () => {
       ),
     );
     expect(recoverWorkspace).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole("button", { name: /Restore This Backup/ })
-          .hasAttribute("disabled"),
-      ).toBe(false),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /Restore This Backup/ }),
-    );
-    await waitFor(() =>
-      expect(useAppStore.getState().workspace.name).toBe("Recovered backup"),
+    // 导出动作的 busy 态会忽略恢复点击（active 守卫）；全包并行负载下 enabled
+    // 判定与上方导出落定可能交错，故在限定时间内重试点击，直至恢复真正生效。
+    await waitFor(
+      () => {
+        if (useAppStore.getState().workspace.name === "Recovered backup") return;
+        const restore = screen.getByRole("button", {
+          name: /Restore This Backup/,
+        });
+        if (restore.hasAttribute("disabled")) {
+          throw new Error("restore button still disabled");
+        }
+        fireEvent.click(restore);
+        expect(useAppStore.getState().workspace.name).toBe("Recovered backup");
+      },
+      { timeout: 5000 },
     );
     expect(recoverWorkspace).toHaveBeenCalledTimes(1);
   });

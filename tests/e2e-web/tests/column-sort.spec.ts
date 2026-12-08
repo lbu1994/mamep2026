@@ -1,6 +1,7 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
+import { layoutBox, waitForTableLayout } from "./helpers/layout";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -114,20 +115,11 @@ async function dragColumnTo(
   fromLabel: string,
   toLabel: string,
 ): Promise<void> {
+  await waitForTableLayout(page);
   const from = headerCell(page, fromLabel);
   const to = headerCell(page, toLabel);
-  const fromBox = (await from.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
-  const toBox = (await to.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const fromBox = await layoutBox(from);
+  const toBox = await layoutBox(to);
   const startX = fromBox.x + fromBox.width / 2;
   const startY = fromBox.y + fromBox.height / 2;
   const endX = toBox.x + toBox.width / 2;
@@ -263,18 +255,8 @@ test("the selection checkbox column cannot be dragged", async ({ page }) => {
   const errors = await openApp(page);
   // 尝试把第一列（selection 列）拖到 Name 上：列顺序应保持不变。
   const selectionCell = tableHeader(page).locator("th").first();
-  const selectionBox = (await selectionCell.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
-  const nameBox = (await headerCell(page, "Name").boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const selectionBox = await layoutBox(selectionCell);
+  const nameBox = await layoutBox(headerCell(page, "Name"));
   await page.mouse.move(
     selectionBox.x + selectionBox.width / 2,
     selectionBox.y + selectionBox.height / 2,

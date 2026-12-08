@@ -487,11 +487,41 @@ async function commitDataCell(
           characterData: true,
         });
       });
+      // Event Timing 的 durationThreshold 下限为 16ms，低于它的快速提交不会上报。
+      // 这里独立测量 Enter→第二帧的真实耗时，作为被抑制事件的保守上界：绝不能把
+      // 1000ms 兜底延迟当成提交耗时，否则一个假样本会把 4 个样本的上中位数顶高，
+      // 让单帧抖动误判为持续退化（与生产性能用例的口径一致）。
+      const paintDuration = new Promise<number>((resolvePainted) => {
+        let guard = 0;
+        const onKeyDown = (event: KeyboardEvent): void => {
+          if (
+            event.key !== "Enter" ||
+            !(event.target instanceof HTMLInputElement) ||
+            event.target.dataset.registerCell !== "data"
+          ) {
+            return;
+          }
+          window.removeEventListener("keydown", onKeyDown, true);
+          window.clearTimeout(guard);
+          const eventStart = event.timeStamp;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              resolvePainted(performance.now() - eventStart);
+            }),
+          );
+        };
+        window.addEventListener("keydown", onKeyDown, true);
+        guard = window.setTimeout(() => {
+          window.removeEventListener("keydown", onKeyDown, true);
+          resolvePainted(performance.now() - started);
+        }, 1000);
+      });
       const eventDuration = new Promise<number>((resolve) => {
-        const fallback = window.setTimeout(
-          () => resolve(performance.now() - started),
-          1000,
-        );
+        const fallback = window.setTimeout(() => {
+          observer.disconnect();
+          // 事件被抑制（<16ms）：以实测 Enter→paint 上界兜底。
+          void paintDuration.then(resolve);
+        }, 1000);
         const observer = new PerformanceObserver((list) => {
           const event = list
             .getEntries()
@@ -504,7 +534,10 @@ async function commitDataCell(
           if (event === undefined) return;
           observer.disconnect();
           window.clearTimeout(fallback);
-          resolve(event.duration);
+          // 取 Event Timing 与实测 Enter→paint 的较大值，保持保守。
+          void paintDuration.then((paintMs) =>
+            resolve(Math.max(event.duration, paintMs)),
+          );
         });
         observer.observe({
           type: "event",
@@ -676,6 +709,11 @@ test("1000 行普通表：虚拟滚动下编辑、选择、新增、切页与自
     timeout: 15_000,
   });
   await expect(activeRow(page, rowId("main", 0))).toBeVisible();
+  // 首屏探针要求首行真实数据格已从延迟占位升级（与范围/位用例口径一致）；
+  // 占位升级延迟按行 key 哈希散列，须等其挂载后再读取探针。
+  await expect(
+    activeRow(page, rowId("main", 0)).locator('[data-register-cell="data"]'),
+  ).toBeVisible({ timeout: 15_000 });
   const perfAfterLoad = await getPerfState(page);
   expect(perfAfterLoad.firstInteractiveAt).not.toBeNull();
   expect(perfAfterLoad.firstInteractiveAt ?? Infinity).toBeLessThanOrEqual(

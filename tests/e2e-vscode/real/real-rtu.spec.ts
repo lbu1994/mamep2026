@@ -22,6 +22,7 @@ import type { Frame, Locator, Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { hideHostNotificationToasts } from "./host-chrome";
 import { isKnownVSCodeWebviewShellPageError } from "./known-upstream-errors";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -166,6 +167,19 @@ async function setRowAddress(frame: Frame, addressHex: string): Promise<void> {
   throw lastError;
 }
 
+/**
+ * 点击连接弹窗内的 Connect。
+ *
+ * VS Code 宿主自身的通知提示（扩展市场/网络类）会浮在窗口右下角并拦截指针事件，
+ * Playwright 的命中检测把整页（含 webview 外层）算在内，鼠标点击可能长期失败；
+ * 这里改在 DOM 上触发按钮 click，与行操作按钮同一处理方式。
+ */
+async function clickConnect(modal: Locator): Promise<void> {
+  const connect = modal.locator(".ant-btn").filter({ hasText: "Connect" });
+  await expect(connect).toBeEnabled({ timeout: 10_000 });
+  await connect.evaluate((el) => (el as HTMLElement).click());
+}
+
 /** 首行点击 Read。 */
 async function readRow(frame: Frame): Promise<void> {
   const button = frame
@@ -173,7 +187,10 @@ async function readRow(frame: Frame): Promise<void> {
     .getByRole("button", { name: /^Read row / })
     .first();
   await expect(button).toBeEnabled({ timeout: 5000 });
-  await button.click();
+  // VSCode 窄视口启用虚拟滚动 + 粘性表头：Playwright 的滚动定位会把虚拟容器
+  // 滚过首行（行被卸载 → 元素脱离 DOM → 重试命中后续空地址行的禁用按钮）。
+  // 与 web/electron real 用例一致，直接在 DOM 上触发 click，不滚动虚拟容器。
+  await button.evaluate((el) => (el as HTMLElement).click());
 }
 
 /** 首行填 Data（HEX）并点击 Write。 */
@@ -198,7 +215,8 @@ async function writeRow(frame: Frame, valueHex: string): Promise<void> {
     .getByRole("button", { name: /^Write row / })
     .first();
   await expect(writeButton).toBeEnabled({ timeout: 5000 });
-  await writeButton.click();
+  // 同 readRow：避免滚动定位卸载虚拟行。
+  await writeButton.evaluate((el) => (el as HTMLElement).click());
 }
 
 
@@ -257,6 +275,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
 
   // 桌面布局（避免窄窗口响应式分支）。
   await workbox.setViewportSize({ width: 1600, height: 900 });
+  await hideHostNotificationToasts(workbox);
 
   // 打开主面板。
   await evaluateInVSCode((vscode) =>
@@ -286,7 +305,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
     await setRtuTimeoutSelect(frame, modal, RTU_REQUEST_TIMEOUT_MS);
 
     // Connect → Online，弹窗关闭。
-    await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
+    await clickConnect(modal);
     // VSCode webview 为窄窗口，Header 连接按钮文字隐藏（data-conn-state 判定，宽/窄均适用）。
     await expect(
       frame.locator(".connection-cluster__button[data-conn-state='connected']"),
@@ -533,7 +552,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
     await option.waitFor({ state: "visible", timeout: 15_000 });
     await option.click();
     await setRtuTimeoutSelect(frame, modal, RTU_REQUEST_TIMEOUT_MS);
-    await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
+    await clickConnect(modal);
     await expect(
       frame.locator(".connection-cluster__button[data-conn-state='connected']"),
     ).toBeVisible({ timeout: CONNECTED_TIMEOUT });

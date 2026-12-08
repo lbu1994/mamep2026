@@ -1,6 +1,7 @@
 import { openCommandMenu, addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
+import { layoutBox, waitForTableLayout } from "./helpers/layout";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -92,20 +93,11 @@ async function dragColumnTo(
   fromLabel: string,
   toLabel: string,
 ): Promise<void> {
+  await waitForTableLayout(page);
   const from = headerCell(page, fromLabel);
   const to = headerCell(page, toLabel);
-  const fromBox = (await from.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
-  const toBox = (await to.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const fromBox = await layoutBox(from);
+  const toBox = await layoutBox(to);
   const startX = fromBox.x + fromBox.width / 2;
   const startY = fromBox.y + fromBox.height / 2;
   const endX = toBox.x + toBox.width / 2;
@@ -122,14 +114,10 @@ async function dragHeaderHandle(
   label: string,
   deltaX: number,
 ): Promise<void> {
+  await waitForTableLayout(page);
   const handle = headerCell(page, label).locator(".react-resizable-handle");
   await expect(handle).toHaveCount(1);
-  const box = (await handle.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const box = await layoutBox(handle);
   const startX = box.x + box.width / 2;
   const startY = box.y + box.height / 2;
   await page.mouse.move(startX, startY);
@@ -179,7 +167,11 @@ test("fitted widths and order persist across reload", async ({ page }) => {
   const width = await columnWidth(page, "Name");
   await waitForAutosave(page);
   await page.reload();
-  await expect(headerCell(page, "Comment")).toBeVisible();
+  // 刷新后重新 hydration；全量并发下表格恢复可能超过默认 5s。
+  await expect(
+    page.locator('[data-startup-hydrated="true"]'),
+  ).toBeVisible({ timeout: 30000 });
+  await expect(headerCell(page, "Comment")).toBeVisible({ timeout: 30000 });
   expect(await columnHeaders(page)).toEqual(CUSTOM_ORDER);
   expect(await columnWidth(page, "Name")).toEqual(width);
 });

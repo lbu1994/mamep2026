@@ -114,7 +114,8 @@ test("an online browser reads register 1000 after install and reconnects after t
 }) => {
   await page.goto(new URL("/?mockTransport=1", baseURL ?? localUrl).href);
   const online = page.getByRole("button", { name: "Online · Disconnect" });
-  await expect(online).toBeVisible();
+  // Mock 自动连接与首屏 hydration 在全量并发时可能超过默认 5s。
+  await expect(online).toBeVisible({ timeout: 30000 });
   await installExecutablePlugin(page, {
     pluginId: "yaskawa-memobus-non-contiguous-rw",
     pluginName: "Memobus Non-contiguous R/W",

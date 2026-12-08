@@ -1,6 +1,7 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
+import { layoutBox, waitForTableLayout } from "./helpers/layout";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -50,14 +51,10 @@ async function dragHeaderHandle(
   label: string,
   deltaX: number,
 ): Promise<void> {
+  await waitForTableLayout(page);
   const handle = headerCell(page, label).locator(".react-resizable-handle");
   await expect(handle).toHaveCount(1);
-  const box = (await handle.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const box = await layoutBox(handle);
   const startX = box.x + box.width / 2;
   const startY = box.y + box.height / 2;
   await page.mouse.move(startX, startY);

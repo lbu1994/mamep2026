@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { layoutBox, waitForTableLayout } from "./helpers/layout";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -29,6 +30,8 @@ async function openApp(page: Page): Promise<string[]> {
   await expect(
     page.locator('[data-startup-hydrated="true"]'),
   ).toHaveCount(1);
+  // 虚拟窗口在表体高度提交后才会挂载完整行集合；先等布局落定再读取行序。
+  await waitForTableLayout(page);
   return errors;
 }
 
@@ -65,21 +68,12 @@ async function dragRowTo(
   fromIndex: number,
   toIndex: number,
 ): Promise<void> {
+  await waitForTableLayout(page);
   const from = dataRows(page).nth(fromIndex);
   const to = dataRows(page).nth(toIndex);
   const handle = from.locator('input[aria-label$="drag to reorder"]');
-  const fromBox = (await handle.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
-  const toBox = (await to.boundingBox()) ?? {
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  };
+  const fromBox = await layoutBox(handle);
+  const toBox = await layoutBox(to);
   const startX = fromBox.x + fromBox.width / 2;
   const startY = fromBox.y + fromBox.height / 2;
   const endX = toBox.x + toBox.width / 2;

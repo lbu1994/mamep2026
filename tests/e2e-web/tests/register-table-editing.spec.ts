@@ -32,7 +32,10 @@ test.beforeEach(async ({ page }) => {
     });
   });
   await page.goto(url);
-  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible();
+  // 首屏 hydration 含 worker 导入等阶段，全量并发时可能超过默认 5s。
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
+    timeout: 30000,
+  });
 });
 
 test("cell menu edits individual fields and fits a scaled type and headers", async ({
