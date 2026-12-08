@@ -33,12 +33,12 @@ public sealed class TcpLinkTests
                 using var client = await listener.AcceptTcpClientAsync();
                 var stream = client.GetStream();
                 var buffer = new byte[64];
-                var count = await stream.ReadAsync(buffer);
-                await stream.WriteAsync(buffer.AsMemory(0, count));
+                var count = await stream.ReadAsync(buffer, 0, buffer.Length);
+                await stream.WriteAsync(buffer, 0, count);
             });
 
             var echoed = new List<byte>();
-            var gotEcho = new TaskCompletionSource();
+            var gotEcho = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var link = new TcpLink(
                 bytes =>
                 {
@@ -47,14 +47,14 @@ public sealed class TcpLinkTests
                         echoed.AddRange(bytes);
                         if (echoed.Count >= 2)
                         {
-                            gotEcho.TrySetResult();
+                            gotEcho.TrySetResult(true);
                         }
                     }
                 },
                 (_, _) => { });
 
             await link.ConnectAsync("127.0.0.1", port, 3000, CancellationToken.None);
-            link.StartReading();
+            _ = link.StartReading();
             await link.WriteAsync(new byte[] { 0x01, 0x03 });
             await gotEcho.Task.WaitAsync(WaitLimit);
             await peer.WaitAsync(WaitLimit);
@@ -87,7 +87,7 @@ public sealed class TcpLinkTests
             using var link = new TcpLink(_ => { }, (code, _) => closed.TrySetResult(code));
 
             await link.ConnectAsync("127.0.0.1", port, 3000, CancellationToken.None);
-            link.StartReading();
+            _ = link.StartReading();
             await peer.WaitAsync(WaitLimit);
 
             Assert.Equal("REMOTE_CLOSED", await closed.Task.WaitAsync(WaitLimit));
@@ -110,13 +110,13 @@ public sealed class TcpLinkTests
             var callbacks = 0;
             using var link = new TcpLink(_ => { }, (_, _) => Interlocked.Increment(ref callbacks));
             await link.ConnectAsync("127.0.0.1", port, 3000, CancellationToken.None);
-            link.StartReading();
+            var reading = link.StartReading();
             using var peer = await accepted.WaitAsync(WaitLimit);
 
             link.Dispose();
 
-            // 断言“不回调”：给读循环一个固定观察窗口。本地关闭应被静默吞掉，不得报告 closed。
-            await Task.Delay(TimeSpan.FromMilliseconds(300));
+            // Wait for the read loop to exit before checking that local close stays silent.
+            await reading.WaitAsync(WaitLimit);
             Assert.Equal(0, Volatile.Read(ref callbacks));
         }
         finally
@@ -183,6 +183,47 @@ public sealed class TcpLinkTests
         link.Dispose();
 
         await Assert.ThrowsAsync<IOException>(() => link.WriteAsync(new byte[] { 0x01 }));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PendingConnect_CancellationOrTimeout_AbortsWithoutWaitingForConnect(bool timeout)
+    {
+        var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = new CancellationTokenSource();
+        var aborted = 0;
+        var waiting = TcpLink.WaitForConnectAsync(pending.Task, () => Interlocked.Increment(ref aborted), cancellation.Token);
+
+        if (timeout) cancellation.CancelAfter(1);
+        else cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(WaitLimit));
+        Assert.Equal(1, Volatile.Read(ref aborted));
+        Assert.False(pending.Task.IsCompleted);
+        // A DNS or socket failure may arrive after the caller has already received cancellation.
+        pending.SetException(new SocketException((int)SocketError.OperationAborted));
+    }
+
+    [Fact]
+    public async Task CompletedConnect_UnregistersCancellationWithoutClosingSocket()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var aborted = 0;
+        await TcpLink.WaitForConnectAsync(Task.CompletedTask, () => ++aborted, cancellation.Token);
+        cancellation.Cancel();
+        Assert.Equal(0, aborted);
+    }
+
+    [Fact]
+    public async Task FailedConnect_PreservesSocketError()
+    {
+        var failure = new SocketException((int)SocketError.ConnectionRefused);
+        var aborted = 0;
+        var error = await Assert.ThrowsAsync<SocketException>(() => TcpLink.WaitForConnectAsync(
+            Task.FromException(failure), () => ++aborted, CancellationToken.None));
+        Assert.Same(failure, error);
+        Assert.Equal(0, aborted);
     }
 }
 

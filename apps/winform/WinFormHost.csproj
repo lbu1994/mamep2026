@@ -2,15 +2,19 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <Version>0.0.0</Version>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net481</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <!-- Keep WebView2 loader selection consistent with the managed executable. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AssemblyName>MamepWinForm</AssemblyName>
+    <AssemblyName>Mamep2026</AssemblyName>
     <RootNamespace>Mamep.WinForm</RootNamespace>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <!-- 与 Electron / VSCode / Android 同源的应用图标（build/AppIcon.svg → scripts/generate-icons.mjs → build/icon.ico）。 -->
     <ApplicationIcon>..\..\build\icon.ico</ApplicationIcon>
     <!-- 同 tooling/serial-picker-agent：命令行构建不运行 C# DevKit 的 ProjectData 写入器（避免 MSB4062）。 -->
@@ -19,6 +23,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="System.Text.Json" Version="10.0.15" />
   </ItemGroup>
 
   <!-- 单元测试项目（apps/winform-tests）可访问协议纯逻辑与 TCP 管道的 internal 成员。 -->
@@ -39,10 +45,7 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!--
-    WebView2 包对 .NET 5+ 无条件引用 Microsoft.Web.WebView2.Wpf.dll，本宿主只用 WinForms，
-    该引用会与 WindowsBase 版本冲突（MSB3277）。在解析引用前移除，不屏蔽警告。
-  -->
+  <!-- This host uses only the WinForms control; exclude the unused WebView2 WPF reference. -->
   <Target Name="MamepRemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
       <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />

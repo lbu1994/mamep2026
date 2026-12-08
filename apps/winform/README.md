@@ -29,9 +29,10 @@ VSCode、Android 共用同一份共享代码。
 
 ## 前置条件
 
-- **.NET SDK 8**（使用 `dotnet` 命令行构建，**不需要 Visual Studio**）。本机已验证：`8.0.428`。
-- **WebView2 Runtime**（Evergreen）。Windows 10/11 通常已预装；缺失时程序启动会弹出初始化失败提示。
-- **NuGet 访问**：首次 `restore` 需要访问 nuget.org，拉取 `Microsoft.Web.WebView2 1.0.4370.26`。
+- **构建工具：.NET SDK 8**，使用 `dotnet` 命令行，**不需要 Visual Studio 或单独安装 Developer Pack**。项目通过 `Microsoft.NETFramework.ReferenceAssemblies 1.0.3` 获取 `net481` 编译参考库；它不安装运行环境。
+- **运行环境：.NET Framework 4.8.1**。Windows 11 22H2 及后续版本自带；其他受支持的 Windows 版本需要先安装 4.8.1。运行产物不需要 .NET 8 Desktop Runtime 或 SDK。
+- **WebView2 Runtime**（Evergreen）。Windows 11 自带，绝大多数 Windows 10 设备已安装；缺失时程序启动会弹出初始化失败提示。
+- **NuGet 访问**：首次构建需要访问 nuget.org，获取上述参考库、`Microsoft.Web.WebView2 1.0.4370.26`、`System.Text.Json 10.0.15` 及其依赖。JSON 包使用支持 .NET Framework 的程序集，不要求安装 .NET 10 运行环境。
 
 ## 构建与运行
 
@@ -43,14 +44,18 @@ pnpm build:winform
 pnpm build:winform-web
 ```
 
-产物：`apps/winform/bin/Release/net8.0-windows/MamepWinForm.exe`，页面位于同目录的 `web\`。
+产物：`apps/winform/bin/Release/net481/Mamep2026.exe`，页面位于同目录的 `web\`。
+
+分发时复制整个 `net481` 输出目录，包括 `Mamep2026.exe.config`、依赖 DLL、WebView2 原生加载器目录和 `web\`；不能只复制 EXE。程序可以从其他工作目录启动，页面路径以 EXE 所在目录为准。
+
+宿主显式使用 `AnyCPU`、`Prefer32Bit=false`，由 WebView2 按进程架构选择 `runtimes/win-x86`、`runtimes/win-x64` 或 `runtimes/win-arm64` 中的加载器。分发时不要删除这些目录或手工替换为其他位数的 DLL。
 
 开发调试（dev server 热更新）：
 
 ```powershell
 pnpm --filter @mamep2026/web dev
 $env:MAMEP_WINFORM_DEV_URL = "http://localhost:5173/"
-.\apps\winform\bin\Release\net8.0-windows\MamepWinForm.exe
+.\apps\winform\bin\Release\net481\Mamep2026.exe
 ```
 
 环境变量：
@@ -66,7 +71,7 @@ $env:MAMEP_WINFORM_DEV_URL = "http://localhost:5173/"
 ## 测试
 
 ```powershell
-# C# 宿主单元测试（xUnit，apps/winform-tests，53 项）：需要 .NET SDK 8
+# C# 宿主单元测试（xUnit，apps/winform-tests）：使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上运行
 pnpm test:winform
 
 # 页面侧单元测试（platform-winform、apps/web 宿主路由、platform-api 串口参数）：随 pnpm test 执行
@@ -75,6 +80,7 @@ pnpm test
 
 - `pnpm test:winform` 不纳入 `pnpm test`，也不纳入 `pnpm test:all`；它是独立的专项，与虚拟串口测试的组织方式相同。
 - C# 测试覆盖协议解析与校验、应答与事件的 JSON 形状、错误码（与 Android 同源），以及基于回环端口的 TCP 管道。
+- Framework 连接取消适配还覆盖连接等待期间取消、超时关闭、迟到错误、成功后解除取消监听和原始连接错误保留。本地关闭测试等待读循环实际结束后再检查回调，不使用固定观察延迟。
 - 页面侧测试覆盖桥的乱序应答、超时、迟到应答，以及宿主 TCP 路由写出的 Modbus FC03 字节帧。
 
 手动桥探针（未自动化，用于排查宿主行为）：
@@ -85,6 +91,18 @@ pnpm test
    可验证 `openTcp` / `write` / `data` / `close` / `setKeepScreenOn` 与未知方法错误。
 
 真机验证（RTU 串口与真实从站 TCP）仍需手动执行；模拟测试不能替代真机（AGENTS.md §6）。
+
+### net481 迁移验证（2026-12-08）
+
+- 本机为 Windows 11 Enterprise x64，使用 .NET SDK `8.0.428` 构建，.NET Framework 4.8.1 执行。未安装 Developer Pack，编译参考库由 NuGet 提供。
+- `pnpm build:winform`：生产页面及资源预算检查通过；迁移后的 C# 构建为零警告、零错误。
+- `pnpm test:winform`：64 项通过，无失败、无跳过；执行目标为 `.NETFramework,Version=v4.8.1`。
+- `pnpm --filter @mamep2026/platform-winform test --maxWorkers=1`：47 项通过。
+- `pnpm --filter @mamep2026/web test src/winform-app-host.test.ts src/winform-app-host.routing.test.ts src/platform-detect.winform.test.ts --maxWorkers=1`：15 项通过。首次并行启动遇到系统虚拟内存不足，改为单工作进程后完成。
+- 实际启动 `Mamep2026.exe`，工作目录设为仓库外临时目录，使用独立的 WebView2 用户数据目录。生产页面 `https://mamep.local/index.html` 加载成功，平台标记与 Web Serial API 可用。
+- 经真实 WebView2 消息桥验证本机 TCP 打开、写入、字节回显、关闭、关闭后拒绝写入、非法参数和未知方法错误；保持唤醒开启后恢复为关闭。进程加载 `Framework64/v4.0.30319/clr.dll`，未加载 `coreclr.dll`。
+- 启动验证发现并修复默认平台推断导致的 WebView2 加载器位数不匹配。修复后重新验证启动和桥通信；验证进程和本机 TCP 服务均已关闭，已有工作区数据未改动。
+- 范围限制：以上通信为本机回环；未执行真实设备 RTU/TCP、其他 Windows 版本、x86/ARM64 或多显示器 DPI 切换验证。
 
 ## 数据位置
 

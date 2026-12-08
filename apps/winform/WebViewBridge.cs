@@ -154,7 +154,7 @@ internal sealed class WebViewBridge : IDisposable
         }
         // 先发应答，再开始读：保证页面已标记 open 后才会收到首批字节（见 CapacitorTcpTransport.handleDataEvent）。
         PostJson(BridgeProtocol.BuildOk(id));
-        link.StartReading();
+        _ = link.StartReading();
     }
 
     private async Task HandleWriteAsync(string id, System.Text.Json.JsonElement parameters)

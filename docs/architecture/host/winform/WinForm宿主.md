@@ -16,6 +16,15 @@ WinForm 宿主在 Windows 原生窗口中内嵌 WebView2，运行 `apps/web` 的
 
 宿主不负责 Modbus 语义、请求调度、CRC、插件执行；这些均在页面 JS 内运行（AGENTS.md §5）。
 
+### 1.1 .NET Framework 运行目标
+
+- **Base behavior：** 宿主目标为 `net8.0-windows`，普通构建依赖机器上安装的 .NET 8 Desktop Runtime。
+- **Current behavior：** [宿主项目](../../../../apps/winform/WinFormHost.csproj)目标为 `net481`，产物名为 `Mamep2026.exe`，由系统安装的 .NET Framework 4.8.1 执行。WebView2 Runtime 仍独立提供网页运行能力。
+- [入口](../../../../apps/winform/Program.cs)启用视觉样式并设置文本绘制模式；[App.config](../../../../apps/winform/App.config)选择 Framework 4.8.1 和 `PerMonitorV2`，[应用清单](../../../../apps/winform/app.manifest)声明 Windows 10/11 兼容性与普通用户权限。
+- `System.Text.Json` 通过 NuGet 提供支持 Framework 的程序集；信封版本、字段、错误码和用户数据目录不变。
+- 项目显式设置 `AnyCPU` 并关闭 `Prefer32Bit`；WebView2 包复制 x86、x64、ARM64 原生加载器到各自的 `runtimes` 子目录，控件按当前进程架构加载对应 DLL。避免 SDK 在构建阶段改变默认平台时，EXE 与原生加载器的架构不一致。
+- [TCP 管道](../../../../apps/winform/TcpLink.cs)使用带偏移和长度的字节数组读写。连接超时、调用方取消或本地关闭时，取消等待并关闭底层 socket；若底层连接操作稍后失败，读取该异常，避免留下无人观察的任务错误。取消后不取得流，也不启动读循环。
+
 ## 2. 关键决策
 
 | 编号 | 决策 | 理由与取舍 |
@@ -127,7 +136,7 @@ TCP：
 | 页面侧协议与桥单测 | `packages/platform-winform/src/*.test.ts` | `pnpm test`（turbo） | Schema 接受与拒绝、乱序应答、超时、迟到应答、closed/error 派发、能力冻结、探测判定、TCP 传输打开与失败映射。 |
 | 宿主路由单测 | `apps/web/src/winform-app-host*.test.ts`、`platform-detect.winform.test.ts` | `pnpm test` | TCP 读帧的 FC03 字节（单元号、地址、数量）、`setSlaveAddress`、连接失败、远端断开、订阅取消、dispose；`winform` 平台判定顺序。 |
 | 串口参数 | `packages/platform-api/src/serial-parameter-winform.test.ts` | `pnpm test` | 与 Web Serial 适配器限制一致，XON/XOFF 被拒绝。 |
-| C# 协议与管道单测 | `apps/winform-tests/*.cs`（xUnit，53 项） | `pnpm test:winform` | 信封解析与拒绝、参数边界、base64、应答与事件 JSON 形状、错误码与 Android 同源、TCP 回环（连接、回显、远端断开、本地关闭不回调、连接失败、取消、未连接写入）、保持唤醒。 |
+| C# 协议与管道单测 | `apps/winform-tests/*.cs`（xUnit） | `pnpm test:winform` | 信封解析与拒绝、参数边界、base64、应答与事件 JSON 形状、错误码与 Android 同源、TCP 回环（连接、回显、远端断开、本地关闭不回调、连接失败、取消、未连接写入）、保持唤醒。 |
 
 手动或半自动（未纳入自动化）：
 

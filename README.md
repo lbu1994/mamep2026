@@ -100,7 +100,7 @@ pnpm dev
 | Electron | `pnpm dev:electron`  | 自动启动开发窗口；生产构建后可用 `pnpm start:electron` 启动。                                          |
 | VSCode   | `pnpm dev:vscode`    | 构建扩展并启动 VSCode 开发窗口，通过 Webview 加载共享界面。                                            |
 | Android  | `pnpm build:android` | 需要 JDK 17～24 和 Android SDK；生成调试 APK 后用 `adb install` 安装。                                 |
-| WinForm  | `pnpm build:winform` | 需要 .NET SDK 8 和 WebView2 Runtime；运行 `apps/winform/bin/Release/net8.0-windows/MamepWinForm.exe`。 |
+| WinForm  | `pnpm build:winform` | 构建需要 .NET SDK 8；运行需要 .NET Framework 4.8.1 和 WebView2 Runtime。入口为 `apps/winform/bin/Release/net481/Mamep2026.exe`。 |
 
 ### 打包分发
 
@@ -112,7 +112,7 @@ pnpm build:android:release # Android 发布 APK 与 AAB
 
 Electron 免安装版生成在 `release/win-unpacked/`，目标电脑无需安装 Node.js 或 pnpm。VSCode 扩展生成在 `release/mamep2026-<version>.vsix`。Android 发布产物位于 `apps/android/android/app/build/outputs/`；配置签名材料后生成已签名 APK，否则生成未签名 APK，AAB 用于应用市场发布。
 
-WinForm 的构建输出位于 `apps/winform/bin/Release/net8.0-windows/`，包含同目录的 `web/` 页面资源；当前命令执行普通 .NET 构建，不是自包含单文件发布，运行环境与分发说明见 [WinForm 使用说明](apps/winform/README.md)。
+WinForm 的构建输出位于 `apps/winform/bin/Release/net481/`，包含同目录的 `web/` 页面资源；当前命令执行普通 .NET 构建，不是自包含单文件发布，运行环境与分发说明见 [WinForm 使用说明](apps/winform/README.md)。
 
 ### 安装插件
 

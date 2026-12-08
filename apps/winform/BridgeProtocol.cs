@@ -42,13 +42,23 @@ internal static class BridgeProtocol
     }
 
     /// <summary>解析结果。<see cref="Params"/> 为克隆后的元素，可在解析文档释放后使用。</summary>
-    internal readonly record struct Inbound(
-        Disposition Disposition,
-        string Id,
-        string Method,
-        JsonElement Params,
-        string Reason)
+    internal readonly struct Inbound
     {
+        internal Disposition Disposition { get; }
+        internal string Id { get; }
+        internal string Method { get; }
+        internal JsonElement Params { get; }
+        internal string Reason { get; }
+
+        private Inbound(Disposition disposition, string id, string method, JsonElement parameters, string reason)
+        {
+            Disposition = disposition;
+            Id = id;
+            Method = method;
+            Params = parameters;
+            Reason = reason;
+        }
+
         internal static Inbound Ignored() => new(Disposition.Ignore, string.Empty, string.Empty, default, string.Empty);
 
         internal static Inbound Rejected(string id, string reason) => new(Disposition.Reject, id, string.Empty, default, reason);
@@ -81,7 +91,19 @@ internal static class BridgeProtocol
     }
 
     /// <summary>openTcp 入参：host / port / connectTimeoutMs。</summary>
-    internal readonly record struct OpenTcpArgs(string Host, int Port, int ConnectTimeoutMs);
+    internal readonly struct OpenTcpArgs
+    {
+        internal string Host { get; }
+        internal int Port { get; }
+        internal int ConnectTimeoutMs { get; }
+
+        internal OpenTcpArgs(string host, int port, int connectTimeoutMs)
+        {
+            Host = host;
+            Port = port;
+            ConnectTimeoutMs = connectTimeoutMs;
+        }
+    }
 
     internal static bool TryParseOpenTcp(JsonElement parameters, out OpenTcpArgs args)
     {

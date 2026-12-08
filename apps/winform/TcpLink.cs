@@ -36,14 +36,37 @@ internal sealed class TcpLink : IDisposable
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellation);
         timeout.CancelAfter(timeoutMs);
-        await _client.ConnectAsync(host, port, timeout.Token).ConfigureAwait(true);
+        timeout.Token.ThrowIfCancellationRequested();
+        await WaitForConnectAsync(_client.ConnectAsync(host, port), _client.Close, timeout.Token).ConfigureAwait(true);
         _stream = _client.GetStream();
     }
 
-    /// <summary>启动读循环。须在 open 应答发出之后调用，保证页面已标记为 open 再收到首批字节。</summary>
-    public void StartReading()
+    /// <summary>
+    /// Wait for a Framework connect operation. Cancellation closes the socket and ends the wait,
+    /// including while DNS is pending. Observe any later failure of the original operation.
+    /// </summary>
+    internal static async Task WaitForConnectAsync(Task connectTask, Action abortConnect, CancellationToken cancellation)
     {
-        _ = Task.Run(ReadLoopAsync);
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = cancellation.Register(() => cancelled.TrySetResult(true));
+        await Task.WhenAny(connectTask, cancelled.Task).ConfigureAwait(false);
+        if (cancellation.IsCancellationRequested)
+        {
+            abortConnect();
+            _ = connectTask.ContinueWith(
+                completed => { _ = completed.Exception; },
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            cancellation.ThrowIfCancellationRequested();
+        }
+        await connectTask.ConfigureAwait(false);
+    }
+
+    /// <summary>Start reading after the open response. The returned task completes when reading stops.</summary>
+    public Task StartReading()
+    {
+        return Task.Run(ReadLoopAsync);
     }
 
     /// <summary>写入字节；未连接或已关闭时抛出 IOException。</summary>
@@ -54,7 +77,7 @@ internal sealed class TcpLink : IDisposable
         {
             throw new IOException("tcp link is not connected");
         }
-        await stream.WriteAsync(bytes, _lifetime.Token).ConfigureAwait(true);
+        await stream.WriteAsync(bytes, 0, bytes.Length, _lifetime.Token).ConfigureAwait(true);
     }
 
     private async Task ReadLoopAsync()
@@ -65,13 +88,15 @@ internal sealed class TcpLink : IDisposable
             var stream = _stream ?? throw new IOException("tcp link is not connected");
             while (true)
             {
-                var count = await stream.ReadAsync(buffer, _lifetime.Token).ConfigureAwait(false);
+                var count = await stream.ReadAsync(buffer, 0, buffer.Length, _lifetime.Token).ConfigureAwait(false);
                 if (count == 0)
                 {
                     ReportClosed(RemoteClosed, "remote peer closed the connection");
                     return;
                 }
-                _onData(buffer.AsSpan(0, count).ToArray());
+                var received = new byte[count];
+                Buffer.BlockCopy(buffer, 0, received, 0, count);
+                _onData(received);
             }
         }
         catch (OperationCanceledException)
