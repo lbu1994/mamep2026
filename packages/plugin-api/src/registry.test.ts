@@ -509,10 +509,11 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     ).toBeUndefined();
   });
 
-  it("ctx.registries 注入：activate 可经 ctx 注册 codec/dataType/addressTransform（ADR-054）", () => {
+  it("ctx.registries 注入：activate 可经 ctx 注册 codec/dataType/addressTransform/addressAlias（ADR-054）", () => {
     const codecRegister = vi.fn(() => ok(undefined));
     const dataTypeRegister = vi.fn(() => ok(undefined));
     const transformRegister = vi.fn(() => ok(undefined));
+    const aliasRegister = vi.fn(() => ok(undefined));
     let captured: { pluginId: string; codecList: string[] } | null = null;
     const registry = new PluginRegistry({
       syncRegistries: {
@@ -530,6 +531,12 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
         },
         addressTransform: {
           register: transformRegister,
+          remove: vi.fn(),
+          get: () => undefined,
+          list: () => [],
+        },
+        addressAlias: {
+          register: aliasRegister,
           remove: vi.fn(),
           get: () => undefined,
           list: () => [],
@@ -556,6 +563,10 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
               protocol: "rtu",
               apply: (address: number) => ok(address - 1),
             });
+            ctx.registries.addressAlias.register("a1", {
+              format: (address) => ok(String(address)),
+              parse: (text) => ok(Number(text)),
+            });
             captured = {
               pluginId: ctx.pluginId,
               codecList: ctx.registries.protocol.list(),
@@ -567,6 +578,7 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     expect(captured).toEqual({ pluginId: "sync-x", codecList: ["custom"] });
     expect(codecRegister).toHaveBeenCalledTimes(1);
     expect(transformRegister).toHaveBeenCalledTimes(1);
+    expect(aliasRegister).toHaveBeenCalledTimes(1);
   });
 
   it("未注入同步注册面时 ctx.registries 返回能力错误兜底", () => {

@@ -105,6 +105,10 @@ export interface HostAssemblySinks {
   setActiveHost(host: AppHost): void;
   /** 注入数据类型解析器。 */
   setDataTypeResolver(resolver: PlatformHostContext["dataTypeResolver"]): void;
+  /** 注入地址别名解析器。 */
+  setAddressAliasResolver(
+    resolver: PlatformHostContext["resolveAddressAlias"],
+  ): void;
   setWorkspace(workspace: Workspace): void;
   setLoaded(): void;
   setConnectionModalOpen(open: boolean): void;
@@ -226,6 +230,8 @@ function wireHost(
   const backgroundCleanups = new Set<() => void>();
   // 数据类型解析器注入 store，单元格解析/读取格式化/CSV 白名单经它转发。
   sinks.setDataTypeResolver(context.dataTypeResolver);
+  // 地址别名解析器注入 store；闭包读取当前注册表，插件启停后自动生效。
+  sinks.setAddressAliasResolver(context.resolveAddressAlias);
   const refreshDataTypes = (): void => {
     sinks.setDataTypeResolver(activeDataTypeResolver(host, context));
   };

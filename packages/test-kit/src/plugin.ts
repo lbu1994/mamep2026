@@ -6,6 +6,7 @@ import {
   ContributionPointRegistry,
   PluginPersistenceCoordinator,
   PluginRegistry,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   createEmptyPluginStoreData,
   createUnavailableSyncRegistries,
@@ -41,6 +42,7 @@ export function createPluginTestHarness(
   const codecs = createCodecRegistry();
   const dataTypes = createDataTypeResolver();
   const transforms = createAddressTransformRegistry();
+  const aliases = createAddressAliasRegistry();
   const registry = new PluginRegistry({
     contributionRegistry: contributions,
     syncRegistries: {
@@ -48,6 +50,7 @@ export function createPluginTestHarness(
       createCodecScope: (pluginId) => codecs.createScope(pluginId),
       dataType: dataTypes,
       addressTransform: transforms,
+      addressAlias: aliases,
     },
   });
   const persistence = new PluginPersistenceCoordinator(registry, store);
@@ -57,6 +60,7 @@ export function createPluginTestHarness(
     codecs,
     dataTypes,
     transforms,
+    aliases,
     persistence,
     store,
     async dispose() {

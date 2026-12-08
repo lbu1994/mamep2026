@@ -183,6 +183,12 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries & Pl
       get: () => undefined,
       list: () => [],
     },
+    addressAlias: {
+      remove: () => {},
+      register: unavailable,
+      get: () => undefined,
+      list: () => [],
+    },
   };
 }
 
@@ -207,6 +213,7 @@ interface RegisteredPlugin {
     protocols: Set<string>;
     dataTypes: Set<string>;
     transforms: Set<string>;
+    addressAliases: Set<string>;
   };
   publishRegistrations?: () => void;
   revokeListeners: Set<() => void>;
@@ -1305,7 +1312,8 @@ export class PluginRegistry {
   ): PluginSyncRegistries {
     if (plugin.syncRegistries !== undefined) return plugin.syncRegistries;
     if (!this.options.syncRegistries) {
-      const { codec, dataType, addressTransform } = this.syncRegistries;
+      const { codec, dataType, addressTransform, addressAlias } =
+        this.syncRegistries;
       return {
         protocol: { registerPdu: codec.register, registerFrame: codec.register, list: codec.list },
         dataType: {
@@ -1318,6 +1326,11 @@ export class PluginRegistry {
           get: addressTransform.get,
           list: addressTransform.list,
         },
+        addressAlias: {
+          register: addressAlias.register,
+          get: addressAlias.get,
+          list: addressAlias.list,
+        },
       };
     }
     const scope = this.syncRegistries.createCodecScope(pluginId);
@@ -1325,6 +1338,7 @@ export class PluginRegistry {
       protocols: new Set<string>(),
       dataTypes: new Set<string>(),
       transforms: new Set<string>(),
+      addressAliases: new Set<string>(),
     };
     plugin.registeredIds = ids;
     const host = this.syncRegistries;
@@ -1335,6 +1349,10 @@ export class PluginRegistry {
     const stagedTransforms = new Map<
       string,
       NonNullable<ReturnType<typeof host.addressTransform.get>>
+    >();
+    const stagedAliases = new Map<
+      string,
+      NonNullable<ReturnType<typeof host.addressAlias.get>>
     >();
     const stagedProtocols = new Set<string>();
     const conflict = (id: string) =>
@@ -1366,6 +1384,7 @@ export class PluginRegistry {
       published = true;
       stagedData.clear();
       stagedTransforms.clear();
+      stagedAliases.clear();
       stagedProtocols.clear();
       pending.length = 0;
     };
@@ -1373,11 +1392,13 @@ export class PluginRegistry {
       current = false;
       stagedData.clear();
       stagedTransforms.clear();
+      stagedAliases.clear();
       stagedProtocols.clear();
       pending.length = 0;
       scope.dispose();
       for (const id of ids.dataTypes) host.dataType.remove(id);
       for (const id of ids.transforms) host.addressTransform.remove(id);
+      for (const id of ids.addressAliases) host.addressAlias.remove(id);
     });
     const registerCodec = (codec: PluginRegisteredCodec, framing: "modbus-pdu" | "custom-frame") => {
       const extension = plugin.manifest.contributes.protocolExtension;
@@ -1466,6 +1487,22 @@ export class PluginRegistry {
           ...host.addressTransform.list(),
           ...stagedTransforms.values(),
         ],
+      },
+      addressAlias: {
+        register: (id, handlers) => {
+          if (!published && current) {
+            if (host.addressAlias.get(id) || stagedAliases.has(id))
+              return conflict(id);
+            stagedAliases.set(id, handlers);
+          }
+          return register(() => {
+            const result = host.addressAlias.register(id, handlers);
+            if (result.ok) ids.addressAliases.add(id);
+            return result;
+          });
+        },
+        get: (id) => stagedAliases.get(id) ?? host.addressAlias.get(id),
+        list: () => [...host.addressAlias.list(), ...stagedAliases.keys()],
       },
     };
     return plugin.syncRegistries;

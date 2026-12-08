@@ -56,6 +56,16 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
   titleKey: z.string().min(1),
   columns: z.array(z.string()).optional(),
   rowActions: z.array(z.string()).optional(),
+  /** 地址别名列：可选的另一种地址表示/编辑方式；format/parse 由 activate 注册。 */
+  addressAlias: z
+    .object({
+      id: z.string().min(1),
+      titleKey: z.string().min(1),
+      /** 覆盖核心地址列标题（例如“编号”）；省略时保留核心“地址”文案。 */
+      addressTitleKey: z.string().min(1).optional(),
+    })
+    .strict()
+    .optional(),
   addressLayout: z.object({
     bits: z.union([z.literal(16), z.literal(32)]),
     stride: z.union([z.literal(1), z.literal(2)]),

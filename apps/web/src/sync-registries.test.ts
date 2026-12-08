@@ -7,6 +7,7 @@ import {
 import { createDataTypeResolver } from "@mamep2026/data-conversion";
 import {
   PluginRegistry,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   type PluginContext,
 } from "@mamep2026/plugin-api";
@@ -28,11 +29,13 @@ function setup() {
   const coreIds = codecs.list();
   const dataTypes = createDataTypeResolver();
   const transforms = createAddressTransformRegistry();
+  const aliases = createAddressAliasRegistry();
   const registry = new PluginRegistry({
     syncRegistries: createPluginSyncRegistries({
       codecRegistry: codecs,
       dataTypeResolver: dataTypes,
       addressTransformRegistry: transforms,
+      addressAliasRegistry: aliases,
     }),
   });
   const contexts: PluginContext[] = [];
@@ -68,6 +71,12 @@ function setup() {
                 apply: (value) => ({ ok: true, value }),
               }).ok,
             ).toBe(true);
+            expect(
+              ctx.registries.addressAlias.register("alias", {
+                format: (value) => ({ ok: true, value: String(value) }),
+                parse: (text) => ({ ok: true, value: Number(text) }),
+              }).ok,
+            ).toBe(true);
             if (fail) throw new Error("activation failed after registration");
           },
         },
@@ -76,6 +85,7 @@ function setup() {
   return {
     dataTypes,
     transforms,
+    aliases,
     codecs,
     coreIds,
     registry,
@@ -147,6 +157,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
       const {
         dataTypes,
         transforms,
+        aliases,
         codecs,
         coreIds,
         registry,
@@ -161,6 +172,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
       expect(codecs.list()).toEqual(coreIds);
       expect(dataTypes.isKnown("sample")).toBe(false);
       expect(transforms.get("mapped")).toBeUndefined();
+      expect(aliases.get("alias")).toBeUndefined();
       expect(lease?.isCurrent()).toBe(false);
       expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
         ok: false,
@@ -198,6 +210,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
     const {
       dataTypes,
       transforms,
+      aliases,
       codecs,
       coreIds,
       registry,
@@ -209,6 +222,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
     expect(codecs.list()).toEqual(coreIds);
     expect(dataTypes.isKnown("sample")).toBe(false);
     expect(transforms.get("mapped")).toBeUndefined();
+    expect(aliases.get("alias")).toBeUndefined();
     expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
       ok: false,
     });

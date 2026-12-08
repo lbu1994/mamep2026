@@ -30,6 +30,9 @@ export function createStoreSinks(deps: StoreSinksDeps): HostAssemblySinks {
       store().setDataTypeResolver(resolver);
       reconcile();
     },
+    setAddressAliasResolver: (resolver) => {
+      store().setAddressAliasResolver(resolver);
+    },
     setWorkspace: (workspace) => store().setWorkspace(workspace),
     setLoaded: () => {
       store().setLoaded();

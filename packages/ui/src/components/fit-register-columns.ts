@@ -14,6 +14,8 @@ interface FitOptions {
   radix: RegisterRadix;
   t: TFunction;
   typeCaption(type: DataType): string;
+  /** 插件表地址别名列（如参数号）的显示文本；未提供时不测量该列。 */
+  addressAliasText?(row: RegisterRow): string;
 }
 
 /** Measure the data behind the visible view, including rows outside the virtual window. */
@@ -25,6 +27,7 @@ export function fitRegisterColumns({
   radix,
   t,
   typeCaption,
+  addressAliasText,
 }: FitOptions) {
   const canvas = root.ownerDocument.createElement("canvas").getContext("2d");
   const widths: Record<string, number> = {};
@@ -154,6 +157,7 @@ export function fitRegisterColumns({
     if (!bit && !child) include("no", String(row.order), 34);
     include("address", address, 22);
     include("name", row.name, 22);
+    if (addressAliasText) include("addressAlias", addressAliasText(row), 22);
     include("comment", row.comment, 22);
     include("data", row.cellText, 28);
     if (!bit) include("type", typeCaption(row.dataType), 56);

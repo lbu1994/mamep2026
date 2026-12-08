@@ -10,6 +10,7 @@ export * from "./lifecycle";
 export * from "./plugin-communication-api";
 export * from "./builtin-contribution-points";
 export * from "./address-transform";
+export * from "./address-alias";
 export * from "./data-type";
 export * from "./authorization";
 export * from "./plugin-worker-message";

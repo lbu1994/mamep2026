@@ -88,6 +88,7 @@ import type { ColumnType, ColumnsType } from "antd/es/table";
 import type { BatchReadHandle } from "@mamep2026/communication";
 import type {
   DataType,
+  MamepError,
   ReadVerifySettings,
   RegisterRadix,
   RegisterRow,
@@ -820,7 +821,12 @@ function rowControlAriaLabel(
     : t("table.rowControlLabel", { action, row: rowNumber, address });
 }
 
-type EditableCellColumnKey = "name" | "address" | "data" | "comment";
+type EditableCellColumnKey =
+  | "name"
+  | "address"
+  | "addressAlias"
+  | "data"
+  | "comment";
 
 /** 可编辑单元格名称：表头 + 行号 + 当前地址 + 本地化表类型。 */
 function editableCellAriaLabel(
@@ -881,24 +887,28 @@ function DeferredCellLabel({
   column,
   radix,
   tableType,
+  columnLabel,
   children,
 }: {
   row: RegisterRow;
   column: EditableCellColumnKey;
   radix: RegisterRadix;
   tableType: string;
+  /** 覆盖列名（插件表用插件翻译，不回退到宿主固定槽位）。 */
+  columnLabel?: string;
   children: (label: string) => React.ReactNode;
 }): React.ReactNode {
   const { t } = useTableTranslation();
   const placeholder = useDeferredCellPlaceholder();
   if (placeholder && !isVirtualRow(row)) return children("");
   const { rowNumber, addressText } = editableCellRowContext(row, radix, t);
-  const columnLabel =
-    column === "address"
+  const resolvedColumnLabel =
+    columnLabel ??
+    (column === "address"
       ? t(radix === "hex" ? "table.addressHex" : "table.addressDec")
-      : t(`table.${column}`);
+      : t(`table.${column}`));
   return children(
-    editableCellAriaLabel(t, columnLabel, rowNumber, addressText, tableType),
+    editableCellAriaLabel(t, resolvedColumnLabel, rowNumber, addressText, tableType),
   );
 }
 
@@ -989,6 +999,70 @@ function RegisterControl({
       onCommit={(value) => {
         // 校验、输入保留（§23）、校验错误记录/清除统一由 store 的 commitRowAddress 处理。
         commitRowAddress(rowId, value);
+      }}
+    />
+  );
+}
+
+interface AddressAliasCellProps {
+  rowId: RowId;
+  aliasId: string;
+  value: string;
+  disabled: boolean;
+  ariaLabel: string;
+}
+
+const AddressAliasCell = memo(function AddressAliasCell(
+  props: AddressAliasCellProps,
+): React.ReactNode {
+  const placeholder = useDeferredCellPlaceholder();
+  return placeholder ? (
+    <DeferredCellPlaceholder className="register-table__virtual-placeholder--text">
+      <span className="register-table__editable-cell-value-wrap__text">
+        {props.value}
+      </span>
+    </DeferredCellPlaceholder>
+  ) : (
+    <AddressAliasControl {...props} />
+  );
+});
+
+function AddressAliasControl({
+  rowId,
+  aliasId,
+  value,
+  disabled,
+  ariaLabel,
+}: AddressAliasCellProps): React.ReactNode {
+  const { t, i18n } = useTableTranslation();
+  const commitRowAddressAlias = useAppStore((s) => s.commitRowAddressAlias);
+  // 别名文本不持久化：失败草稿绑定当时的规范值；地址变化（撤销/改编号/回读）后自动失效。
+  const [rejected, setRejected] = useState<{
+    base: string;
+    text: string;
+    error: MamepError;
+  } | null>(null);
+  const activeRejection =
+    rejected !== null && rejected.base === value ? rejected : null;
+  const errorTip =
+    activeRejection === null
+      ? undefined
+      : i18n.exists(activeRejection.error.userMessageKey)
+        ? t(activeRejection.error.userMessageKey)
+        : activeRejection.error.userMessageKey;
+  return (
+    <EditableCellValue
+      value={activeRejection?.text ?? value}
+      columnKey="addressAlias"
+      ariaLabel={ariaLabel}
+      disabled={disabled}
+      error={activeRejection !== null}
+      {...(errorTip !== undefined ? { errorTip } : {})}
+      onCommit={(text) => {
+        const result = commitRowAddressAlias(rowId, aliasId, text);
+        if (result.ok) setRejected(null);
+        else
+          setRejected({ base: value, text, error: result.error });
       }}
     />
   );
@@ -2319,6 +2393,21 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const sheetWritable = sheetTypeWritable(sheetType, pluginTable !== undefined);
   const titleKey = coreTableTypeMeta(sheetType)?.titleKey ?? pluginTable?.titleKey;
   const tableTypeTitle = titleKey === undefined ? sheetType : t(titleKey);
+  // 插件表可把地址列声明为另一种可编辑表示（如“参数” ↔“编号”）。
+  // 运行时未注册时整列隐藏；resolver 闭包读取当前注册表，插件启停自动生效。
+  const pluginAlias = pluginTable?.addressAlias;
+  const addressAliasResolver = useAppStore((s) => s.addressAliasResolver);
+  const addressAliasHandlers = pluginAlias
+    ? addressAliasResolver(pluginAlias.id)
+    : null;
+  const addressAliasTitle =
+    pluginAlias === undefined || addressAliasHandlers === null
+      ? null
+      : t(pluginAlias.titleKey);
+  const addressTitle =
+    pluginAlias?.addressTitleKey === undefined
+      ? null
+      : t(pluginAlias.addressTitleKey);
   const toolbarActions = usePluginContributions<ToolbarActionContribution[]>(
     host,
     "toolbarAction",
@@ -2792,6 +2881,13 @@ const RegisterTableContent = memo(function RegisterTableContent({
       s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.registerRadix ??
       "dec",
   );
+  const addressRadixLabel = t(
+    registerRadix === "hex" ? "table.radixHex" : "table.radixDec",
+  );
+  const addressMainLabel = addressTitle ?? t("table.settingsAddress");
+  const addressColumnLabel =
+    addressTitle ??
+    t(registerRadix === "hex" ? "table.addressHex" : "table.addressDec");
   // 本表的 Slave Address（每表独立，随表持久化）：受控组件直接读 store、
   // onChange 提交 store（无本地 state 同步问题，区别于列宽拖拽的本地态）。
   const slaveAddress = useAppStore(
@@ -3490,12 +3586,55 @@ const RegisterTableContent = memo(function RegisterTableContent({
           );
         },
       },
+      ...(pluginAlias !== undefined && addressAliasHandlers !== null
+        ? [
+            {
+              title: addressAliasTitle ?? pluginAlias.titleKey,
+              key: "addressAlias",
+              width: 140,
+              className:
+                "register-table__cell--label register-table__cell--mono",
+              ellipsis: true,
+              render: (_, row) => {
+                if (isVirtualRow(row)) return null;
+                const formatted =
+                  row.registerCount === 1 && row.addressValue !== null
+                    ? addressAliasHandlers.format(row.addressValue.value, {
+                        bits: addressLayout?.bits ?? 16,
+                      })
+                    : null;
+                return (
+                  <DeferredCellLabel
+                    row={row}
+                    column="addressAlias"
+                    radix={registerRadix}
+                    tableType={tableTypeTitle}
+                    columnLabel={addressAliasTitle ?? pluginAlias.titleKey}
+                  >
+                    {(ariaLabel) => (
+                      <AddressAliasCell
+                        rowId={row.rowId}
+                        aliasId={pluginAlias.id}
+                        value={formatted?.ok ? formatted.value : ""}
+                        disabled={row.registerCount !== 1}
+                        ariaLabel={ariaLabel}
+                      />
+                    )}
+                  </DeferredCellLabel>
+                );
+              },
+            } satisfies ColumnType<RegisterRow>,
+          ]
+        : []),
       {
         title: (
-          <TruncatedText className="register-table__column-title" text={t(registerRadix === "hex" ? "table.addressHex" : "table.addressDec")}>
-            {t("table.settingsAddress")}
+          <TruncatedText
+            className="register-table__column-title"
+            text={`${addressMainLabel}[${addressRadixLabel}]`}
+          >
+            {addressMainLabel}
             <small className="register-table__radix-note">
-              [{t(registerRadix === "hex" ? "table.radixHex" : "table.radixDec")}]
+              [{addressRadixLabel}]
             </small>
             <DownOutlined className="register-table__address-sort" aria-hidden />
           </TruncatedText>
@@ -3521,6 +3660,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
               column="address"
               radix={registerRadix}
               tableType={tableTypeTitle}
+              columnLabel={addressColumnLabel}
             >
               {(ariaLabel) => (
                 <RegisterCell
@@ -3723,6 +3863,12 @@ const RegisterTableContent = memo(function RegisterTableContent({
       dataTypeResolver,
       tableTypeTitle,
       communicationReasonId,
+      pluginAlias,
+      addressAliasHandlers,
+      addressAliasTitle,
+      addressColumnLabel,
+      addressMainLabel,
+      addressRadixLabel,
     ],
   );
   function fitColumns(): void {
@@ -3765,6 +3911,19 @@ const RegisterTableContent = memo(function RegisterTableContent({
           type,
         );
       },
+      ...(addressAliasHandlers !== null
+        ? {
+            addressAliasText: (row: RegisterRow) => {
+              if (row.registerCount !== 1 || row.addressValue === null)
+                return "";
+              const formatted = addressAliasHandlers.format(
+                row.addressValue.value,
+                { bits: addressLayout?.bits ?? 16 },
+              );
+              return formatted.ok ? formatted.value : "";
+            },
+          }
+        : {}),
     });
     setColWidths(widths);
     colWidthsRef.current = widths;

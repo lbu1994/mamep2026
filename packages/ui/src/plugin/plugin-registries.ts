@@ -45,6 +45,12 @@ export interface TableTypeContribution {
   columns?: string[];
   rowActions?: string[];
   addressLayout?: RegisterAddressLayout;
+  /** 地址别名列声明；运行时 format/parse 由插件 activate 注册。 */
+  addressAlias?: {
+    id: string;
+    titleKey: string;
+    addressTitleKey?: string;
+  };
   hiddenTypeOptions?: string[];
 }
 

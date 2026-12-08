@@ -9,6 +9,7 @@ import type { MamepError, RegisterSheet, RegisterAddressLayout, Result } from "@
 import type { PluginCommunicationApi } from "./plugin-communication-api";
 import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
+import type { AddressAliasRegistry } from "./address-alias";
 import type { DataTypeRegistry } from "./data-type";
 import type { ToolRequest, ToolReply } from "./tools";
 
@@ -176,6 +177,8 @@ export interface PluginSyncRegistries {
   readonly dataType: DataTypeRegistry;
   /** 地址变换注册面。 */
   readonly addressTransform: AddressTransformRegistry;
+  /** 地址别名注册面（表类型的另一种地址表示，仅供界面显示/编辑）。 */
+  readonly addressAlias: AddressAliasRegistry;
 }
 
 /** Host-only factory. Each activation receives a fresh, revocable codec scope. */
@@ -183,6 +186,9 @@ export interface PluginHostSyncRegistries extends Omit<PluginSyncRegistries, "pr
   readonly codec: { register(codec: PluginRegisteredCodec): Result<void>; list(): string[] };
   readonly dataType: DataTypeRegistry & { remove(id: string): void };
   readonly addressTransform: AddressTransformRegistry & {
+    remove(id: string): void;
+  };
+  readonly addressAlias: AddressAliasRegistry & {
     remove(id: string): void;
   };
   createCodecScope(pluginId: string): PluginHostSyncRegistries["codec"] & {

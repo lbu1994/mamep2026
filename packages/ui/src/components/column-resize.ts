@@ -12,6 +12,7 @@
 export const COLUMN_MIN_WIDTHS: Record<string, number> = {
   no: 40,
   name: 80,
+  addressAlias: 80,
   address: 80,
   wp: 40,
   read: 40,

@@ -11,6 +11,7 @@ import { combineRadixScale } from "./type-split";
 import type {
   AddressTransformConfig,
   DataType,
+  MamepError,
   PanelLayout,
   ReadVerifySettings,
   RegisterRadix,
@@ -45,10 +46,12 @@ import type { RegisterAddressLayout, Result } from "@mamep2026/domain";
 import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import {
   createDataTypeResolver,
+  formatRegisterAddress,
   isFloatType,
   isUnixTimestampType,
   parseTimestampWords,
 } from "@mamep2026/data-conversion";
+import type { AddressAliasHandlers } from "@mamep2026/plugin-api";
 import {
   addRowAfter,
   commitAddress,
@@ -239,6 +242,11 @@ export interface AppStoreState {
   themeConfig: ThemeConfig | null;
   /** 数据类型解析器：内置 + 插件类型；App.tsx 装配后注入。 */
   dataTypeResolver: DataTypeResolver;
+  /**
+   * 地址别名解析器：插件表类型的“参数”等地址表示经此读取当前激活的运行时。
+   * 未注入/未注册返回 null（表格不渲染别名列）。
+   */
+  addressAliasResolver: (aliasId: string) => AddressAliasHandlers | null;
   saveStatus: SaveStatus;
   /** 工作区加载恢复元数据（恢复提示）：加载后由 App.tsx 写入；null=无恢复。 */
   workspaceRecovery: WorkspaceRecoveryInfo | null;
@@ -272,6 +280,10 @@ export interface AppStoreState {
   setHostStatus: (status: HostStatus) => void;
   /** 注入数据类型解析器：App.tsx 装配插件 dataType 运行时后调用。 */
   setDataTypeResolver: (resolver: DataTypeResolver) => void;
+  /** 注入地址别名解析器：装配插件 addressAlias 注册面后调用。 */
+  setAddressAliasResolver: (
+    resolver: (aliasId: string) => AddressAliasHandlers | null,
+  ) => void;
   setWorkspace: (workspace: Workspace) => void;
   /** 设置工作区导入草稿（解析通过待确认）；null 清除/关闭预览。 */
   setWorkspaceImportDraft: (draft: WorkspaceImportDraft | null) => void;
@@ -337,6 +349,12 @@ export interface AppStoreState {
   /** 修改行 WP 轮询开关（可撤销，§24.4「修改轮询设置」）。 */
   setPollingEnabled: (rowId: RowId, enabled: boolean) => void;
   commitRowAddress: (rowId: RowId, draft: string) => Result<RegisterRow>;
+  /** 提交地址别名（如参数号）：解析为数字后按当前表进制写入地址列。 */
+  commitRowAddressAlias: (
+    rowId: RowId,
+    aliasId: string,
+    text: string,
+  ) => Result<RegisterRow>;
   /** 提交 Data 单元格文本：按 Type 校验；失败保留输入并记录校验错误（§17/§23）。 */
   commitCellText: (rowId: RowId, text: string) => Result<RegisterRow>;
   /** 提交范围行子行 Data：按子行自身 Type 校验/解析，回写父行 registerValues[i] 并重算父行组合文本。 */
@@ -763,6 +781,28 @@ function isPersistedConnectionSettings(
   );
 }
 
+function rowNotFoundError(): MamepError {
+  return {
+    code: "ROW_NOT_FOUND",
+    category: "validation",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.rowNotFound",
+    technicalMessage: "row not found",
+  };
+}
+
+function addressAliasUnavailableError(aliasId: string): MamepError {
+  return {
+    code: "ADDRESS_ALIAS_UNAVAILABLE",
+    category: "plugin",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.pluginRuntimeNotAvailable",
+    technicalMessage: `address alias is not registered: ${aliasId}`,
+  };
+}
+
 export const useAppStore = create<AppStoreState>()((set, get) => ({
   host: null,
   workspace: createNamedWorkspace(),
@@ -785,6 +825,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   themeConfig: null,
   // 缺省仅内置；App.tsx 装配插件 dataType 运行时后 setDataTypeResolver 替换。
   dataTypeResolver: createDataTypeResolver(),
+  // 缺省无别名；App.tsx 装配插件 addressAlias 注册面后替换。
+  addressAliasResolver: () => null,
   saveStatus: "idle",
   workspaceRecovery: null,
   undoStack: [],
@@ -808,6 +850,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   setHost: (host) => set({ host }),
   setHostStatus: (hostStatus) => set({ hostStatus }),
   setDataTypeResolver: (dataTypeResolver) => set({ dataTypeResolver }),
+  setAddressAliasResolver: (addressAliasResolver) =>
+    set({ addressAliasResolver }),
   setWorkspaceImportDraft: (workspaceImportDraft) =>
     set({ workspaceImportDraft }),
   setWorkspaceImportParser: (workspaceImportParser) =>
@@ -1174,23 +1218,37 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }));
   },
 
+  commitRowAddressAlias: (rowId, aliasId, text) => {
+    const sheets = get().workspace.sheets;
+    const sheet = sheets.find((s) => s.rows.some((r) => r.rowId === rowId));
+    const row = sheet?.rows.find((r) => r.rowId === rowId);
+    if (row === undefined || sheet === undefined) {
+      return fail(rowNotFoundError());
+    }
+    // 空输入与地址列一致：清除地址。
+    if (text.trim() === "") return get().commitRowAddress(rowId, "");
+    const handlers = get().addressAliasResolver(aliasId);
+    if (handlers === null) return fail(addressAliasUnavailableError(aliasId));
+    const parsed = handlers.parse(text, {
+      bits: sheet.addressLayout?.bits ?? 16,
+    });
+    if (!parsed.ok) return parsed;
+    // 先转成当前表进制的地址草稿，再复用地址提交的全部校验/撤销/错误语义。
+    const draft = formatRegisterAddress(
+      parsed.value,
+      sheet.registerRadix,
+      sheet.addressLayout,
+    );
+    return get().commitRowAddress(rowId, draft);
+  },
+
   commitRowAddress: (rowId, draft) => {
     // 按 rowId 在全部表中定位所属表，取该表的地址进制（每表独立）。
     const sheets = get().workspace.sheets;
     const sheet = sheets.find((s) => s.rows.some((r) => r.rowId === rowId));
     const row = sheet?.rows.find((r) => r.rowId === rowId);
     if (row === undefined || sheet === undefined) {
-      return {
-        ok: false as const,
-        error: {
-          code: "ROW_NOT_FOUND",
-          category: "validation" as const,
-          severity: "error" as const,
-          retryable: false,
-          userMessageKey: "errors.rowNotFound",
-          technicalMessage: "row not found",
-        },
-      };
+      return fail(rowNotFoundError());
     }
     const result = commitAddress(row, draft, sheet.registerRadix, sheet.addressLayout, get().dataTypeResolver);
     // Keep the floating-point selection aligned with the committed range.

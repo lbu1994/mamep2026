@@ -41,6 +41,7 @@ import {
   verifyPluginIntegrity,
   pluginApprovalContent,
   type PluginApproval,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   pluginManifestSchema,
   runtimeFromLocalEntry,
@@ -94,6 +95,7 @@ export class HostPluginRuntime {
   private addressTransformRegistry: ReturnType<
     typeof createAddressTransformRegistry
   >;
+  private addressAliasRegistry: ReturnType<typeof createAddressAliasRegistry>;
   /** 已加载插件（id → { entrySource }）与集合签名（均只含已启用 same-process 插件）。 */
   private loaded = new Map<string, { digest: string }>();
   private syncPending = false;
@@ -145,12 +147,14 @@ export class HostPluginRuntime {
     this.codecRegistry = deps.codecRegistry ?? createCodecRegistry();
     this.dataTypeResolver = createDataTypeResolver();
     this.addressTransformRegistry = createAddressTransformRegistry();
-    // 委托式同步注册面：dataType / addressTransform 读**当前**注册表。
+    this.addressAliasRegistry = createAddressAliasRegistry();
+    // 委托式同步注册面：dataType / addressTransform / addressAlias 读**当前**注册表。
     this.syncRegistries = {
       codec: createUnavailableSyncRegistries().codec,
       createCodecScope: (pluginId) => this.codecRegistry.createScope(pluginId),
       dataType: this.dataTypeResolver,
       addressTransform: this.addressTransformRegistry,
+      addressAlias: this.addressAliasRegistry,
     };
     this.registry = new PluginRegistry({
       executionPlatform: "node",
@@ -344,6 +348,7 @@ export class HostPluginRuntime {
     this.states.clear();
     this.dataTypeResolver = createDataTypeResolver();
     this.addressTransformRegistry = createAddressTransformRegistry();
+    this.addressAliasRegistry = createAddressAliasRegistry();
   }
 
   private async loadPlugin(

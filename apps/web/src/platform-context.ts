@@ -16,7 +16,9 @@ import {
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
 import {
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
+  type AddressAliasHandlers,
   type PluginHostSyncRegistries,
 } from "@mamep2026/plugin-api";
 import type { CompatibilityEnv, KeyValueStore } from "@mamep2026/platform-web";
@@ -33,6 +35,8 @@ export interface PlatformHostContext {
   syncRegistries: PluginHostSyncRegistries;
   /** 地址变换解析：表级 Address Adjust 经此解析。 */
   resolveAddressTransform: (transformId: string) => AddressTransform | null;
+  /** 地址别名解析：插件表类型的参数/编号列经此读取当前激活的运行时。 */
+  resolveAddressAlias: (aliasId: string) => AddressAliasHandlers | null;
   /** dev mock 传输（`?mockTransport=1`，仅 dev 生效；浏览器/Android 使用）。 */
   mockTransport: boolean;
   /** 浏览器兼容性检测输入（PRD §8.3 / §15.7；仅浏览器 Host 使用）。 */
@@ -62,19 +66,24 @@ export function createPlatformHostContext(
   // 地址变换注册表+ 数据类型解析器：插件 activate 经 ctx.registries
   // 注册（插件一律手动安装，核心不再内置任何插件）。
   const transformRegistry = createAddressTransformRegistry();
+  const addressAliasRegistry = createAddressAliasRegistry();
   const dataTypeResolver = createDataTypeResolver();
   const resolveAddressTransform = (transformId: string) =>
     transformRegistry.get(transformId) ?? null;
+  const resolveAddressAlias = (aliasId: string) =>
+    addressAliasRegistry.get(aliasId) ?? null;
   const syncRegistries = createPluginSyncRegistries({
     codecRegistry,
     dataTypeResolver,
     addressTransformRegistry: transformRegistry,
+    addressAliasRegistry,
   });
   return {
     codecRegistry,
     dataTypeResolver,
     syncRegistries,
     resolveAddressTransform,
+    resolveAddressAlias,
     mockTransport: env.mockTransport,
     compatibilityEnv: env.compatibilityEnv,
     createIdbKeyValueStore:

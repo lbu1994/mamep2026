@@ -21,11 +21,13 @@ export function createPluginSyncRegistries(options: {
   codecRegistry: CodecRegistry;
   dataTypeResolver: DataTypeResolver;
   addressTransformRegistry: PluginHostSyncRegistries["addressTransform"];
+  addressAliasRegistry: PluginHostSyncRegistries["addressAlias"];
 }): PluginHostSyncRegistries {
   return {
     codec: createUnavailableSyncRegistries().codec,
     createCodecScope: (pluginId) => options.codecRegistry.createScope(pluginId),
     dataType: options.dataTypeResolver,
     addressTransform: options.addressTransformRegistry,
+    addressAlias: options.addressAliasRegistry,
   };
 }

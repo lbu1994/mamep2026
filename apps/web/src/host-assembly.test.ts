@@ -99,6 +99,7 @@ function makeSinks(): HostAssemblySinks {
     setHost: vi.fn(),
     setActiveHost: vi.fn(),
     setDataTypeResolver: vi.fn(),
+    setAddressAliasResolver: vi.fn(),
     setWorkspace: vi.fn(),
     setLoaded: vi.fn(),
     setConnectionModalOpen: vi.fn(),
