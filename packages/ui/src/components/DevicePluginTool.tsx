@@ -15,7 +15,6 @@ import {
   Switch,
   Table,
   Tabs,
-  theme,
 } from "antd";
 import {
   decodeToolBytes,
@@ -47,7 +46,6 @@ export function DevicePluginTool({
   const { i18n } = useTranslation();
   const { modal } = App.useApp();
   const formId = useId();
-  const { token } = theme.useToken();
   const words = (en: string, zh: string) =>
     i18n.language.startsWith("zh") ? zh : en;
   const label = (title: ToolDefinition["title"]) =>
@@ -81,6 +79,9 @@ export function DevicePluginTool({
   const resource = tool.fields.find(
     (field) => field.id === definition?.resourceField,
   );
+  const selectedResource = resource?.options?.find(
+    (option) => option.value === values[resource.id],
+  );
   const parameterFields = tool.fields.filter(
     (field) => field.id !== definition?.resourceField,
   );
@@ -103,7 +104,9 @@ export function DevicePluginTool({
       ...request,
     });
     if (reply.error !== undefined)
-      throw new Error(typeof reply.error === "string" ? reply.error : label(reply.error));
+      throw new Error(
+        typeof reply.error === "string" ? reply.error : label(reply.error),
+      );
     return reply;
   };
   const query = async (
@@ -449,7 +452,11 @@ export function DevicePluginTool({
         ) : (
           <Input
             id={id}
-            className={field.id === definition?.addressField ? "device-tool__address" : undefined}
+            className={
+              field.id === definition?.addressField
+                ? "device-tool__address"
+                : undefined
+            }
             value={String(values[field.id])}
             disabled={disabled}
             onChange={(event) => update(field.id, event.target.value)}
@@ -460,23 +467,14 @@ export function DevicePluginTool({
   };
 
   return (
-    <div
-      className="device-tool"
-      style={{ background: token.colorBgLayout, color: token.colorText }}
-    >
-      <header
-        className="device-tool__header"
-        style={{
-          borderColor: token.colorBorderSecondary,
-          background: token.colorBgContainer,
-        }}
-      >
+    <div className="device-tool">
+      <header className="device-tool__header">
         <h2>{label(tool.title)}</h2>
         <Form layout="inline" className="device-tool__controls">
           {parameterFields
             .filter((field) => !resourceFields.includes(field))
             .map(renderField)}
-          <Space>
+          <Space wrap>
             <Button
               type="primary"
               disabled={
@@ -511,8 +509,17 @@ export function DevicePluginTool({
       <div className="device-tool__layout">
         <nav
           className="device-tool__nav"
-          aria-label={resource === undefined ? words("Data", "数据") : label(resource.title)}
+          aria-label={
+            resource === undefined
+              ? words("Data", "数据")
+              : label(resource.title)
+          }
         >
+          {resource !== undefined && (
+            <div className="device-tool__nav-title">
+              {label(resource.title)}
+            </div>
+          )}
           {resource?.options?.map((option) => (
             <Button
               key={option.value}
@@ -521,18 +528,20 @@ export function DevicePluginTool({
               disabled={busy || saving}
               onClick={() => update(resource.id, option.value)}
             >
-              <CheckOutlined className="device-tool__resource-mark" aria-hidden />
+              <CheckOutlined
+                className="device-tool__resource-mark"
+                aria-hidden
+              />
               {label(option.title)}
             </Button>
           ))}
         </nav>
-        <main
-          className="device-tool__main"
-          style={{
-            background: token.colorBgContainer,
-            borderColor: token.colorBorderSecondary,
-          }}
-        >
+        <main className="device-tool__main">
+          {selectedResource !== undefined && (
+            <h3 className="device-tool__resource-title">
+              {label(selectedResource.title)}
+            </h3>
+          )}
           {selectedFields.length > 0 && (
             <Form layout="inline" className="device-tool__resource-controls">
               {selectedFields.map(renderField)}
@@ -558,7 +567,7 @@ export function DevicePluginTool({
                   : []),
               ]}
             />
-            <Space>
+            <Space wrap>
               <Button
                 disabled={busy || saving || result === undefined}
                 icon={<DownloadOutlined aria-hidden="true" />}
@@ -587,6 +596,7 @@ export function DevicePluginTool({
               {view === "table" && (
                 <>
                   <Input.Search
+                    className="device-tool__search"
                     aria-label={words("Filter data", "筛选数据")}
                     placeholder={words(
                       "Filter names, codes or values",
