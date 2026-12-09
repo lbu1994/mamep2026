@@ -9,6 +9,7 @@ import { openBrowserBinaryFile } from "@mamep2026/platform-web";
  * 组装：会话生命周期、轮询/全表读取/Trace 协调器、日志与自动保存。
  */
 import type {
+  MamepError,
   PlatformCapabilities,
   PollResultEvent,
   ReadVerifySettings,
@@ -165,6 +166,17 @@ export interface AppHostOptions {
   yieldToMainThread?: (() => Promise<void>) | undefined;
 }
 
+/** 持久化错误的最小可读描述（结构化错误优先技术信息，其次 message）。 */
+function pluginStoreErrorDetail(error: unknown): string {
+  if (typeof error === "object" && error !== null) {
+    const technical = (error as { technicalMessage?: unknown }).technicalMessage;
+    if (typeof technical === "string" && technical.length > 0) return technical;
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code.length > 0) return code;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** 插件清单校验失败（安装/启动加载路径）。 */
 function pluginManifestInvalidError(message: string) {
   return createMamepError({
@@ -248,6 +260,8 @@ export class BrowserAppHost
   private readonly pluginPersistence: PluginPersistenceCoordinator | null;
   /** 插件存储端口：null = 无手动安装能力（纯内存 / 测试）。 */
   private readonly pluginStore: PluginStorePort | null;
+  /** 启动时插件存储读取失败：持久化不会启动，安装必须明确失败而不是静默丢失。 */
+  private pluginStoreLoadError: MamepError | null = null;
   /** codec 注册表：插件 activate 填充；connect 按活动表协议路由。 */
   private readonly codecRegistry: CodecRegistry | null;
   /** 地址变换解析：address-adjust 插件注册表经装配注入。 */
@@ -393,6 +407,14 @@ export class BrowserAppHost
         ? new PluginPersistenceCoordinator(
             this.pluginRegistry,
             options.pluginStore,
+            {
+              // 保存失败不得静默：持久化失败会让已安装插件在刷新后消失。
+              onError: (error) =>
+                this.appendPluginMessage(
+                  "errors.pluginStoreError",
+                  pluginStoreErrorDetail(error),
+                ),
+            },
           )
         : null;
     this.pluginStore = options.pluginStore ?? null;
@@ -449,6 +471,9 @@ export class BrowserAppHost
    */
   /** Wait until the latest plugin snapshot has been saved and synchronized by the host. */
   async flushPlugins(): Promise<Result<void>> {
+    // 存储读取失败时持久化不会启动：不能让安装看起来成功后又消失。
+    if (this.pluginStoreLoadError !== null)
+      return fail(this.pluginStoreLoadError);
     return this.pluginPersistence?.flush() ?? ok(undefined);
   }
 
@@ -457,6 +482,7 @@ export class BrowserAppHost
     const loaded = await this.pluginStore.load();
     if (this.hostDisposed) return;
     if (!loaded.ok) {
+      this.pluginStoreLoadError = loaded.error;
       this.appendPluginMessage("errors.pluginStoreError", loaded.error.code);
       return;
     }
@@ -592,7 +618,17 @@ export class BrowserAppHost
         : {}),
       ...(remoteRuntime !== undefined ? { remoteRuntime } : {}),
     });
-    if (!result.ok) await this.releasePluginRuntime(remoteRuntime);
+    if (!result.ok) {
+      await this.releasePluginRuntime(remoteRuntime);
+      return result;
+    }
+    // 安装确认必须以持久化成功为准：保存失败时回滚，避免“安装成功”后刷新即丢失。
+    const saved = await this.flushPlugins();
+    if (!saved.ok) {
+      this.pluginRegistry.unregister(manifest.id);
+      await this.releasePluginRuntime(remoteRuntime);
+      return saved;
+    }
     return result;
   }
 

@@ -288,10 +288,18 @@ export function PluginManagerSection({
       ),
       okText: t("plugins.installConfirmOk"),
       cancelText: t("connection.cancel"),
-      onOk: () => {
+      onOk: async () => {
         const result = registry.register(manifest, { source: "installed" });
         if (!result.ok) {
           message.error(t(result.error.userMessageKey));
+          return;
+        }
+        // 安装成功必须以持久化成功为准：保存失败时回滚，避免“安装成功”后刷新即丢失。
+        const saved = host === null ? undefined : await host.flushPlugins();
+        if (saved !== undefined && !saved.ok) {
+          registry.unregister(manifest.id);
+          message.error(t(saved.error.userMessageKey));
+          forceRender((v) => v + 1);
           return;
         }
         message.success(t("plugins.installSuccess"));

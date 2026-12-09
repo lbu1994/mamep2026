@@ -43,7 +43,12 @@ vi.mock("@mamep2026/register-table", () => ({
   pollResultTargetMatches: vi.fn(),
 }));
 
-vi.mock("@mamep2026/ui", () => ({
+vi.mock("@mamep2026/ui", () => {
+  throw new Error("宿主装配应使用 ui/runtime，避免启动时加载整个界面");
+});
+
+vi.mock("@mamep2026/ui/runtime", () => ({
+  bindPluginTranslations: vi.fn(),
   hasPlatformCapability: vi.fn(),
   requestRouteForSheet: vi.fn(),
 }));

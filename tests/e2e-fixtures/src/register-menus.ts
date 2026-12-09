@@ -5,9 +5,20 @@ export async function openCommandMenu(
   name: "Table" | "Comm",
 ) {
   const trigger = scope.getByRole("button", { name, exact: true });
-  await trigger.hover();
   const menu = scope.getByRole("menu", { name, exact: true });
-  await expect(menu).toBeVisible();
+  await trigger.hover();
+  // 新建或切换活动表时工具栏可能整体重挂载：鼠标已停在触发器位置后，新节点
+  // 不会再收到 pointerenter，hover 便打不开菜单（真实端口 e2e 曾因此偶发失败）。
+  // 此时补一次程序化 click（该触发器只负责展开菜单，无其他副作用）。
+  try {
+    await expect(menu).toBeVisible({ timeout: 1500 });
+  } catch {
+    // 仅当菜单仍未展开时补 click；已展开时再点会把它收起。
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+      await trigger.evaluate((el) => (el as HTMLElement).click());
+    }
+    await expect(menu).toBeVisible();
+  }
   return menu;
 }
 

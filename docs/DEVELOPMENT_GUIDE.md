@@ -303,6 +303,7 @@ Remove-Item Env:MAMEP_VSCODE_EXECUTABLE
 ```
 
 默认通过 `@vscode/test-electron` 下载 stable，也可用 `MAMEP_VSCODE_VERSION` 指定版本。
+集成测试与存储专项共用 `tests/e2e-vscode/.vscode-test` 缓存，同一版本只下载一次。
 专项要求支持 `node:sqlite` 的 Node.js，用于退出进程后只读检查真实 `state.vscdb`。
 用例位于 [plugin-storage.spec.ts](../tests/e2e-vscode/real/plugin-storage.spec.ts)，
 也纳入 `pnpm test:e2e:vscode`，不随真实端口专项重复执行。

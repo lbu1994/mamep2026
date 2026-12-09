@@ -59,6 +59,10 @@ function makeHost(caps: Partial<PlatformCapabilities>): {
     platform: "browser",
     // 安装入口为「预览 + 安装」两步。
     startPlugins: vi.fn(async () => undefined),
+    flushPlugins: vi.fn(async () => ({
+      ok: true as const,
+      value: undefined,
+    })),
     previewPluginEntry: vi.fn(async () => pluginEntryUnavailable()),
     setPluginEnabled: vi.fn(async () => ({
       ok: true as const,

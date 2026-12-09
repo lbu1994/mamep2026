@@ -522,6 +522,11 @@ export class VscodeAppHost
     return saved.ok ? result : saved;
   }
 
+  /** 等待最新插件快照落盘（安装确认后 / 卸载前）。 */
+  flushPlugins(): Promise<Result<void>> {
+    return this.inner.flushPlugins();
+  }
+
   /** 当前会话：VSCode 会话在 Extension Host，无本地会话 → null。 */
   async deviceTransfer(
     input: DeviceTransferRequest,

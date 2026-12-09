@@ -9,6 +9,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
+import { VSCODE_TEST_CACHE_PATH } from "./vscode-test-cache.mjs";
 
 // 本文件位于 tests/e2e-vscode/scripts/：上跳三级到仓库根（AGENTS.md 的已知坑）。
 const ROOT = path.resolve(
@@ -47,7 +48,11 @@ try {
   const code = await runTests({
     ...(process.env.MAMEP_VSCODE_EXECUTABLE
       ? { vscodeExecutablePath: process.env.MAMEP_VSCODE_EXECUTABLE }
-      : {}),
+      : {
+          // 与 prepare-storage-vscode.mjs 共用同一缓存目录，保证同版本只下载一次。
+          cachePath: VSCODE_TEST_CACHE_PATH,
+          version: process.env.MAMEP_VSCODE_VERSION ?? "stable",
+        }),
     extensionDevelopmentPath,
     extensionTestsPath,
     launchArgs: process.env.MAMEP_E2E_SCOPE === "lifecycle"

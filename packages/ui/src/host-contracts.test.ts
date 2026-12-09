@@ -104,6 +104,7 @@ const fileHost = {
 const pluginHost = {
   pluginRegistry: new PluginRegistry(),
   startPlugins: async () => undefined,
+  flushPlugins: async () => ok(undefined),
   previewPluginEntry: async () => {
     throw new Error("contract fixture: previewPluginEntry not called");
   },

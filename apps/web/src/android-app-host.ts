@@ -286,6 +286,11 @@ export class AndroidAppHost
     return this.inner.startPlugins();
   }
 
+  /** 等待最新插件快照落盘（安装确认后 / 卸载前）。 */
+  flushPlugins(): Promise<Result<void>> {
+    return this.inner.flushPlugins();
+  }
+
   // ---- 工作区（委托 inner：IndexedDB 仓储 + 自动保存，与浏览器端同路径）----
   loadWorkspace(): Promise<Result<Workspace>> {
     return this.inner.loadWorkspace();

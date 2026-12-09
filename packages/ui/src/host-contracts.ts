@@ -261,6 +261,11 @@ export interface PluginHost {
    * 无插件存储端口的宿主为 no-op（无手动安装能力）。
    */
   startPlugins(): Promise<void>;
+  /**
+   * 等待最新插件快照落盘（安装确认后调用，保存失败即安装失败）。
+   * 无插件存储端口的宿主返回成功（无持久化语义）。
+   */
+  flushPlugins(): Promise<Result<void>>;
   /** Verify JSON packages without execution; preview legacy source in isolation. Abort revokes consent. */
   previewPluginEntry(
     entrySource: string,

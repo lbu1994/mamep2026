@@ -61,6 +61,10 @@ export function makeHost(
     appVersion: "0.0.0-test",
     platform: overrides.platform ?? "browser",
     startPlugins: vi.fn(async () => undefined),
+    flushPlugins: vi.fn(async () => ({
+      ok: true as const,
+      value: undefined,
+    })),
     previewPluginEntry: vi.fn(async () => pluginEntryUnavailable()),
     setPluginEnabled: vi.fn(async () => ({
       ok: true as const,

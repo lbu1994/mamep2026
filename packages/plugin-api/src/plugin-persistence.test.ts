@@ -120,7 +120,9 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     const { store, saves } = makeStore();
     const coordinator = new PluginPersistenceCoordinator(registry, store);
     coordinator.start();
-    expect(store.save).not.toHaveBeenCalled();
+    // start 立即落盘当前（空）快照，作为恢复期安装的兜底。
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
+    expect(saves[0]?.plugins).toEqual([]);
 
     // 装配方注册 installed 插件（带执行面）→ 事件 → 保存。
     registry.register(manifest(), {
@@ -129,13 +131,28 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
       entrySource: "export const manifest = {};",
       executionMode: "same-process",
     });
-    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
-    expect(saves[0]?.plugins.map((p) => p.manifest.id)).toEqual([
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(2));
+    expect(saves[1]?.plugins.map((p) => p.manifest.id)).toEqual([
       "installed-a",
     ]);
-    expect(saves[0]?.plugins[0]?.entrySource).toBe(
+    expect(saves[1]?.plugins[0]?.entrySource).toBe(
       "export const manifest = {};",
     );
+  });
+
+  it("start 立即落盘订阅前已安装的插件（启动恢复竞态）", async () => {
+    const registry = new PluginRegistry();
+    // 用户在插件存储加载/执行面恢复完成前完成安装：没有订阅事件可补。
+    registry.register(manifest(), { source: "installed" });
+    const { store, saves } = makeStore();
+    const coordinator = new PluginPersistenceCoordinator(registry, store);
+
+    coordinator.start();
+    await coordinator.flush();
+
+    expect(saves.at(-1)?.plugins.map((p) => p.manifest.id)).toEqual([
+      "installed-a",
+    ]);
   });
 
   it("启用状态变化触发保存", async () => {
@@ -196,11 +213,12 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
 
     coordinator.start();
     coordinator.start();
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
 
     coordinator.dispose();
     registry.register(manifest(), { source: "installed" });
     await Promise.resolve();
-    expect(store.save).not.toHaveBeenCalled();
+    expect(store.save).toHaveBeenCalledTimes(1);
   });
 
   it("执行模式随快照落盘（ADR-054）：同进程 / 隔离插件均记录 executionMode", async () => {

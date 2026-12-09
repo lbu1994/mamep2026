@@ -50,9 +50,13 @@ import {
   pollResultTargetMatches,
 } from "@mamep2026/register-table";
 import type { SaveStatus } from "@mamep2026/workspace";
-import type { AppHost, HostStatus } from "@mamep2026/ui";
-import { hasPlatformCapability, requestRouteForSheet } from "@mamep2026/ui";
-import { bindPluginTranslations } from "@mamep2026/ui/runtime";
+import {
+  bindPluginTranslations,
+  hasPlatformCapability,
+  requestRouteForSheet,
+  type AppHost,
+  type HostStatus,
+} from "@mamep2026/ui/runtime";
 import { BrowserAppHost } from "./AppHost";
 import { loadPlatformHostFactory as loadHostFactoryForBuildTarget } from "./host-factories/loader";
 import {
