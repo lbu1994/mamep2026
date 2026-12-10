@@ -433,14 +433,16 @@ export function PluginManagerSection({
   return (
     <div className="plugin-manager" data-testid="plugin-manager">
       <div className="settings-fields">
-        <div className="settings-field">
+        <div className="settings-field plugin-manager__header">
           <span>
             {plugins.length
               ? t("plugins.listCount", { count: plugins.length })
               : t("plugins.empty")}
           </span>
-          <Space>
+          <div className="plugin-manager__header-actions">
             <Button
+              type="text"
+              danger
               icon={<ClearOutlined aria-hidden="true" />}
               disabled={unsupported.length === 0 || cleaning}
               loading={cleaning}
@@ -451,7 +453,7 @@ export function PluginManagerSection({
             <Button icon={<UploadOutlined />} onClick={handleInstallClick}>
               {t("plugins.install")}
             </Button>
-          </Space>
+          </div>
         </div>
       </div>
       {host?.capabilities.pluginInstall === "upload" ? (

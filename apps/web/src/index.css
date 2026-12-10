@@ -3065,6 +3065,23 @@ textarea:focus-visible {
 .plugin-manager {
   overflow-wrap: anywhere;
 }
+/* 头部两枚按钮按内容取宽：安装是主操作，清理是低强调的破坏性维护操作。 */
+.settings-fields > .settings-field.plugin-manager__header {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.plugin-manager__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  min-width: 0;
+}
+@container settings-fields (max-width: 460px) {
+  .settings-fields > .settings-field.plugin-manager__header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .plugin-manager__record {
   align-items: start;
 }

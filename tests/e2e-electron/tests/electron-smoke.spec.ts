@@ -152,6 +152,9 @@ test("Renderer 安全边界：无 Node 权限、桥仅白名单方法", async ()
       // 插件存储桥：主进程 userData plugins-v0.json 持久化。
       "pluginStoreLoad",
       "pluginStoreSave",
+      // 插件存储恢复：诊断并清理解析失败的已安装插件记录。
+      "pluginStoreInspect",
+      "pluginStoreCleanup",
       // 设备工具受控传输（device-transfer）：与 preload.test.ts 白名单保持一致。
       "deviceTransfer",
       // 插件宿主执行状态与失败重试：preload 仍为显式白名单方法。
