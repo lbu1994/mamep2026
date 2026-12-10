@@ -61,6 +61,8 @@ describe("preload 白名单桥", () => {
       "pluginRpc",
       "pluginRuntimeLoad",
       "pluginRuntimeUnload",
+      "pluginStoreCleanup",
+      "pluginStoreInspect",
       "pluginStoreLoad",
       "pluginStoreSave",
       "readTextFromClipboard",

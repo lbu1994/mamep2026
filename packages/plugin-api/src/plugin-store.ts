@@ -83,6 +83,72 @@ export function parsePluginStoreData(input: unknown): Result<PluginStoreData> {
   return parsed.success ? ok(parsed.data) : fail(schemaInvalidError(parsed.error.message));
 }
 
+/** 存储中无法通过当前 Schema 解析的已安装插件记录（用于逐条清理）。 */
+export interface UnsupportedStoredPlugin {
+  /** manifest.id 可读时尽力提取；记录整体不可读时为 null。 */
+  pluginId: string | null;
+  /** 在 plugins 数组中的下标。 */
+  index: number;
+  errorCode: string;
+  message: string;
+}
+
+export interface PluginStoreSalvage {
+  /** 仅包含通过 storedPluginSchema 的记录。 */
+  data: PluginStoreData;
+  unsupported: UnsupportedStoredPlugin[];
+}
+
+/** Best-effort manifest field read for an unparsed stored record; never throws. */
+function readStoredManifestField(
+  entry: unknown,
+  field: "id" | "apiVersion",
+): string | null {
+  if (typeof entry !== "object" || entry === null) return null;
+  const manifest = (entry as { manifest?: unknown }).manifest;
+  if (typeof manifest !== "object" || manifest === null) return null;
+  const value = (manifest as Record<string, unknown>)[field];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/**
+ * 逐条抢救插件存储。
+ * 顶层结构可识别（schemaVersion 0 + plugins 数组）时，保留通过
+ * storedPluginSchema 的记录，并把其余记录作为不可用项返回；
+ * 顶层不可识别时返回 null——不猜测、不迁移。
+ */
+export function salvagePluginStoreData(
+  input: unknown,
+): PluginStoreSalvage | null {
+  if (typeof input !== "object" || input === null) return null;
+  const record = input as { schemaVersion?: unknown; plugins?: unknown };
+  if (record.schemaVersion !== PLUGIN_STORE_SCHEMA_VERSION) return null;
+  if (!Array.isArray(record.plugins)) return null;
+  const plugins: StoredPlugin[] = [];
+  const unsupported: UnsupportedStoredPlugin[] = [];
+  record.plugins.forEach((entry, index) => {
+    const parsed = storedPluginSchema.safeParse(entry);
+    if (parsed.success) {
+      plugins.push(parsed.data);
+      return;
+    }
+    const apiVersion = readStoredManifestField(entry, "apiVersion");
+    unsupported.push({
+      pluginId: readStoredManifestField(entry, "id"),
+      index,
+      errorCode:
+        apiVersion !== null && apiVersion !== PLUGIN_API_VERSION
+          ? "PLUGIN_VERSION_INCOMPATIBLE"
+          : "PLUGIN_STORE_SCHEMA_INVALID",
+      message: parsed.error.message,
+    });
+  });
+  return {
+    data: { schemaVersion: PLUGIN_STORE_SCHEMA_VERSION, plugins },
+    unsupported,
+  };
+}
+
 function schemaInvalidError(technicalMessage: string) {
   return createMamepError({
     code: "PLUGIN_STORE_SCHEMA_INVALID",
@@ -98,4 +164,8 @@ function schemaInvalidError(technicalMessage: string) {
 export interface PluginStorePort {
   load(): Promise<Result<PluginStoreData>>;
   save(data: PluginStoreData): Promise<Result<void>>;
+  /** 诊断存储中无法解析的插件记录（只读）；未实现表示该存储不支持清理。 */
+  inspectUnsupported?(): Promise<Result<readonly UnsupportedStoredPlugin[]>>;
+  /** 删除无法解析的记录并保留其余记录；未实现表示该存储不支持清理。 */
+  cleanupUnsupported?(): Promise<Result<{ removed: number }>>;
 }

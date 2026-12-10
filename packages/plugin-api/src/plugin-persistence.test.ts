@@ -103,6 +103,24 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     expect(saved).toHaveLength(2);
     coordinator.dispose();
   });
+  it("不因不受支持记录诊断事件落盘", async () => {
+    const registry = new PluginRegistry();
+    const { store } = makeStore();
+    const coordinator = new PluginPersistenceCoordinator(registry, store);
+    coordinator.start();
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
+    registry.setUnsupportedStoredPlugins([
+      {
+        pluginId: "broken",
+        index: 0,
+        errorCode: "PLUGIN_STORE_SCHEMA_INVALID",
+        message: "broken",
+      },
+    ]);
+    await Promise.resolve();
+    expect(store.save).toHaveBeenCalledTimes(1);
+    coordinator.dispose();
+  });
   it("start 不自行加载/hydrate（ADR-054：加载与注册由装配方承担）", () => {
     const registry = new PluginRegistry();
     const { store } = makeStore({

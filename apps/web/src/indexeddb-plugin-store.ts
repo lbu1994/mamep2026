@@ -8,11 +8,16 @@
 import { createMamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
 import { discardLegacyStorage, fail, ok } from "@mamep2026/domain";
-import type { PluginStoreData, PluginStorePort } from "@mamep2026/plugin-api";
+import type {
+  PluginStoreData,
+  PluginStorePort,
+  UnsupportedStoredPlugin,
+} from "@mamep2026/plugin-api";
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
   pluginStoreDataSchema,
+  salvagePluginStoreData,
 } from "@mamep2026/plugin-api";
 import type { KeyValueStore } from "@mamep2026/platform-web";
 
@@ -31,6 +36,17 @@ function pluginStoreError(
     userMessageKey: "errors.pluginStoreError",
     technicalMessage,
     cause,
+  });
+}
+
+function schemaInvalidError(technicalMessage: string) {
+  return createMamepError({
+    code: "PLUGIN_STORE_SCHEMA_INVALID",
+    category: "plugin",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.pluginStoreSchemaInvalid",
+    technicalMessage,
   });
 }
 
@@ -83,6 +99,60 @@ export class IndexedDBPluginStore implements PluginStorePort {
       }
       await this.store.put(PLUGINS_KEY, validated.data);
       return ok(undefined);
+    } catch (cause) {
+      return fail(
+        pluginStoreError(
+          "PLUGIN_STORE_WRITE_FAILED",
+          cause instanceof Error ? cause.message : String(cause),
+          cause,
+        ),
+      );
+    }
+  }
+
+  /** 只读诊断：顶层结构可识别时返回逐条抢救出的不可用记录。 */
+  async inspectUnsupported(): Promise<
+    Result<readonly UnsupportedStoredPlugin[]>
+  > {
+    try {
+      const raw = await this.store.get(PLUGINS_KEY);
+      if (raw === undefined) return ok([]);
+      const salvage = salvagePluginStoreData(raw);
+      if (salvage === null)
+        return fail(
+          schemaInvalidError("plugin store structure cannot be recovered"),
+        );
+      return ok(salvage.unsupported);
+    } catch (cause) {
+      return fail(
+        pluginStoreError(
+          "PLUGIN_STORE_LOAD_FAILED",
+          cause instanceof Error ? cause.message : String(cause),
+          cause,
+        ),
+      );
+    }
+  }
+
+  /**
+   * 删除无法解析的记录并保留其余记录。
+   * 不复用 save()：它会校验旧值，旧值损坏时无法写回清理结果。
+   */
+  async cleanupUnsupported(): Promise<Result<{ removed: number }>> {
+    try {
+      const raw = await this.store.get(PLUGINS_KEY);
+      if (raw === undefined) return ok({ removed: 0 });
+      const salvage = salvagePluginStoreData(raw);
+      if (salvage === null)
+        return fail(
+          schemaInvalidError("plugin store structure cannot be recovered"),
+        );
+      if (salvage.unsupported.length === 0) return ok({ removed: 0 });
+      const validated = pluginStoreDataSchema.safeParse(salvage.data);
+      if (!validated.success)
+        return fail(schemaInvalidError(validated.error.message));
+      await this.store.put(PLUGINS_KEY, validated.data);
+      return ok({ removed: salvage.unsupported.length });
     } catch (cause) {
       return fail(
         pluginStoreError(

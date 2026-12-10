@@ -589,6 +589,11 @@ export class AndroidAppHost
     return this.inner.installPluginEntry(entrySource, executionMode);
   }
 
+  /** 清理不可用插件记录并重新加载剩余插件。 */
+  cleanupUnsupportedPlugins(): Promise<Result<{ removed: number }>> {
+    return this.inner.cleanupUnsupportedPlugins();
+  }
+
   // ---- 读写（按协议路由）----
   readRow(
     row: RegisterRow,

@@ -48,8 +48,10 @@ import {
   type PluginRpcPayload,
   type PluginRuntimeLoadPayload,
   type PluginRuntimeUnloadPayload,
+  type PluginStoreCleanupResponse,
   type PluginStoreDataPayload,
   type PluginStoreDataResponse,
+  type PluginStoreInspectResponse,
   type RequestRoutePayload,
   type ReadVerifySettingsPayload,
   type RegisterRowPayload,
@@ -130,6 +132,8 @@ export const HOST_REQUEST_KINDS = [
   "plugin-host-reload",
   "plugin-store-load",
   "plugin-store-save",
+  // 插件存储恢复：诊断并清理无法解析的已安装插件记录。
+  "plugin-store-recovery",
   // 插件运行时桥：Host 插件加载/卸载/通用 RPC/贡献点查询。
   //  宿主侧返回能力错误（PLUGIN_RUNTIME_NOT_AVAILABLE），运行时语义补齐。
   "plugin-runtime-load",
@@ -610,6 +614,12 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...requestBase,
+    kind: z.literal("plugin-store-recovery"),
+    // 插件存储恢复：inspect=只读诊断；cleanup=删除无法解析的记录。
+    payload: z.object({ action: z.enum(["inspect", "cleanup"]) }),
+  }),
+  z.object({
+    ...requestBase,
     kind: z.literal("plugin-runtime-load"),
     // 插件运行时桥： 宿主返回能力错误，运行时语义补齐。
     payload: pluginRuntimeLoadPayloadSchema,
@@ -844,6 +854,16 @@ export interface MamepHostApi {
    * 主进程/扩展宿主持久化后返回。
    */
   pluginStoreSave(data: PluginStoreDataPayload): Promise<Result<null>>;
+  /**
+   * 诊断持久化中无法解析的已安装插件记录（plugin-store-recovery / inspect）。
+   * 宿主未实现恢复能力时返回能力错误。
+   */
+  pluginStoreInspect(): Promise<Result<PluginStoreInspectResponse>>;
+  /**
+   * 删除无法解析的已安装插件记录并保留其余记录（plugin-store-recovery / cleanup）。
+   * 宿主未实现恢复能力时返回能力错误。
+   */
+  pluginStoreCleanup(): Promise<Result<PluginStoreCleanupResponse>>;
   /** Optional for older bridges; missing support must not advertise host contributions. */
   hostPluginState?(check?: StoredSheetCheckRequest): Promise<Result<HostPluginSnapshot>>;
   reloadHostPlugin?(pluginId: string): Promise<Result<HostPluginSnapshot>>;

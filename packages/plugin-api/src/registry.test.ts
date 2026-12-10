@@ -105,6 +105,31 @@ describe("PluginRegistry", () => {
     expect(second.ok).toBe(false);
     expect(registry.list()).toHaveLength(1);
   });
+
+  it("stores unsupported plugin diagnostics and only notifies on change", () => {
+    const registry = new PluginRegistry();
+    const events: string[] = [];
+    registry.subscribe((event) => events.push(event.type));
+    const list = [
+      {
+        pluginId: "bad",
+        index: 0,
+        errorCode: "PLUGIN_STORE_SCHEMA_INVALID",
+        message: "broken",
+      },
+    ];
+    registry.setUnsupportedStoredPlugins(list);
+    expect(registry.getUnsupportedStoredPlugins()).toEqual(list);
+    registry.setUnsupportedStoredPlugins(list);
+    expect(
+      events.filter((type) => type === "unsupported-plugins-changed"),
+    ).toHaveLength(1);
+    registry.setUnsupportedStoredPlugins([]);
+    expect(registry.getUnsupportedStoredPlugins()).toEqual([]);
+    expect(
+      events.filter((type) => type === "unsupported-plugins-changed"),
+    ).toHaveLength(2);
+  });
 });
 
 describe("PluginRegistry 来源标记与持久化（2026-08-30，ADR-038）", () => {

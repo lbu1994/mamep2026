@@ -522,6 +522,41 @@ export async function handleRequest(
         return saved;
       });
     }
+    case "plugin-store-recovery": {
+      const { action } = message.payload;
+      const inspect = deps.pluginStore.inspectUnsupported;
+      const cleanup = deps.pluginStore.cleanupUnsupported;
+      if (action === "inspect") {
+        if (inspect === undefined)
+          return errorEnvelope(
+            message.messageId,
+            "PLUGIN_STORE_RECOVERY_UNAVAILABLE",
+            "plugin store recovery is unavailable",
+            "plugin",
+            "errors.pluginStoreError",
+          );
+        return sessionResult(message, async () => {
+          const result = await inspect.call(deps.pluginStore);
+          if (!result.ok) return result;
+          return { ok: true as const, value: { unsupported: [...result.value] } };
+        });
+      }
+      if (cleanup === undefined)
+        return errorEnvelope(
+          message.messageId,
+          "PLUGIN_STORE_RECOVERY_UNAVAILABLE",
+          "plugin store recovery is unavailable",
+          "plugin",
+          "errors.pluginStoreError",
+        );
+      return sessionResult(message, async () => {
+        const result = await cleanup.call(deps.pluginStore);
+        if (!result.ok) return result;
+        deps.session.getSession?.()?.revalidateDeviceTransfer();
+        await deps.onPluginStoreSaved?.();
+        return { ok: true as const, value: { removed: result.value.removed } };
+      });
+    }
     case "plugin-host-state":
     case "plugin-host-reload": {
       const query = deps.hostPluginState;

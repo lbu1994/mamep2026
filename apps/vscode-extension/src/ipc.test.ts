@@ -428,6 +428,73 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     }
   });
 
+  it("plugin-store-recovery / inspect 转发诊断结果", async () => {
+    const pluginStore = {
+      load: vi.fn(async () => ok(createEmptyPluginStoreData())),
+      save: vi.fn(async () => ok(undefined)),
+      inspectUnsupported: vi.fn(async () =>
+        ok([
+          {
+            pluginId: "old-api",
+            index: 0,
+            errorCode: "PLUGIN_VERSION_INCOMPATIBLE",
+            message: "apiVersion differs",
+          },
+        ]),
+      ),
+    };
+    const result = await handleVscodeInvoke(
+      request("plugin-store-recovery", { action: "inspect" }),
+      makeDeps({ pluginStore }),
+    );
+    expect(result.type).toBe("response");
+    if (result.type === "response") {
+      expect(result.payload).toEqual({
+        unsupported: [
+          {
+            pluginId: "old-api",
+            index: 0,
+            errorCode: "PLUGIN_VERSION_INCOMPATIBLE",
+            message: "apiVersion differs",
+          },
+        ],
+      });
+    }
+  });
+
+  it("plugin-store-recovery / cleanup 清理后触发宿主插件同步", async () => {
+    const pluginStore = {
+      load: vi.fn(async () => ok(createEmptyPluginStoreData())),
+      save: vi.fn(async () => ok(undefined)),
+      cleanupUnsupported: vi.fn(async () => ok({ removed: 2 })),
+    };
+    const onPluginStoreSaved = vi.fn();
+    const result = await handleVscodeInvoke(
+      request("plugin-store-recovery", { action: "cleanup" }),
+      makeDeps({ pluginStore, onPluginStoreSaved }),
+    );
+    expect(result.type).toBe("response");
+    if (result.type === "response") {
+      expect(result.payload).toEqual({ removed: 2 });
+    }
+    expect(onPluginStoreSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("plugin-store-recovery 在存储未实现恢复能力时返回能力错误", async () => {
+    const pluginStore = {
+      load: vi.fn(async () => ok(createEmptyPluginStoreData())),
+      save: vi.fn(async () => ok(undefined)),
+    };
+    const result = await handleVscodeInvoke(
+      request("plugin-store-recovery", { action: "inspect" }),
+      makeDeps({ pluginStore }),
+    );
+    expect(result.type).toBe("error");
+    if (result.type === "error") {
+      expect(result.payload.code).toBe("PLUGIN_STORE_RECOVERY_UNAVAILABLE");
+    }
+  });
+
   it("拒绝插件消息和错误版本时不会调用模拟仓储", async () => {
     const deps = makeDeps();
     const messages = [

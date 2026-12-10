@@ -458,6 +458,8 @@ describe("createVscodeBridge（HostMessage v0 编解码）", () => {
         "pluginRpc",
         "pluginRuntimeLoad",
         "pluginRuntimeUnload",
+        "pluginStoreCleanup",
+        "pluginStoreInspect",
         "pluginStoreLoad",
         "pluginStoreSave",
         "readTextFromClipboard",

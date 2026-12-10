@@ -9,11 +9,17 @@
 import { discardLegacyStorage, createMamepError } from "@mamep2026/domain";
 import type { Result } from "@mamep2026/domain";
 import { fail, ok } from "@mamep2026/domain";
-import type { PluginStoreData, PluginStorePort } from "@mamep2026/plugin-api";
+import type {
+  PluginStoreData,
+  PluginStorePort,
+  PluginStoreSalvage,
+  UnsupportedStoredPlugin,
+} from "@mamep2026/plugin-api";
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
   pluginStoreDataSchema,
+  salvagePluginStoreData,
 } from "@mamep2026/plugin-api";
 import { access, open, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
@@ -45,6 +51,26 @@ async function fileExists(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** 对原始 JSON 做逐条抢救；非法 JSON 或顶层不可识别返回 null。 */
+function salvageStoredRaw(raw: string): PluginStoreSalvage | null {
+  try {
+    return salvagePluginStoreData(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function schemaInvalidError(technicalMessage: string) {
+  return createMamepError({
+    code: "PLUGIN_STORE_SCHEMA_INVALID",
+    category: "plugin",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.pluginStoreSchemaInvalid",
+    technicalMessage,
+  });
 }
 
 export class PluginFileStore implements PluginStorePort {
@@ -177,6 +203,72 @@ export class PluginFileStore implements PluginStorePort {
         ),
       );
     }
+  }
+
+  /** 只读诊断：返回主/备中可抢救记录的不可用项。 */
+  async inspectUnsupported(): Promise<
+    Result<readonly UnsupportedStoredPlugin[]>
+  > {
+    try {
+      const recovery = await this.readRecovery();
+      if (!recovery.ok) return recovery;
+      return ok(recovery.value.unsupported);
+    } catch (cause) {
+      return fail(
+        pluginStoreError(
+          "PLUGIN_STORE_LOAD_FAILED",
+          cause instanceof Error ? cause.message : String(cause),
+          cause,
+        ),
+      );
+    }
+  }
+
+  /** 删除无法解析的记录，并把清理结果同时写入主文件与备份。 */
+  async cleanupUnsupported(): Promise<Result<{ removed: number }>> {
+    try {
+      const recovery = await this.readRecovery();
+      if (!recovery.ok) return recovery;
+      const { data, unsupported } = recovery.value;
+      if (unsupported.length === 0) return ok({ removed: 0 });
+      const validated = pluginStoreDataSchema.safeParse(data);
+      if (!validated.success)
+        return fail(schemaInvalidError(validated.error.message));
+      const content = JSON.stringify(validated.data);
+      // 第一次写把旧坏主文件轮转为 .bak；再写一次让备份也成为干净数据，
+      // 避免主文件再次损坏时从坏备份复活。
+      await this.writeAtomic(content);
+      await this.writeAtomic(content);
+      return ok({ removed: unsupported.length });
+    } catch (cause) {
+      return fail(
+        pluginStoreError(
+          "PLUGIN_STORE_WRITE_FAILED",
+          cause instanceof Error ? cause.message : String(cause),
+          cause,
+        ),
+      );
+    }
+  }
+
+  /** 按 load() 的优先级选择可抢救记录：主文件可用则用主文件，否则用备份。 */
+  private async readRecovery(): Promise<Result<PluginStoreSalvage>> {
+    const [primary, backup] = await Promise.all([
+      this.readStored(MAIN_FILE),
+      this.readStored(BACKUP_FILE),
+    ]);
+    if (primary === undefined)
+      return ok({ data: createEmptyPluginStoreData(), unsupported: [] });
+    for (const record of [primary, backup]) {
+      if (record === undefined) continue;
+      if (record.result.ok)
+        return ok({ data: record.result.value, unsupported: [] });
+      const salvage = salvageStoredRaw(record.raw);
+      if (salvage !== null) return ok(salvage);
+    }
+    return primary.result.ok
+      ? ok({ data: primary.result.value, unsupported: [] })
+      : fail(primary.result.error);
   }
 
   /**

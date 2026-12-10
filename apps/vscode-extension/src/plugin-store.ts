@@ -12,11 +12,14 @@ import {
 } from "@mamep2026/domain";
 import {
   createEmptyPluginStoreData,
+  PLUGIN_API_VERSION,
+  PLUGIN_STORE_SCHEMA_VERSION,
   pluginStoreDataSchema,
   storedPluginSchema,
   type PluginStoreData,
   type PluginStorePort,
   type StoredPlugin,
+  type UnsupportedStoredPlugin,
 } from "@mamep2026/plugin-api";
 
 /** Minimum globalState interface, also used by injected test stores. */
@@ -116,6 +119,30 @@ function parseIndex(raw: Record<string, unknown>): Result<FileIndex> {
   });
 }
 
+interface SalvagedIndex {
+  index: FileIndex;
+  unsupported: UnsupportedStoredPlugin[];
+}
+
+/** Best-effort manifest field from an entry that failed schema validation. */
+function readEntryManifestField(
+  entry: unknown,
+  field: "id" | "apiVersion",
+): string | null {
+  if (typeof entry !== "object" || entry === null) return null;
+  const manifest = (entry as { manifest?: unknown }).manifest;
+  if (typeof manifest !== "object" || manifest === null) return null;
+  const value = (manifest as Record<string, unknown>)[field];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** Source file owned by an entry, even when its metadata no longer parses. */
+function readEntryFile(entry: unknown): string | null {
+  if (typeof entry !== "object" || entry === null) return null;
+  const value = (entry as { entryFile?: unknown }).entryFile;
+  return typeof value === "string" && SOURCE_FILE.test(value) ? value : null;
+}
+
 export class GlobalStatePluginStore implements PluginStorePort {
   private pendingWrite: Promise<void> = Promise.resolve();
   private pendingSaveCount = 0;
@@ -188,6 +215,158 @@ export class GlobalStatePluginStore implements PluginStorePort {
     );
     this.pendingWrite = read.then(() => undefined);
     return read;
+  }
+
+  /** 只读诊断：返回索引中无法解析或源文件不可用的记录。 */
+  inspectUnsupported(): Promise<Result<readonly UnsupportedStoredPlugin[]>> {
+    const read = this.pendingWrite.then(
+      async (): Promise<Result<readonly UnsupportedStoredPlugin[]>> => {
+        try {
+          if (this.recoveryRequired)
+            throw new Error(
+              "Plugin index restoration failed; retry save or restart the Extension Host",
+            );
+          const raw = this.memento.get<unknown>(STORE_KEY);
+          if (raw === undefined) return ok([]);
+          const salvage = await this.salvageIndex(raw);
+          if (!salvage.ok) return salvage;
+          return ok(salvage.value.unsupported);
+        } catch (cause) {
+          return fail(storeError("PLUGIN_STORE_READ_FAILED", cause));
+        }
+      },
+    );
+    this.pendingWrite = read.then(() => undefined);
+    return read;
+  }
+
+  /** 删除不可用记录：先提交干净索引，再复用 cleanup() 删除孤儿源文件。 */
+  cleanupUnsupported(): Promise<Result<{ removed: number }>> {
+    const write = this.pendingWrite.then(
+      async (): Promise<Result<{ removed: number }>> => {
+        try {
+          if (this.recoveryRequired)
+            throw new Error(
+              "Plugin index restoration failed; retry save or restart the Extension Host",
+            );
+          const previous = this.memento.get<unknown>(STORE_KEY);
+          if (previous === undefined) return ok({ removed: 0 });
+          const salvage = await this.salvageIndex(previous);
+          if (!salvage.ok) return salvage;
+          if (salvage.value.unsupported.length === 0)
+            return ok({ removed: 0 });
+          const next = salvage.value.index;
+          try {
+            await this.memento.update(STORE_KEY, next);
+          } catch (cause) {
+            // VSCode may change its cached value before rejecting the disk update.
+            // Restore the old value before a later load can clean its source files.
+            try {
+              await this.memento.update(STORE_KEY, previous);
+            } catch (restoreCause) {
+              this.recoveryRequired = true;
+              return fail(
+                storeError(
+                  "PLUGIN_STORE_WRITE_FAILED",
+                  new Error("Plugin index update and restoration failed", {
+                    cause: { update: cause, restore: restoreCause },
+                  }),
+                ),
+              );
+            }
+            throw cause;
+          }
+          this.recoveryRequired = false;
+          await this.cleanup(next);
+          return ok({ removed: salvage.value.unsupported.length });
+        } catch (cause) {
+          return fail(storeError("PLUGIN_STORE_WRITE_FAILED", cause));
+        }
+      },
+    );
+    this.pendingWrite = write.then(() => undefined);
+    return write;
+  }
+
+  /**
+   * 逐条抢救文件索引：保留可解析且源文件可读的记录；
+   * 元数据损坏、源文件缺失或摘要不匹配的记录作为不可用项返回。
+   * 其他 I/O 错误保持整体失败，避免瞬时错误误删插件。
+   */
+  private async salvageIndex(raw: unknown): Promise<Result<SalvagedIndex>> {
+    if (
+      !isFileIndex(raw) ||
+      raw.storageVersion !== STORAGE_VERSION ||
+      raw.schemaVersion !== PLUGIN_STORE_SCHEMA_VERSION ||
+      !Array.isArray(raw.plugins) ||
+      !Array.isArray(raw.obsoleteFiles) ||
+      !raw.obsoleteFiles.every(
+        (name: unknown) => typeof name === "string" && SOURCE_FILE.test(name),
+      )
+    )
+      return fail(
+        storeError(
+          "PLUGIN_STORE_SCHEMA_INVALID",
+          "Unsupported plugin file index",
+        ),
+      );
+    const plugins: FilePlugin[] = [];
+    const unsupported: UnsupportedStoredPlugin[] = [];
+    const orphaned: string[] = [];
+    for (let index = 0; index < raw.plugins.length; index += 1) {
+      const entry = raw.plugins[index];
+      const parsed = filePluginSchema.safeParse(entry);
+      if (!parsed.success) {
+        const apiVersion = readEntryManifestField(entry, "apiVersion");
+        unsupported.push({
+          pluginId: readEntryManifestField(entry, "id"),
+          index,
+          errorCode:
+            apiVersion !== null && apiVersion !== PLUGIN_API_VERSION
+              ? "PLUGIN_VERSION_INCOMPATIBLE"
+              : "PLUGIN_STORE_SCHEMA_INVALID",
+          message: parsed.error.message,
+        });
+        const entryFile = readEntryFile(entry);
+        if (entryFile !== null) orphaned.push(entryFile);
+        continue;
+      }
+      const metadata = parsed.data;
+      if (metadata.entryFile !== undefined) {
+        try {
+          const entrySource = await this.files.read(
+            join(this.directory, metadata.entryFile),
+          );
+          if (sourceName(entrySource) !== metadata.entryFile)
+            throw new Error("Plugin source file digest mismatch");
+        } catch (cause) {
+          const digestMismatch =
+            cause instanceof Error &&
+            cause.message === "Plugin source file digest mismatch";
+          if (!isMissing(cause) && !digestMismatch) throw cause;
+          unsupported.push({
+            pluginId: metadata.manifest.id,
+            index,
+            errorCode: "PLUGIN_STORE_READ_FAILED",
+            message: digestMismatch
+              ? "Plugin source file digest mismatch"
+              : "Plugin source file is missing",
+          });
+          orphaned.push(metadata.entryFile);
+          continue;
+        }
+      }
+      plugins.push(metadata);
+    }
+    return ok({
+      index: {
+        storageVersion: STORAGE_VERSION,
+        schemaVersion: PLUGIN_STORE_SCHEMA_VERSION,
+        plugins,
+        obsoleteFiles: [...new Set([...raw.obsoleteFiles, ...orphaned])],
+      },
+      unsupported,
+    });
   }
 
   save(data: PluginStoreData): Promise<Result<void>> {

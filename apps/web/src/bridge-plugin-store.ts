@@ -7,19 +7,50 @@
  * 本层直接透传；主进程/扩展宿主负责 Zod 校验与原子落盘。
  */
 import type { Result } from "@mamep2026/domain";
-import { ok } from "@mamep2026/domain";
-import type { PluginStoreData, PluginStorePort } from "@mamep2026/plugin-api";
+import { createMamepError, fail, ok } from "@mamep2026/domain";
+import type {
+  PluginStoreData,
+  PluginStorePort,
+  UnsupportedStoredPlugin,
+} from "@mamep2026/plugin-api";
 import type { MamepHostApi } from "@mamep2026/platform-api";
+import {
+  pluginStoreCleanupResponseSchema,
+  pluginStoreInspectResponseSchema,
+} from "@mamep2026/platform-api";
+
+function schemaInvalidError(technicalMessage: string) {
+  return createMamepError({
+    code: "PLUGIN_STORE_SCHEMA_INVALID",
+    category: "plugin",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.pluginStoreSchemaInvalid",
+    technicalMessage,
+  });
+}
+
+function recoveryUnavailableError() {
+  return createMamepError({
+    code: "PLUGIN_STORE_RECOVERY_UNAVAILABLE",
+    category: "plugin",
+    severity: "error",
+    retryable: false,
+    userMessageKey: "errors.pluginStoreError",
+    technicalMessage: "plugin store recovery is unavailable",
+  });
+}
+
+type PluginStoreBridge = Pick<
+  MamepHostApi,
+  "pluginStoreLoad" | "pluginStoreSave"
+> &
+  Partial<Pick<MamepHostApi, "pluginStoreInspect" | "pluginStoreCleanup">>;
 
 export class BridgePluginStore implements PluginStorePort {
-  private readonly bridge: Pick<
-    MamepHostApi,
-    "pluginStoreLoad" | "pluginStoreSave"
-  >;
+  private readonly bridge: PluginStoreBridge;
 
-  constructor(
-    bridge: Pick<MamepHostApi, "pluginStoreLoad" | "pluginStoreSave">,
-  ) {
+  constructor(bridge: PluginStoreBridge) {
     this.bridge = bridge;
   }
 
@@ -35,5 +66,28 @@ export class BridgePluginStore implements PluginStorePort {
     const result = await this.bridge.pluginStoreSave(data);
     if (!result.ok) return result;
     return ok(undefined);
+  }
+
+  /** 宿主未提供恢复能力时返回结构化错误（按钮不会因此误启用）。 */
+  async inspectUnsupported(): Promise<
+    Result<readonly UnsupportedStoredPlugin[]>
+  > {
+    const inspect = this.bridge.pluginStoreInspect;
+    if (inspect === undefined) return fail(recoveryUnavailableError());
+    const result = await inspect.call(this.bridge);
+    if (!result.ok) return result;
+    const parsed = pluginStoreInspectResponseSchema.safeParse(result.value);
+    if (!parsed.success) return fail(schemaInvalidError(parsed.error.message));
+    return ok(parsed.data.unsupported);
+  }
+
+  async cleanupUnsupported(): Promise<Result<{ removed: number }>> {
+    const cleanup = this.bridge.pluginStoreCleanup;
+    if (cleanup === undefined) return fail(recoveryUnavailableError());
+    const result = await cleanup.call(this.bridge);
+    if (!result.ok) return result;
+    const parsed = pluginStoreCleanupResponseSchema.safeParse(result.value);
+    if (!parsed.success) return fail(schemaInvalidError(parsed.error.message));
+    return ok(parsed.data);
   }
 }

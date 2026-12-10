@@ -26,8 +26,10 @@ import type {
   PluginRpcPayload,
   PluginRuntimeLoadPayload,
   PluginRuntimeUnloadPayload,
+  PluginStoreCleanupResponse,
   PluginStoreDataPayload,
   PluginStoreDataResponse,
+  PluginStoreInspectResponse,
   RegisterRowPayload,
   RequestRoutePayload,
   SaveTextFileResponse,
@@ -175,6 +177,18 @@ const api: MamepHostApi = {
   },
   pluginStoreSave(data: PluginStoreDataPayload): Promise<Result<null>> {
     return invoke<null>("plugin-store-save", { data });
+  },
+  /** 诊断持久化中无法解析的插件记录（只读）。 */
+  pluginStoreInspect(): Promise<Result<PluginStoreInspectResponse>> {
+    return invoke<PluginStoreInspectResponse>("plugin-store-recovery", {
+      action: "inspect",
+    });
+  },
+  /** 删除无法解析的插件记录并保留其余记录。 */
+  pluginStoreCleanup(): Promise<Result<PluginStoreCleanupResponse>> {
+    return invoke<PluginStoreCleanupResponse>("plugin-store-recovery", {
+      action: "cleanup",
+    });
   },
   // ---- 插件运行时桥： 主进程返回能力错误，契约就位。----
   pluginRuntimeLoad(payload: PluginRuntimeLoadPayload): Promise<Result<null>> {

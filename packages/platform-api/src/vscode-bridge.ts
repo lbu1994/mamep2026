@@ -44,8 +44,10 @@ import type {
   PluginRpcPayload,
   PluginRuntimeLoadPayload,
   PluginRuntimeUnloadPayload,
+  PluginStoreCleanupResponse,
   PluginStoreDataPayload,
   PluginStoreDataResponse,
+  PluginStoreInspectResponse,
   RequestRoutePayload,
   ReadVerifySettingsPayload,
   RegisterRowPayload,
@@ -268,6 +270,14 @@ export function createVscodeBridge(
       ),
     pluginStoreSave: (data: PluginStoreDataPayload) =>
       postRequest<null>("plugin-store-save", { data }),
+    pluginStoreInspect: () =>
+      postRequest<PluginStoreInspectResponse>("plugin-store-recovery", {
+        action: "inspect",
+      }),
+    pluginStoreCleanup: () =>
+      postRequest<PluginStoreCleanupResponse>("plugin-store-recovery", {
+        action: "cleanup",
+      }),
     // ---- 插件运行时桥： 宿主返回能力错误，契约就位。----
     pluginRuntimeLoad: (payload: PluginRuntimeLoadPayload) =>
       postRequest<null>("plugin-runtime-load", payload),

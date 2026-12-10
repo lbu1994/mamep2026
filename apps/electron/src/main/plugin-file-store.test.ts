@@ -252,4 +252,82 @@ describe("PluginFileStore", () => {
       expect(result.error.category).toBe("plugin");
     }
   });
+
+  it("诊断并按记录清理，主文件与备份都写回干净数据", async () => {
+    const { dir } = await makeRepo();
+    const clean = storeData("keep");
+    const mixed = {
+      schemaVersion: 0,
+      plugins: [
+        ...clean.plugins,
+        {
+          manifest: { ...manifest, id: "old-api", apiVersion: "9.9" },
+          enabled: true,
+        },
+      ],
+    };
+    await writeFile(path.join(dir, MAIN_FILE), JSON.stringify(mixed), "utf8");
+    await writeFile(path.join(dir, BACKUP_FILE), "not-json", "utf8");
+    const repo = new PluginFileStore(dir);
+
+    const inspected = await repo.inspectUnsupported();
+    expect(inspected.ok).toBe(true);
+    if (inspected.ok) {
+      expect(inspected.value).toMatchObject([
+        { pluginId: "old-api", index: 1, errorCode: "PLUGIN_VERSION_INCOMPATIBLE" },
+      ]);
+    }
+    expect(await repo.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 1 },
+    });
+    expect(await new PluginFileStore(dir).load()).toEqual({
+      ok: true,
+      value: clean,
+    });
+    const mainContent = await readIfExists(path.join(dir, MAIN_FILE));
+    const backupContent = await readIfExists(path.join(dir, BACKUP_FILE));
+    expect(mainContent).toBe(JSON.stringify(clean));
+    expect(backupContent).toBe(JSON.stringify(clean));
+  });
+
+  it("主文件坏而备份可用时不误报不可用记录", async () => {
+    const { repo, dir } = await makeRepo();
+    const data = storeData("installed-a");
+    await repo.save(data);
+    await repo.save(data);
+    await writeFile(path.join(dir, MAIN_FILE), "{ not-json", "utf8");
+
+    expect(await repo.inspectUnsupported()).toEqual({ ok: true, value: [] });
+    expect(await repo.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 0 },
+    });
+  });
+
+  it("存储版本不支持时诊断与清理均失败", async () => {
+    const { dir } = await makeRepo();
+    const unsupported = JSON.stringify({ schemaVersion: 1, plugins: [] });
+    await writeFile(path.join(dir, MAIN_FILE), unsupported, "utf8");
+    await writeFile(path.join(dir, BACKUP_FILE), unsupported, "utf8");
+    const repo = new PluginFileStore(dir);
+
+    for (const result of [
+      await repo.inspectUnsupported(),
+      await repo.cleanupUnsupported(),
+    ]) {
+      expect(result.ok).toBe(false);
+      if (!result.ok)
+        expect(result.error.code).toBe("PLUGIN_STORE_VERSION_UNSUPPORTED");
+    }
+  });
+
+  it("无文件时诊断与清理为 no-op", async () => {
+    const { repo } = await makeRepo();
+    expect(await repo.inspectUnsupported()).toEqual({ ok: true, value: [] });
+    expect(await repo.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 0 },
+    });
+  });
 });

@@ -17,7 +17,9 @@ import type { ConnectionState } from "@mamep2026/communication";
 import type {
   MamepHostEvent,
   OpenTextFileResponse,
+  PluginStoreCleanupResponse,
   PluginStoreDataResponse,
+  PluginStoreInspectResponse,
   PluginContributionQueryResponse,
   SaveTextFileResponse,
   SerialPortOption,
@@ -138,6 +140,18 @@ function createFakeBridge(): {
       ok: true,
       value: null,
     })),
+    pluginStoreInspect: vi.fn(
+      async (): Promise<Result<PluginStoreInspectResponse>> => ({
+        ok: true,
+        value: { unsupported: [] },
+      }),
+    ),
+    pluginStoreCleanup: vi.fn(
+      async (): Promise<Result<PluginStoreCleanupResponse>> => ({
+        ok: true,
+        value: { removed: 0 },
+      }),
+    ),
     // ---- 插件运行时桥（契约，测试不实际调用）----
     pluginRuntimeLoad: vi.fn(async (): Promise<Result<null>> => ({
       ok: true,
@@ -952,4 +966,30 @@ describe("host plugin state bridge", () => {
     expect(host.capabilities.protocolExtensions).toContain("vendor-protocol");
     await host.dispose();
   });
+});
+
+it("cleans unsupported plugin records and refreshes host state", async () => {
+  const { bridge } = createFakeBridge();
+  const snapshot: HostPluginSnapshot = {
+    schemaVersion: 0,
+    revision: 2,
+    error: null,
+    plugins: [],
+  };
+  bridge.pluginStoreCleanup = vi.fn(async () => ({
+    ok: true as const,
+    value: { removed: 1 },
+  }));
+  bridge.hostPluginState = vi.fn(async () => ({
+    ok: true as const,
+    value: snapshot,
+  }));
+  const host = makeHost(bridge);
+  expect(await host.cleanupUnsupportedPlugins()).toEqual({
+    ok: true,
+    value: { removed: 1 },
+  });
+  expect(bridge.pluginStoreCleanup).toHaveBeenCalledTimes(1);
+  expect(bridge.hostPluginState).toHaveBeenCalledTimes(1);
+  await host.dispose();
 });

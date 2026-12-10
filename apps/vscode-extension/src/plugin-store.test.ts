@@ -619,3 +619,120 @@ it("retains a shared source while another installed plugin still references it",
   expect(await store.load()).toEqual({ ok: true, value: data });
   expect(await directoryFiles()).toHaveLength(1);
 });
+
+describe("GlobalStatePluginStore 恢复（清理不受支持的插件）", () => {
+  function mixedIndex() {
+    return {
+      storageVersion: 0,
+      schemaVersion: 0,
+      plugins: [
+        { manifest, enabled: true },
+        {
+          manifest: { ...manifest, id: "old-api", apiVersion: "9.9" },
+          enabled: true,
+        },
+      ],
+      obsoleteFiles: [],
+    };
+  }
+
+  it("诊断并只删除无法解析的记录", async () => {
+    const { memento, stored } = makeMemento(mixedIndex());
+    const store = new GlobalStatePluginStore(memento, storageRoot);
+    const inspected = await store.inspectUnsupported();
+    expect(inspected.ok).toBe(true);
+    if (inspected.ok) {
+      expect(inspected.value).toMatchObject([
+        {
+          pluginId: "old-api",
+          index: 1,
+          errorCode: "PLUGIN_VERSION_INCOMPATIBLE",
+        },
+      ]);
+    }
+    expect(stored.value).toEqual(mixedIndex());
+
+    expect(await store.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 1 },
+    });
+    expect(stored.value).toEqual({
+      storageVersion: 0,
+      schemaVersion: 0,
+      plugins: [{ manifest, enabled: true }],
+      obsoleteFiles: [],
+    });
+    expect(await store.load()).toEqual({ ok: true, value: storeData() });
+  });
+
+  it("源文件缺失的记录按不可用项清理并移除孤儿文件", async () => {
+    const missingFile = "a".repeat(64) + ".mjs";
+    const index = {
+      storageVersion: 0,
+      schemaVersion: 0,
+      plugins: [{ manifest, enabled: false, entryFile: missingFile }],
+      obsoleteFiles: [],
+    };
+    const { memento, stored } = makeMemento(index);
+    const store = new GlobalStatePluginStore(memento, storageRoot);
+    const inspected = await store.inspectUnsupported();
+    expect(inspected.ok).toBe(true);
+    if (inspected.ok) {
+      expect(inspected.value).toEqual([
+        {
+          pluginId: manifest.id,
+          index: 0,
+          errorCode: "PLUGIN_STORE_READ_FAILED",
+          message: "Plugin source file is missing",
+        },
+      ]);
+    }
+    expect(await store.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 1 },
+    });
+    expect(stored.value).toEqual({
+      storageVersion: 0,
+      schemaVersion: 0,
+      plugins: [],
+      obsoleteFiles: [],
+    });
+  });
+
+  it("索引版本不支持时诊断与清理均失败", async () => {
+    const { memento } = makeMemento({
+      storageVersion: 1,
+      schemaVersion: 0,
+      plugins: [],
+      obsoleteFiles: [],
+    });
+    const store = new GlobalStatePluginStore(memento, storageRoot);
+    for (const result of [
+      await store.inspectUnsupported(),
+      await store.cleanupUnsupported(),
+    ]) {
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "PLUGIN_STORE_SCHEMA_INVALID" },
+      });
+    }
+  });
+
+  it("索引更新失败时回滚并进入恢复阻塞", async () => {
+    const index = mixedIndex();
+    const { memento, stored } = makeMemento(index);
+    memento.update = async () => {
+      throw new Error("Storage blocked");
+    };
+    const store = new GlobalStatePluginStore(memento, storageRoot);
+    expect(await store.cleanupUnsupported()).toMatchObject({
+      ok: false,
+      error: { code: "PLUGIN_STORE_WRITE_FAILED" },
+    });
+    expect(stored.value).toBe(index);
+    expect(await store.load()).toMatchObject({
+      ok: false,
+      error: { code: "PLUGIN_STORE_READ_FAILED" },
+    });
+  });
+});

@@ -494,6 +494,35 @@ export type PluginStoreDataResponse = z.infer<
   typeof pluginStoreDataResponseSchema
 >;
 
+/** 持久化中无法通过当前 Schema 解析的插件记录（诊断/清理响应用）。 */
+export const unsupportedStoredPluginPayloadSchema = z
+  .object({
+    pluginId: z.string().min(1).nullable(),
+    index: z.number().int().nonnegative(),
+    errorCode: z.string().min(1),
+    message: z.string(),
+  })
+  .strict();
+export type UnsupportedStoredPluginPayload = z.infer<
+  typeof unsupportedStoredPluginPayloadSchema
+>;
+
+export const pluginStoreInspectResponseSchema = z
+  .object({
+    unsupported: z.array(unsupportedStoredPluginPayloadSchema),
+  })
+  .strict();
+export type PluginStoreInspectResponse = z.infer<
+  typeof pluginStoreInspectResponseSchema
+>;
+
+export const pluginStoreCleanupResponseSchema = z
+  .object({ removed: z.number().int().nonnegative() })
+  .strict();
+export type PluginStoreCleanupResponse = z.infer<
+  typeof pluginStoreCleanupResponseSchema
+>;
+
 // ---- 插件运行时桥（契约一次定型，宿主侧返回能力错误）----
 
 /** plugin-runtime-load 请求载荷：请求宿主加载 Host 插件实例（宿主返回能力错误）。 */

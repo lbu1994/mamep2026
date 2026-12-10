@@ -20,7 +20,9 @@ import type {
   MamepHostApi,
   MamepHostEvent,
   OpenTextFileResponse,
+  PluginStoreCleanupResponse,
   PluginStoreDataResponse,
+  PluginStoreInspectResponse,
   PluginContributionQueryResponse,
   SaveTextFileResponse,
   SessionBatchReadResponse,
@@ -245,6 +247,18 @@ function createFakeBridge(): {
       ok: true,
       value: null,
     })),
+    pluginStoreInspect: vi.fn(
+      async (): Promise<Result<PluginStoreInspectResponse>> => ({
+        ok: true,
+        value: { unsupported: [] },
+      }),
+    ),
+    pluginStoreCleanup: vi.fn(
+      async (): Promise<Result<PluginStoreCleanupResponse>> => ({
+        ok: true,
+        value: { removed: 0 },
+      }),
+    ),
     // ---- 插件运行时桥（契约，测试不实际调用）----
     pluginRuntimeLoad: vi.fn(async (): Promise<Result<null>> => ({
       ok: true,
@@ -955,4 +969,32 @@ describe("host plugin state bridge", () => {
     );
     await host.dispose();
   });
+});
+
+it("cleans unsupported plugin records and refreshes host state", async () => {
+  const { bridge } = createFakeBridge();
+  const snapshot: HostPluginSnapshot = {
+    schemaVersion: 0,
+    revision: 2,
+    error: null,
+    plugins: [],
+  };
+  bridge.pluginStoreCleanup = vi.fn(async () => ({
+    ok: true as const,
+    value: { removed: 1 },
+  }));
+  bridge.hostPluginState = vi.fn(async () => ({
+    ok: true as const,
+    value: snapshot,
+  }));
+  const host = new ElectronAppHost(bridge, {
+    repository: new InMemoryWorkspaceRepository(),
+  });
+  expect(await host.cleanupUnsupportedPlugins()).toEqual({
+    ok: true,
+    value: { removed: 1 },
+  });
+  expect(bridge.pluginStoreCleanup).toHaveBeenCalledTimes(1);
+  expect(bridge.hostPluginState).toHaveBeenCalledTimes(1);
+  await host.dispose();
 });

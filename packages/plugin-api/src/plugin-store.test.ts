@@ -4,7 +4,23 @@ import {
   parsePluginStoreData,
   PLUGIN_STORE_SCHEMA_VERSION,
   pluginStoreDataSchema,
+  salvagePluginStoreData,
 } from "./plugin-store";
+
+const validStoredPlugin = {
+  manifest: {
+    id: "valid-plugin",
+    name: "Valid",
+    version: "1.0.0",
+    apiVersion: "0.0",
+    description: "",
+    platform: { web: true, node: true },
+    requiredCapabilities: [],
+    permissions: [],
+    contributes: {},
+  },
+  enabled: true,
+};
 
 describe("plugin store v4（ADR-054：删除随包插件机制）", () => {
   it("当前版本（v4）严格校验：损坏数据 → PLUGIN_STORE_SCHEMA_INVALID", () => {
@@ -83,5 +99,70 @@ describe("plugin store v4（ADR-054：删除随包插件机制）", () => {
     expect(empty.schemaVersion).toBe(PLUGIN_STORE_SCHEMA_VERSION);
     expect(empty.plugins).toEqual([]);
     expect(pluginStoreDataSchema.safeParse(empty).success).toBe(true);
+  });
+});
+
+describe("salvagePluginStoreData（逐条抢救）", () => {
+  it("全部合法时返回原记录且没有不可用项", () => {
+    const result = salvagePluginStoreData({
+      schemaVersion: 0,
+      plugins: [validStoredPlugin],
+    });
+    expect(result).not.toBeNull();
+    expect(result?.unsupported).toEqual([]);
+    expect(result?.data.plugins).toHaveLength(1);
+    expect(result?.data.plugins[0]?.manifest.id).toBe("valid-plugin");
+  });
+
+  it("保留合法记录并标记损坏记录", () => {
+    const result = salvagePluginStoreData({
+      schemaVersion: 0,
+      plugins: [
+        validStoredPlugin,
+        { manifest: { id: "broken" }, enabled: true },
+        {
+          manifest: {
+            ...validStoredPlugin.manifest,
+            id: "old-api",
+            apiVersion: "9.9",
+          },
+          enabled: true,
+        },
+      ],
+    });
+    expect(result?.data.plugins.map((plugin) => plugin.manifest.id)).toEqual([
+      "valid-plugin",
+    ]);
+    expect(result?.unsupported).toHaveLength(2);
+    expect(result?.unsupported[0]).toMatchObject({
+      pluginId: "broken",
+      index: 1,
+      errorCode: "PLUGIN_STORE_SCHEMA_INVALID",
+    });
+    expect(result?.unsupported[1]).toMatchObject({
+      pluginId: "old-api",
+      index: 2,
+      errorCode: "PLUGIN_VERSION_INCOMPATIBLE",
+    });
+  });
+
+  it("记录整体不可读时 pluginId 为 null", () => {
+    const result = salvagePluginStoreData({
+      schemaVersion: 0,
+      plugins: [null, "oops"],
+    });
+    expect(result?.unsupported.map((item) => item.pluginId)).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it.each([
+    null,
+    "nope",
+    { schemaVersion: 1, plugins: [] },
+    { schemaVersion: 0, plugins: "oops" },
+  ])("顶层不可识别时返回 null：%j", (input) => {
+    expect(salvagePluginStoreData(input)).toBeNull();
   });
 });

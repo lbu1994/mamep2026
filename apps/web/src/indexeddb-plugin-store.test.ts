@@ -138,4 +138,107 @@ describe("IndexedDBPluginStore", () => {
       expect(result.error.category).toBe("plugin");
     }
   });
+
+  it("诊断出无法解析的记录且不修改存储", async () => {
+    const initial = {
+      schemaVersion: 0,
+      plugins: [
+        { manifest, enabled: true },
+        {
+          manifest: { ...manifest, id: "old-api", apiVersion: "9.9" },
+          enabled: true,
+        },
+      ],
+    };
+    const { kv, stored } = makeKv(initial);
+    const store = new IndexedDBPluginStore(kv);
+    const result = await store.inspectUnsupported();
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value).toHaveLength(1);
+      expect(result.value[0]).toMatchObject({
+        pluginId: "old-api",
+        index: 1,
+        errorCode: "PLUGIN_VERSION_INCOMPATIBLE",
+      });
+    }
+    expect(stored.value).toBe(initial);
+  });
+
+  it("清理只删除坏记录并保留合法记录", async () => {
+    const { kv, stored } = makeKv({
+      schemaVersion: 0,
+      plugins: [
+        {
+          manifest,
+          enabled: true,
+          approval: undefined,
+          entrySource: "export const manifest = {};",
+          executionMode: "same-process",
+        },
+        { manifest: { id: "broken" }, enabled: true },
+      ],
+    });
+    const store = new IndexedDBPluginStore(kv);
+    const result = await store.cleanupUnsupported();
+    expect(result).toEqual({ ok: true, value: { removed: 1 } });
+    expect(stored.value).toEqual({
+      schemaVersion: 0,
+      plugins: [
+        {
+          manifest,
+          enabled: true,
+          entrySource: "export const manifest = {};",
+          executionMode: "same-process",
+        },
+      ],
+    });
+  });
+
+  it("没有坏记录时清理为 no-op", async () => {
+    const { kv, stored } = makeKv(storeData());
+    const store = new IndexedDBPluginStore(kv);
+    expect(await store.cleanupUnsupported()).toEqual({
+      ok: true,
+      value: { removed: 0 },
+    });
+    expect(stored.value).toEqual(storeData());
+  });
+
+  it("顶层结构不可抢救时诊断与清理均失败", async () => {
+    const { kv } = makeKv({ schemaVersion: 1, plugins: [] });
+    const store = new IndexedDBPluginStore(kv);
+    for (const result of [
+      await store.inspectUnsupported(),
+      await store.cleanupUnsupported(),
+    ]) {
+      expect(result.ok).toBe(false);
+      if (!result.ok)
+        expect(result.error.code).toBe("PLUGIN_STORE_SCHEMA_INVALID");
+    }
+  });
+
+  it("清理写入失败映射为 PLUGIN_STORE_WRITE_FAILED", async () => {
+    const kv: KeyValueStore = {
+      get: async () => ({
+        schemaVersion: 0,
+        plugins: [validPluginRecord(), { manifest: { id: "broken" }, enabled: true }],
+      }),
+      put: async () => {
+        throw new Error("idb blocked");
+      },
+      delete: async () => undefined,
+    };
+    const store = new IndexedDBPluginStore(kv);
+    const result = await store.cleanupUnsupported();
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("PLUGIN_STORE_WRITE_FAILED");
+      expect(result.error.category).toBe("plugin");
+    }
+  });
 });
+
+function validPluginRecord() {
+  return { manifest, enabled: true };
+}

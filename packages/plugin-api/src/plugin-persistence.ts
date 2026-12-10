@@ -44,7 +44,11 @@ export class PluginPersistenceCoordinator {
   start(): void {
     if (this.unsubscribe !== null) return;
     this.unsubscribe = this.registry.subscribe((event) => {
-      if (event.type === "host-state-changed") return;
+      if (
+        event.type === "host-state-changed" ||
+        event.type === "unsupported-plugins-changed"
+      )
+        return;
       this.registry.markHostPluginPending(event.pluginId);
       void this.persist();
     });

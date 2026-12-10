@@ -35,6 +35,7 @@ import {
 } from "./runtime-limits";
 import type { PluginIntegrity } from "./plugin-package";
 import type { PluginApproval } from "./plugin-approval";
+import type { UnsupportedStoredPlugin } from "./plugin-store";
 import {
   hostPluginSnapshotSchema,
   type HostPluginSnapshot,
@@ -114,8 +115,27 @@ export interface PluginLoadError {
   message: string;
 }
 
+/** Compare diagnostics without depending on array identity (avoids redundant renders). */
+function sameUnsupportedStoredPlugins(
+  a: readonly UnsupportedStoredPlugin[],
+  b: readonly UnsupportedStoredPlugin[],
+): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => {
+    const other = b[index];
+    return (
+      other !== undefined &&
+      item.pluginId === other.pluginId &&
+      item.index === other.index &&
+      item.errorCode === other.errorCode &&
+      item.message === other.message
+    );
+  });
+}
+
 export type PluginRegistryEvent =
   | { type: "host-state-changed" }
+  | { type: "unsupported-plugins-changed" }
   | { type: "registered"; pluginId: string }
   | { type: "enabled-changed"; pluginId: string; enabled: boolean }
   | { type: "lifecycle-changed"; pluginId: string; state: PluginLifecycleState }
@@ -225,6 +245,8 @@ interface RegisteredPlugin {
 export class PluginRegistry {
   private readonly plugins = new Map<string, RegisteredPlugin>();
   private readonly loadErrors: PluginLoadError[] = [];
+  /** 持久化中无法解析的插件记录：由宿主在恢复失败时写入，供 UI 展示清理入口。 */
+  private unsupportedStoredPlugins: readonly UnsupportedStoredPlugin[] = [];
   private readonly listeners = new Set<(event: PluginRegistryEvent) => void>();
   private readonly contributionRegistry: ContributionPointRegistry | undefined;
   private readonly communicationApi: PluginCommunicationApi;
@@ -1154,6 +1176,20 @@ export class PluginRegistry {
 
   getLoadErrors(): readonly PluginLoadError[] {
     return this.loadErrors;
+  }
+
+  /** 更新持久化中无法解析的插件记录；内容未变化时不触发订阅。 */
+  setUnsupportedStoredPlugins(
+    list: readonly UnsupportedStoredPlugin[],
+  ): void {
+    if (sameUnsupportedStoredPlugins(this.unsupportedStoredPlugins, list))
+      return;
+    this.unsupportedStoredPlugins = list.map((item) => ({ ...item }));
+    this.emit({ type: "unsupported-plugins-changed" });
+  }
+
+  getUnsupportedStoredPlugins(): readonly UnsupportedStoredPlugin[] {
+    return this.unsupportedStoredPlugins;
   }
 
   /** 注册表变更版本号：每次 emit 自增，UI 消费方作为 useSyncExternalStore 快照。 */

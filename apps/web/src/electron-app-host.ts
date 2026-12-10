@@ -591,6 +591,17 @@ export class ElectronAppHost
     return this.inner.flushPlugins();
   }
 
+  /** 清理不可用插件记录，并在重新加载后同步宿主侧执行面。 */
+  async cleanupUnsupportedPlugins(): Promise<Result<{ removed: number }>> {
+    const result = await this.inner.cleanupUnsupportedPlugins();
+    if (!result.ok) return result;
+    const state = await this.bridge.hostPluginState?.();
+    if (state?.ok) this.pluginRegistry.applyHostSnapshot(state.value);
+    else if (state !== undefined)
+      this.pluginRegistry.reportHostQueryError(state.error);
+    return result;
+  }
+
   /** 当前会话：RTU 本地路径返回内部会话；TCP 在主进程 → null。 */
   async deviceTransfer(
     input: DeviceTransferRequest,

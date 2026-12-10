@@ -262,6 +262,8 @@ export class BrowserAppHost
   private readonly pluginStore: PluginStorePort | null;
   /** 启动时插件存储读取失败：持久化不会启动，安装必须明确失败而不是静默丢失。 */
   private pluginStoreLoadError: MamepError | null = null;
+  /** 清理不可用插件记录的进行中操作（并发点击复用同一结果）。 */
+  private pluginCleanup: Promise<Result<{ removed: number }>> | null = null;
   /** codec 注册表：插件 activate 填充；connect 按活动表协议路由。 */
   private readonly codecRegistry: CodecRegistry | null;
   /** 地址变换解析：address-adjust 插件注册表经装配注入。 */
@@ -483,9 +485,16 @@ export class BrowserAppHost
     if (this.hostDisposed) return;
     if (!loaded.ok) {
       this.pluginStoreLoadError = loaded.error;
+      // 只诊断、不注册、不启动持久化：避免协调器启动即落盘把坏记录静默抹掉。
+      const inspection = await this.pluginStore.inspectUnsupported?.();
+      if (this.hostDisposed) return;
+      this.pluginRegistry.setUnsupportedStoredPlugins(
+        inspection?.ok ? inspection.value : [],
+      );
       this.appendPluginMessage("errors.pluginStoreError", loaded.error.code);
       return;
     }
+    this.pluginRegistry.setUnsupportedStoredPlugins([]);
     for (const stored of loaded.value.plugins) {
       // 单个 Worker/线程启动仍可能占用主线程；插件之间主动让出宏任务，
       // 避免多个插件恢复被 React 合并为一帧长任务。
@@ -495,6 +504,53 @@ export class BrowserAppHost
       if (this.hostDisposed) return;
     }
     this.pluginPersistence?.start();
+  }
+
+  /**
+   * 清理解析失败的已安装插件记录，并重新加载仍可用的插件。
+   * 仅在启动加载失败且诊断到不可用记录时由 UI 调用。
+   */
+  cleanupUnsupportedPlugins(): Promise<Result<{ removed: number }>> {
+    if (this.pluginCleanup !== null) return this.pluginCleanup;
+    const cleanup = this.runCleanupUnsupported();
+    this.pluginCleanup = cleanup;
+    void cleanup.then(
+      () => {
+        if (this.pluginCleanup === cleanup) this.pluginCleanup = null;
+      },
+      () => {
+        if (this.pluginCleanup === cleanup) this.pluginCleanup = null;
+      },
+    );
+    return cleanup;
+  }
+
+  private async runCleanupUnsupported(): Promise<
+    Result<{ removed: number }>
+  > {
+    if (this.hostDisposed)
+      return fail(pluginPermissionDenied("host disposed"));
+    if (this.pluginStore?.cleanupUnsupported === undefined)
+      return fail(
+        createMamepError({
+          code: "PLUGIN_STORE_RECOVERY_UNAVAILABLE",
+          category: "plugin",
+          severity: "error",
+          retryable: false,
+          userMessageKey: "errors.pluginStoreError",
+          technicalMessage: "plugin store cleanup is unavailable",
+        }),
+      );
+    const hadLoadError = this.pluginStoreLoadError !== null;
+    const result = await this.pluginStore.cleanupUnsupported();
+    if (!result.ok) return result;
+    if (this.hostDisposed) return result;
+    // 不清空该错误会让 flushPlugins 永久失败，清理后合法插件无法持久化。
+    this.pluginStoreLoadError = null;
+    this.pluginRegistry.setUnsupportedStoredPlugins([]);
+    // 正常加载路径已注册插件，只有加载失败或确实删除了记录时才重新加载。
+    if (hadLoadError || result.value.removed > 0) await this.startPlugins();
+    return result;
   }
 
   /** Verify the JSON package and its source digest before asking for consent. */

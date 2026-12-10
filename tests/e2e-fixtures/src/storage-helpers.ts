@@ -88,6 +88,91 @@ export async function copyWorkspaceToBackup(page: Page | Frame): Promise<void> {
   );
 }
 
+/** Wait until the persisted plugin snapshot contains the given plugin id. */
+export async function waitForStoredPlugin(
+  page: Page,
+  pluginId: string,
+): Promise<void> {
+  await page.waitForFunction(
+    (id) =>
+      new Promise<boolean>((resolve) => {
+        const request = indexedDB.open("mamep2026", 1);
+        request.onerror = () => resolve(false);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("kv", "readonly");
+          const read = transaction.objectStore("kv").get("plugins-v0");
+          read.onsuccess = () => {
+            database.close();
+            const data = read.result as
+              | {
+                  plugins?: Array<{ manifest?: { id?: string } }>;
+                }
+              | undefined;
+            resolve(
+              data?.plugins?.some((plugin) => plugin.manifest?.id === id) ??
+                false,
+            );
+          };
+          read.onerror = () => {
+            database.close();
+            resolve(false);
+          };
+        };
+      }),
+    pluginId,
+  );
+}
+
+/** Append a plugin record whose apiVersion cannot be parsed by the current host. */
+export async function corruptStoredPlugin(
+  page: Page,
+  pluginId = "unsupported-plugin",
+): Promise<void> {
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("mamep2026", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("kv", "readwrite");
+          const store = transaction.objectStore("kv");
+          const read = store.get("plugins-v0");
+          read.onsuccess = () => {
+            const data = (read.result as
+              | {
+                  schemaVersion: 0;
+                  plugins: Array<Record<string, unknown>>;
+                }
+              | undefined) ?? { schemaVersion: 0, plugins: [] };
+            data.plugins.push({
+              manifest: {
+                id,
+                name: "Unsupported Plugin",
+                version: "1.0.0",
+                apiVersion: "9.9",
+                description: "",
+                platform: { web: true, node: false },
+              },
+              enabled: true,
+            });
+            store.put(data, "plugins-v0");
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error ?? new Error("Plugin store missing"));
+          };
+        };
+      }),
+    pluginId,
+  );
+}
+
 /** Simulate external tampering; keep the original approval to test restore before import. */
 export async function tamperStoredPlugin(
   page: Page,

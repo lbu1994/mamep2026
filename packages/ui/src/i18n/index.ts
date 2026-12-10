@@ -422,6 +422,15 @@ export const en = {
     install: "Install Plugin",
     installUnsupported:
       "Plugin installation is not supported in this environment.",
+    cleanupUnsupported: "Clean up unsupported plugins",
+    cleanupUnsupportedTitle: "Clean up unsupported plugin records?",
+    cleanupUnsupportedWarning:
+      "{{count}} installed plugin record(s) cannot be parsed by the current version. They will be removed from storage; other plugins are kept.",
+    cleanupUnsupportedConfirm: "Clean up",
+    cleanupUnsupportedSuccess_one:
+      "Removed {{count}} unsupported plugin record.",
+    cleanupUnsupportedSuccess_other:
+      "Removed {{count}} unsupported plugin records.",
     confirmPermissions: "Review Permissions",
     reloadHost: "Reload on Host",
     hostStage: {
@@ -1150,6 +1159,13 @@ export const zh: TranslationResources = {
     // 插件安装入口（PRD §8.3 P1）。
     install: "安装插件",
     installUnsupported: "当前环境不支持安装插件。",
+    cleanupUnsupported: "清理不受支持的插件",
+    cleanupUnsupportedTitle: "清理不受支持的插件记录？",
+    cleanupUnsupportedWarning:
+      "有 {{count}} 条已安装插件记录无法被当前版本解析。它们将从存储中删除，其余插件会保留。",
+    cleanupUnsupportedConfirm: "清理",
+    cleanupUnsupportedSuccess_one: "已清理 {{count}} 条不受支持的插件记录。",
+    cleanupUnsupportedSuccess_other: "已清理 {{count}} 条不受支持的插件记录。",
     confirmPermissions: "确认权限",
     reloadHost: "重新加载宿主插件",
     hostStage: {

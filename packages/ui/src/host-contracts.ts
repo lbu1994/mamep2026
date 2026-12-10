@@ -266,6 +266,11 @@ export interface PluginHost {
    * 无插件存储端口的宿主返回成功（无持久化语义）。
    */
   flushPlugins(): Promise<Result<void>>;
+  /**
+   * 清理解析失败的已安装插件记录并重新加载剩余插件。
+   * 未实现表示该宿主没有可用的插件存储恢复能力。
+   */
+  cleanupUnsupportedPlugins?(): Promise<Result<{ removed: number }>>;
   /** Verify JSON packages without execution; preview legacy source in isolation. Abort revokes consent. */
   previewPluginEntry(
     entrySource: string,
