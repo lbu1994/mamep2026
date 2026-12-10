@@ -1,7 +1,4 @@
-import {
-  groupTablesByType,
-  openCommandMenu,
-} from "@mamep2026/e2e-fixtures/register-menus";
+import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test } from "@playwright/test";
 import {
   closeSettings,
@@ -47,17 +44,6 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
     executionMode: "same-process",
   });
   await expect(table).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Enter ROM", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Enter RAM", exact: true }),
-  ).toBeDisabled();
-  const comm = await openCommandMenu(page, "Comm");
-  await expect(
-    comm.getByRole("menuitem", { name: /Enter (ROM|RAM)/ }),
-  ).toHaveCount(0);
-  await page.keyboard.press("Escape");
   const manager = await openPluginsSection(page);
   const row = manager
     .locator(".ant-listy-item")
@@ -139,12 +125,6 @@ test("an online browser reads register 1000 after install and reconnects after t
   await expect(page.locator(".mamep-header__location")).toContainText(
     "Plugin features",
   );
-  await expect(
-    page.getByRole("button", { name: "Enter ROM", exact: true }),
-  ).toBeEnabled();
-  await expect(
-    page.getByRole("button", { name: "Enter RAM", exact: true }),
-  ).toBeEnabled();
   const toolbar = page.locator(".register-table__summary:visible");
   await page.setViewportSize({ width: 1388, height: 737 });
   await page.getByRole("combobox", { name: "Type", exact: true }).first().click();
@@ -180,12 +160,6 @@ test("an online browser reads register 1000 after install and reconnects after t
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(
-    toolbar.getByRole("button", { name: "Enter ROM", exact: true }),
-  ).toBeInViewport();
-  await expect(
-    toolbar.getByRole("button", { name: "Enter RAM", exact: true }),
-  ).toBeInViewport();
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );

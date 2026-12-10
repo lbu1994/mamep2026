@@ -1,17 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createCodecRegistry } from "@mamep2026/communication";
-import { ok } from "@mamep2026/domain";
 import {
   BUILTIN_CONTRIBUTION_POINTS,
   ContributionPointRegistry,
   PLUGIN_API_VERSION,
   PluginRegistry,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   createUnavailableSyncRegistries,
   createDataTypeRegistry,
   runtimeFromLocalEntry,
-  type PermissionId,
-  type PluginCommunicationApi,
   type PluginHostSyncRegistries,
 } from "@mamep2026/plugin-api";
 import * as pluginEntry from "./plugin";
@@ -24,12 +22,7 @@ import {
  * 装配测试夹具：真 codec 注册表作为同步注册面，按装配层同样方式把单文件 entry
  * 注册为 installed + same-process 插件。
  */
-function makeHarness(
-  options: {
-    communicationApiFactory?: (pluginId: string) => PluginCommunicationApi;
-    approvedPermissions?: PermissionId[];
-  } = {},
-) {
+function makeHarness() {
   const contributionRegistry = new ContributionPointRegistry();
   for (const point of BUILTIN_CONTRIBUTION_POINTS) {
     contributionRegistry.registerPoint(point);
@@ -40,13 +33,11 @@ function makeHarness(
     createCodecScope: (pluginId) => codecRegistry.createScope(pluginId),
     dataType: createDataTypeRegistry(),
     addressTransform: createAddressTransformRegistry(),
+    addressAlias: createAddressAliasRegistry(),
   };
   const registry = new PluginRegistry({
     contributionRegistry,
     syncRegistries: registries,
-    ...(options.communicationApiFactory !== undefined
-      ? { communicationApiFactory: options.communicationApiFactory }
-      : {}),
   });
   const result = registry.register(pluginEntry.manifest, {
     source: "installed",
@@ -54,7 +45,7 @@ function makeHarness(
     entrySource: "export const manifest = {};",
     executionMode: "same-process",
     // Simulate host consent explicitly; manifest declarations alone grant no access.
-    approvedPermissions: options.approvedPermissions ?? [],
+    approvedPermissions: [],
   });
   return { registry, contributionRegistry, codecRegistry, result };
 }
@@ -88,7 +79,7 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
     );
   });
 
-  it("声明式贡献被聚合：tableType / protocolExtension / toolbarAction / command", () => {
+  it("声明式贡献被聚合：tableType / protocolExtension / documentation", () => {
     const { contributionRegistry } = makeHarness();
 
     const tableTypes = contributionRegistry.getContributions<{
@@ -106,23 +97,8 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
       YASKAWA_MEMOBUS_PROTOCOL_ID,
     );
 
-    const toolbarActions =
-      contributionRegistry.getContributions<
-        Array<{ id: string; titleKey: string }>
-      >("toolbarAction");
-    expect(toolbarActions).toHaveLength(1);
-    expect(toolbarActions[0]?.payload.map((a) => a.id)).toEqual([
-      "yaskawa.enter-rom",
-      "yaskawa.enter-ram",
-    ]);
-
-    const commands =
-      contributionRegistry.getContributions<Array<{ id: string }>>("command");
-    expect(commands).toHaveLength(1);
-    expect(commands[0]?.payload.map((c) => c.id)).toEqual([
-      "yaskawa.enter-rom",
-      "yaskawa.enter-ram",
-    ]);
+    expect(contributionRegistry.getContributions("toolbarAction")).toEqual([]);
+    expect(contributionRegistry.getContributions("command")).toEqual([]);
 
     // 寄存器手册：documentation 贡献点含 markdown。
     const docs = contributionRegistry.getContributions<{
@@ -143,99 +119,4 @@ describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动�
       "deactivated",
     );
   });
-
-  it("handleToolbarAction：enter-rom/enter-ram 经通信面写 0 到 0900H/0910H", async () => {
-    const writes: Array<{ address: number; values: number[] }> = [];
-    const communicationApiFactory = vi.fn(
-      (_pluginId: string): PluginCommunicationApi => ({
-        readRegisters: vi.fn(async () => ({ ok: true as const, value: [1] })),
-        writeRegisters: vi.fn(
-          async (req: { address: number; values: number[] }) => {
-            writes.push(req);
-            return { ok: true as const, value: undefined };
-          },
-        ),
-      }),
-    );
-    const { registry } = makeHarness({
-      communicationApiFactory,
-      approvedPermissions: ["communication", "device-write"],
-    });
-
-    expect(
-      registry.canHandleToolbarAction(
-        YASKAWA_MEMOBUS_PLUGIN_ID,
-        "yaskawa.enter-rom",
-      ),
-    ).toBe(true);
-    const rom = await registry.invokeToolbarAction(
-      YASKAWA_MEMOBUS_PLUGIN_ID,
-      "yaskawa.enter-rom",
-      { confirmed: false },
-    );
-    expect(rom.ok).toBe(true);
-    expect(writes).toEqual([{ address: 0x0900, values: [0] }]);
-
-    const ram = await registry.invokeToolbarAction(
-      YASKAWA_MEMOBUS_PLUGIN_ID,
-      "yaskawa.enter-ram",
-      { confirmed: false },
-    );
-    expect(ram.ok).toBe(true);
-    expect(writes[1]).toEqual({ address: 0x0910, values: [0] });
-
-    registry.setEnabled(YASKAWA_MEMOBUS_PLUGIN_ID, false);
-    expect(
-      (
-        await registry.invokeToolbarAction(
-          YASKAWA_MEMOBUS_PLUGIN_ID,
-          "yaskawa.enter-rom",
-          { confirmed: false },
-        )
-      ).ok,
-    ).toBe(false);
-    expect(writes).toHaveLength(2);
-    registry.unregister(YASKAWA_MEMOBUS_PLUGIN_ID);
-    expect(
-      (
-        await registry.invokeToolbarAction(
-          YASKAWA_MEMOBUS_PLUGIN_ID,
-          "yaskawa.enter-ram",
-          { confirmed: false },
-        )
-      ).ok,
-    ).toBe(false);
-    expect(writes).toHaveLength(2);
-  });
-
-  it.each([
-    { approvedPermissions: [] },
-    { approvedPermissions: ["communication"] },
-    { approvedPermissions: ["device-write"] },
-  ] satisfies { approvedPermissions: PermissionId[] }[])(
-    "rejects ROM/RAM writes without both host-approved permissions: $approvedPermissions",
-    async ({ approvedPermissions }) => {
-      const writeRegisters = vi.fn(async () => ok(undefined));
-      const { registry } = makeHarness({
-        approvedPermissions,
-        communicationApiFactory: () => ({
-          readRegisters: vi.fn(async () => ok([1])),
-          writeRegisters,
-        }),
-      });
-      for (const action of ["yaskawa.enter-rom", "yaskawa.enter-ram"]) {
-        expect(
-          await registry.invokeToolbarAction(
-            YASKAWA_MEMOBUS_PLUGIN_ID,
-            action,
-            { confirmed: false },
-          ),
-        ).toMatchObject({
-          ok: false,
-          error: { code: "PLUGIN_PERMISSION_DENIED" },
-        });
-      }
-      expect(writeRegisters).not.toHaveBeenCalled();
-    },
-  );
 });

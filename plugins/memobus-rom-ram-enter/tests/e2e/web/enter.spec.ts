@@ -1,0 +1,216 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  closeSettings,
+  enterPluginArtifact,
+  installPlugin,
+  openPluginsSection,
+  readPluginStore,
+  yaskawaPluginArtifact,
+} from "../helpers";
+
+const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
+const enterPluginId = "memobus_rom_ram_enter";
+const yaskawaPluginId = "yaskawa-memobus-non-contiguous-rw";
+const enterPluginName = "Memobus ROM/RAM Enter";
+const yaskawaPluginName = "Memobus Non-contiguous R/W";
+const table = "Memobus registers · Non-Contiguous R/W";
+
+/** 从存储快照中读取 schemaVersion；结构不符时返回 undefined，由断言暴露。 */
+function storedSchemaVersion(store: unknown): unknown {
+  return typeof store === "object" && store !== null && "schemaVersion" in store
+    ? store.schemaVersion
+    : undefined;
+}
+
+/** 从存储快照中读取插件 ID；不合法记录直接忽略，不掩盖断言失败。 */
+function storedPluginIds(store: unknown): string[] {
+  if (typeof store !== "object" || store === null || !("plugins" in store)) {
+    return [];
+  }
+  const plugins = store.plugins;
+  if (!Array.isArray(plugins)) return [];
+  return plugins.flatMap((plugin) => {
+    if (
+      typeof plugin !== "object" ||
+      plugin === null ||
+      !("manifest" in plugin)
+    )
+      return [];
+    const manifest = plugin.manifest;
+    if (
+      typeof manifest !== "object" ||
+      manifest === null ||
+      !("id" in manifest) ||
+      typeof manifest.id !== "string"
+    )
+      return [];
+    return [manifest.id];
+  });
+}
+
+async function openApp(page: Page, baseURL?: string): Promise<void> {
+  await page.goto(new URL("/?mockTransport=1", baseURL ?? localUrl).href);
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page.getByRole("button", { name: "Online · Disconnect" }),
+  ).toBeVisible({ timeout: 30_000 });
+}
+
+async function installBoth(page: Page): Promise<void> {
+  await installPlugin(page, {
+    filePath: yaskawaPluginArtifact,
+    pluginName: yaskawaPluginName,
+    sameProcess: true,
+  });
+  await installPlugin(page, {
+    filePath: enterPluginArtifact,
+    pluginName: enterPluginName,
+    sameProcess: true,
+  });
+}
+
+async function openPluginTable(page: Page): Promise<void> {
+  const section = page.locator(".sheet-sidebar__tool-section");
+  await section.getByRole("button", { name: "Plugin table options" }).click();
+  await page.getByRole("menuitem", { name: table, exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: `${table} Sheet 1` }),
+  ).toHaveAttribute("aria-selected", "true");
+}
+
+async function uninstallPlugin(page: Page, name: string): Promise<void> {
+  const manager = await openPluginsSection(page);
+  const row = manager.locator(".ant-listy-item").filter({ hasText: name });
+  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
+  const dialog = page
+    .locator(".ant-modal-container")
+    .filter({ hasText: "Uninstall this plugin?" });
+  await dialog.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await closeSettings(page);
+}
+
+test("安装两个插件后刷新仍存在，可卸载且不残留入口", async ({
+  page,
+  baseURL,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await openApp(page, baseURL);
+  await installBoth(page);
+
+  // 安装确认必须落盘：IndexedDB 中的插件存储保持 v0 且包含两个插件。
+  await expect
+    .poll(async () => {
+      const store = await readPluginStore(page);
+      return {
+        schemaVersion: storedSchemaVersion(store),
+        ids: storedPluginIds(store).sort(),
+      };
+    })
+    .toEqual({
+      schemaVersion: 0,
+      ids: [enterPluginId, yaskawaPluginId].sort(),
+    });
+
+  // 刷新后从存储恢复，两个插件仍在插件管理列表中。
+  await page.reload();
+  await openApp(page, baseURL);
+  const manager = await openPluginsSection(page);
+  await expect(manager).toContainText(yaskawaPluginName);
+  await expect(manager).toContainText(enterPluginName);
+  await closeSettings(page);
+
+  await openPluginTable(page);
+  const visibleToolbar = page.locator(".register-table__summary:visible");
+  await expect(
+    visibleToolbar.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    visibleToolbar.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toBeEnabled();
+
+  // 卸载 Enter 插件：动作消失，安川协议表仍由另一个插件提供。
+  await uninstallPlugin(page, enterPluginName);
+  await expect(
+    visibleToolbar.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    visibleToolbar.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("tab", { name: `${table} Sheet 1` }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => storedPluginIds(await readPluginStore(page)))
+    .toEqual([yaskawaPluginId]);
+
+  // 卸载协议插件：插件表入口与被依赖的表类型一起消失。
+  await uninstallPlugin(page, yaskawaPluginName);
+  await expect(
+    page.getByRole("button", { name: table, exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: `${table} Sheet 1` })).toHaveCount(
+    0,
+  );
+  await expect
+    .poll(async () => storedPluginIds(await readPluginStore(page)))
+    .toEqual([]);
+
+  await page.reload();
+  await openApp(page, baseURL);
+  const emptyManager = await openPluginsSection(page);
+  await expect(emptyManager.locator(".ant-listy-item")).toHaveCount(0);
+  await closeSettings(page);
+  expect(errors).toEqual([]);
+});
+
+test("Enter ROM/RAM 在安川表和核心保持寄存器表上发送正确帧", async ({
+  page,
+  baseURL,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await openApp(page, baseURL);
+  await installBoth(page);
+  await openPluginTable(page);
+
+  await page
+    .locator(".register-table__summary:visible")
+    .getByRole("button", { name: "Enter ROM", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Comm Log" }).click();
+  const log = page.getByRole("tabpanel", { name: "Comm Log" });
+  // 安川表：67H/010EH 写 0900H=0。
+  await expect(log).toContainText("01 67 01 0E 00 01 00 02 09 00 00 00");
+
+  await page.getByRole("tab", { name: `${table} Sheet 1` }).click();
+  await page
+    .locator(".register-table__summary:visible")
+    .getByRole("button", { name: "Enter RAM", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Comm Log" }).click();
+  // 安川表：67H/010EH 写 0910H=0。
+  await expect(log).toContainText("01 67 01 0E 00 01 00 02 09 10 00 00");
+
+  // 核心保持寄存器表：标准 FC10 写 0900H=0。
+  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page
+    .locator(".register-table__summary:visible")
+    .getByRole("button", { name: "Enter ROM", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Comm Log" }).click();
+  await expect(log).toContainText("01 10 09 00 00 01 02 00 00");
+
+  expect(errors).toEqual([]);
+});

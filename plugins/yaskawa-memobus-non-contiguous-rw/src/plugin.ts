@@ -1,14 +1,12 @@
 /**
  * 安川 MEMOBUS 插件（**用户手动安装**的单文件插件）。
- * manifest 声明式贡献（protocolExtension / tableType / toolbarAction / command / documentation）；
- * 单文件 entry 导出 `manifest` + `activate(ctx)` + `handleToolbarAction(actionId, ctx)`，由平台侧
- * 同进程加载器加载（安装时用户需在确认框中显式授权「同进程执行」）：
- * - `activate` 经 `ctx.registries.protocol` 注册 MemobusCodec；
- * - `handleToolbarAction` 提供 ROM/RAM 确定指令执行面（经 PluginCommunicationApi 写 0 到
- *   0900H/0910H，走统一调度器，厂商地址不硬编码核心——docs/AGENTS.md §24.4）。
+ * manifest 声明式贡献（protocolExtension / tableType / documentation）；
+ * 单文件 entry 导出 `manifest` + `activate(ctx)`，由平台侧同进程加载器加载
+ * （安装时用户需在确认框中显式授权「同进程执行」）：
+ * - `activate` 经 `ctx.registries.protocol` 注册 MemobusCodec。
+ * Enter ROM / Enter RAM 工具栏动作已拆分到 `memobus_rom_ram_enter` 插件。
  * 厂商专用功能码（67/010D、67/010E）全部在本插件内，软件仅提供调用接口（决策 B）。
  */
-import { ok, type Result } from "@mamep2026/domain";
 import {
   PLUGIN_API_VERSION,
   type PluginContext,
@@ -21,11 +19,6 @@ export const YASKAWA_MEMOBUS_PROTOCOL_ID = "yaskawa-memobus-non-contiguous-rw";
 /** 安川表类型（sheet.type）：<pluginId>:<tableTypeId>（tableTypeId 复用核心 holding-register）。 */
 export const YASKAWA_MEMOBUS_TABLE_TYPE =
   "yaskawa-memobus-non-contiguous-rw:holding-register";
-/** ROM/RAM 确定指令寄存器（安川 GA500 手册）：0900H=写入 EEPROM（ROM），0910H=仅更新 RAM；写入值 0 触发。 */
-export const YASKAWA_COMMAND_REGISTER: Readonly<Record<string, number>> = {
-  "yaskawa.enter-rom": 0x0900,
-  "yaskawa.enter-ram": 0x0910,
-};
 
 export const yaskawaMemobusManifest: PluginManifest = {
   id: YASKAWA_MEMOBUS_PLUGIN_ID,
@@ -44,22 +37,18 @@ export const yaskawaMemobusManifest: PluginManifest = {
   platform: { web: true, node: true },
   translations: {
     "en-US": {
-      enterRom: "Enter ROM",
-      enterRam: "Enter RAM",
       yaskawaTableTypeTitle: "Memobus registers · Non-Contiguous R/W",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
     },
     "zh-CN": {
-      enterRom: "Enter ROM",
-      enterRam: "Enter RAM",
       yaskawaTableTypeTitle: "Memobus寄存器 · 非连续读写",
       yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
       yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     },
   },
   requiredCapabilities: [],
-  permissions: ["communication", "device-write", "ui-contribution"],
+  permissions: ["ui-contribution"],
   contributes: {
     protocolExtension: { framing: "modbus-pdu",
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
@@ -72,42 +61,6 @@ export const yaskawaMemobusManifest: PluginManifest = {
       titleKey:
         "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaTableTypeTitle",
     },
-    toolbarAction: [
-      {
-        id: "yaskawa.enter-rom",
-        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRom",
-        icon: "SaveOutlined",
-        scope: "table-toolbar",
-        placement: "toolbar",
-        targetTableTypes: [
-          "holding-register",
-          `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
-        ],
-        requiresConfirm: false,
-      },
-      {
-        id: "yaskawa.enter-ram",
-        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRam",
-        icon: "SaveOutlined",
-        scope: "table-toolbar",
-        placement: "toolbar",
-        targetTableTypes: [
-          "holding-register",
-          `${YASKAWA_MEMOBUS_PROTOCOL_ID}:holding-register`,
-        ],
-        requiresConfirm: false,
-      },
-    ],
-    command: [
-      {
-        id: "yaskawa.enter-rom",
-        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRom",
-      },
-      {
-        id: "yaskawa.enter-ram",
-        titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:enterRam",
-      },
-    ],
     // 寄存器手册：documentation 贡献点，Help 弹窗轻量渲染。
     documentation: {
       id: "yaskawa.register-manual",
@@ -148,23 +101,11 @@ export const yaskawaMemobusManifest: PluginManifest = {
 
 /**
  * 单文件 entry 导出：安装时同进程加载器 import 本模块，从 entry
- * 提取 manifest 并调用 `activate`；工具栏动作由 entry 的 `handleToolbarAction` 处理。
+ * 提取 manifest 并调用 `activate`。
  */
 export const manifest: PluginManifest = yaskawaMemobusManifest;
 
 export function activate(ctx: PluginContext): void {
   const protocol = ctx.registries.protocol.registerPdu(new MemobusCodec());
   if (!protocol.ok) throw new Error(protocol.error.technicalMessage);
-}
-
-/** ROM/RAM 确定指令（决策③④：值 0、不回读、不触发轮询刷新）。 */
-export function handleToolbarAction(
-  actionId: string,
-  ctx: PluginContext,
-): Result<void> | Promise<Result<void>> | void {
-  const address = YASKAWA_COMMAND_REGISTER[actionId];
-  if (address === undefined) {
-    return ok(undefined);
-  }
-  return ctx.communication.writeRegisters({ address, values: [0] });
 }

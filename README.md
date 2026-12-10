@@ -40,7 +40,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
 - `apps/winform/`：Windows Forms 与 WebView2 宿主；`apps/winform-tests/` 为 C# 宿主测试。
 - `packages/`：共享领域与基础设施包，包括寄存器模型、Modbus 协议、数据转换、通信会话、工作区、日志、插件 API、平台适配、共享 UI、主题和测试工具。
-- `plugins/`：手动安装的扩展，包括 CRC Calculator、地址调整、自定义功能码、安川协议、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
+- `plugins/`：手动安装的扩展，包括 CRC Calculator、地址调整、自定义功能码、安川协议、ROM/RAM Enter、示例面板和主题色；`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
 - `config/`：真实设备和自动化联调使用的连接参数。
 - `scripts/`：开发、构建、打包、图标、测试编排和 RTU/TCP 模拟从站工具。
 - `tests/`：验收测试，以及 Web、Electron、VSCode、Android 的端到端测试。

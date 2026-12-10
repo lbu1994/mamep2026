@@ -1,0 +1,29 @@
+{
+  "name": "@mamep2026/memobus-rom-ram-enter",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../vitest.config.ts",
+    "test:e2e:web": "pnpm --filter @mamep2026/e2e-web exec playwright test --project=memobus-rom-ram-enter",
+    "pretest:e2e:web": "pnpm -w build:plugins",
+    "verify:dev-install": "playwright test --config tests/manual/playwright.config.ts --headed",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@mamep2026/plugin-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@mamep2026/platform-node": "workspace:*",
+    "@mamep2026/test-kit": "workspace:*",
+    "@mamep2026/typescript-config": "workspace:*",
+    "@playwright/test": "catalog:",
+    "esbuild": "^0.25.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
