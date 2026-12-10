@@ -298,7 +298,7 @@ export default defineConfig(({ command, mode }) => {
               }, {
                 // 首屏通用图标一次下载，合并小请求与重复的压缩开销。
                 name: "workbench-icons",
-                test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
+                test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Message|Minus|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
                 includeDependenciesRecursively: false,
               }] : []),
               {
