@@ -4,6 +4,7 @@ import ToolOutlined from "@ant-design/icons/es/icons/ToolOutlined";
 import type { ToolDefinition } from "@mamep2026/plugin-api";
 import type { AppHost } from "../host";
 import { DevicePluginTool } from "./DevicePluginTool";
+import { InteractivePluginTool } from "./InteractivePluginTool";
 import { ToolControlView } from "./ToolControlView";
 import { useToolSession } from "./useToolSession";
 import "./plugin-tool.css";
@@ -77,9 +78,16 @@ export function PluginTool(props: {
   host: AppHost;
   pluginId: string;
   tool: ToolDefinition;
+  isActive: boolean;
 }): React.ReactNode {
   return props.tool.mode === "device" ? (
     <DevicePluginTool {...props} tool={props.tool} />
+  ) : props.tool.panel ? (
+    <InteractivePluginTool
+      {...props}
+      tool={props.tool}
+      panel={props.tool.panel}
+    />
   ) : (
     <DeclaredPluginTool {...props} tool={props.tool} />
   );

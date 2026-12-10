@@ -32,7 +32,7 @@ export function buildWebCsp(scriptHashes: readonly string[] = []): string {
     "default-src 'self'",
     // 插件 entry 经 blob: URL 动态 import（同进程加载 / Worker 内加载）。
     // Permit only the fixed sandbox loader and the boot theme script as inline scripts.
-    `script-src 'self' blob: ${inlineScriptSources.join(" ")}`,
+    `script-src 'self' blob: 'wasm-unsafe-eval' ${inlineScriptSources.join(" ")}`,
     // 插件 Blob Worker（无此指令则回退到 script-src 'self'，blob: 被拦截）。
     "worker-src 'self' blob:",
     // antd CSS-in-JS 依赖内联 <style>，必须放行 unsafe-inline。

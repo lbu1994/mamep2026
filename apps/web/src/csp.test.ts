@@ -22,9 +22,10 @@ describe("buildWebCsp (docs/TECH_DESIGN.md §22.1)", () => {
       .find((directive) => directive.startsWith("script-src "));
 
     expect(scriptSrc).toBe(
-      `script-src 'self' blob: '${PLUGIN_SANDBOX_LOADER_HASH}'`,
+      `script-src 'self' blob: 'wasm-unsafe-eval' '${PLUGIN_SANDBOX_LOADER_HASH}'`,
     );
     expect(scriptSrc).not.toContain("unsafe-inline");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
   });
 
   it("额外授权的内联脚本 hash（首屏主题前置脚本）追加到 script-src，且不放开 unsafe-inline", () => {
@@ -34,7 +35,7 @@ describe("buildWebCsp (docs/TECH_DESIGN.md §22.1)", () => {
       .find((directive) => directive.startsWith("script-src "));
 
     expect(scriptSrc).toBe(
-      `script-src 'self' blob: '${PLUGIN_SANDBOX_LOADER_HASH}' '${bootHash}'`,
+      `script-src 'self' blob: 'wasm-unsafe-eval' '${PLUGIN_SANDBOX_LOADER_HASH}' '${bootHash}'`,
     );
     expect(scriptSrc).not.toContain("unsafe-inline");
   });

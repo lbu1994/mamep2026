@@ -81,6 +81,15 @@ const button = z
 const control = z.discriminatedUnion("type", [
   z
     .object({
+      type: z.literal("pixelDisplay"),
+      visibleWhen,
+      title,
+      width: z.number().int().min(1).max(320),
+      height: z.number().int().min(1).max(240),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("fields"),
       visibleWhen,
       items: z
@@ -157,10 +166,79 @@ export type ToolControl = z.infer<typeof control>;
 export type ToolButton = z.infer<typeof button>;
 export type ToolVisibility = z.infer<typeof visibility>;
 
+/** A host-rendered device panel. All names, keys and placements belong to its plugin. */
+const panelSchema = z
+  .object({
+    addressField: identifier,
+    scaleField: identifier,
+    startTitle: title,
+    stopTitle: title,
+    idleTitle: title,
+    runningTitle: title,
+    buttonGroups: z
+      .array(z.object({ id: identifier, title }).strict())
+      .min(1)
+      .max(6)
+      .optional(),
+    stateTitles: z
+      .object({
+        off: title,
+        on: title,
+        slow: title,
+        fast: title,
+        flash: title,
+        unavailable: title,
+        unknown: title,
+      })
+      .strict(),
+    indicators: z
+      .array(z.object({ id: identifier, title, description: title }).strict())
+      .min(1)
+      .max(16),
+    buttons: z
+      .array(
+        z
+          .object({
+            id: identifier,
+            title,
+            displayTitle: title.optional(),
+            group: identifier.optional(),
+            icon: z.enum(["home", "up", "down"]).optional(),
+            row: z.number().int().min(1).max(8),
+            column: z.number().int().min(1).max(3),
+            span: z.number().int().min(1).max(3).optional(),
+            shortcut: z
+              .enum([
+                "F1",
+                "F2",
+                "F3",
+                "F4",
+                "F5",
+                "F6",
+                "ArrowUp",
+                "ArrowDown",
+                "Home",
+                "Enter",
+                "Escape",
+              ])
+              .optional(),
+            style: z
+              .enum(["default", "danger", "accent", "primary"])
+              .optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
+  })
+  .strict();
+export type ToolPanel = z.infer<typeof panelSchema>;
+
 export const toolDefinitionSchema = z.discriminatedUnion("mode", [
   toolFormSchema.extend({
     version: z.literal(0),
     mode: z.undefined().optional(),
+    panel: panelSchema.optional(),
     sections: z.array(section).min(1).max(12),
   }),
   toolFormSchema.extend({
@@ -230,6 +308,75 @@ export const toolsContributionSchema = z
       )
         ctx.addIssue({ code: "custom", message: "Invalid output IDs" });
       if (tool.mode !== "device") {
+        if (tool.panel) {
+          const panel = tool.panel;
+          const shortcuts = panel.buttons.flatMap((button) =>
+            button.shortcut ? [button.shortcut] : [],
+          );
+          if (new Set(shortcuts).size !== shortcuts.length)
+            ctx.addIssue({
+              code: "custom",
+              message: "Duplicate panel shortcut",
+            });
+          if (panel.buttonGroups) {
+            const groups = panel.buttonGroups;
+            if (
+              new Set(groups.map((group) => group.id)).size !== groups.length ||
+              panel.buttons.some(
+                (button) => !groups.some((group) => group.id === button.group),
+              ) ||
+              groups.some(
+                (group) =>
+                  !panel.buttons.some((button) => button.group === group.id),
+              )
+            )
+              ctx.addIssue({
+                code: "custom",
+                message: "Invalid panel button groups",
+              });
+          } else if (
+            panel.buttons.some((button) => button.group !== undefined)
+          ) {
+            ctx.addIssue({
+              code: "custom",
+              message: "Undeclared panel button group",
+            });
+          }
+          const scale = tool.fields.find(
+            (field) => field.id === panel.scaleField,
+          );
+          if (
+            !tool.fields.some(
+              (field) =>
+                field.id === panel.addressField && field.type === "text",
+            ) ||
+            scale?.type !== "select" ||
+            scale.options?.map((option) => option.value).join(",") !==
+              "1,2,3,4,5" ||
+            !scale.options.some((option) => option.value === scale.initial) ||
+            new Set(panel.buttons.map((item) => item.id)).size !==
+              panel.buttons.length ||
+            new Set(panel.indicators.map((item) => item.id)).size !==
+              panel.indicators.length ||
+            panel.buttons.some((item) => item.column + (item.span ?? 1) > 4) ||
+            tool.sections
+              .flatMap((section) => section.controls)
+              .filter((control) => control.type === "pixelDisplay").length !== 1
+          )
+            ctx.addIssue({
+              code: "custom",
+              message: "Invalid device panel declaration",
+            });
+        }
+        if (
+          tool.sections
+            .flatMap((section) => section.controls)
+            .filter((control) => control.type === "pixelDisplay").length > 1
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Only one pixel display is allowed per tool",
+          });
         const fields = new Set(tool.fields.map((field) => field.id));
         const shownFields = new Set<string>();
         const checkVisibility = (value?: ToolVisibility) => {
@@ -305,8 +452,12 @@ export const toolRequestSchema = z
       "query",
       "export",
       "release",
+      "tick",
+      "input",
     ]),
     response: z.array(z.number().int().min(0).max(255)).max(253).optional(),
+    keys: z.array(identifier).max(20).optional(),
+    failure: z.string().max(1000).optional(),
     offset: z
       .number()
       .int()
@@ -327,8 +478,58 @@ export const toolRequestSchema = z
       .optional(),
   })
   .strict();
+/** Bounded packed pixels fit the existing Worker message budget. */
+export const toolPixelFrameSchema = z
+  .object({
+    format: z.enum(["rgb332", "rgb565rle"]),
+    width: z.number().int().min(1).max(320),
+    height: z.number().int().min(1).max(240),
+    data: z.string().max(102400),
+  })
+  .strict()
+  .refine((frame) => {
+    try {
+      const bytes = decodeToolBytes(frame.data);
+      if (frame.format === "rgb332")
+        return bytes.length === frame.width * frame.height;
+      if (bytes.length % 4) return false;
+      let pixels = 0;
+      for (let offset = 0; offset < bytes.length; offset += 4) {
+        const count = (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8);
+        if (!count) return false;
+        pixels += count;
+        if (pixels > frame.width * frame.height) return false;
+      }
+      return pixels === frame.width * frame.height;
+    } catch {
+      return false;
+    }
+  }, "Invalid pixel frame length or encoding");
+export type ToolPixelFrame = z.infer<typeof toolPixelFrameSchema>;
+
 export const toolReplySchema = z
   .object({
+    inputReady: z.boolean().optional(),
+    pixelFrame: toolPixelFrameSchema.optional(),
+    indicators: z
+      .record(
+        identifier,
+        z
+          .object({
+            state: z.enum([
+              "off",
+              "on",
+              "slow",
+              "fast",
+              "flash",
+              "unavailable",
+            ]),
+            lit: z.boolean(),
+          })
+          .strict(),
+      )
+      .refine((value) => Object.keys(value).length <= 16)
+      .optional(),
     exchange: devicePduSchema.optional(),
     progress: z.number().min(0).max(100).optional(),
     complete: z.boolean().optional(),

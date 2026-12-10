@@ -8,6 +8,7 @@ import {
   type ToolVisibility,
   type ToolButton,
   type ToolControl,
+  type ToolPixelFrame,
 } from "@mamep2026/plugin-api";
 import type { BinaryFileSource } from "@mamep2026/platform-api";
 import type { AppHost } from "../host";
@@ -43,6 +44,7 @@ export function useToolSession(
   );
   const [outputs, setOutputs] = useState<Record<string, string>>({});
   const [details, setDetails] = useState("");
+  const [pixelFrame, setPixelFrame] = useState<ToolPixelFrame>();
   const [error, setError] = useState<ToolErrorText>("");
   const [busy, setBusy] = useState(false);
   const [configuring, setConfiguring] = useState(tool.fields.length > 0);
@@ -230,6 +232,7 @@ export function useToolSession(
       if (job.current === id) {
         setComplete(true);
         setOutputs(reply.outputs ?? {});
+        if (reply.pixelFrame !== undefined) setPixelFrame(reply.pixelFrame);
         if (reply.details !== undefined) setDetails(reply.details);
         if (reply.values) {
           const patched = { ...values, ...reply.values };
@@ -307,6 +310,7 @@ export function useToolSession(
     file: file && { name: file.name, size: file.size },
     outputs,
     details,
+    pixelFrame,
     error,
     progress,
     busy,

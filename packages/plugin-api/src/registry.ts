@@ -589,6 +589,18 @@ export class PluginRegistry {
       throw new Error("Tool is unavailable or not authorized.");
     if (request.source === "file" && !this.canUseToolFiles(pluginId))
       throw new Error("File access is not authorized.");
+    const tool = tools.data.find((item) => item.id === request.toolId);
+    const panel = tool?.mode === undefined ? tool?.panel : undefined;
+    if ((request.event === "tick" || request.event === "input") && !panel)
+      throw new Error("Interactive input requires a declared panel.");
+    if (panel && !this.canUseDeviceTool(pluginId))
+      throw new Error("Device panel access is not authorized.");
+    if (
+      request.keys?.some(
+        (key) => !panel?.buttons.some((button) => button.id === key),
+      )
+    )
+      throw new Error("Unknown panel key.");
     if (
       this.plugins.get(pluginId) !== plugin ||
       plugin.generation !== generation
@@ -609,6 +621,29 @@ export class PluginRegistry {
       throw new Error("Tool response exceeds the message budget.");
     const checked = toolReplySchema.safeParse(reply);
     if (!checked.success) throw new Error("Invalid tool response.");
+    if (
+      checked.data.indicators &&
+      (!panel ||
+        Object.keys(checked.data.indicators).some(
+          (id) => !panel.indicators.some((indicator) => indicator.id === id),
+        ))
+    )
+      throw new Error("Indicator state does not match the panel declaration.");
+    if (checked.data.pixelFrame !== undefined) {
+      const declaration = tools.data.find((tool) => tool.id === request.toolId);
+      const display =
+        declaration?.mode === undefined
+          ? declaration?.sections
+              .flatMap((section) => section.controls)
+              .find((control) => control.type === "pixelDisplay")
+          : undefined;
+      if (
+        display?.type !== "pixelDisplay" ||
+        display.width !== checked.data.pixelFrame.width ||
+        display.height !== checked.data.pixelFrame.height
+      )
+        throw new Error("Pixel frame does not match the declared display.");
+    }
     return checked.data;
   }
   /**

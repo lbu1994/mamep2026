@@ -11,6 +11,7 @@ import CheckOutlined from "@ant-design/icons/es/icons/CheckOutlined";
 import UploadOutlined from "@ant-design/icons/es/icons/UploadOutlined";
 import type { ToolDefinition, ToolControl } from "@mamep2026/plugin-api";
 import type { ToolSession } from "./useToolSession";
+import { ToolPixelDisplay } from "./ToolPixelDisplay";
 
 export function ToolControlView({
   control,
@@ -99,6 +100,15 @@ export function ToolControlView({
   };
   if (!visible(control.visibleWhen)) return null;
   switch (control.type) {
+    case "pixelDisplay":
+      return (
+        <ToolPixelDisplay
+          width={control.width}
+          height={control.height}
+          title={label(control.title)}
+          frame={session.pixelFrame}
+        />
+      );
     case "fields":
       return (
         <div className="plugin-tool__fields">

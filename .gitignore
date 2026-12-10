@@ -45,3 +45,6 @@ release
 _screenshots
 
 .venv/*
+
+# Private plugins
+/plugins/ocu2-web/

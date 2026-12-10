@@ -281,6 +281,7 @@ function MamepAppContent({
               host={host}
               pluginId={item.pluginId}
               tool={item.tool}
+              isActive={item.key === activeTool}
             />
           </Suspense>
         ),

@@ -66,7 +66,7 @@ export function createSandboxedPluginWorker(
     if (!terminated)
       frame.contentWindow?.postMessage({ bootstrap }, "*", [channel.port2]);
   };
-  frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '${PLUGIN_SANDBOX_LOADER_HASH}' blob:; worker-src blob:; connect-src 'none';"><script>${PLUGIN_SANDBOX_LOADER_SOURCE}</script>`;
+  frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '${PLUGIN_SANDBOX_LOADER_HASH}' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none';"><script>${PLUGIN_SANDBOX_LOADER_SOURCE}</script>`;
   try {
     document.body.append(frame);
   } catch (error) {

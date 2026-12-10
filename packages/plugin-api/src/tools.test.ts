@@ -3,6 +3,7 @@ import { PluginRegistry } from "./registry";
 import { ContributionPointRegistry } from "./contributions";
 import { BUILTIN_CONTRIBUTION_POINTS } from "./builtin-contribution-points";
 import { PLUGIN_API_VERSION } from "./manifest";
+import { isPluginMessageWithinBudget } from "./runtime-limits";
 import {
   encodeToolBytes,
   decodeToolBytes,
@@ -67,6 +68,281 @@ const manifest = {
   contributes: { tools: [tool] },
 };
 describe("tool contracts", () => {
+  it("bounds RGB565 runs by the declared pixel count and the unchanged message budget", () => {
+    const reply = {
+      pixelFrame: {
+        format: "rgb565rle",
+        width: 320,
+        height: 240,
+        data: encodeToolBytes(
+          Uint8Array.from([255, 255, 255, 255, 1, 44, 0, 0]),
+        ),
+      },
+    };
+    expect(toolReplySchema.safeParse(reply).success).toBe(true);
+    expect(
+      isPluginMessageWithinBudget({
+        version: 0,
+        type: "tool-response",
+        id: 1,
+        reply,
+      }),
+    ).toBe(true);
+    for (const data of [
+      [0, 0, 0, 0],
+      [255, 255, 0, 0, 255, 255, 0, 0],
+      [1, 0, 0],
+      [1, 0, 0, 0],
+    ])
+      expect(
+        toolReplySchema.safeParse({
+          pixelFrame: {
+            ...reply.pixelFrame,
+            data: encodeToolBytes(Uint8Array.from(data)),
+          },
+        }).success,
+      ).toBe(false);
+  });
+  it("validates panel declarations and enforces device grants and declared input/output IDs", async () => {
+    const title = { "en-US": "Panel" };
+    const declaration = {
+      ...tool,
+      fields: [
+        { id: "address", title, type: "text", initial: "255" },
+        {
+          id: "scale",
+          title,
+          type: "select",
+          initial: "1",
+          options: [1, 2, 3, 4, 5].map((value) => ({
+            value: String(value),
+            title,
+          })),
+        },
+      ],
+      sections: [
+        {
+          id: "screen",
+          title,
+          controls: [{ type: "pixelDisplay", title, width: 320, height: 240 }],
+        },
+      ],
+      panel: {
+        addressField: "address",
+        scaleField: "scale",
+        startTitle: title,
+        stopTitle: title,
+        idleTitle: title,
+        runningTitle: title,
+        stateTitles: {
+          on: title,
+          off: title,
+          slow: title,
+          fast: title,
+          flash: title,
+          unavailable: title,
+          unknown: title,
+        },
+        indicators: [{ id: "power", title, description: title }],
+        buttons: [{ id: "home", title, row: 1, column: 1 }],
+      },
+    };
+    expect(toolsContributionSchema.safeParse([declaration]).success).toBe(true);
+    for (const shortcut of [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "ArrowUp",
+      "ArrowDown",
+      "Enter",
+      "Escape",
+    ])
+      expect(
+        toolsContributionSchema.safeParse([
+          {
+            ...declaration,
+            panel: {
+              ...declaration.panel,
+              buttons: [{ ...declaration.panel.buttons[0], shortcut }],
+            },
+          },
+        ]).success,
+      ).toBe(true);
+    expect(
+      toolsContributionSchema.safeParse([
+        {
+          ...declaration,
+          panel: {
+            ...declaration.panel,
+            buttons: [
+              {
+                ...declaration.panel.buttons[0],
+                icon: "home",
+                displayTitle: title,
+              },
+            ],
+          },
+        },
+      ]).success,
+    ).toBe(true);
+    const grouped = {
+      ...declaration.panel,
+      buttonGroups: [{ id: "navigation", title }],
+      buttons: [
+        {
+          id: "home",
+          title,
+          group: "navigation",
+          style: "accent",
+          row: 1,
+          column: 1,
+        },
+      ],
+    };
+    expect(
+      toolsContributionSchema.safeParse([{ ...declaration, panel: grouped }])
+        .success,
+    ).toBe(true);
+    for (const panel of [
+      {
+        ...grouped,
+        buttonGroups: [...grouped.buttonGroups, ...grouped.buttonGroups],
+      },
+      { ...grouped, buttonGroups: [{ id: "missing", title }] },
+      { ...grouped, buttonGroups: undefined },
+      {
+        ...grouped,
+        buttonGroups: [...grouped.buttonGroups, { id: "empty", title }],
+      },
+      { ...declaration.panel, addressField: "missing" },
+      {
+        ...declaration.panel,
+        buttons: [{ id: "home", title, row: 1, column: 1, shortcut: "F7" }],
+      },
+      {
+        ...declaration.panel,
+        buttons: [
+          { id: "home", title, row: 1, column: 1, shortcut: "F1" },
+          { id: "other", title, row: 1, column: 2, shortcut: "F1" },
+        ],
+      },
+      {
+        ...declaration.panel,
+        buttons: [...declaration.panel.buttons, ...declaration.panel.buttons],
+      },
+      {
+        ...declaration.panel,
+        buttons: [{ id: "home", title, row: 1, column: 3, span: 2 }],
+      },
+      {
+        ...declaration.panel,
+        buttons: [{ id: "home", title, row: 1, column: 1, icon: "unknown" }],
+      },
+    ])
+      expect(
+        toolsContributionSchema.safeParse([{ ...declaration, panel }]).success,
+      ).toBe(false);
+    for (const approved of [false, true]) {
+      const registry = new PluginRegistry();
+      let output: ToolReply = {};
+      registry.register(
+        {
+          ...manifest,
+          permissions: ["ui-contribution", "communication", "device-write"],
+          contributes: { tools: [declaration] },
+        },
+        {
+          runtime: { activate() {}, handleToolRequest: () => output },
+          approvedPermissions: approved
+            ? ["ui-contribution", "communication", "device-write"]
+            : ["ui-contribution", "communication"],
+        },
+      );
+      const request = {
+        version: 0 as const,
+        toolId: "echo",
+        sessionId: "panel",
+        event: "input" as const,
+        keys: ["home"],
+      };
+      try {
+        if (!approved) {
+          await expect(registry.invokeTool("echo", request)).rejects.toThrow(
+            "not authorized",
+          );
+          continue;
+        }
+        await expect(registry.invokeTool("echo", request)).resolves.toEqual({});
+        await expect(
+          registry.invokeTool("echo", { ...request, keys: ["undeclared"] }),
+        ).rejects.toThrow("Unknown panel key");
+        output = { indicators: { undeclared: { state: "on", lit: true } } };
+        await expect(registry.invokeTool("echo", request)).rejects.toThrow(
+          "does not match",
+        );
+        output = {
+          indicators: { power: { state: "on", lit: true } },
+          inputReady: true,
+        };
+        await expect(registry.invokeTool("echo", request)).resolves.toEqual(
+          output,
+        );
+      } finally {
+        await registry.dispose();
+      }
+    }
+  });
+  it("accepts a full RGB332 display within the unchanged message budget", () => {
+    const reply = {
+      pixelFrame: {
+        format: "rgb332",
+        width: 320,
+        height: 240,
+        data: encodeToolBytes(new Uint8Array(320 * 240)),
+      },
+    };
+    expect(isPluginMessageWithinBudget(reply)).toBe(true);
+    expect(toolReplySchema.safeParse(reply).success).toBe(true);
+    for (const patch of [
+      { width: 321 },
+      { height: 241 },
+      { format: "rgba8888" },
+      { data: "AAAA" },
+      { data: "AA=A" },
+      { data: "A".repeat(102401) },
+    ])
+      expect(
+        toolReplySchema.safeParse({
+          pixelFrame: { ...reply.pixelFrame, ...patch },
+        }).success,
+      ).toBe(false);
+  });
+  it("limits each tool to one declared pixel display", () => {
+    const display = {
+      type: "pixelDisplay",
+      width: 320,
+      height: 240,
+      title: tool.title,
+    };
+    const declaration = {
+      ...tool,
+      sections: [{ id: "screen", title: tool.title, controls: [display] }],
+    };
+    expect(toolsContributionSchema.safeParse([declaration]).success).toBe(true);
+    expect(
+      toolsContributionSchema.safeParse([
+        {
+          ...declaration,
+          sections: [
+            { ...declaration.sections[0], controls: [display, display] },
+          ],
+        },
+      ]).success,
+    ).toBe(false);
+  });
   it("withdraws legacy and incomplete calculation declarations from the tool list", () => {
     const { sections, ...common } = tool;
     const legacy = {
@@ -240,6 +516,60 @@ describe("tool contracts", () => {
       ).rejects.toThrow();
     } finally {
       await registry.dispose();
+    }
+  });
+  it("rejects undeclared pixel frames and dimensions different from the declaration", async () => {
+    const frame = {
+      format: "rgb332" as const,
+      width: 1,
+      height: 1,
+      data: "AA==",
+    };
+    for (const width of [undefined, 2, 1]) {
+      const declaration =
+        width === undefined
+          ? tool
+          : {
+              ...tool,
+              sections: [
+                {
+                  id: "display",
+                  title: tool.title,
+                  controls: [
+                    {
+                      type: "pixelDisplay",
+                      width,
+                      height: 1,
+                      title: tool.title,
+                    },
+                  ],
+                },
+              ],
+            };
+      const registry = new PluginRegistry();
+      registry.register(
+        { ...manifest, contributes: { tools: [declaration] } },
+        {
+          runtime: {
+            activate() {},
+            handleToolRequest: () => ({ pixelFrame: frame }),
+          },
+          approvedPermissions: ["ui-contribution"],
+        },
+      );
+      try {
+        const reply = registry.invokeTool("echo", {
+          version: 0,
+          toolId: "echo",
+          sessionId: "frame",
+          event: "finish",
+        });
+        if (width === 1)
+          await expect(reply).resolves.toEqual({ pixelFrame: frame });
+        else await expect(reply).rejects.toThrow("does not match");
+      } finally {
+        await registry.dispose();
+      }
     }
   });
   it("rejects an old reply after disable", async () => {
