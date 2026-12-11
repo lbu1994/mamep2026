@@ -183,6 +183,53 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
   expect(errors).toEqual([]);
 });
 
+test("ROM/RAM Enter plugin adds actions to Memobus and core holding-register tables", async ({
+  page,
+  baseURL,
+}) => {
+  await openApp(page, baseURL);
+  await installBoth(page);
+  await openPluginTable(page);
+
+  const visibleToolbar = page.locator(".register-table__summary:visible");
+  const enterRom = visibleToolbar.getByRole("button", {
+    name: "Enter ROM",
+    exact: true,
+  });
+  const enterRam = visibleToolbar.getByRole("button", {
+    name: "Enter RAM",
+    exact: true,
+  });
+  await expect(enterRom).toBeEnabled();
+  await expect(enterRam).toBeEnabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(enterRom).toBeInViewport();
+  await expect(enterRam).toBeInViewport();
+  expect(
+    await visibleToolbar.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1600, height: 900 });
+
+  // 目标表还包含核心保持寄存器表；动作按表类型出现，不需要安川表。
+  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await expect(enterRom).toBeEnabled();
+  await expect(enterRam).toBeEnabled();
+
+  await uninstallPlugin(page, enterPluginName);
+
+  // 卸载 Enter 插件后动作消失，安川协议表仍由另一个插件提供。
+  await expect(
+    page.getByRole("button", { name: "Enter ROM", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Enter RAM", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("tab", { name: `${table} Sheet 1` }),
+  ).toBeVisible();
+});
+
 test("Enter ROM/RAM 在所有表类型上发送标准 FC10 帧", async ({
   page,
   baseURL,

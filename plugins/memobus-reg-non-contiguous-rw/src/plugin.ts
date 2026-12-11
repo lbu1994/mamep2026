@@ -1,11 +1,14 @@
 /**
- * 安川 MEMOBUS 插件（**用户手动安装**的单文件插件）。
- * manifest 声明式贡献（protocolExtension / tableType / documentation）；
+ * 安川 MEMOBUS 插件（用户手动安装的单文件插件）。
+ * manifest 声明式贡献 protocolExtension / tableType / documentation；
  * 单文件 entry 导出 `manifest` + `activate(ctx)`，由平台侧同进程加载器加载
  * （安装时用户需在确认框中显式授权「同进程执行」）：
- * - `activate` 经 `ctx.registries.protocol` 注册 MemobusCodec。
- * Enter ROM / Enter RAM 工具栏动作已拆分到 `memobus_rom_ram_enter` 插件。
- * 厂商专用功能码（67/010D、67/010E）全部在本插件内，软件仅提供调用接口（决策 B）。
+ * - `manifest.executionRequirements` 要求 same-process；
+ * - `activate` 经 `ctx.registries.protocol.registerPdu` 注册 MemobusCodec，
+ *   注册失败时抛出技术错误信息。
+ * 厂商专用功能码 67/010D（非连续读）、67/010E（非连续写）的实现（含帧构造、
+ * 响应解析与异常码处理）全部由 `MemobusCodec` 在本插件内完成，
+ * 软件仅提供协议扩展注册接口。
  */
 import {
   PLUGIN_API_VERSION,
