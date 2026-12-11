@@ -351,7 +351,7 @@ MEMOBUS 的同一表类型可经串口 RTU 或标准 TCP 验证。测试时分�
 在仓库根执行：
 
 ```powershell
-pnpm --filter @mamep2026/yaskawa-memobus-non-contiguous-rw test
+pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test
 pnpm --filter @mamep2026/platform-node exec vitest run src/host-plugin-runtime.test.ts src/plugin-local-runtime.test.ts
 pnpm --filter @mamep2026/vscode-extension exec vitest run src/session-host.test.ts src/ipc.test.ts
 pnpm build:plugins

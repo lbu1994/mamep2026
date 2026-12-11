@@ -17,8 +17,8 @@ test("ROM/RAM Enter plugin adds actions to Memobus and core holding-register tab
   ).toBeVisible({ timeout: 30000 });
 
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-non-contiguous-rw",
-    pluginName: "Memobus Non-contiguous R/W",
+    pluginId: "memobus-reg-non-contiguous-rw",
+    pluginName: "Memobus Register Non-contiguous R/W",
     executionMode: "same-process",
   });
   await installExecutablePlugin(page, {

@@ -24,11 +24,11 @@
 `targetTableTypes` 同时包含：
 
 - `holding-register`：核心保持寄存器表（标准 Modbus FC10 写 `0900H`/`0910H`）；
-- `yaskawa-memobus-non-contiguous-rw:holding-register`：安川 MEMOBUS 插件表。
+- `memobus-reg-non-contiguous-rw:holding-register`：安川 MEMOBUS 插件表。
 
-安川协议、非连续读写表类型和寄存器手册仍由 `yaskawa-memobus-non-contiguous-rw` 插件提供。要在安川表上使用 Enter 动作，需要同时安装该协议插件；只安装本插件时，动作仍会出现在核心保持寄存器表上。
+安川协议、非连续读写表类型和寄存器手册仍由 `memobus-reg-non-contiguous-rw` 插件提供。要在安川表上使用 Enter 动作，需要同时安装该协议插件；只安装本插件时，动作仍会出现在核心保持寄存器表上。
 
-`yaskawa-memobus-non-contiguous-rw:holding-register` 是跨插件的持久表类型标识，若该表类型未来改名，需要同步修改本插件。
+`memobus-reg-non-contiguous-rw:holding-register` 是跨插件的持久表类型标识，若该表类型未来改名，需要同步修改本插件。
 
 ## 权限
 

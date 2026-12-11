@@ -36,7 +36,7 @@
 ## 纯数据 vs 可执行插件
 
 - **纯数据插件（本例子）**：插件的构建输入是一份 `manifest.json`。无 `entry`、无 runtime、不执行任何代码。
-- **可执行插件**（如 `yaskawa-memobus-non-contiguous-rw`、`custom-function-code`、`address-adjust`）：
+- **可执行插件**（如 `custom-function-code`、`address-adjust`）：
   除 manifest 外还有单文件 JS entry（`export const manifest` + `export function activate(ctx)`），
   用于贡献 `codec` / `dataType` / `addressTransform` 等**同步纯函数**；安装时须由用户显式授权
   **同进程执行**，Manifest 必须声明 `executionRequirements: { version: 0, requiredExecution: "same-process" }`。本插件**不需要**这些。

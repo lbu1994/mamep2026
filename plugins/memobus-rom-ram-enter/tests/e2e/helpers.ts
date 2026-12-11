@@ -10,7 +10,7 @@ export const enterPluginArtifact = path.join(
 );
 export const yaskawaPluginArtifact = path.resolve(
   pluginRoot,
-  "../yaskawa-memobus-non-contiguous-rw/release/yaskawa-memobus-non-contiguous-rw.json",
+  "../memobus-reg-non-contiguous-rw/release/memobus-reg-non-contiguous-rw.json",
 );
 
 /** 打开 设置 → Plugins 页签。 */

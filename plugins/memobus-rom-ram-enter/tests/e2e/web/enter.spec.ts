@@ -10,9 +10,9 @@ import {
 
 const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
 const enterPluginId = "memobus_rom_ram_enter";
-const yaskawaPluginId = "yaskawa-memobus-non-contiguous-rw";
+const yaskawaPluginId = "memobus-reg-non-contiguous-rw";
 const enterPluginName = "Memobus ROM/RAM Enter";
-const yaskawaPluginName = "Memobus Non-contiguous R/W";
+const yaskawaPluginName = "Memobus Register Non-contiguous R/W";
 const table = "Memobus registers · Non-Contiguous R/W";
 
 /** 从存储快照中读取 schemaVersion；结构不符时返回 undefined，由断言暴露。 */

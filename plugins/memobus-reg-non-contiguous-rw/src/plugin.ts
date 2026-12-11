@@ -14,15 +14,15 @@ import {
 } from "@mamep2026/plugin-api";
 import { MemobusCodec } from "./memobus-codec";
 
-export const YASKAWA_MEMOBUS_PLUGIN_ID = "yaskawa-memobus-non-contiguous-rw";
-export const YASKAWA_MEMOBUS_PROTOCOL_ID = "yaskawa-memobus-non-contiguous-rw";
+export const YASKAWA_MEMOBUS_PLUGIN_ID = "memobus-reg-non-contiguous-rw";
+export const YASKAWA_MEMOBUS_PROTOCOL_ID = "memobus-reg-non-contiguous-rw";
 /** 安川表类型（sheet.type）：<pluginId>:<tableTypeId>（tableTypeId 复用核心 holding-register）。 */
 export const YASKAWA_MEMOBUS_TABLE_TYPE =
-  "yaskawa-memobus-non-contiguous-rw:holding-register";
+  "memobus-reg-non-contiguous-rw:holding-register";
 
 export const yaskawaMemobusManifest: PluginManifest = {
   id: YASKAWA_MEMOBUS_PLUGIN_ID,
-  name: "Memobus Non-contiguous R/W",
+  name: "Memobus Register Non-contiguous R/W",
   version: "0.0.0",
   apiVersion: PLUGIN_API_VERSION,
   executionRequirements: {
@@ -31,19 +31,19 @@ export const yaskawaMemobusManifest: PluginManifest = {
     reason: "Registers the synchronous MEMOBUS protocol codec.",
   },
   description:
-    "Memobus Non-contiguous R/W (67H 010DH/010EH) example protocol extension plugin.",
+    "Memobus Register Non-contiguous R/W (67H 010DH/010EH) example protocol extension plugin.",
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },
   translations: {
     "en-US": {
       yaskawaTableTypeTitle: "Memobus registers · Non-Contiguous R/W",
-      yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
+      yaskawaMemobusTitle: "Memobus Register Non-contiguous R/W",
       yaskawaManualTitle: "Yaskawa MEMOBUS Register Manual",
     },
     "zh-CN": {
       yaskawaTableTypeTitle: "Memobus寄存器 · 非连续读写",
-      yaskawaMemobusTitle: "Memobus Non-contiguous R/W",
+      yaskawaMemobusTitle: "Memobus Register Non-contiguous R/W",
       yaskawaManualTitle: "安川 MEMOBUS 寄存器手册",
     },
   },
@@ -52,19 +52,19 @@ export const yaskawaMemobusManifest: PluginManifest = {
   contributes: {
     protocolExtension: { framing: "modbus-pdu",
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
-      titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaMemobusTitle",
+      titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaMemobusTitle",
     },
     tableType: {
       id: "holding-register",
       hiddenTypeOptions: ["bool"],
       protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
       titleKey:
-        "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaTableTypeTitle",
+        "plugin-memobus-reg-non-contiguous-rw:yaskawaTableTypeTitle",
     },
     // 寄存器手册：documentation 贡献点，Help 弹窗轻量渲染。
     documentation: {
       id: "yaskawa.register-manual",
-      titleKey: "plugin-yaskawa-memobus-non-contiguous-rw:yaskawaManualTitle",
+      titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaManualTitle",
       markdown: [
         "# Yaskawa MEMOBUS 67H/010DH/010EH",
         "",

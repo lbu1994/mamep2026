@@ -50,7 +50,7 @@ function makeHarness() {
   return { registry, contributionRegistry, codecRegistry, result };
 }
 
-describe("Memobus Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动安装）", () => {
+describe("Memobus Register Non-contiguous R/W 插件（ADR-041；ADR-054 单文件手动安装）", () => {
   it("单文件 entry 导出 manifest（apiVersion 跟随 PLUGIN_API_VERSION）", () => {
     expect(pluginEntry.manifest.id).toBe(YASKAWA_MEMOBUS_PLUGIN_ID);
     expect(pluginEntry.manifest.apiVersion).toBe(PLUGIN_API_VERSION);

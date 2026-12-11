@@ -3,7 +3,7 @@
  * 只提供 Enter ROM / Enter RAM 两个表格工具栏动作：向 0900H / 0910H 写 0。
  * 写入经 PluginCommunicationApi 进入统一调度器和日志；厂商地址只属于本插件。
  *
- * 与 `yaskawa-memobus-non-contiguous-rw` 插件的关系：本插件只声明工具栏动作，
+ * 与 `memobus-reg-non-contiguous-rw` 插件的关系：本插件只声明工具栏动作，
  * 目标表同时包含核心保持寄存器表和该插件的 MEMOBUS 表。要使用 MEMOBUS 表，
  * 需要另行安装协议插件；核心保持寄存器表可单独使用本插件。
  */
@@ -22,12 +22,12 @@ export const MEMOBUS_COMMAND_REGISTER: Readonly<Record<string, number>> = {
 };
 
 /**
- * 适用表：核心保持寄存器表，以及 `yaskawa-memobus-non-contiguous-rw` 插件表。
+ * 适用表：核心保持寄存器表，以及 `memobus-reg-non-contiguous-rw` 插件表。
  * 表类型 ID 是持久兼容标识，两处改名需同步。
  */
 const targetTableTypes = [
   "holding-register",
-  "yaskawa-memobus-non-contiguous-rw:holding-register",
+  "memobus-reg-non-contiguous-rw:holding-register",
 ];
 
 export const manifest: PluginManifest = {

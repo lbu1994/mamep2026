@@ -40,7 +40,7 @@ function memobusError(code: string, technicalMessage: string): MamepError {
 
 export class MemobusCodec implements ModbusPduCodec {
   readonly transport = "modbus";
-  readonly protocolId = "yaskawa-memobus-non-contiguous-rw";
+  readonly protocolId = "memobus-reg-non-contiguous-rw";
   readonly maxRead = MEMOBUS_MAX_READ;
   readonly maxWrite = MEMOBUS_MAX_WRITE;
 

@@ -74,7 +74,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     ]);
     expect(toolbarActions[0]?.payload[0]?.targetTableTypes).toEqual([
       "holding-register",
-      "yaskawa-memobus-non-contiguous-rw:holding-register",
+      "memobus-reg-non-contiguous-rw:holding-register",
     ]);
 
     const commands =
@@ -90,7 +90,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     const { registry } = makeHarness();
     for (const sheetType of [
       "holding-register",
-      "yaskawa-memobus-non-contiguous-rw:holding-register",
+      "memobus-reg-non-contiguous-rw:holding-register",
     ]) {
       expect(
         registry.canHandleToolbarAction(

@@ -1,5 +1,5 @@
 {
-  "name": "@mamep2026/yaskawa-memobus-non-contiguous-rw",
+  "name": "@mamep2026/memobus-reg-non-contiguous-rw",
   "private": true,
   "version": "0.0.0",
   "type": "module",

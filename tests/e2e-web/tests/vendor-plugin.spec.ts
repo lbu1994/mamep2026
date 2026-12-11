@@ -39,15 +39,15 @@ test("vendor RTU contributions follow approval, disable, restart and uninstall",
   });
   await expect(table).toHaveCount(0);
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-non-contiguous-rw",
-    pluginName: "Memobus Non-contiguous R/W",
+    pluginId: "memobus-reg-non-contiguous-rw",
+    pluginName: "Memobus Register Non-contiguous R/W",
     executionMode: "same-process",
   });
   await expect(table).toBeVisible();
   const manager = await openPluginsSection(page);
   const row = manager
     .locator(".ant-listy-item")
-    .filter({ hasText: "Memobus Non-contiguous R/W" });
+    .filter({ hasText: "Memobus Register Non-contiguous R/W" });
   await row.getByRole("switch").click();
   await expect(row.getByRole("switch")).toHaveAttribute(
     "aria-checked",
@@ -103,8 +103,8 @@ test("an online browser reads register 1000 after install and reconnects after t
   // Mock 自动连接与首屏 hydration 在全量并发时可能超过默认 5s。
   await expect(online).toBeVisible({ timeout: 30000 });
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-non-contiguous-rw",
-    pluginName: "Memobus Non-contiguous R/W",
+    pluginId: "memobus-reg-non-contiguous-rw",
+    pluginName: "Memobus Register Non-contiguous R/W",
     executionMode: "same-process",
   });
   const table = "Memobus registers · Non-Contiguous R/W";
@@ -193,7 +193,7 @@ test("an online browser reads register 1000 after install and reconnects after t
     .toMatchObject({
       sheets: expect.arrayContaining([
         expect.objectContaining({
-          type: "yaskawa-memobus-non-contiguous-rw:holding-register",
+          type: "memobus-reg-non-contiguous-rw:holding-register",
           open: true,
           rows: expect.arrayContaining([
             expect.objectContaining({ addressValue: 1000 }),
@@ -242,8 +242,8 @@ test("multiple plugin tables can be grouped independently in Plugin features", a
 }) => {
   await page.goto(new URL("/?mockTransport=1", baseURL ?? localUrl).href);
   await installExecutablePlugin(page, {
-    pluginId: "yaskawa-memobus-non-contiguous-rw",
-    pluginName: "Memobus Non-contiguous R/W",
+    pluginId: "memobus-reg-non-contiguous-rw",
+    pluginName: "Memobus Register Non-contiguous R/W",
     executionMode: "same-process",
   });
   const type = "Memobus registers · Non-Contiguous R/W";
