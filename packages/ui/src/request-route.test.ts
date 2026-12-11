@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CommProperties } from "./host";
-import { requestProtocolResolver, requestRouteForSheet } from "./request-route";
+import {
+  requestProtocolResolver,
+  requestRouteForSheet,
+  requestRouteForToolbarAction,
+} from "./request-route";
 import { makeHost } from "./test/make-app-host";
 
 const TCP_PROPERTIES: CommProperties = {
@@ -93,5 +97,65 @@ describe("requestRouteForSheet", () => {
       protocol: "modbus-basic-tables:coil",
       addressTransform: null,
     });
+  });
+});
+
+describe("requestRouteForToolbarAction", () => {
+  it("未声明目标表：按当前连接的标准 Modbus 路由执行并丢弃表级变换", () => {
+    const { host } = makeHost({
+      protocolExtensions: ["modbus-basic-tables:coil"],
+    });
+    expect(
+      requestRouteForToolbarAction(
+        host,
+        {
+          type: "coil",
+          slaveAddress: 7,
+          addressTransform: { transformId: "offset", enabled: true },
+        },
+        {},
+      ),
+    ).toEqual({ unitAddress: 7, protocol: "rtu", addressTransform: null });
+  });
+
+  it("未声明目标表：使用当前 TCP 连接协议", () => {
+    const { host } = makeHost();
+    vi.mocked(host.getCommProperties).mockReturnValue(TCP_PROPERTIES);
+
+    expect(
+      requestRouteForToolbarAction(
+        host,
+        { type: "input-register", slaveAddress: 3, addressTransform: null },
+        {},
+      ),
+    ).toEqual({ unitAddress: 3, protocol: "tcp", addressTransform: null });
+  });
+
+  it("声明目标表：仍按表类型解析协议", () => {
+    const { host } = makeHost({
+      protocolExtensions: ["modbus-basic-tables:coil"],
+    });
+    expect(
+      requestRouteForToolbarAction(
+        host,
+        { type: "coil", slaveAddress: 4, addressTransform: null },
+        { targetTableTypes: ["coil"] },
+      ),
+    ).toEqual({
+      unitAddress: 4,
+      protocol: "modbus-basic-tables:coil",
+      addressTransform: null,
+    });
+  });
+
+  it("声明单一目标表：仍按表类型解析协议", () => {
+    const { host } = makeHost();
+    expect(
+      requestRouteForToolbarAction(
+        host,
+        { type: "holding-register", slaveAddress: 5, addressTransform: null },
+        { targetTableType: "holding-register" },
+      ),
+    ).toEqual({ unitAddress: 5, protocol: "rtu", addressTransform: null });
   });
 });

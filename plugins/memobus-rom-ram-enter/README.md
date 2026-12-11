@@ -21,14 +21,16 @@
 
 ## 适用表
 
-`targetTableTypes` 同时包含：
+两个动作不声明 `targetTableType` / `targetTableTypes`，因此宿主在所有表类型上都显示按钮：核心保持寄存器、线圈、离散输入、输入寄存器，以及所有插件表。
 
-- `holding-register`：核心保持寄存器表（标准 Modbus FC10 写 `0900H`/`0910H`）；
-- `memobus-reg-non-contiguous-rw:holding-register`：安川 MEMOBUS 插件表。
+动作属于设备级命令，执行时固定走当前连接的标准 Modbus 路由：
 
-安川协议、非连续读写表类型和寄存器手册仍由 `memobus-reg-non-contiguous-rw` 插件提供。要在安川表上使用 Enter 动作，需要同时安装该协议插件；只安装本插件时，动作仍会出现在核心保持寄存器表上。
+- RTU：FC10 写 `0900H` / `0910H`；
+- TCP：MBAP + FC10；
+- 不使用当前表类型的协议 codec，不套用表级 Address Adjust，也不受表是否只读影响；
+- 从站地址 / Unit ID 仍取当前表。
 
-`memobus-reg-non-contiguous-rw:holding-register` 是跨插件的持久表类型标识，若该表类型未来改名，需要同步修改本插件。
+安川协议、非连续读写表类型和寄存器手册仍由 `memobus-reg-non-contiguous-rw` 等插件提供；本插件不再依赖某个具体表类型 ID。
 
 ## 权限
 

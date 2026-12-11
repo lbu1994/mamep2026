@@ -65,17 +65,21 @@ describe("Memobus ROM/RAM Enter 插件", () => {
 
     const toolbarActions =
       contributionRegistry.getContributions<
-        Array<{ id: string; targetTableTypes?: string[] }>
+        Array<{
+          id: string;
+          targetTableType?: string;
+          targetTableTypes?: string[];
+        }>
       >("toolbarAction");
     expect(toolbarActions).toHaveLength(1);
     expect(toolbarActions[0]?.payload.map((action) => action.id)).toEqual([
       "memobus.enter-rom",
       "memobus.enter-ram",
     ]);
-    expect(toolbarActions[0]?.payload[0]?.targetTableTypes).toEqual([
-      "holding-register",
-      "memobus-reg-non-contiguous-rw:holding-register",
-    ]);
+    for (const action of toolbarActions[0]?.payload ?? []) {
+      expect(action.targetTableType).toBeUndefined();
+      expect(action.targetTableTypes).toBeUndefined();
+    }
 
     const commands =
       contributionRegistry.getContributions<Array<{ id: string }>>("command");
@@ -86,27 +90,28 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     ]);
   });
 
-  it("只对核心保持寄存器表和安川插件表可用", () => {
+  it("对所有表类型可用", () => {
     const { registry } = makeHarness();
     for (const sheetType of [
       "holding-register",
+      "coil",
+      "discrete-input",
+      "input-register",
       "memobus-reg-non-contiguous-rw:holding-register",
+      "memobus-new-reg-non-contiguous-rw:parameter-register",
+      "custom-function-code:holding-register",
+      "some-future-plugin:some-table",
     ]) {
-      expect(
-        registry.canHandleToolbarAction(
-          MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-          "memobus.enter-rom",
-          sheetType,
-        ),
-      ).toBe(true);
+      for (const actionId of ["memobus.enter-rom", "memobus.enter-ram"]) {
+        expect(
+          registry.canHandleToolbarAction(
+            MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
+            actionId,
+            sheetType,
+          ),
+        ).toBe(true);
+      }
     }
-    expect(
-      registry.canHandleToolbarAction(
-        MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-        "memobus.enter-rom",
-        "coil",
-      ),
-    ).toBe(false);
   });
 
   it("handleToolbarAction：enter-rom/enter-ram 经通信面写 0 到 0900H/0910H", async () => {
@@ -130,7 +135,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     const rom = await registry.invokeToolbarAction(
       MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
       "memobus.enter-rom",
-      { confirmed: false },
+      { confirmed: false, sheetType: "coil" },
     );
     expect(rom.ok).toBe(true);
     expect(writes).toEqual([{ address: 0x0900, values: [0] }]);
@@ -138,7 +143,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     const ram = await registry.invokeToolbarAction(
       MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
       "memobus.enter-ram",
-      { confirmed: false },
+      { confirmed: false, sheetType: "input-register" },
     );
     expect(ram.ok).toBe(true);
     expect(writes[1]).toEqual({ address: 0x0910, values: [0] });

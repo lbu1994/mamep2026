@@ -563,16 +563,16 @@ export class CommunicationSession {
     );
   }
 
+  /**
+   * 会话可直接承载的固定协议：自身协议、底层 RTU/TCP 连接级路由、核心基础表。
+   * 插件 codec 固定会话也允许后两者，使不依赖表协议的设备级命令（如 MEMOBUS
+   * Enter）能按当前连接发送标准 Modbus 请求。
+   */
   private supportsFixedProtocol(protocol: string): boolean {
     return (
       protocol === this.protocol ||
-      (this.options.config.protocol === "rtu" &&
-        (this.protocol === "rtu" ||
-          getBasicTablesCodec(this.protocol) !== undefined) &&
-        (protocol === "rtu" ||
-          getBasicTablesCodec(protocol) !== undefined)) ||
-      (this.protocol === "tcp" &&
-        getBasicTablesCodec(protocol) !== undefined)
+      protocol === this.options.config.protocol ||
+      getBasicTablesCodec(protocol) !== undefined
     );
   }
 
@@ -580,9 +580,14 @@ export class CommunicationSession {
   private requestCodec(route: ResolvedRequestRoute): RegisteredCodec | null {
     if (route.lease) return route.lease.codec;
     if (
-      (this.protocol === "tcp" || this.protocol === "rtu" ||
-        getBasicTablesCodec(this.protocol) !== undefined)
+      this.protocol === "tcp" ||
+      this.protocol === "rtu" ||
+      getBasicTablesCodec(this.protocol) !== undefined
     ) {
+      return getBasicTablesCodec(route.protocol) ?? null;
+    }
+    // 插件 codec 固定会话：自己的 codec，或由底层连接承载的标准/基础表路由。
+    if (route.protocol !== this.protocol) {
       return getBasicTablesCodec(route.protocol) ?? null;
     }
     return this.codec;
@@ -1000,8 +1005,9 @@ export class CommunicationSession {
     const route = this.resolveRequestRoute(meta.route);
     if (!route.ok) return Promise.resolve(route);
     const codec = this.requestCodec(route.value);
+    // TCP 承载的基础表路由（含插件 codec 固定会话）在发送前做只读/范围校验。
     const basicCodec =
-      this.protocol === "tcp"
+      this.options.config.protocol === "tcp"
         ? getBasicTablesCodec(route.value.protocol)
         : undefined;
     if (basicCodec !== undefined) {

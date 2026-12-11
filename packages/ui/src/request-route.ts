@@ -4,6 +4,7 @@ import type { CommunicationHost, HostIdentity, PluginHost } from "./host";
 import {
   protocolForSheetType,
   type TableTypeContribution,
+  type ToolbarActionContribution,
 } from "./plugin/plugin-registries";
 
 type RequestRouteHost = HostIdentity &
@@ -51,6 +52,33 @@ export function requestRouteForSheet(
         }
       : null,
   };
+}
+
+/**
+ * 工具栏动作的请求路由。
+ *
+ * 未声明目标表的动作属于设备级命令（例如 MEMOBUS Enter 确定指令），适用于所有表，
+ * 并按当前连接的标准 Modbus 路由执行：不使用当前表类型的 codec，也不套用表级地址
+ * 变换。声明了目标表的动作仍按表解析协议。
+ */
+export function requestRouteForToolbarAction(
+  host: RequestRouteHost,
+  sheet: Pick<RegisterSheet, "type" | "slaveAddress" | "addressTransform">,
+  action: Pick<
+    ToolbarActionContribution,
+    "targetTableType" | "targetTableTypes"
+  >,
+): RequestRoute {
+  if (
+    action.targetTableType === undefined &&
+    action.targetTableTypes === undefined
+  ) {
+    return requestRouteForSheet(host, {
+      type: "holding-register",
+      slaveAddress: sheet.slaveAddress,
+    });
+  }
+  return requestRouteForSheet(host, sheet);
 }
 
 /** Recheck the active communication contributions immediately before dispatch. */

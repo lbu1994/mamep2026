@@ -157,7 +157,11 @@ import {
 } from "../keyboard/guards";
 import { matchesShortcut, tableShortcut } from "../keyboard/shortcuts";
 import { readRowById, writeRowById } from "../row-io";
-import { requestRouteForSheet, sheetRouteError } from "../request-route";
+import {
+  requestRouteForSheet,
+  requestRouteForToolbarAction,
+  sheetRouteError,
+} from "../request-route";
 import { runPluginToolbarAction } from "../plugin-toolbar-actions";
 import { isCommunicationAvailable } from "../communication-gate";
 
@@ -2505,8 +2509,9 @@ const RegisterTableContent = memo(function RegisterTableContent({
         const sheet = state.workspace.sheets.find(
           (item) => item.sheetId === sheetId,
         );
+        if (!sheet) return;
+        const route = requestRouteForToolbarAction(host, sheet, action.payload);
         if (
-          !sheet ||
           state.activeSheetId !== selectedAtClick ||
           state.unavailablePluginSheetIds.has(sheetId) || !sheet.open ||
           !current() ||
@@ -2515,7 +2520,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
             actionId,
             sheet.type,
           ) ||
-          !requestRouteForSheet(host, sheet).protocol ||
+          !route.protocol ||
           (sheet.addressTransform?.enabled &&
             !host.pluginRegistry
               .getContributions<AddressTransformContribution>(
@@ -2528,7 +2533,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         )
           return;
         void runPluginToolbarAction(host, action.pluginId, actionId, {
-          invocation: { sheetType: sheet.type, confirmed, route: requestRouteForSheet(host, sheet) },
+          invocation: { sheetType: sheet.type, confirmed, route },
           appendMessage,
         });
       };

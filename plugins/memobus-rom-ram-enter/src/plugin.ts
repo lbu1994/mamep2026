@@ -3,9 +3,10 @@
  * 只提供 Enter ROM / Enter RAM 两个表格工具栏动作：向 0900H / 0910H 写 0。
  * 写入经 PluginCommunicationApi 进入统一调度器和日志；厂商地址只属于本插件。
  *
- * 与 `memobus-reg-non-contiguous-rw` 插件的关系：本插件只声明工具栏动作，
- * 目标表同时包含核心保持寄存器表和该插件的 MEMOBUS 表。要使用 MEMOBUS 表，
- * 需要另行安装协议插件；核心保持寄存器表可单独使用本插件。
+ * 两个动作不声明目标表，因此适用于所有表类型。动作属于设备级命令：
+ * 宿主按当前连接的标准 Modbus 路由执行（RTU FC10 / TCP MBAP+FC10），
+ * 不受当前表类型 codec、表级地址变换或表可写性影响。
+ * `memobus-reg-non-contiguous-rw` 等协议插件仍负责提供各自的表类型。
  */
 import {
   PLUGIN_API_VERSION,
@@ -20,15 +21,6 @@ export const MEMOBUS_COMMAND_REGISTER: Readonly<Record<string, number>> = {
   "memobus.enter-rom": 0x0900,
   "memobus.enter-ram": 0x0910,
 };
-
-/**
- * 适用表：核心保持寄存器表，以及 `memobus-reg-non-contiguous-rw` 插件表。
- * 表类型 ID 是持久兼容标识，两处改名需同步。
- */
-const targetTableTypes = [
-  "holding-register",
-  "memobus-reg-non-contiguous-rw:holding-register",
-];
 
 export const manifest: PluginManifest = {
   id: MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
@@ -65,7 +57,6 @@ export const manifest: PluginManifest = {
         icon: "SaveOutlined",
         scope: "table-toolbar",
         placement: "toolbar",
-        targetTableTypes,
         requiresConfirm: false,
       },
       {
@@ -74,7 +65,6 @@ export const manifest: PluginManifest = {
         icon: "SaveOutlined",
         scope: "table-toolbar",
         placement: "toolbar",
-        targetTableTypes,
         requiresConfirm: false,
       },
     ],

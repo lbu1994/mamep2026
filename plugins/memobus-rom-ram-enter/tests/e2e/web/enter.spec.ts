@@ -80,6 +80,18 @@ async function openPluginTable(page: Page): Promise<void> {
   ).toHaveAttribute("aria-selected", "true");
 }
 
+async function addCoreSheet(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Table list options" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+async function clearCommLog(page: Page): Promise<void> {
+  await page
+    .locator(".bottom-panel:visible")
+    .getByRole("button", { name: /Clear$/ })
+    .click();
+}
+
 async function uninstallPlugin(page: Page, name: string): Promise<void> {
   const manager = await openPluginsSection(page);
   const row = manager.locator(".ant-listy-item").filter({ hasText: name });
@@ -171,7 +183,7 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
   expect(errors).toEqual([]);
 });
 
-test("Enter ROM/RAM 在安川表和核心保持寄存器表上发送正确帧", async ({
+test("Enter ROM/RAM 在所有表类型上发送标准 FC10 帧", async ({
   page,
   baseURL,
 }) => {
@@ -185,32 +197,50 @@ test("Enter ROM/RAM 在安川表和核心保持寄存器表上发送正确帧", 
   await installBoth(page);
   await openPluginTable(page);
 
-  await page
-    .locator(".register-table__summary:visible")
-    .getByRole("button", { name: "Enter ROM", exact: true })
-    .click();
+  const toolbar = page.locator(".register-table__summary:visible");
+  const enterRom = toolbar.getByRole("button", {
+    name: "Enter ROM",
+    exact: true,
+  });
+  const enterRam = toolbar.getByRole("button", {
+    name: "Enter RAM",
+    exact: true,
+  });
   await page.getByRole("tab", { name: "Comm Log" }).click();
   const log = page.getByRole("tabpanel", { name: "Comm Log" });
-  // 安川表：67H/010EH 写 0900H=0。
-  await expect(log).toContainText("01 67 01 0E 00 01 00 02 09 00 00 00");
 
-  await page.getByRole("tab", { name: `${table} Sheet 1` }).click();
-  await page
-    .locator(".register-table__summary:visible")
-    .getByRole("button", { name: "Enter RAM", exact: true })
-    .click();
-  await page.getByRole("tab", { name: "Comm Log" }).click();
-  // 安川表：67H/010EH 写 0910H=0。
-  await expect(log).toContainText("01 67 01 0E 00 01 00 02 09 10 00 00");
+  // 安川表：连接级路由，标准 FC10 写 0900H=0（不再使用 67H/010E）。
+  await clearCommLog(page);
+  await enterRom.click();
+  await expect(log).toContainText("01 10 09 00 00 01 02 00 00");
+
+  await clearCommLog(page);
+  await enterRam.click();
+  await expect(log).toContainText("01 10 09 10 00 01 02 00 00");
 
   // 核心保持寄存器表：标准 FC10 写 0900H=0。
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
-  await page
-    .locator(".register-table__summary:visible")
-    .getByRole("button", { name: "Enter ROM", exact: true })
-    .click();
-  await page.getByRole("tab", { name: "Comm Log" }).click();
+  await clearCommLog(page);
+  await expect(enterRom).toBeEnabled();
+  await enterRom.click();
   await expect(log).toContainText("01 10 09 00 00 01 02 00 00");
+
+  // 核心线圈表：仍按连接级 FC10 写寄存器，不落到基础表 FC0F。
+  await addCoreSheet(page, "Coils · R/W");
+  await expect(enterRom).toBeEnabled();
+  await expect(enterRam).toBeEnabled();
+  await clearCommLog(page);
+  await enterRom.click();
+  await expect(log).toContainText("01 10 09 00 00 01 02 00 00");
+  await expect(log).not.toContainText("01 0F 09 00");
+
+  // 只读输入寄存器表：设备级 Enter 仍可执行，不被基础表只读校验拒绝。
+  await addCoreSheet(page, "Input registers · R");
+  await expect(enterRom).toBeEnabled();
+  await expect(enterRam).toBeEnabled();
+  await clearCommLog(page);
+  await enterRam.click();
+  await expect(log).toContainText("01 10 09 10 00 01 02 00 00");
 
   expect(errors).toEqual([]);
 });

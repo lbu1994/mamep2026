@@ -214,8 +214,8 @@ function exceptionResponse(slave: number, code: number): Uint8Array {
 }
 
 describe("CommunicationSession codec path (ADR-040)", () => {
-  it("keeps core table routes out of a plugin session", async () => {
-    const { session, transport } = makeCodecSession();
+  it("serves connection-level and basic table routes on a plugin session", async () => {
+    const { session, transport, clock } = makeCodecSession();
     await session.connect();
     try {
       for (const protocol of [
@@ -224,18 +224,49 @@ describe("CommunicationSession codec path (ADR-040)", () => {
         "modbus-basic-tables:discrete-input",
         "modbus-basic-tables:input-register",
       ]) {
-        expect(session.supportsProtocol(protocol)).toBe(false);
-        expect(
-          await session.readRegister(0, {
-            source: "manual-read",
-            route: { unitAddress: 1, protocol },
-          }),
-        ).toMatchObject({
-          ok: false,
-          error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" },
-        });
+        expect(session.supportsProtocol(protocol)).toBe(true);
       }
-      expect(transport.sentFrames).toEqual([]);
+
+      // 连接级路由：固定插件会话仍按标准 Modbus FC03 读取。
+      const read = session.readRegister(0x0024, {
+        source: "manual-read",
+        route: { unitAddress: 1, protocol: "rtu" },
+      });
+      await advanceUntil(clock, () => transport.sentFrames.length === 1);
+      expect(Array.from(transport.sentFrames[0]!.slice(0, 6))).toEqual([
+        1, 0x03, 0x00, 0x24, 0x00, 0x01,
+      ]);
+      transport.simulateData(
+        appendCrc(Uint8Array.from([1, 0x03, 2, 0x00, 0x2a])),
+      );
+      expect(await read).toMatchObject({ ok: true, value: 0x2a });
+
+      // 基础表路由：会话使用基础表 codec（线圈写为 FC0F），而不是插件 codec。
+      const write = session.writeRegisters(0, [1], {
+        source: "manual-write",
+        route: { unitAddress: 1, protocol: "modbus-basic-tables:coil" },
+      });
+      await advanceUntil(clock, () => transport.sentFrames.length === 2);
+      expect(Array.from(transport.sentFrames[1]!.slice(0, 8))).toEqual([
+        1, 0x0f, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01,
+      ]);
+      transport.simulateData(
+        appendCrc(Uint8Array.from([1, 0x0f, 0x00, 0x00, 0x00, 0x01])),
+      );
+      expect((await write).ok).toBe(true);
+
+      // 未知协议仍拒绝，且不发送帧。
+      expect(session.supportsProtocol("unknown-protocol")).toBe(false);
+      expect(
+        await session.readRegister(0x0024, {
+          source: "manual-read",
+          route: { unitAddress: 1, protocol: "unknown-protocol" },
+        }),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" },
+      });
+      expect(transport.sentFrames).toHaveLength(2);
     } finally {
       await session.disconnect();
     }

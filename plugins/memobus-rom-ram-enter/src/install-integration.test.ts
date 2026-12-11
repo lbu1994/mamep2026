@@ -242,14 +242,27 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
       }).ok,
     ).toBe(true);
 
+    // 分发包清单不声明目标表：核心只读表也能触发设备级 Enter 动作。
+    for (const sheetType of ["coil", "discrete-input", "input-register"]) {
+      expect(
+        registry.canHandleToolbarAction(
+          pluginId,
+          "memobus.enter-rom",
+          sheetType,
+        ),
+      ).toBe(true);
+    }
+
     expect(
       await registry.invokeToolbarAction(pluginId, "memobus.enter-rom", {
         confirmed: false,
+        sheetType: "coil",
       }),
     ).toMatchObject({ ok: true });
     expect(
       await registry.invokeToolbarAction(pluginId, "memobus.enter-ram", {
         confirmed: false,
+        sheetType: "input-register",
       }),
     ).toMatchObject({ ok: true });
     expect(writes).toEqual([
