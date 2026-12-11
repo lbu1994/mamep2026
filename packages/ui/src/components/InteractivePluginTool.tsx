@@ -237,6 +237,8 @@ export function InteractivePluginTool({
     setReply((previous) => ({ ...previous, inputReady: false }));
     let token: string | undefined;
     let cancelled = false;
+    let connectionLost = false;
+    let unsubscribeConnection: (() => void) | undefined;
     try {
       const opened = await host.deviceTransfer({
         version: 0,
@@ -248,9 +250,15 @@ export function InteractivePluginTool({
         throw new Error(opened.error.technicalMessage ?? opened.error.code);
       token = opened.value.token;
       if (!token) throw new Error("Device session did not return a token.");
+      // A token belongs to one connection. Reconnecting cannot revive it.
+      unsubscribeConnection = host.subscribeConnectionState((state) => {
+        if (state !== "connected") connectionLost = true;
+      });
       let next = await invoke(session, { event: "start", values });
       const deadline = performance.now() + 15 * 60 * 1000;
       while (!session.abort) {
+        if (!host.pluginRegistry.canUseDeviceTool(pluginId))
+          throw new Error("Device tool access was revoked.");
         if (performance.now() >= deadline) session.stopping = true;
         if (session.stopping && !cancelled) {
           release();
@@ -261,6 +269,20 @@ export function InteractivePluginTool({
           setReply((previous) => ({ ...previous, ...next }));
         if (next.complete) break;
         if (next.exchange) {
+          connectionLost ||=
+            host.getCommProperties().connectionState !== "connected";
+          if (connectionLost) {
+            // Advance the plugin's display without submitting device requests.
+            await new Promise<void>((resolve) =>
+              window.setTimeout(resolve, 50),
+            );
+            next = await invoke(session, {
+              event: "receive",
+              failure:
+                "Device connection was lost. End this session before starting another.",
+            });
+            continue;
+          }
           const response = await host.deviceTransfer({
             version: 0,
             action: "exchange",
@@ -269,18 +291,28 @@ export function InteractivePluginTool({
             request: next.exchange,
           });
           if (!response.ok) {
-            await invoke(session, {
+            if (
+              !connectionLost &&
+              ![
+                "timeout",
+                "transport",
+                "connection",
+                "protocol",
+                "modbus-exception",
+              ].includes(response.error.category)
+            )
+              throw new Error(
+                response.error.technicalMessage ?? response.error.code,
+              );
+            next = await invoke(session, {
               event: "receive",
               failure: response.error.technicalMessage ?? response.error.code,
             });
-            throw new Error(
-              response.error.technicalMessage ?? response.error.code,
-            );
-          }
-          next = await invoke(session, {
-            event: "receive",
-            response: response.value.pdu ?? [],
-          });
+          } else
+            next = await invoke(session, {
+              event: "receive",
+              response: response.value.pdu ?? [],
+            });
         } else {
           await new Promise<void>((resolve) => window.setTimeout(resolve, 50));
           next = await invoke(session, { event: "tick" });
@@ -292,13 +324,14 @@ export function InteractivePluginTool({
         setError(`${message(cause)} Key release could not be confirmed.`);
       else host.pushMessage("warning", "errors.internal", message(cause));
     } finally {
+      unsubscribeConnection?.();
       release();
       try {
         await invoke(session, { event: "release" });
       } catch {
         /* A revoked plugin cannot receive cleanup. */
       }
-      if (token) {
+      if (token && !connectionLost) {
         try {
           const closed = await host.deviceTransfer({
             version: 0,
