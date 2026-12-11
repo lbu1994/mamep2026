@@ -145,7 +145,7 @@ describe("snapshotSheet / applySheetSnapshot", () => {
     expect(restoredR1?.registerValues).toEqual([raw(9999)]);
   });
 
-  it("restores bit comments as an edit field and keeps current read values（ADR-052）", () => {
+  it("restores bit comments as an edit field and keeps current read values", () => {
     const sheet = sheetWithRows(1);
     const rowId = sheet.rows[0]?.rowId;
     expect(rowId).toBeDefined();

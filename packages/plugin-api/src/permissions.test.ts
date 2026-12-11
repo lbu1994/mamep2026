@@ -7,7 +7,7 @@ import {
   type PermissionId,
 } from "./permissions";
 
-describe("permissions（ADR-039：类型化权限枚举）", () => {
+describe("permissions（类型化权限枚举）", () => {
   it("合法权限数组通过校验", () => {
     const result = validatePermissions(["communication", "theme"]);
     expect(result.ok).toBe(true);

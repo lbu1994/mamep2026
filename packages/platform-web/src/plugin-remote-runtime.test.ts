@@ -41,7 +41,7 @@ function emit(fake: FakeWorker, event: Record<string, unknown>): void {
   fake.onmessage?.({ data: { version: 0, ...event } } as MessageEvent);
 }
 
-describe("WebPluginRemoteRuntime（ADR-044 Phase F-2）", () => {
+describe("WebPluginRemoteRuntime", () => {
   it("load：init → ready，返回 manifest；worker 已创建（blob URL）", async () => {
     const workerRef: { current: FakeWorker | null } = { current: null };
     const factory = fakeWorkerFactory((msg) => {

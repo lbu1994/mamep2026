@@ -150,7 +150,7 @@ describe("isScaleApplicable", () => {
 });
 
 describe("options", () => {
-  it("contains the full radix and scale sets (bool added in ADR-043 E-2)", () => {
+  it("contains the full radix and scale sets", () => {
     expect(RADIX_OPTIONS).toEqual([
       "hex",
       "unsigned",

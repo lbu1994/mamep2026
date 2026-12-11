@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CustomFunctionCodec } from "./codec";
 
-describe("CustomFunctionCodec (ADR-043 E-4)", () => {
+describe("CustomFunctionCodec", () => {
   const codec = new CustomFunctionCodec();
 
   it("暴露示例协议 ID 与数量上限", () => {

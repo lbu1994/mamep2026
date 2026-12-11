@@ -53,7 +53,7 @@ captures/
 .idea/navEditor.xml
 
 # Keystore files
-# 发布签名材料一律不入库（ADR-056）：本机发布用的 keystore 与口令配置。
+# 发布签名材料一律不入库：本机发布用的 keystore 与口令配置。
 *.jks
 *.keystore
 keystore.properties

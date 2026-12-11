@@ -806,7 +806,7 @@ describe("public exchange format（工作区导入导出，2026-08-29）", () =>
   });
 });
 
-describe("基础表类型与 bool dataType（ADR-043 E-2）", () => {
+describe("基础表类型与 bool dataType", () => {
   it("round-trip 基础表类型（coil/discrete-input/input-register）", () => {
     const workspace = mutate(createEmptyWorkspace(), (w) => {
       w.sheets[0]!.type = "coil";

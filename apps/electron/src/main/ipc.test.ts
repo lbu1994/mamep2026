@@ -470,7 +470,7 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
     expect(session.setUnitId).toHaveBeenCalledWith(9);
   });
 
-  it("session-batch-read 携带 batchId 调用 readAllRows 并返回汇总（ADR-025）", async () => {
+  it("session-batch-read 携带 batchId 调用 readAllRows 并返回汇总", async () => {
     const session = makeSession();
     const result = await handleRequest(
       request("session-batch-read", {
@@ -630,7 +630,7 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
     }
   });
 
-  it("workspace-load 仓储失败时错误投影 category/userMessageKey 原样往返（ADR-028）", async () => {
+  it("workspace-load 仓储失败时错误投影 category/userMessageKey 原样往返", async () => {
     const workspace = makeWorkspaceRepo({
       load: vi.fn(async () =>
         fail(
@@ -695,7 +695,7 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
     expect(workspace.clear).toHaveBeenCalled();
   });
 
-  it("workspace-create-backup 转发主进程文件仓储备份（ADR-049）", async () => {
+  it("workspace-create-backup 转发主进程文件仓储备份", async () => {
     const workspace = makeWorkspaceRepo();
     const result = await handleRequest(
       request("workspace-create-backup", {}),
@@ -706,7 +706,7 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
   });
 });
 
-describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () => {
+describe("plugin-store kinds（2026-08-30，插件安装入口）", () => {
   const manifestPayload = {
     id: "installed-a",
     name: "Installed A",
@@ -743,7 +743,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     }
   });
 
-  it("plugin-store-load 失败时错误投影 category/userMessageKey 原样往返（ADR-028）", async () => {
+  it("plugin-store-load 失败时错误投影 category/userMessageKey 原样往返", async () => {
     const pluginStore = {
       ...makePluginStore(),
       load: vi.fn(async () =>
@@ -783,7 +783,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
     expect(pluginStore.save).toHaveBeenCalledWith(data);
   });
 
-  it("plugin-store-save 成功 → 触发宿主侧插件执行面同步（ADR-055）", async () => {
+  it("plugin-store-save 成功 → 触发宿主侧插件执行面同步", async () => {
     const pluginStore = makePluginStore();
     const onPluginStoreSaved = vi.fn();
     const result = await handleRequest(
@@ -914,7 +914,7 @@ describe("plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () =
   });
 });
 
-describe("plugin runtime kinds（2026-08-31，ADR-039：Phase A 返回能力错误）", () => {
+describe("plugin runtime kinds", () => {
   it("plugin-runtime-load/unload/rpc/contribution-query → PLUGIN_RUNTIME_NOT_AVAILABLE", async () => {
     const cases: Array<{
       kind: HostRequestMessage["kind"];

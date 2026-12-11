@@ -90,7 +90,7 @@ describe("commitAddress (dec)", () => {
     }
   });
 
-  it("normalizes away leading zeros in dec mode（ADR-051）", () => {
+  it("normalizes away leading zeros in dec mode", () => {
     const row = createEmptyRow();
     const result = commitAddress(row, "0031", "dec");
     expect(result.ok).toBe(true);
@@ -124,7 +124,7 @@ describe("commitAddress (dec)", () => {
   });
 });
 
-describe("commitAddress 范围行（ADR-030）", () => {
+describe("commitAddress 范围行", () => {
   it("commits a hex range and sets registerCount", () => {
     const row = createEmptyRow();
     const result = commitAddress(row, "0400-0401", "hex");
@@ -258,7 +258,7 @@ describe("commitAddress 范围行（ADR-030）", () => {
     if (!result.ok) expect(result.error.code).toBe("ADDRESS_RANGE_REVERSED");
   });
 
-  it("位注释与位名称随范围长度保留/截断（ADR-052）", () => {
+  it("位注释与位名称随范围长度保留/截断", () => {
     const slots = (label: string) =>
       Array.from({ length: 16 }, (_, index) => (index === 0 ? label : ""));
     const row = {
@@ -291,7 +291,7 @@ describe("commitAddress 范围行（ADR-030）", () => {
   });
 });
 
-describe("isRowTypeCountValid / rowTypeCountError（ADR-030）", () => {
+describe("isRowTypeCountValid / rowTypeCountError", () => {
   it("allows decimal 1/2/4 and binary 1/2/3/4", () => {
     expect(
       isRowTypeCountValid({ dataType: "unsigned", registerCount: 2 }),
@@ -328,7 +328,7 @@ describe("isRowTypeCountValid / rowTypeCountError（ADR-030）", () => {
   });
 });
 
-describe("applyAddressTransform / resolveSheetAddressTransform（ADR-042 表级地址变换；2026-09-02 插件外部化）", () => {
+describe("applyAddressTransform / resolveSheetAddressTransform（表级地址变换；2026-09-02 插件外部化）", () => {
   it("null transform leaves the address unchanged", () => {
     const result = applyAddressTransform(0x0100, null);
     expect(result.ok).toBe(true);

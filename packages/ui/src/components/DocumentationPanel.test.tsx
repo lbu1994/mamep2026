@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { renderMarkdown } from "./documentation-markdown";
 
-describe("renderMarkdown（ADR-043 E-5 轻量渲染）", () => {
+describe("renderMarkdown（轻量渲染）", () => {
   it("渲染标题/段落/行内 code 与 bold", () => {
     render(
       <div>

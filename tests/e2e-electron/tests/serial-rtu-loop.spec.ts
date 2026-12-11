@@ -342,7 +342,7 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
     .toBe(0x12ab);
 });
 
-test("范围行：多寄存器读/写闭环（ADR-030）", async () => {
+test("范围行：多寄存器读/写闭环", async () => {
   // 预置设备寄存器 0x0001 / 0x0002。
   await page.evaluate(() => {
     const fake = (window as unknown as { __mamepFakeSerial: FakeSerialApi })

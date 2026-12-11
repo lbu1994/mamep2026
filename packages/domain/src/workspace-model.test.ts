@@ -15,12 +15,12 @@ import {
 } from "./workspace-model";
 
 describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 行）", () => {
-  it("新建表默认 type=holding-register（ADR-041）", () => {
+  it("新建表默认 type=holding-register", () => {
     const sheet = createRegisterSheet("S", 0);
     expect(sheet.type).toBe("holding-register");
   });
 
-  it("createRegisterSheet 支持插件表类型（ADR-041）", () => {
+  it("createRegisterSheet 支持插件表类型", () => {
     const sheet = createRegisterSheet(
       "Yaskawa",
       0,
@@ -144,7 +144,7 @@ describe("范围行子行元数据（2026-08-27）", () => {
   });
 });
 
-describe("核心表类型元数据（ADR-043 E-2）", () => {
+describe("核心表类型元数据", () => {
   it("基础表协议 ID：modbus-basic-tables:<tableType>", () => {
     expect(basicTablesProtocolId("coil")).toBe("modbus-basic-tables:coil");
     expect(basicTablesProtocolId("discrete-input")).toBe(

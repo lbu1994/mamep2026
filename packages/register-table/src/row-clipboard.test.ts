@@ -152,7 +152,7 @@ describe("pasteClipboardRows", () => {
     expect(updated.rows[1]?.addressDraft).toBe("0010");
   });
 
-  it("normalizes pasted cell text by row type, keeping invalid text as-is（ADR-051）", () => {
+  it("normalizes pasted cell text by row type, keeping invalid text as-is", () => {
     const sheet = sheetWithRows(1);
     const normalizedPayload: RowClipboardData[] = [
       {

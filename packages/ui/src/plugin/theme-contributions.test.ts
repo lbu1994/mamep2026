@@ -19,7 +19,7 @@ function contribution(
   return { pluginId, payload };
 }
 
-describe("theme 贡献消费方（ADR-047：注册可选主题色）", () => {
+describe("theme 贡献消费方（注册可选主题色）", () => {
   it("无贡献 → 空选项", () => {
     expect(buildThemeColorOptions([])).toEqual([]);
   });

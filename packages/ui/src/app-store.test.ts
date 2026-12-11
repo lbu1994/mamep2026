@@ -523,7 +523,7 @@ describe("setSheetWriteVerify（2026-08-26）", () => {
   });
 });
 
-describe("setSheetAddressTransform（ADR-042）/ setThemePrimary（2026-09-02，ADR-047）", () => {
+describe("setSheetAddressTransform / setThemePrimary", () => {
   it("默认 null；setSheetAddressTransform 只改目标表并持久化", () => {
     const first = firstSheetId();
     expect(
@@ -756,7 +756,7 @@ describe("commitChildCellText / setChildMeta（范围行子行可编辑化，202
   });
 });
 
-describe("位明细动作（ADR-052，2026-09-11）", () => {
+describe("位明细动作", () => {
   function binaryRowId(): RowId {
     const store = useAppStore.getState();
     const sheetId = firstSheetId();
@@ -834,7 +834,7 @@ describe("位明细动作（ADR-052，2026-09-11）", () => {
   });
 });
 
-describe("setRowDataType（Type/Scale 切换即时刷新显示，ADR-053）", () => {
+describe("setRowDataType（Type/Scale 切换即时刷新显示）", () => {
   function addRowWithText(
     dataType: DataType,
     cellText: string,
@@ -1130,7 +1130,7 @@ describe("row insert / batch actions", () => {
     ]);
   });
 
-  it("不同类型表之间复制粘贴被拒（ADR-041 决策⑥）", async () => {
+  it("不同类型表之间复制粘贴被拒", async () => {
     const store = useAppStore.getState();
     const coreSheetId = firstSheetId();
     store.addRow(coreSheetId); // 空行
@@ -1521,7 +1521,7 @@ describe("commitCellText（Data 单元格提交校验）", () => {
     expect(useAppStore.getState().rowDirty[row.rowId]).toBeUndefined();
   });
 
-  it("提交非规范写法：写回规范文本并置编辑完成态（ADR-051）", () => {
+  it("提交非规范写法：写回规范文本并置编辑完成态", () => {
     resetRowStatus();
     const row = addFirstRow();
     const result = useAppStore.getState().commitCellText(row.rowId, "0005");
@@ -1531,7 +1531,7 @@ describe("commitCellText（Data 单元格提交校验）", () => {
     expect(useAppStore.getState().rowDirty[row.rowId]).toBe(true);
   });
 
-  it("提交等价形式：写回规范文本但不置编辑完成态（ADR-051）", () => {
+  it("提交等价形式：写回规范文本但不置编辑完成态", () => {
     resetRowStatus();
     const row = addFirstRow();
     // 值与显示文本已是规范形式（hex 00AB），改输入小写等价写法。
@@ -1837,7 +1837,7 @@ describe("commitCellText（Data 单元格提交校验）", () => {
       expect(canRedo()).toBe(false);
     });
 
-    it("setWorkspaceRecovery 写入/清除恢复元数据（ADR-049）", () => {
+    it("setWorkspaceRecovery 写入/清除恢复元数据", () => {
       const store = useAppStore.getState();
       store.setWorkspaceRecovery(null);
       expect(useAppStore.getState().workspaceRecovery).toBeNull();
@@ -2195,7 +2195,7 @@ describe("traceWindows（TM 追踪窗口）", () => {
   });
 });
 
-describe("themeConfig（VSCode 完整主题注入，ADR-027）", () => {
+describe("themeConfig（VSCode 完整主题注入）", () => {
   it("默认 null（浏览器/Electron 回退 buildTheme 两态）", () => {
     expect(useAppStore.getState().themeConfig).toBeNull();
   });

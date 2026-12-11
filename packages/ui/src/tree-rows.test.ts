@@ -167,7 +167,7 @@ describe("buildTreeRows", () => {
     expect(children[1]?.cellText).toBe("4660");
   });
 
-  it("formats a binary child value grouped every 8 bits（ADR-051）", () => {
+  it("formats a binary child value grouped every 8 bits", () => {
     const row = makeRow({
       registerCount: 2,
       registerValues: [{ value: 0x1111 }, { value: 0x00f0 }],
@@ -215,7 +215,7 @@ describe("buildTreeRows", () => {
   });
 });
 
-describe("buildTreeRows 位明细（ADR-052）", () => {
+describe("buildTreeRows 位明细", () => {
   it("单寄存器 binary 行展开为 16 行位明细（bit15 → bit0）", () => {
     const row = makeRow({
       registerCount: 1,

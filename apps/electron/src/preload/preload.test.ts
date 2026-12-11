@@ -302,7 +302,7 @@ describe("preload 白名单桥", () => {
     expect(result).toEqual({ ok: true, value: null });
   });
 
-  it("workspaceCreateBackup 透传空 payload 并映射 ok（ADR-049）", async () => {
+  it("workspaceCreateBackup 透传空 payload 并映射 ok", async () => {
     invoke.mockResolvedValue({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
       type: "response",

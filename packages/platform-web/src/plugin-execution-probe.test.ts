@@ -68,7 +68,7 @@ function manualClock(): {
   };
 }
 
-describe("probePluginExecutionSupport（ADR-056）", () => {
+describe("probePluginExecutionSupport", () => {
   it("Worker 成功加载 blob entry → true，并 terminate（不留线程）", async () => {
     const workerRef: { current: FakeWorker | null } = { current: null };
     const factory = fakeWorkerFactory((msg) => {

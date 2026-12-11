@@ -53,7 +53,7 @@ function exceptionResponse(
   return appendCrc(Uint8Array.from([slave, functionCode | 0x80, code]));
 }
 
-describe("CommunicationSession 多寄存器读写（ADR-030）", () => {
+describe("CommunicationSession 多寄存器读写", () => {
   it("readRegisters：一次 FC03 读 quantity 个连续寄存器", async () => {
     const { clock, transport, session } = makeSession();
     await session.connect();

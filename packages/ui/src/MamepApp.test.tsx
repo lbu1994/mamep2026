@@ -262,7 +262,7 @@ describe("侧边栏分组标题可访问名称", () => {
   });
 });
 
-describe("themeConfig（VSCode 完整主题注入 ConfigProvider，ADR-027）", () => {
+describe("themeConfig（VSCode 完整主题注入 ConfigProvider）", () => {
   it("store.themeConfig 非空时 ConfigProvider 使用它（antd cssVar 输出对应 token）", () => {
     // 与 VscodeAppHost 装配路径一致：base + 覆盖合并后的完整配置。
     // 用表面色 token 断言（colorPrimary 会被 antd 色板派生转换，原值不可见）。

@@ -310,7 +310,7 @@ describe("host-message RTU session kinds（VSCode 接线，2026-08-23）", () =>
     expect(result.ok).toBe(true);
   });
 
-  it("accepts plugin dataType string（ADR-043 E-3 开放字符串）", () => {
+  it("accepts plugin dataType string（开放字符串）", () => {
     const result = parseHostMessage({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
       type: "request",
@@ -581,7 +581,7 @@ describe("host-message TCP session kinds（2026-08-23 两端 TCP 接线）", () 
     expect(result.ok).toBe(false);
   });
 
-  it("accepts a valid session-set-address-transform request（表级 Address Adjust，2026-09-01 ADR-042）", () => {
+  it("accepts a valid session-set-address-transform request（表级 Address Adjust）", () => {
     const result = parseHostMessage({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
       type: "request",
@@ -721,7 +721,7 @@ describe("host-message open-text-file kind（2026-08-29 工作区导入）", () 
   });
 });
 
-describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持久化）", () => {
+describe("host-message workspace kinds（Electron 文件持久化）", () => {
   it("accepts a workspace-load request with empty payload", () => {
     const result = parseHostMessage({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
@@ -804,7 +804,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
     expect(result.ok).toBe(true);
   });
 
-  it("accepts a workspace-create-backup request with empty payload（ADR-049）", () => {
+  it("accepts a workspace-create-backup request with empty payload", () => {
     const result = parseHostMessage({
       protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
       type: "request",
@@ -823,7 +823,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
     expect(parsed.success).toBe(true);
   });
 
-  it("validates a recovery-info response via workspaceLoadResponseSchema（ADR-049）", () => {
+  it("validates a recovery-info response via workspaceLoadResponseSchema", () => {
     const parsed = workspaceLoadResponseSchema.safeParse({
       content: '{"schemaVersion":4}',
       recoveryInfo: {
@@ -842,7 +842,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
     expect(parsed.success).toBe(false);
   });
 
-  it("rejects a workspaceLoad response with invalid recoveryInfo（ADR-049）", () => {
+  it("rejects a workspaceLoad response with invalid recoveryInfo", () => {
     const parsed = workspaceLoadResponseSchema.safeParse({
       content: '{"schemaVersion":4}',
       recoveryInfo: { recovered: "yes" },
@@ -851,7 +851,7 @@ describe("host-message workspace kinds（2026-08-30，ADR-036 Electron 文件持
   });
 });
 
-describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入口）", () => {
+describe("host-message plugin-store kinds（插件安装入口）", () => {
   const manifestPayload = {
     id: "installed-a",
     name: "Installed A",
@@ -1001,7 +1001,7 @@ describe("host-message plugin-store kinds（2026-08-30，ADR-038 插件安装入
   });
 });
 
-describe("host-message plugin runtime kinds（2026-08-31，ADR-039）", () => {
+describe("host-message plugin runtime kinds", () => {
   it("accepts plugin-runtime-load / plugin-runtime-unload / plugin-rpc / plugin-contribution-query requests", () => {
     const cases: Array<{
       kind: string;

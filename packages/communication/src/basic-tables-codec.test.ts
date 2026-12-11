@@ -198,7 +198,7 @@ function writeExpect(
   };
 }
 
-describe("BasicTablesCodec (ADR-043 E-2)", () => {
+describe("BasicTablesCodec", () => {
   it("暴露基础表协议 ID（每表类型独立 codec）", () => {
     expect(new BasicTablesCodec("coil").protocolId).toBe(
       "modbus-basic-tables:coil",

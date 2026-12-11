@@ -112,7 +112,7 @@ describe("BatchReadCoordinator", () => {
     }
   });
 
-  it("uses the provided batchId in the summary (remote path, ADR-025)", async () => {
+  it("uses the provided batchId in the summary (remote path)", async () => {
     const clock = new ManualClock();
     const transport = new FakeTransport();
     const session = new CommunicationSession({
@@ -136,7 +136,7 @@ describe("BatchReadCoordinator", () => {
     if (result.ok) expect(result.value.batchId).toBe("batch-xyz");
   });
 
-  it("cancel() stops queued reads and counts them as cancelled (ADR-025)", async () => {
+  it("cancel() stops queued reads and counts them as cancelled", async () => {
     const clock = new ManualClock();
     const transport = new FakeTransport();
     const session = new CommunicationSession({

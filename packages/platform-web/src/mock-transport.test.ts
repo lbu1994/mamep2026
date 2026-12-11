@@ -401,7 +401,7 @@ describe("MockTransport 成功/失败场景（按地址区间规则）", () => {
   });
 });
 
-describe("MockTransport 基础表（ADR-043 E-1: FC01/FC02/FC04/FC0F）", () => {
+describe("MockTransport 基础表（FC01/FC02/FC04/FC0F）", () => {
   async function openTransport(): Promise<{
     transport: MockTransport;
     received: Uint8Array[];
@@ -510,7 +510,7 @@ describe("MockTransport 基础表（ADR-043 E-1: FC01/FC02/FC04/FC0F）", () => 
   });
 });
 
-describe("MockTransport 自定义功能码（ADR-043 E-4：0x61 读 / 0x62 写）", () => {
+describe("MockTransport 自定义功能码（0x61 读 / 0x62 写）", () => {
   async function openTransport(): Promise<{
     transport: MockTransport;
     received: Uint8Array[];

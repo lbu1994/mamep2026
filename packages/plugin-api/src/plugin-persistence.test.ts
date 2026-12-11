@@ -36,7 +36,7 @@ function makeStore(initial: PluginStoreData | null = null) {
   return { store, saves };
 }
 
-describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
+describe("PluginPersistenceCoordinator", () => {
   it("retains the queued snapshot when the host disposes its live registry", async () => {
     const registry = new PluginRegistry();
     let release = () => {};
@@ -121,7 +121,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     expect(store.save).toHaveBeenCalledTimes(1);
     coordinator.dispose();
   });
-  it("start 不自行加载/hydrate（ADR-054：加载与注册由装配方承担）", () => {
+  it("start 不自行加载/hydrate（加载与注册由装配方承担）", () => {
     const registry = new PluginRegistry();
     const { store } = makeStore({
       schemaVersion: 0,
@@ -239,7 +239,7 @@ describe("PluginPersistenceCoordinator（2026-08-30，ADR-038）", () => {
     expect(store.save).toHaveBeenCalledTimes(1);
   });
 
-  it("执行模式随快照落盘（ADR-054）：同进程 / 隔离插件均记录 executionMode", async () => {
+  it("执行模式随快照落盘：同进程 / 隔离插件均记录 executionMode", async () => {
     const registry = new PluginRegistry();
     const { store, saves } = makeStore();
     const coordinator = new PluginPersistenceCoordinator(registry, store);

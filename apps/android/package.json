@@ -2,7 +2,7 @@
   "name": "@mamep2026/android",
   "private": true,
   "version": "0.0.0",
-  "description": "Mamep2026 Android 客户端（Capacitor 容器 + app 内原生通信插件，ADR-050）",
+  "description": "Mamep2026 Android 客户端（Capacitor 容器 + app 内原生通信插件）",
   "scripts": {
     "sync": "cap sync android",
     "open": "cap open android",

@@ -112,7 +112,7 @@ describe("matchMockRule", () => {
     });
   });
 
-  it("表类型专用规则优先于通用规则（ADR-043 E-1）", () => {
+  it("表类型专用规则优先于通用规则", () => {
     const mixed: readonly MockRangeRule[] = [
       {
         start: 0x0000,

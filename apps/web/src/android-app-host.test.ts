@@ -544,7 +544,7 @@ describe("AndroidAppHost：释放", () => {
   });
 });
 
-describe("AndroidAppHost：硬件返回键（ADR-050 Phase 3）", () => {
+describe("AndroidAppHost：硬件返回键", () => {
   it("已消费时不最小化应用，取消订阅后立即退订", async () => {
     const lifecycle = new FakeAppLifecycleBridge();
     const { host } = createHost(new FakeTransportBridge(), lifecycle);

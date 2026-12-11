@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { androidCapabilities } from "@mamep2026/platform-android";
 import { resolveAndroidHostCapabilities } from "./android-capabilities-probe";
 
-describe("resolveAndroidHostCapabilities（ADR-056）", () => {
+describe("resolveAndroidHostCapabilities", () => {
   it("探测可用 → executablePlugins:true，其余能力与基础常量一致", async () => {
     const probe = vi.fn(async () => true);
 

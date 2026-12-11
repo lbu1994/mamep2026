@@ -13,7 +13,7 @@ const PANELS_SCHEMA = z.array(
 );
 const THEME_SCHEMA = z.object({ colorPrimary: z.string().optional() });
 
-describe("ContributionPointRegistry（ADR-039：贡献点注册表）", () => {
+describe("ContributionPointRegistry（贡献点注册表）", () => {
   it("注册贡献点后可校验并登记插件贡献", () => {
     const registry = new ContributionPointRegistry();
     expect(
@@ -84,7 +84,7 @@ describe("ContributionPointRegistry（ADR-039：贡献点注册表）", () => {
   });
 });
 
-describe("THEME_CONTRIBUTION_SCHEMA（ADR-047：多色数组；2026-09-03 方案 A：title 多语言）", () => {
+describe("THEME_CONTRIBUTION_SCHEMA（多色数组；title 多语言）", () => {
   it("接受一个或多个可选主题色（colors[]，仅需单一明亮主色）", () => {
     const parsed = THEME_CONTRIBUTION_SCHEMA.parse({
       colors: [

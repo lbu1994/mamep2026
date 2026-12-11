@@ -54,7 +54,7 @@ export async function run(): Promise<void> {
       }`,
     );
     report.push(
-      "[probe] 结果：选型验证的预期发现，记录于 ADR-020（原生模块在目标宿主 ABI 兼容性待接线阶段处理）。",
+      "[probe] 结果：选型验证的预期发现（原生模块在目标宿主 ABI 兼容性待接线阶段处理）。",
     );
     console.log(report.join("\n"));
     return;

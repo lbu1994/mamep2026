@@ -214,7 +214,7 @@ describe("RegisterRow payload 往返", () => {
     expect(restored.registers).toBeNull();
   });
 
-  it("位级注释 bitComments 往返不丢失（ADR-052）", () => {
+  it("位级注释 bitComments 往返不丢失", () => {
     const row = makeRow(0x1000, "10000000 00000001");
     row.dataType = "binary";
     row.bitComments = [
@@ -228,7 +228,7 @@ describe("RegisterRow payload 往返", () => {
     expect(restored.bitComments).toEqual(row.bitComments);
   });
 
-  it("位级名称 bitNames 往返不丢失（ADR-052 需求追加）", () => {
+  it("位级名称 bitNames 往返不丢失", () => {
     const row = makeRow(0x1000, "10000000 00000001");
     row.dataType = "binary";
     row.bitNames = [
@@ -279,7 +279,7 @@ describe("CommunicationLogEvent payload 往返", () => {
     expect(restored.source).toBe("manual-read");
   });
 
-  it("codecId 协议（ADR-040）往返：protocol 接受 codecId 字符串", () => {
+  it("codecId 协议往返：protocol 接受 codecId 字符串", () => {
     const event: CommunicationLogEvent = {
       timestamp: 1,
       direction: "request",

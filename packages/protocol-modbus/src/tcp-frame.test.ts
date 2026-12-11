@@ -77,7 +77,7 @@ describe("encodeTcpWriteSingleRegisterRequest", () => {
   });
 });
 
-describe("encodeTcpWriteMultipleRegistersRequest (ADR-030)", () => {
+describe("encodeTcpWriteMultipleRegistersRequest", () => {
   it("builds MBAP header + PDU for FC0x10 multi-register write", () => {
     const frame = encodeTcpWriteMultipleRegistersRequest({
       transactionId: 0x0001,
@@ -107,7 +107,7 @@ describe("encodeTcpWriteMultipleRegistersRequest (ADR-030)", () => {
   });
 });
 
-describe("decodeTcpResponse write-multiple (ADR-030)", () => {
+describe("decodeTcpResponse write-multiple", () => {
   it("decodes a write-multiple echo with quantity 2", () => {
     const expectMulti: TcpExpectedResponse = {
       kind: "write-multiple",

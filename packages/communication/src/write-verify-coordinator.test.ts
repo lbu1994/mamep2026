@@ -297,7 +297,7 @@ describe("WriteVerifyCoordinator 写后回读（§15.3 / §18.2）", () => {
   });
 });
 
-describe("WriteVerifyCoordinator 多寄存器写后回读（ADR-030）", () => {
+describe("WriteVerifyCoordinator 多寄存器写后回读", () => {
   it("多值写后回读一致 → verify-matched（readValues 数组）", async () => {
     const { clock, transport, session } = makeSession();
     await session.connect();

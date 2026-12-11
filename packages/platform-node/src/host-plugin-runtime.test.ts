@@ -483,7 +483,7 @@ it("rejects same-process source whose approved manifest requires isolation befor
   runtime.dispose();
 });
 
-describe("HostPluginRuntime（ADR-055）", () => {
+describe("HostPluginRuntime", () => {
   it.each(["source", "mode", "manifest", "missing"] as const)(
     "rejects %s tampering in persisted host consent on restart",
     async (change) => {

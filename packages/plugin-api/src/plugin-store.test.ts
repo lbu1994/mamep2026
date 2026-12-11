@@ -22,7 +22,7 @@ const validStoredPlugin = {
   enabled: true,
 };
 
-describe("plugin store v4（ADR-054：删除随包插件机制）", () => {
+describe("plugin store v4（删除随包插件机制）", () => {
   it("当前版本（v4）严格校验：损坏数据 → PLUGIN_STORE_SCHEMA_INVALID", () => {
     const bad = parsePluginStoreData({ schemaVersion: 0, plugins: "oops" });
     expect(bad.ok).toBe(false);

@@ -123,7 +123,7 @@ describe("parseRegisterAddressDraft (dec)", () => {
   });
 });
 
-describe("parseRegisterAddressDraft 范围行（ADR-030）", () => {
+describe("parseRegisterAddressDraft 范围行", () => {
   it("parses DEC range start-end → { value, count }", () => {
     const result = parseRegisterAddressDraft("1000-1001", "dec");
     expect(result.ok).toBe(true);
@@ -168,7 +168,7 @@ describe("parseRegisterAddressDraft 范围行（ADR-030）", () => {
   });
 });
 
-describe("formatRegisterAddressRange（ADR-030）", () => {
+describe("formatRegisterAddressRange", () => {
   it("formats hex range as 4-digit groups", () => {
     expect(formatRegisterAddressRange(0x400, 2, "hex")).toBe("0400-0401");
   });

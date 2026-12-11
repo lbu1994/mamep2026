@@ -63,7 +63,7 @@ async function connect(h: ReturnType<typeof createHarness>): Promise<void> {
   expect(result.ok).toBe(true);
 }
 
-describe("SessionHostCore 后台挂起/恢复（ADR-050 Phase 3）", () => {
+describe("SessionHostCore 后台挂起/恢复", () => {
   it("discards polling and Trace configuration when disposed, including while hidden", async () => {
     const h = createHarness();
     await connect(h);

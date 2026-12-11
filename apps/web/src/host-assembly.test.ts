@@ -755,7 +755,7 @@ describe("startAppHost", () => {
     expect(host.startPlugins).not.toHaveBeenCalled();
   });
 
-  it("异步工厂（Android：构造前 await 能力探测，ADR-056）：await 完成后正常接线", async () => {
+  it("异步工厂（Android：构造前 await 能力探测）：await 完成后正常接线", async () => {
     const { host } = makeFakeHost();
     const deps = makeDeps({
       loadHostFactory: async () => async () => {

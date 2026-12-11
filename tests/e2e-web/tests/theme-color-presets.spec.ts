@@ -161,7 +161,7 @@ async function selectThemeColor(page: Page, name: string): Promise<void> {
     .click();
 }
 
-test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 / ADR-048）", async ({
+test("默认仅内置 Ant Design 默认蓝；插件色不自动应用", async ({
   page,
 }) => {
   const errors = await openApp(page);
@@ -202,7 +202,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用（ADR-047 
   expect(errors).toEqual([]);
 });
 
-test("默认蓝跟随 antd 令牌：--mamep-brand-primary 与 --ant-color-primary 浅/深同步（ADR-048，无字面量）", async ({
+test("默认蓝跟随 antd 令牌：--mamep-brand-primary 与 --ant-color-primary 浅/深同步（无字面量）", async ({
   page,
 }) => {
   const errors = await openApp(page);
@@ -305,7 +305,7 @@ test("选中插件色后切深色：主色由 antd 算法派生，CSS 变量与 
   expect(errors).toEqual([]);
 });
 
-test("禁用插件后选项消失、已选色回退默认（ADR-047）", async ({ page }) => {
+test("禁用插件后选项消失、已选色回退默认", async ({ page }) => {
   const errors = await openApp(page);
   // 手动安装 example-theme 后选中靛蓝。
   await installExampleTheme(page);

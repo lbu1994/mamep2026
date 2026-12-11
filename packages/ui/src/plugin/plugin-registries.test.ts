@@ -17,7 +17,7 @@ describe("protocolForSheetType", () => {
     );
   });
 
-  it("基础表（ADR-043 E-2）：coil/discrete-input/input-register → 基础表 codec 协议 ID", () => {
+  it("基础表：coil/discrete-input/input-register → 基础表 codec 协议 ID", () => {
     const supported = [
       "modbus-basic-tables:coil",
       "modbus-basic-tables:discrete-input",

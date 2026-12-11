@@ -384,7 +384,7 @@ describe("PluginManagerSection", () => {
     expect(builtinRow?.textContent).not.toContain("Installed");
   });
 
-  describe("安装入口（2026-08-30，PRD §8.3 P1，ADR-038）", () => {
+  describe("安装入口", () => {
     it("shows the Install Plugin button in the footer", () => {
       setHostWithPlugin(new PluginRegistry());
       renderSection();
@@ -695,7 +695,7 @@ describe("PluginManagerSection", () => {
     });
   });
 
-  describe("插件卸载（2026-09-01，ADR-044 Phase F-1）", () => {
+  describe("插件卸载", () => {
     it("installed 插件显示卸载按钮，builtin 不显示", () => {
       const registry = new PluginRegistry();
       registry.register(
@@ -793,7 +793,7 @@ describe("PluginManagerSection", () => {
     });
   });
 
-  describe("可执行 JSON 包安装（ADR-054：预览 + 执行模式授权 + 安装）", () => {
+  describe("可执行 JSON 包安装（预览 + 执行模式授权 + 安装）", () => {
     const executableCaps = { ...browserCaps, executablePlugins: true } as const;
     const entrySource = JSON.stringify({
       format: "mamep-plugin",

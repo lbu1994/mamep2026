@@ -373,7 +373,7 @@ describe("CommunicationSession transport close/error", () => {
   });
 });
 
-describe("plugin 来源与 pluginId（ADR-039）", () => {
+describe("plugin 来源与 pluginId", () => {
   it("readRegister 的 pluginId 元数据流入通信日志", async () => {
     const logs: CommunicationLogEvent[] = [];
     const { clock, transport, session } = makeSession({

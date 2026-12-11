@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ScriptedModbusRtuDevice } from "./transport";
 
-describe("ScriptedModbusRtuDevice basic tables (ADR-043 E-1)", () => {
+describe("ScriptedModbusRtuDevice basic tables", () => {
   it("answers FC01 read coils with LSB-first bit packing", () => {
     const device = new ScriptedModbusRtuDevice();
     device.setCoil(0, 1);

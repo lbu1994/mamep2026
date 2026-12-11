@@ -48,7 +48,7 @@ describe("commitCellText", () => {
     }
   });
 
-  it("成功提交写回规范显示文本（ADR-051：去空格、去 0x 前缀、补零大写）", () => {
+  it("成功提交写回规范显示文本（去空格、去 0x 前缀、补零大写）", () => {
     const row = makeRow("hex");
     const result = commitCellText(row, " ab ");
     expect(result.ok).toBe(true);
@@ -87,7 +87,7 @@ describe("commitCellText", () => {
     if (!result.ok) expect(result.error.code).toBe("DATA_TOO_MANY_DECIMALS");
   });
 
-  it("ADR-043 E-3：插件类型经 resolver 解析（缺省仅内置时失败）", () => {
+  it("插件类型经 resolver 解析（缺省仅内置时失败）", () => {
     const row = makeRow("my-plugin:speed" as DataType);
     // 无 resolver：DATA_UNSUPPORTED_TYPE。
     const without = commitCellText(row, "1500");
@@ -168,7 +168,7 @@ describe("commitCellText 同步 registerValues（2026-09-11 bug 修复）", () =
   });
 });
 
-describe("canonicalCellText（ADR-051：提交/粘贴后规范化）", () => {
+describe("canonicalCellText（提交/粘贴后规范化）", () => {
   const singleCases: Array<[DataType, string, string]> = [
     ["hex", " ab ", "00AB"],
     ["hex", "0xAB", "00AB"],
@@ -232,7 +232,7 @@ describe("canonicalCellText（ADR-051：提交/粘贴后规范化）", () => {
   });
 });
 
-describe("retargetRowDataType（ADR-053：Type/Scale 切换即时刷新显示）", () => {
+describe("retargetRowDataType（Type/Scale 切换即时刷新显示）", () => {
   /** 构造带当前值文本的行（模拟读取后/编辑后的状态）。 */
   function rowWith(
     dataType: DataType,
@@ -340,7 +340,7 @@ describe("retargetRowDataType（ADR-053：Type/Scale 切换即时刷新显示）
     expect(next.cellText).toBe("4294967296");
   });
 
-  it("插件类型经 resolver 格式化（ADR-043 E-3）", () => {
+  it("插件类型经 resolver 格式化", () => {
     const resolver = createDataTypeResolver();
     resolver.register("my-plugin:speed", {
       unitCount: 1,

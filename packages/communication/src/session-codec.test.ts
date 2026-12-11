@@ -213,7 +213,7 @@ function exceptionResponse(slave: number, code: number): Uint8Array {
   return appendCrc(Uint8Array.from([slave, 0x67 | 0x80, code]));
 }
 
-describe("CommunicationSession codec path (ADR-040)", () => {
+describe("CommunicationSession codec path", () => {
   it("serves connection-level and basic table routes on a plugin session", async () => {
     const { session, transport, clock } = makeCodecSession();
     await session.connect();

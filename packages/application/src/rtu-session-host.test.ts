@@ -324,7 +324,7 @@ describe("RtuSessionHost 全表读取", () => {
     );
   });
 
-  it("readAllRows(rows, batchId)：汇总 batchId 与传入一致（远程路径，ADR-025）", async () => {
+  it("readAllRows(rows, batchId)：汇总 batchId 与传入一致（远程路径）", async () => {
     const h = createHarness();
     await connect(h);
     h.device.setRegister(1, 0x1111);

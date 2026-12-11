@@ -383,7 +383,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     }
   });
 
-  it("plugin-store-load 转发扩展宿主持久化并返回数据（2026-08-30，ADR-038）", async () => {
+  it("plugin-store-load 转发扩展宿主持久化并返回数据", async () => {
     const pluginStore = {
       load: vi.fn(async () => ok(createEmptyPluginStoreData())),
       save: vi.fn(async () => ok(undefined)),
@@ -542,7 +542,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     expect(pluginStore.save).toHaveBeenCalledWith(data);
   });
 
-  it("plugin-store-save 成功 → 触发宿主侧插件执行面同步（ADR-055）", async () => {
+  it("plugin-store-save 成功 → 触发宿主侧插件执行面同步", async () => {
     const pluginStore = {
       load: vi.fn(async () => ok(createEmptyPluginStoreData())),
       save: vi.fn(async () => ok(undefined)),
@@ -600,7 +600,7 @@ describe("handleVscodeInvoke（VSCode 宿主 RPC 分发）", () => {
     }
   });
 
-  it("plugin runtime kinds → PLUGIN_RUNTIME_NOT_AVAILABLE（2026-08-31，ADR-039）", async () => {
+  it("plugin runtime kinds → PLUGIN_RUNTIME_NOT_AVAILABLE", async () => {
     const cases: Array<{
       kind: HostRequestMessage["kind"];
       payload: Record<string, unknown>;

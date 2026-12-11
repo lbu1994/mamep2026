@@ -230,7 +230,7 @@ describe("expectedResponseLength", () => {
   });
 });
 
-describe("encodeWriteMultipleRegistersRequest (ADR-030)", () => {
+describe("encodeWriteMultipleRegistersRequest", () => {
   it("encodes FC0x10 multi-register write with quantity and byte count", () => {
     const bytes = encodeWriteMultipleRegistersRequest({
       slaveAddress: 1,
@@ -257,7 +257,7 @@ describe("encodeWriteMultipleRegistersRequest (ADR-030)", () => {
   });
 });
 
-describe("decodeRtuResponse write-multiple (ADR-030)", () => {
+describe("decodeRtuResponse write-multiple", () => {
   function withCrc(payload: number[]): Uint8Array {
     const body = Uint8Array.from(payload);
     const frame = new Uint8Array(body.length + 2);
@@ -301,14 +301,14 @@ describe("decodeRtuResponse write-multiple (ADR-030)", () => {
   });
 });
 
-describe("quantity limits (ADR-030)", () => {
+describe("quantity limits", () => {
   it("exposes RTU read/write quantity ceilings", () => {
     expect(MAX_READ_QUANTITY).toBe(125);
     expect(MAX_WRITE_QUANTITY).toBe(123);
   });
 });
 
-describe("basic table frames (ADR-043 E-1: FC01/FC02/FC04/FC0F)", () => {
+describe("basic table frames (FC01/FC02/FC04/FC0F)", () => {
   function withCrc(payload: number[]): Uint8Array {
     const bytes = Uint8Array.from(payload);
     const crc = crc16(bytes);

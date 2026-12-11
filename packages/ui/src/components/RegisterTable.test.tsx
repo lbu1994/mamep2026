@@ -482,7 +482,7 @@ describe("RegisterTable 行级可访问名称", () => {
   });
 });
 
-describe("RegisterTable 全表读取取消（ADR-025）", () => {
+describe("RegisterTable 全表读取取消", () => {
   beforeEach(() => {
     initI18n();
     useAppStore.setState({
@@ -812,7 +812,7 @@ describe("RegisterTable 工具栏写后回读配置（2026-08-26）", () => {
   });
 });
 
-describe("RegisterTable 工具栏表级 Address Adjust（2026-09-01，ADR-042）", () => {
+describe("RegisterTable 工具栏表级 Address Adjust", () => {
   it("offers Electron TCP transforms and persists edited parameters per table", async () => {
     // This toolbar test needs one row; bulk row rendering is covered separately.
     const workspace = useAppStore.getState().workspace;
@@ -1257,7 +1257,7 @@ describe("RegisterTable 范围行子行可编辑化（2026-08-27）", () => {
   });
 });
 
-describe("RegisterTable 位明细展开（ADR-052，2026-09-11）", () => {
+describe("RegisterTable 位明细展开", () => {
   function setupBinaryRow(
     options: {
       sheetType?: string;
@@ -1869,7 +1869,7 @@ describe("RegisterTable 键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
   });
 });
 
-describe("RegisterTable 基础表（ADR-043 E-2）", () => {
+describe("RegisterTable 基础表", () => {
   function withSheetType(type: string): void {
     const workspace = useAppStore.getState().workspace;
     const sheets = workspace.sheets.map((sheet, index) =>

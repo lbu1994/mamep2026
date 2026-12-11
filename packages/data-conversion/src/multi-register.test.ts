@@ -15,7 +15,7 @@ function valueOf<T>(result: Result<T>): T {
   return result.value;
 }
 
-describe("isValidRegisterCount / allowedRegisterCounts (ADR-030)", () => {
+describe("isValidRegisterCount / allowedRegisterCounts", () => {
   it("allows 1/2/4 for signed and unsigned types", () => {
     expect(allowedRegisterCounts("unsigned")).toEqual([1, 2, 4]);
     expect(allowedRegisterCounts("signed-0.1")).toEqual([1, 2, 4]);
@@ -41,12 +41,12 @@ describe("isValidRegisterCount / allowedRegisterCounts (ADR-030)", () => {
   });
 });
 
-describe("formatRawValues (ADR-030)", () => {
+describe("formatRawValues", () => {
   it("formats hex as space-separated 4-digit groups", () => {
     expect(formatRawValues([0x1234, 0xabcd], "hex")).toBe("1234 ABCD");
   });
 
-  it("formats binary grouped every 8 bits（ADR-051）", () => {
+  it("formats binary grouped every 8 bits", () => {
     expect(formatRawValues([0x0001, 0x0002], "binary")).toBe(
       "00000000 00000001 00000000 00000010",
     );
@@ -93,7 +93,7 @@ describe("formatRawValues (ADR-030)", () => {
   });
 });
 
-describe("parseCompositeText (ADR-030)", () => {
+describe("parseCompositeText", () => {
   it("parses hex groups with optional 0x prefix and continuous form", () => {
     expect(valueOf(parseCompositeText("1234 ABCD", "hex", 2))).toEqual([
       0x1234, 0xabcd,
@@ -193,7 +193,7 @@ describe("parseCompositeText (ADR-030)", () => {
   });
 });
 
-describe("round-trip (ADR-030)", () => {
+describe("round-trip", () => {
   it("formatRawValues(parseCompositeText(text)) normalizes to display form", () => {
     const cases: Array<[string, import("@mamep2026/domain").DataType, number]> =
       [

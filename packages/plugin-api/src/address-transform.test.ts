@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ok } from "@mamep2026/domain";
 import { createAddressTransformRegistry } from "./address-transform";
 
-describe("AddressTransformRegistry（ADR-042）", () => {
+describe("AddressTransformRegistry", () => {
   const transform = {
     id: "builtin.address-adjust",
     protocol: "rtu",

@@ -4,7 +4,7 @@ import {
   PLUGIN_RUNTIME_NOT_AVAILABLE,
 } from "./plugin-communication-api";
 
-describe("PluginCommunicationApi（ADR-039）", () => {
+describe("PluginCommunicationApi", () => {
   it("无会话兜底 API：read/write 返回 PLUGIN_RUNTIME_NOT_AVAILABLE（category plugin）", async () => {
     const api = createUnavailableCommunicationApi();
     const read = await api.readRegisters({ address: 0, quantity: 1 });

@@ -160,7 +160,7 @@ describe("FileWorkspaceRepository", () => {
     expect(bridge.workspaceCreateBackup).toHaveBeenCalledTimes(1);
   });
 
-  it("load 记录桥返回的 recoveryInfo 并可由 getRecoveryInfo 读取（ADR-049）", async () => {
+  it("load 记录桥返回的 recoveryInfo 并可由 getRecoveryInfo 读取", async () => {
     const { bridge } = makeBridge({
       workspaceLoad: vi.fn(async () => ({
         ok: true as const,

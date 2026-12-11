@@ -43,7 +43,7 @@ function makeFactory(api: ReturnType<typeof makeApi>) {
   return () => api;
 }
 
-describe("NodePluginRemoteRuntime（ADR-044 Phase F-2）", () => {
+describe("NodePluginRemoteRuntime", () => {
   it.each(["throw", "hang"])(
     "terminates a real Worker when deactivate will %s",
     async (mode) => {

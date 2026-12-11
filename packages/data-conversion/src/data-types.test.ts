@@ -117,7 +117,7 @@ describe("HEX type", () => {
 });
 
 describe("Binary type", () => {
-  it("formats as fixed 16 bits grouped every 8 bits（ADR-051）", () => {
+  it("formats as fixed 16 bits grouped every 8 bits", () => {
     expect(formatRawValue(0, "binary")).toBe("00000000 00000000");
     expect(formatRawValue(5, "binary")).toBe("00000000 00000101");
     expect(formatRawValue(0xffff, "binary")).toBe("11111111 11111111");
@@ -145,7 +145,7 @@ describe("Binary type", () => {
   });
 });
 
-describe("Bool type (ADR-043 E-2)", () => {
+describe("Bool type", () => {
   it("formats as 0/1", () => {
     expect(formatRawValue(0, "bool")).toBe("0");
     expect(formatRawValue(1, "bool")).toBe("1");

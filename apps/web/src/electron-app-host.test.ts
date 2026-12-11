@@ -398,7 +398,7 @@ function makeRow(address: number, dataType: DataType = "unsigned") {
   return row;
 }
 
-describe("ElectronAppHost（ADR-017 扩展：enumerated 下拉框选择）", () => {
+describe("ElectronAppHost（enumerated 下拉框选择）", () => {
   it("能力矩阵已翻转：RTU/TCP 支持、串口 enumerated、非 mock", () => {
     const { bridge } = createFakeBridge();
     const device = new ScriptedModbusRtuDevice();
@@ -764,7 +764,7 @@ describe("ElectronAppHost TCP 远程会话代理（2026-08-23 两端 TCP 接线�
     expect(bridge.sessionSetUnitId).toHaveBeenCalledWith(9);
   });
 
-  it("TCP readAllRows：携带渲染端 batchId，cancel 经 session-batch-cancel 转发（ADR-025）", async () => {
+  it("TCP readAllRows：携带渲染端 batchId，cancel 经 session-batch-cancel 转发", async () => {
     const { bridge } = createFakeBridge();
     const host = makeTcpHost(bridge);
     await host.connectTcp(createDefaultTcpProfile());

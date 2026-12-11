@@ -132,7 +132,7 @@ describe("PluginRegistry", () => {
   });
 });
 
-describe("PluginRegistry 来源标记与持久化（2026-08-30，ADR-038）", () => {
+describe("PluginRegistry 来源标记与持久化", () => {
   it("register 默认来源为 installed，内置来源须明确指定", () => {
     const registry = new PluginRegistry();
     registry.register(manifest());
@@ -196,7 +196,7 @@ describe("PluginRegistry 来源标记与持久化（2026-08-30，ADR-038）", ()
   });
 });
 
-describe("PluginRegistry 卸载（2026-09-01，ADR-044 Phase F-1）", () => {
+describe("PluginRegistry 卸载", () => {
   it("卸载 installed 插件：从列表移除 + 发 unregistered 事件 + 快照不再含它", () => {
     const registry = new PluginRegistry();
     const events: string[] = [];
@@ -237,7 +237,7 @@ describe("PluginRegistry 卸载（2026-09-01，ADR-044 Phase F-1）", () => {
   });
 });
 
-describe("PluginRegistry 隔离线程运行时（2026-09-01，ADR-044 Phase F-2）", () => {
+describe("PluginRegistry 隔离线程运行时", () => {
   it("installed 插件可携带 remoteRuntime 注册并激活", async () => {
     const registry = new PluginRegistry();
     const remote = fakeRemoteRuntime();
@@ -343,7 +343,7 @@ describe("PluginRegistry 隔离线程运行时（2026-09-01，ADR-044 Phase F-2�
   });
 });
 
-describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授权）", () => {
+describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", () => {
   it("installed 插件可携带同进程 runtime（用户在安装确认框中显式授权）", () => {
     const registry = new PluginRegistry();
     const activate = vi.fn();
@@ -513,7 +513,7 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     if (!failed.ok) expect(failed.error.code).toBe("PLUGIN_HOOK_FAILED");
   });
 
-  it("同进程注册记录 executionMode=same-process 并随快照持久化（ADR-054）", () => {
+  it("同进程注册记录 executionMode=same-process 并随快照持久化", () => {
     const registry = new PluginRegistry();
     const activate = vi.fn();
     registry.register(
@@ -534,7 +534,7 @@ describe("PluginRegistry 同进程运行时（ADR-054：手动安装 + 用户授
     ).toBeUndefined();
   });
 
-  it("ctx.registries 注入：activate 可经 ctx 注册 codec/dataType/addressTransform/addressAlias（ADR-054）", () => {
+  it("ctx.registries 注入：activate 可经 ctx 注册 codec/dataType/addressTransform/addressAlias", () => {
     const codecRegister = vi.fn(() => ok(undefined));
     const dataTypeRegister = vi.fn(() => ok(undefined));
     const transformRegister = vi.fn(() => ok(undefined));

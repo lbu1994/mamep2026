@@ -309,7 +309,7 @@ describe("createVscodeBridge（HostMessage v0 编解码）", () => {
     expect(result).toEqual({ ok: true, value: null });
   });
 
-  it("workspaceCreateBackup 携带空 payload 并映射 ok（ADR-049）", async () => {
+  it("workspaceCreateBackup 携带空 payload 并映射 ok", async () => {
     const { posted, bridge, dispatch } = createHarness();
     const promise = bridge.workspaceCreateBackup();
     expect(posted).toHaveLength(1);

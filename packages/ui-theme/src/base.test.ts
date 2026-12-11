@@ -16,7 +16,7 @@ const BRAND_KEYS = [
   "colorLinkActive",
 ] as const;
 
-describe("getAntdDefaultBrandColors（ADR-048：运行时取自 antd 公开令牌）", () => {
+describe("getAntdDefaultBrandColors（运行时取自 antd 公开令牌）", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -69,7 +69,7 @@ describe("getAntdDefaultBrandColors（ADR-048：运行时取自 antd 公开令�
   });
 });
 
-describe("buildTheme（ADR-048：默认品牌色不硬编码、不覆盖）", () => {
+describe("buildTheme（默认品牌色不硬编码、不覆盖）", () => {
   it("token 不含品牌色覆盖键——antd 默认种子直接生效（避免二次派生）", () => {
     for (const dark of [false, true]) {
       const keys = Object.keys(buildTheme(dark).token ?? {});

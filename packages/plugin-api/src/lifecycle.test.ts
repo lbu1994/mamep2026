@@ -28,7 +28,7 @@ function makeRegistry() {
   return new PluginRegistry({ contributionRegistry });
 }
 
-describe("PluginRegistry 生命周期骨架（ADR-039）", () => {
+describe("PluginRegistry 生命周期骨架", () => {
   it("无 runtime 的插件生命周期为 registered", () => {
     const registry = makeRegistry();
     registry.register(manifest());
@@ -94,7 +94,7 @@ describe("PluginRegistry 生命周期骨架（ADR-039）", () => {
     expect(registry.getContributions("panels")).toHaveLength(0);
   });
 
-  it("installed 允许同进程 runtime（随包受信插件，ADR-045 放宽；第三方仍仅 remoteRuntime）", () => {
+  it("installed 允许同进程 runtime（随包受信插件；第三方仍仅 remoteRuntime）", () => {
     const registry = makeRegistry();
     const result = registry.register(manifest(), {
       source: "installed",

@@ -37,7 +37,7 @@ export const customFunctionManifest: PluginManifest = {
     reason: "Registers a synchronous protocol codec and data type.",
   },
   description:
-    "Example plugin demonstrating a custom Modbus RTU/TCP functions (0x65 read / 0x66 write) plus a plugin data type (ADR-043 E-3/E-4).",
+    "Example plugin demonstrating a custom Modbus RTU/TCP functions (0x65 read / 0x66 write) plus a plugin data type.",
   author: "Mamep2026 Team",
   license: "MIT",
   platform: { web: true, node: true },

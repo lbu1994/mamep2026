@@ -8,7 +8,7 @@ const handlers: PluginDataTypeHandlers = {
   format: (units) => String(units[0]),
 };
 
-describe("DataTypeRegistry（ADR-043 E-3）", () => {
+describe("DataTypeRegistry", () => {
   it("register/get/list：注册顺序保留，同 id 重复注册报错", () => {
     const registry = createDataTypeRegistry();
     expect(registry.register("my-plugin:speed", handlers).ok).toBe(true);

@@ -52,7 +52,7 @@ function makeContext(registries: PluginHostSyncRegistries): PluginContext {
   };
 }
 
-describe("address-adjust 插件（ADR-054：用户手动安装的单文件插件）", () => {
+describe("address-adjust 插件（用户手动安装的单文件插件）", () => {
   it("单文件 entry 导出 manifest（apiVersion 跟随 PLUGIN_API_VERSION）", () => {
     expect(manifest.id).toBe(ADDRESS_ADJUST_PLUGIN_ID);
     expect(manifest.apiVersion).toBe(PLUGIN_API_VERSION);

@@ -5,7 +5,7 @@ import {
 } from "./compatibility";
 import { PLUGIN_API_VERSION } from "./manifest";
 
-describe("compatibility（ADR-039：apiVersion 三级判定）", () => {
+describe("compatibility（apiVersion 三级判定）", () => {
   it("完全匹配 → loadable", () => {
     expect(checkCompatibility(PLUGIN_API_VERSION).verdict).toBe("loadable");
   });

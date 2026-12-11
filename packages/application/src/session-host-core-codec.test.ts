@@ -17,7 +17,7 @@ function makeEvents(): SessionHostEvents {
   };
 }
 
-describe("SessionHostCore codec 注册表（ADR-040 决策 5）", () => {
+describe("SessionHostCore codec 注册表", () => {
   it("stores and exposes the injected codecRegistry", () => {
     const registry = createCodecRegistry();
     const core = new SessionHostCore({

@@ -14,7 +14,7 @@ import {
 } from "@mamep2026/test-kit";
 import { createPluginCommunicationApi } from "./plugin-communication";
 
-describe("createPluginCommunicationApi（ADR-039）", () => {
+describe("createPluginCommunicationApi", () => {
   it("read/write 经 CommunicationSession 执行，日志携带 source=plugin + pluginId", async () => {
     const clock = new VirtualClock();
     const device = new ScriptedModbusRtuDevice();

@@ -40,7 +40,7 @@ describe("androidCapabilities（如实声明，docs/AGENTS.md §8.4）", () => {
     expect(androidCapabilities.workspaceExport).toBe("unsupported");
   });
 
-  it("基础能力仅含核心协议扩展/表类型（插件贡献由 Host 经 deriveCapabilities 叠加，ADR-054）", () => {
+  it("基础能力仅含核心协议扩展/表类型（插件贡献由 Host 经 deriveCapabilities 叠加）", () => {
     expect(androidCapabilities.protocolExtensions).toContain(
       "modbus-basic-tables:coil",
     );
@@ -59,7 +59,7 @@ describe("androidCapabilities（如实声明，docs/AGENTS.md §8.4）", () => {
   });
 });
 
-describe("resolveAndroidCapabilities（运行时探测覆盖，ADR-056）", () => {
+describe("resolveAndroidCapabilities（运行时探测覆盖）", () => {
   it("探测可用 → executablePlugins 翻转为 true，其余能力不变", () => {
     const resolved = resolveAndroidCapabilities({ blobWorkerSupported: true });
     expect(resolved.executablePlugins).toBe(true);

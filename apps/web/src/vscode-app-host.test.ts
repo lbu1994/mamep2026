@@ -360,7 +360,7 @@ describe("VscodeAppHost", () => {
     expect(useAppStore.getState().theme).toBe("light");
   });
 
-  it("构造后读 --vscode-* 变量装配完整主题令牌到 store（ADR-027）", async () => {
+  it("构造后读 --vscode-* 变量装配完整主题令牌到 store", async () => {
     const { bridge } = createFakeBridge();
     makeHost(bridge, {
       cssVarSource: themedCssVarSource({
@@ -694,7 +694,7 @@ describe("VscodeAppHost RTU 远程会话代理（2026-08-23）", () => {
     expect(keys).toEqual(["messages.deviceDisconnected"]);
   });
 
-  it("readAllRows 单次往返：携带渲染端 batchId，cancel 经 session-batch-cancel 转发（ADR-025）", async () => {
+  it("readAllRows 单次往返：携带渲染端 batchId，cancel 经 session-batch-cancel 转发", async () => {
     const { bridge } = createFakeBridge();
     const host = makeHost(bridge);
     const handle = host.readAllRows([

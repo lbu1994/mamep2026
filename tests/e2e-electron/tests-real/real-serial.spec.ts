@@ -594,7 +594,7 @@ test("ASCII 字符串区：FC03 连续读 16 寄存器（0x0010–0x001F）+ Typ
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 });
 
-test("安装 custom-function-code 插件（ADR-054：手动安装 + 同进程执行）", async () => {
+test("安装 custom-function-code 插件（手动安装 + 同进程执行）", async () => {
   await groupTablesByType(page);
   // 基线：未安装插件时侧边栏无自定义功能码分组。
   const groupButton = page.getByRole("button", {

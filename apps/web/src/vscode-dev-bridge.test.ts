@@ -95,7 +95,7 @@ describe("installVscodeDevBridge（dev iframe → VscodeAppHost 桥）", () => {
   });
 });
 
-describe("installVscodeDevThemeRelay（dev iframe 主题颜色中继，ADR-027）", () => {
+describe("installVscodeDevThemeRelay（dev iframe 主题颜色中继）", () => {
   function makeEnv() {
     const postToParent = vi.fn();
     const setProperty = vi.fn();

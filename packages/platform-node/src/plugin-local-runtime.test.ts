@@ -33,7 +33,7 @@ export function handleToolbarAction(actionId) {
 }
 `;
 
-describe("loadNodePluginEntry（ADR-055）", () => {
+describe("loadNodePluginEntry", () => {
   it("加载合法 entry：暴露 manifest 与 activate / deactivate / handleToolbarAction", async () => {
     const result = await loadNodePluginEntry(ENTRY);
     expect(result.ok).toBe(true);

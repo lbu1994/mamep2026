@@ -163,7 +163,7 @@ describe("IndexedDBWorkspaceRepository", () => {
   });
 
   // ----：§19.1 仓储接口补齐 + 恢复元数据 ----
-  it("load 主数据完好时 getRecoveryInfo source=none（ADR-049）", async () => {
+  it("load 主数据完好时 getRecoveryInfo source=none", async () => {
     const repo = new IndexedDBWorkspaceRepository(memoryStore());
     await repo.save(createEmptyWorkspace());
     await repo.load();
@@ -173,7 +173,7 @@ describe("IndexedDBWorkspaceRepository", () => {
     });
   });
 
-  it("load 主损坏+备份有效时 getRecoveryInfo source=backup（ADR-049）", async () => {
+  it("load 主损坏+备份有效时 getRecoveryInfo source=backup", async () => {
     const store = memoryStore();
     const repo = new IndexedDBWorkspaceRepository(store);
     const workspace = createEmptyWorkspace();
@@ -190,7 +190,7 @@ describe("IndexedDBWorkspaceRepository", () => {
     });
   });
 
-  it("load 主+备份均损坏时 getRecoveryInfo source=fresh + errorCode（ADR-049）", async () => {
+  it("load 主+备份均损坏时 getRecoveryInfo source=fresh + errorCode", async () => {
     const store = memoryStore();
     await store.put("workspace", JSON.parse('{"schemaVersion":"broken"}'));
     await store.put(

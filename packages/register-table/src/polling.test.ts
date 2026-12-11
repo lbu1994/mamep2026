@@ -176,7 +176,7 @@ describe("buildPollingTargets", () => {
     ).toEqual([]);
   });
 
-  it("applies per-sheet transform independently (ADR-042 非活动表轮询按各自 sheet)", () => {
+  it("applies per-sheet transform independently (非活动表轮询按各自 sheet)", () => {
     const onRow = makeRow(0x0003);
     onRow.pollingEnabled = true;
     const offRow = makeRow(0x0005);
