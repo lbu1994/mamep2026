@@ -81,7 +81,6 @@ import { useAppStore } from "./app-store";
 import { canDirectConnect, runConnect } from "./connection-actions";
 import { hasPlatformCapability } from "./host-contracts";
 import { AppShortcutLayer } from "./components/AppShortcutLayer";
-import { AppStartupPlaceholder } from "./components/AppStartupPlaceholder";
 import type { DocumentationContribution } from "./components/documentation-markdown";
 import { SheetNameEditor } from "./components/SheetNameEditor";
 import { TruncatedText } from "./components/TruncatedText";
@@ -199,14 +198,13 @@ export interface MamepAppProps {
  */
 export function MamepApp(props: MamepAppProps = {}): React.ReactNode {
   const hostStatus = useAppStore((state) => state.hostStatus);
-  const staged = useAfterFirstPaint(
-    props.deferStartupContent === true && hostStatus !== "assembling",
-  );
+  const deferContent = props.deferStartupContent === true && hostStatus === "ready";
+  const staged = useAfterFirstPaint(deferContent);
 
-  if (props.deferStartupContent === true && !staged) {
+  if (hostStatus === "assembling" || (deferContent && !staged)) {
     return <AppStartupBootstrap />;
   }
-  return <MamepAppContent {...props} />;
+  return <MamepAppContent {...props} deferStartupContent={deferContent} />;
 }
 
 function MamepAppContent({
@@ -288,11 +286,8 @@ function MamepAppContent({
     }));
 
   // 通信日志/属性/插件面板属于非关键启动工作，等主壳与表格完成首帧后再挂载。
-  const stagedHeaderActionsReady = useAfterFirstPaint(hostStatus === "ready");
-  const headerActionsReady = !deferStartupContent || stagedHeaderActionsReady;
-  const stagedShellBodyReady = useAfterFirstPaint(
-    hostStatus === "ready" && headerActionsReady,
-  );
+  // 顶栏与侧栏随同一个外壳提交，只等待一次绘制。
+  const stagedShellBodyReady = useAfterFirstPaint(hostStatus === "ready");
   const shellBodyReady = !deferStartupContent || stagedShellBodyReady;
   const stagedBottomPanelReady = useAfterFirstPaint(
     hostStatus === "ready" && shellBodyReady,
@@ -314,10 +309,9 @@ function MamepAppContent({
     if (hostStatus === "ready") markUiStartup("shell-ready");
   }, [hostStatus]);
   useEffect(() => {
-    if (headerActionsReady) markUiStartup("header-actions-ready");
-  }, [headerActionsReady]);
-  useEffect(() => {
-    if (shellBodyReady) markUiStartup("shell-body-ready");
+    if (!shellBodyReady) return;
+    markUiStartup("header-actions-ready");
+    markUiStartup("shell-body-ready");
   }, [shellBodyReady]);
   useEffect(() => {
     if (workspaceContentReady) markUiStartup("workspace-content-ready");
@@ -333,13 +327,13 @@ function MamepAppContent({
   // 用户开始操作后，在空闲时段逐项预取交互模块。用户悬停/聚焦入口时会更早
   // 触发同一 import promise；两处不会重复下载，也不会把预取放进首屏关键路径。
   useEffect(() => {
-    if (!headerActionsReady) return;
+    if (!shellBodyReady) return;
     return prefetchOverlayModulesAfterIdle([
       loadConnectionSettingsModalModule,
       loadSettingsDrawerModule,
       loadWorkspaceImportModalModule,
     ]);
-  }, [headerActionsReady]);
+  }, [shellBodyReady]);
   // 工作区加载恢复元数据（恢复提示）：加载后写入，用于主体顶部横幅。
   const workspaceRecovery = useAppStore((s) => s.workspaceRecovery);
   // 仅订阅表元数据（id/name）与从站地址：行数据变化不触发本组件重渲染，
@@ -1320,22 +1314,6 @@ function MamepAppContent({
     </div>
   );
 
-  // 启动骨架：Host 装配与工作区完整加载/校验完成前显示占位——
-  // 仍包 ConfigProvider/AntApp，保证主题（含 VSCode 完整令牌/暗色）与 antd 上下文一致，
-  // 避免深色主题下白屏闪烁。`failed` 状态不占位：应用以「无 Host」保持可操作。
-  // 骨架覆盖宿主装配与工作区完整恢复，避免先显示默认工作区。进入 ready 后，
-  // 主外壳、表格主体、底部日志面板分阶段挂载；插件贡献稍后到达，不使用默认业务数据伪造。
-  // 注意：必须位于全部 hook 调用之后（上方 hook 均无条件执行）。
-  if (hostStatus === "assembling") {
-    return (
-      <ConfigProvider theme={effectiveThemeConfig}>
-        <AntApp>
-          <AppStartupPlaceholder />
-        </AntApp>
-      </ConfigProvider>
-    );
-  }
-
   const sidebarNav = sidebarMounted && (
     <div
       ref={isMobileLayout ? undefined : sidebarListRef}
@@ -1383,7 +1361,7 @@ function MamepAppContent({
           {headerSection}
         </strong>
       </div>
-      {headerActionsReady && (
+      {shellBodyReady && (
         <div className="mamep-header__group">
           <div className="mamep-header__connection">
             <span
@@ -1670,15 +1648,7 @@ function MamepAppContent({
               </Splitter.Panel>
             </Splitter>
           ) : (
-            <div
-              className="register-table-startup"
-              role="status"
-              aria-label={t("app.loading")}
-            >
-              <Typography.Text type="secondary">
-                {t("app.loading")}
-              </Typography.Text>
-            </div>
+            <AppStartupBootstrap />
           )}
         </Layout>
 

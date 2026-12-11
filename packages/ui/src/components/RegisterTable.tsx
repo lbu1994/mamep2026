@@ -2587,6 +2587,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const wideLayout = useLayoutQuery(WIDE_LAYOUT_MEDIA_QUERY);
   const rowHeight = isMobileLayout ? 44 : wideLayout ? 45 : 39;
   const flexRef = useRef<HTMLDivElement | null>(null);
+  const pendingFitRef = useRef(false);
   const tableMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const [openMenu, setOpenMenu] = useState<"table" | "communication" | null>(null);
   const [keyboardMenu, setKeyboardMenu] = useState(false);
@@ -3874,6 +3875,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
   function fitColumns(): void {
     const root = flexRef.current;
     if (!root) return;
+    if (!tableReady || root.querySelector("th[data-column-key]") === null) {
+      pendingFitRef.current = true;
+      return;
+    }
     const typeContributions =
       host?.pluginRegistry?.getContributions<DataTypeContribution>(
         "dataType",
@@ -3929,6 +3934,13 @@ const RegisterTableContent = memo(function RegisterTableContent({
     colWidthsRef.current = widths;
     setSheetColumnWidths(sheetId, widths);
   }
+  // 表体在首帧后才挂载（deferBody），此间表头还不存在、无法测量。此时只记下请求，
+  // 等表体挂载后的下一次渲染再执行，避免把各列写成最小宽度。
+  useEffect(() => {
+    if (!tableReady || !pendingFitRef.current) return;
+    pendingFitRef.current = false;
+    fitColumns();
+  });
   const columns = useMemo<ColumnsType<RegisterRow>>(
     () =>
       applyColumnOrder(baseColumns, columnOrder).map((col) => {

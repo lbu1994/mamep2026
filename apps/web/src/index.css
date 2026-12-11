@@ -26,9 +26,10 @@ body {
   height: 100dvh;
 }
 
-/* 启动骨架屏：Host 按运行时平台动态加载期间的占位（见 AppStartupPlaceholder）。
+/* 启动骨架屏：Host 按运行时平台动态加载期间的占位（见 AppStartupBootstrap）。
    100dvh 优先（移动端地址栏收起/展开时视口高度稳定），不支持时回退 100vh。 */
 .app-startup {
+  box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -41,18 +42,8 @@ body {
   background: var(--mamep-bg-app);
 }
 
-.app-startup__brand-icon {
-  display: inline-flex;
-}
-
-.app-startup__title {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--mamep-text-primary);
-}
-
 .app-startup__spinner {
+  box-sizing: border-box;
   width: 14px;
   height: 14px;
   border: 2px solid
@@ -64,7 +55,7 @@ body {
 
 .app-startup__hint {
   color: var(--mamep-text-tertiary);
-  font-size: 13px;
+  font: 13px/20px var(--mamep-font-ui);
 }
 
 @keyframes app-startup-spin {
@@ -2897,51 +2888,6 @@ textarea:focus-visible {
   .register-table__summary { grid-template-columns: 1fr; }
   .table-toolbar__group { justify-self: end; }
 }
-@media (min-width: 1024px) {
-  .app-startup {
-    --startup-sidebar: 232px;
-    --startup-bottom-height: 104px;
-    position: relative;
-    box-sizing: border-box;
-    padding-inline-start: calc(var(--startup-sidebar) + 24px);
-    padding-bottom: var(--startup-bottom-height);
-    background:
-      linear-gradient(
-        to right,
-        var(--mamep-bg-sidebar) var(--startup-sidebar),
-        transparent 0
-      ),
-      var(--mamep-bg-app);
-  }
-  .app-startup__brand-icon,
-  .app-startup__title {
-    position: absolute;
-    top: 16px;
-    left: 12px;
-  }
-  .app-startup__title {
-    top: 22px;
-    left: 54px;
-  }
-  .app-startup::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 10px var(--startup-sidebar);
-    margin-inline: auto;
-    width: calc(min(100% - var(--startup-sidebar), 1510px) - 2 * var(--workbench-content-gutter));
-    box-sizing: border-box;
-    height: var(--startup-bottom-height);
-    border: 1px solid var(--mamep-border-region);
-    border-radius: var(--mamep-radius-panel);
-    background: var(--mamep-bg-bottom);
-  }
-}
-@media (min-width: 1600px) {
-  .app-startup {
-    --startup-sidebar: 256px;
-  }
-}
-
 .settings-fields {
   display: grid;
   container: settings-fields / inline-size;

@@ -340,3 +340,41 @@ test("侧栏宽度 / 底部面板高度：刷新后首帧即持久化值", async
 
   expect(errors).toEqual([]);
 });
+
+for (const width of [1600, 390]) {
+  test(`启动时品牌只随正式侧栏显示（${width}px）`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    // 暂缓完整界面模块，确定性检查用户在慢速加载时看到的首屏。
+    const appModule = /\/MamepApp-[^/]+\.js$/;
+    let releaseModule!: () => void;
+    const moduleReady = new Promise<void>((resolve) => {
+      releaseModule = resolve;
+    });
+    await page.route(appModule, async (route) => {
+      await moduleReady;
+      await route.continue();
+    });
+    try {
+      await Promise.all([
+        page.waitForRequest(appModule),
+        page.goto(BASE_URL, { waitUntil: "commit" }),
+      ]);
+      const loading = page.getByTestId("app-startup");
+      await expect(loading).toBeVisible();
+      await expect(loading).toHaveText("Starting…");
+      await expect(loading.locator("svg, img")).toHaveCount(0);
+      await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
+    } finally {
+      releaseModule();
+    }
+    await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible();
+    await expect(page.getByTestId("app-startup")).toHaveCount(0);
+    const brand = page.locator(".sheet-sidebar__head");
+    if (width === 390) {
+      await expect(brand).toHaveCount(0);
+      await page.getByRole("button", { name: "Open table list" }).click();
+    }
+    await expect(brand.locator(".sheet-sidebar__mark svg")).toBeVisible();
+    await expect(brand.locator("strong")).toHaveText("MAMEP 2026");
+  });
+}

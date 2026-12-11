@@ -422,7 +422,7 @@ describe("启动骨架（hostStatus，2026-09-13 装配按平台动态 import）
 
   it("failed：不占位——应用以「无 Host」保持可操作", () => {
     useAppStore.setState({ host: null, hostStatus: "failed" });
-    render(<MamepApp />);
+    render(<MamepApp deferStartupContent />);
 
     expect(screen.queryByTestId("app-startup")).toBeNull();
     expect(document.querySelector(".mamep-header")).not.toBeNull();

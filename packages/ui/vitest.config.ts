@@ -10,9 +10,7 @@ export default defineConfig({
     // 提高超时上限（仅作安全边际，不影响测试速度），消除并行负载下的偶发超时。
     testTimeout: 15000,
   },
-  // 品牌图标使用内联 SVG 组件（assets/AppIcon.tsx）；jsdom 测试
-  // 环境不跑 Vite 资源管线，这里保留 pre transform 把 *.svg 替换为纯字符串 stub
-  // （防止未来新增 .svg import 时测试环境报错）。
+  // jsdom 环境用纯字符串替代 SVG 资源导入。
   plugins: [
     {
       name: "mamep-svg-stub",

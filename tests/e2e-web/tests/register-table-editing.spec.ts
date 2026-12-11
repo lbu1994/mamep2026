@@ -148,9 +148,10 @@ test("auto-fit includes the address caption and sort arrow on a coil table", asy
     .locator(active)
     .locator('th[data-column-key="address"] .register-table__column-title');
   await expect(title).toHaveText("Address[DEC]");
-  expect(
-    await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
-  ).toBe(true);
+  // 切换表后表体在首帧后挂载，Auto-fit 会等表头就绪再应用；列宽随后经状态提交到 DOM。
+  await expect
+    .poll(() => title.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true);
 });
 
 test("address sorting physically reorders rows and survives undo, redo and reload", async ({
