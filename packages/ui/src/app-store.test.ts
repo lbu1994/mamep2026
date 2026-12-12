@@ -1139,16 +1139,16 @@ describe("row insert / batch actions", () => {
     if (r1 === undefined) throw new Error("missing rowId");
     store.setSelectedRowIds([r1]);
     store.copySelectedRows(coreSheetId); // 复制到应用内剪贴板（来源=核心表）
-    // 新建安川类型表并尝试粘贴：应被拒（目标表类型 != 来源表类型）。
-    store.addSheet("memobus-reg-non-contiguous-rw:holding-register");
-    const yaskawaSheetId = useAppStore.getState().workspace.sheets[1]?.sheetId;
-    if (yaskawaSheetId === undefined) throw new Error("missing yaskawa sheet");
-    const yaskawaBeforeRows =
+    // 新建插件类型表并尝试粘贴：应被拒（目标表类型 != 来源表类型）。
+    store.addSheet("example-plugin:holding-register");
+    const pluginSheetId = useAppStore.getState().workspace.sheets[1]?.sheetId;
+    if (pluginSheetId === undefined) throw new Error("missing plugin sheet");
+    const pluginBeforeRows =
       useAppStore.getState().workspace.sheets[1]?.rows.length ?? 0;
-    await store.pasteRows(yaskawaSheetId, null);
+    await store.pasteRows(pluginSheetId, null);
     const after = useAppStore.getState();
     // 新表自带默认行：粘贴被拒后行数不变。
-    expect(after.workspace.sheets[1]?.rows).toHaveLength(yaskawaBeforeRows);
+    expect(after.workspace.sheets[1]?.rows).toHaveLength(pluginBeforeRows);
     expect(after.messages.at(-1)?.messageKey).toBe(
       "messages.clipboardTypeMismatch",
     );

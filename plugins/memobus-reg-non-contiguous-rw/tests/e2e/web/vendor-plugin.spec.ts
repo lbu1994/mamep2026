@@ -4,7 +4,7 @@ import {
   closeSettings,
   installExecutablePlugin,
   openPluginsSection,
-} from "./helpers/manual-plugins";
+} from "@mamep2026/e2e-web/helpers/manual-plugins";
 import { readApplicationStorage } from "@mamep2026/e2e-fixtures/storage-helpers";
 
 const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;

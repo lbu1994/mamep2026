@@ -41,37 +41,37 @@ describe("protocolForSheetType", () => {
   it("插件表类型 → 查 tableType 贡献的 protocolId", () => {
     const contributions: readonly Contribution<TableTypeContribution>[] = [
       {
-        pluginId: "memobus-reg-non-contiguous-rw",
+        pluginId: "example-plugin",
         payload: {
           id: "holding-register",
-          protocolId: "memobus-reg-non-contiguous-rw",
-          titleKey: "plugins.yaskawaTableTypeTitle",
+          protocolId: "example-plugin",
+          titleKey: "plugins.exampleTableTypeTitle",
         },
       },
     ];
     expect(
       protocolForSheetType(
-        "memobus-reg-non-contiguous-rw:holding-register",
+        "example-plugin:holding-register",
         contributions,
-        ["memobus-reg-non-contiguous-rw"],
+        ["example-plugin"],
       ),
-    ).toBe("memobus-reg-non-contiguous-rw");
+    ).toBe("example-plugin");
   });
 
   it("插件表类型协议不在能力矩阵内 → 不可用", () => {
     const contributions: readonly Contribution<TableTypeContribution>[] = [
       {
-        pluginId: "memobus-reg-non-contiguous-rw",
+        pluginId: "example-plugin",
         payload: {
           id: "holding-register",
-          protocolId: "memobus-reg-non-contiguous-rw",
-          titleKey: "plugins.yaskawaTableTypeTitle",
+          protocolId: "example-plugin",
+          titleKey: "plugins.exampleTableTypeTitle",
         },
       },
     ];
     expect(
       protocolForSheetType(
-        "memobus-reg-non-contiguous-rw:holding-register",
+        "example-plugin:holding-register",
         contributions,
         [],
       ),

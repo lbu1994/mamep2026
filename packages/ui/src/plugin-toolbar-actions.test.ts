@@ -44,8 +44,8 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
     });
     await runPluginToolbarAction(
       host,
-      "memobus-reg-non-contiguous-rw",
-      "yaskawa.enter-rom",
+      "plugin-under-test",
+      "action-under-test",
       appendDeps(messages),
     );
     expect(invokeToolbarAction).not.toHaveBeenCalled();
@@ -56,13 +56,13 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
     const { host, invokeToolbarAction, messages } = makeHost({});
     await runPluginToolbarAction(
       host,
-      "memobus-reg-non-contiguous-rw",
-      "yaskawa.enter-rom",
+      "plugin-under-test",
+      "action-under-test",
       appendDeps(messages),
     );
     expect(invokeToolbarAction).toHaveBeenCalledWith(
-      "memobus-reg-non-contiguous-rw",
-      "yaskawa.enter-rom",
+      "plugin-under-test",
+      "action-under-test",
     );
     expect(messages.at(-1)?.messageKey).toBe("plugins.actionSucceeded");
   });
@@ -81,8 +81,8 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
     });
     await runPluginToolbarAction(
       host,
-      "memobus-reg-non-contiguous-rw",
-      "yaskawa.enter-ram",
+      "plugin-under-test",
+      "action-under-test",
       appendDeps(messages),
     );
     expect(messages.at(-1)?.messageKey).toBe("errors.modbusException");

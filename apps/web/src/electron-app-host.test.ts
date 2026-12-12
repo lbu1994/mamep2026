@@ -105,11 +105,8 @@ function createFakeBridge(): {
         backgroundLifecycle: false,
         keepAwake: false,
         hardwareBack: false,
-        protocolExtensions: ["memobus-reg-non-contiguous-rw"],
-        tableTypes: [
-          "holding-register",
-          "memobus-reg-non-contiguous-rw:holding-register",
-        ],
+        protocolExtensions: ["vendor-protocol"],
+        tableTypes: ["holding-register", "vendor-protocol:holding-register"],
       },
     })),
     getAppVersion: vi.fn(async (): Promise<Result<string>> => ({

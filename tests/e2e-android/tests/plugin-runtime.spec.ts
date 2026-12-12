@@ -22,7 +22,6 @@
  * - **移动布局（< 1024px）**：Settings 收在顶栏「More」下拉内，表列表在左侧抽屉内。
  */
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import {
   dismissConnectionSettings,
   openAppSession,
@@ -45,36 +44,6 @@ function executablePackage(manifest: object, entrySource: string): string {
   return JSON.stringify(executableFixture(manifest, entrySource));
 }
 
-/** Wrap the real vendor module without changing its codec or wire format. */
-function vendorRevision(
-  revision: number,
-  failActivation = false,
-  failImport = false,
-): string {
-  const id = "memobus-reg-non-contiguous-rw";
-  const originalPackage = JSON.parse(
-    readFileSync(pluginArtifact(id, `${id}.json`), "utf8"),
-  );
-  const source: string = originalPackage.entrySource;
-  const entrySource = `
-const url = URL.createObjectURL(new Blob([${JSON.stringify(source)}], { type: "text/javascript" }));
-let original;
-try { original = await import(url); } finally { URL.revokeObjectURL(url); }
-export const manifest = { ...original.manifest, version: "1.0.${revision}" };
-export function activate(ctx) {
-  original.activate(ctx);
-  ${failActivation ? 'throw new Error("MEMOBUS activation regression");' : `document.documentElement.dataset.vendorRevision = "${revision}";`}
-}
-export function deactivate() { delete document.documentElement.dataset.vendorRevision; }
-export const handleToolbarAction = original.handleToolbarAction;
-`;
-  return executablePackage(
-    { ...originalPackage.manifest, version: `1.0.${revision}` },
-    failImport
-      ? 'throw new Error("MEMOBUS import regression");\n' + entrySource
-      : entrySource,
-  );
-}
 /** 最小可执行插件：无同步贡献，Manifest 未声明执行需求，因此默认隔离执行。 */
 const isolatedManifest = {
   id: "isolated-reload-regression",
@@ -158,28 +127,6 @@ async function closeSettings(): Promise<void> {
       .evaluate((element) => (element as HTMLElement).click());
     await expect(wrapper).toBeHidden({ timeout: 8_000 });
   }
-}
-
-/** 打开表列表（移动布局下为左侧抽屉；分组只存在于抽屉内）。 */
-async function openTableList(): Promise<void> {
-  const page = session.page;
-  const toggle = page.getByRole("button", { name: "Open table list" });
-  if (await toggle.isVisible()) await toggle.click();
-  const options = page.getByRole("button", { name: "Table list options" });
-  await expect(options).toBeVisible();
-  if (!(await page.locator("[data-sheet-group]").first().isVisible())) {
-    await options.click();
-    await page.getByRole("menuitem", { name: "Group by table type" }).click();
-  }
-}
-
-/** 关闭表列表抽屉（等离场动画结束，避免遮罩吞掉后续点击）。 */
-async function closeTableList(): Promise<void> {
-  const page = session.page;
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".mamep-mobile-drawer--sidebar")).toBeHidden({
-    timeout: 10_000,
-  });
 }
 
 /** 经隐藏文件输入投递插件文件（绕过系统文件选择器）并在安全确认框中确认。 */
@@ -396,197 +343,6 @@ test("reload 后 isolated 可执行插件仍被真机加载（Blob Worker 路径
 
   await uninstallPlugin("Isolated reload regression");
   expect(await storedPlugin("isolated-reload-regression")).toBeUndefined();
-});
-
-test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contributions", async () => {
-  const page = session.page;
-  const id = "memobus-reg-non-contiguous-rw";
-  const name = "Memobus Register Non-contiguous R/W";
-  const contribution = page
-    .locator(".sheet-sidebar__group-title")
-    // 表列表分组来自 tableType.titleKey，而不是插件显示名。
-    .filter({ hasText: "Memobus registers · Non-Contiguous R/W" });
-  try {
-    await openPluginsSection();
-    await installPluginByFile({
-      filePath: pluginArtifact(id, `${id}.json`),
-      sameProcess: true,
-    });
-    expect((await storedPlugin(id))?.executionMode).toBe("same-process");
-    await closeSettings();
-    await openTableList();
-    await expect(contribution).toBeVisible();
-    await closeTableList();
-    const manager = await openPluginsSection();
-    const toggle = manager
-      .locator(".ant-listy-item")
-      .filter({ hasText: name })
-      .getByRole("switch");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect
-      .poll(async () => (await storedPlugin(id))?.enabled)
-      .toBe(false);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await waitForAppReady();
-    await openTableList();
-    await expect(contribution).toHaveCount(0);
-    await closeTableList();
-    await openPluginsSection();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await closeSettings();
-    await openTableList();
-    await expect(contribution).toBeVisible();
-    await closeTableList();
-  } finally {
-    // try 内任一断言失败时，表列表可能仍处于打开状态；先收起遮罩，
-    // 避免 finally 的卸载清理覆盖原始失败原因。
-    await closeTableList();
-    if (await storedPlugin(id)) await uninstallPlugin(name);
-  }
-  await openTableList();
-  await expect(contribution).toHaveCount(0);
-  await closeTableList();
-  expect(await storedPlugin(id)).toBeUndefined();
-});
-
-test("vendor MEMOBUS source replacement and activation failure preserve other plugins", async () => {
-  const info = test.info();
-  const page = session.page;
-  const id = "memobus-reg-non-contiguous-rw";
-  const name = "Memobus Register Non-contiguous R/W";
-  const vendorGroup = page
-    .locator(".sheet-sidebar__group-title")
-    .filter({ hasText: "Memobus registers · Non-Contiguous R/W" });
-  const installRevision = async (revision: number, fail = false) => {
-    await openPluginsSection();
-    await installPluginByFile({
-      sameProcess: true,
-      source: {
-        name: `vendor-${revision}.json`,
-        mimeType: "application/json",
-        buffer: Buffer.from(vendorRevision(revision, fail)),
-      },
-    });
-    await expect
-      .poll(async () => (await storedPlugin(id))?.entrySource)
-      .toBe(vendorRevision(revision, fail));
-  };
-  const disableVendor = async () => {
-    const manager = await openPluginsSection();
-    const toggle = manager
-      .locator(".ant-listy-item")
-      .filter({ hasText: name })
-      .getByRole("switch");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect
-      .poll(async () => (await storedPlugin(id))?.enabled)
-      .toBe(false);
-  };
-  try {
-    await installRevision(1);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-vendor-revision",
-      "1",
-    );
-    await disableVendor();
-    await closeSettings();
-    await openTableList();
-    await expect(vendorGroup).toHaveCount(0);
-    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
-    await closeTableList();
-
-    // Replacement uses the supported disabled-plugin install path and fresh consent.
-    await openPluginsSection();
-    const previous = await storedPlugin(id);
-    await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-      name: "vendor-2.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(vendorRevision(2)),
-    });
-    const dialog = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Install this plugin?" });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    expect(await storedPlugin(id)).toEqual(previous);
-    await installRevision(2);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-vendor-revision",
-      "2",
-    );
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await waitForAppReady();
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-vendor-revision",
-      "2",
-    );
-    await openTableList();
-    await expect(vendorGroup).toHaveCount(1);
-    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
-    await closeTableList();
-
-    await disableVendor();
-    await installRevision(3, true);
-    await expect
-      .poll(async () => (await storedPlugin(id))?.enabled)
-      .toBe(false);
-    await expect(page.getByTestId("plugin-manager")).toContainText(
-      "MEMOBUS activation regression",
-    );
-    await info.attach("vendor-failure-storage", {
-      body: JSON.stringify(await readPluginStore(page)),
-      contentType: "application/json",
-    });
-    await closeSettings();
-    await openTableList();
-    await expect(vendorGroup).toHaveCount(0);
-    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
-    await closeTableList();
-    await installRevision(4);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-vendor-revision",
-      "4",
-    );
-    await closeSettings();
-    await openTableList();
-    await expect(vendorGroup).toHaveCount(1);
-    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
-    await closeTableList();
-    await openPluginsSection();
-    const retained = await storedPlugin(id);
-    await page.getByTestId("plugin-manifest-file-input").setInputFiles({
-      name: "vendor-import-failure.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(vendorRevision(5, false, true)),
-    });
-    const importDialog = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Install this plugin?" });
-    await expect(importDialog).toBeVisible();
-    await importDialog
-      .getByRole("button", {
-        name: "Authorize same-process execution and install",
-      })
-      .click();
-    await expect(page.locator(".ant-message-error").last()).toBeVisible();
-    expect(await storedPlugin(id)).toEqual(retained);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-vendor-revision",
-      "4",
-    );
-    await info.attach("vendor-recovered-storage", {
-      body: JSON.stringify(await readPluginStore(page)),
-      contentType: "application/json",
-    });
-  } finally {
-    await closeTableList();
-    if (await storedPlugin(id)) await uninstallPlugin(name);
-    expect(await storedPlugin(id)).toBeUndefined();
-    await expect(vendorGroup).toHaveCount(0);
-  }
 });
 
 test("isolated plugin cannot access workspace, backup or consent, including after reload", async () => {

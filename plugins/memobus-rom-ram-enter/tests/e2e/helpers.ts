@@ -8,10 +8,40 @@ export const enterPluginArtifact = path.join(
   "release",
   "memobus_rom_ram_enter.json",
 );
-export const yaskawaPluginArtifact = path.resolve(
-  pluginRoot,
-  "../memobus-reg-non-contiguous-rw/release/memobus-reg-non-contiguous-rw.json",
-);
+
+/** 纯清单夹具插件：只提供插件表类型，用于验证 Enter 动作适用于插件表。 */
+export const vendorTablePluginId = "e2e-vendor-table";
+export const vendorTablePluginName = "E2E Vendor Table";
+export const vendorTableTitle = "E2E vendor registers";
+export const vendorTablePluginPackage = JSON.stringify({
+  format: "mamep-plugin",
+  schemaVersion: 0,
+  manifest: {
+    id: vendorTablePluginId,
+    name: vendorTablePluginName,
+    version: "1.0.0",
+    apiVersion: "0.0",
+    description: "Manifest-only table type fixture for Enter action E2E tests.",
+    platform: { web: true, node: true },
+    requiredCapabilities: [],
+    permissions: [],
+    translations: {
+      "en-US": { tableTitle: vendorTableTitle },
+    },
+    contributes: {
+      protocolExtension: {
+        framing: "modbus-pdu",
+        protocolId: vendorTablePluginId,
+        titleKey: `plugin-${vendorTablePluginId}:tableTitle`,
+      },
+      tableType: {
+        id: "holding-register",
+        protocolId: vendorTablePluginId,
+        titleKey: `plugin-${vendorTablePluginId}:tableTitle`,
+      },
+    },
+  },
+});
 
 /** 打开 设置 → Plugins 页签。 */
 export async function openPluginsSection(page: Page) {
@@ -39,20 +69,23 @@ export async function closeSettings(page: Page): Promise<void> {
   await expect(page.locator(".settings-modal")).toBeHidden();
 }
 
-/** 通过设置页安装本地插件包，same-process 插件需要显式授权。 */
+/** 通过设置页安装本地插件包或内联清单，same-process 插件需要显式授权。 */
 export async function installPlugin(
   page: Page,
   options: {
-    filePath: string;
+    filePath?: string;
+    source?: { name: string; mimeType: string; buffer: Buffer };
     pluginName: string;
     sameProcess?: boolean;
   },
 ): Promise<void> {
+  const file = options.source ?? options.filePath;
+  if (file === undefined) throw new Error("插件文件来源不能为空");
   const section = await openPluginsSection(page);
   await section.getByRole("button", { name: "Install Plugin" }).click();
   const input = page.locator('input[data-testid="plugin-manifest-file-input"]');
   await expect(input).toBeAttached();
-  await input.setInputFiles(options.filePath);
+  await input.setInputFiles(file);
 
   const confirm = page
     .locator(".ant-modal-container")

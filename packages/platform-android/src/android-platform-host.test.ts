@@ -44,13 +44,13 @@ describe("androidCapabilities（如实声明，docs/AGENTS.md §8.4）", () => {
     expect(androidCapabilities.protocolExtensions).toContain(
       "modbus-basic-tables:coil",
     );
-    // 插件提供的协议扩展（如安川）不再写死进基础能力值。
+    // 插件提供的协议扩展（如厂商协议）不再写死进基础能力值。
     expect(androidCapabilities.protocolExtensions).not.toContain(
-      "memobus-reg-non-contiguous-rw",
+      "vendor-plugin",
     );
     expect(androidCapabilities.tableTypes).toContain("holding-register");
     expect(androidCapabilities.tableTypes).not.toContain(
-      "memobus-reg-non-contiguous-rw:holding-register",
+      "vendor-plugin:holding-register",
     );
   });
 

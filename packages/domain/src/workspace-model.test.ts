@@ -22,11 +22,11 @@ describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 
 
   it("createRegisterSheet 支持插件表类型", () => {
     const sheet = createRegisterSheet(
-      "Yaskawa",
+      "Plugin",
       0,
-      "memobus-reg-non-contiguous-rw:holding-register",
+      "example-plugin:holding-register",
     );
-    expect(sheet.type).toBe("memobus-reg-non-contiguous-rw:holding-register");
+    expect(sheet.type).toBe("example-plugin:holding-register");
   });
 
   it("新建表默认生成 defaultRowCount 个空行", () => {

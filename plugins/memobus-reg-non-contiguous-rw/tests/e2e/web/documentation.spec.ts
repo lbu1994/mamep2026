@@ -4,7 +4,7 @@
  * - 轻量 markdown 渲染（标题/列表/代码块）
  */
 import { expect, test, type Page } from "@playwright/test";
-import { installExecutablePlugin } from "./helpers/manual-plugins";
+import { installExecutablePlugin } from "@mamep2026/e2e-web/helpers/manual-plugins";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 

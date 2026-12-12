@@ -1015,15 +1015,36 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-api
     devDependencies:
+      '@mamep2026/e2e-android':
+        specifier: workspace:*
+        version: link:../../tests/e2e-android
+      '@mamep2026/e2e-fixtures':
+        specifier: workspace:*
+        version: link:../../tests/e2e-fixtures
+      '@mamep2026/e2e-vscode':
+        specifier: workspace:*
+        version: link:../../tests/e2e-vscode
+      '@mamep2026/e2e-web':
+        specifier: workspace:*
+        version: link:../../tests/e2e-web
       '@mamep2026/platform-node':
         specifier: workspace:*
         version: link:../../packages/platform-node
+      '@mamep2026/protocol-modbus':
+        specifier: workspace:*
+        version: link:../../packages/protocol-modbus
+      '@mamep2026/register-table':
+        specifier: workspace:*
+        version: link:../../packages/register-table
       '@mamep2026/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
       '@mamep2026/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       esbuild:
         specifier: ^0.25.0
         version: 0.25.0

@@ -1,4 +1,3 @@
-import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { createHash } from "node:crypto";
 /**
  * Electron 宿主侧插件执行面 e2e。
@@ -267,74 +266,6 @@ async function closeSettings(): Promise<void> {
     page.locator(".settings-modal"),
   ).toBeHidden();
 }
-
-test("vendor RTU contributions and host state follow enable, disable and uninstall", async () => {
-  const id = "memobus-reg-non-contiguous-rw";
-  if (await page.locator(".settings-modal:visible").isVisible())
-    await closeSettings();
-  await app.evaluate(
-    ({ dialog }, sourcePath) => {
-      dialog.showOpenDialog = async () => ({
-        canceled: false,
-        filePaths: [sourcePath],
-      });
-    },
-    path.join(REPO_ROOT, "plugins", id, "release", `${id}.json`),
-  );
-  try {
-    const manager = await openPluginsSection();
-    await manager.getByRole("button", { name: "Install Plugin" }).click();
-    const confirm = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Install this plugin?" });
-    await confirm
-      .getByRole("button", {
-        name: "Authorize same-process execution and install",
-        exact: true,
-      })
-      .click();
-    await expect(confirm).toBeHidden();
-    const state = manager.getByTestId(`host-plugin-state-${id}`);
-    const row = manager
-      .locator(".ant-listy-item")
-      .filter({ hasText: "Memobus Register Non-contiguous R/W" });
-    await expect(state).toContainText("Host: active");
-    await closeSettings();
-    await groupTablesByType(page);
-    const table = page.getByRole("button", {
-      name: "Memobus registers · Non-Contiguous R/W",
-      exact: true,
-    });
-    await expect(table).toBeVisible();
-    await openPluginsSection();
-    await row.getByRole("switch").click();
-    await expect(state).toContainText("Host: disabled");
-    await expect(table).toHaveCount(0);
-    await row.getByRole("switch").click();
-    await expect(state).toContainText("Host: active");
-    await closeSettings();
-    await expect(table).toBeVisible();
-    await openPluginsSection();
-    await row.getByRole("button", { name: "Uninstall", exact: true }).click();
-    const uninstall = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Uninstall this plugin?" });
-    await uninstall
-      .getByRole("button", { name: "Uninstall", exact: true })
-      .click();
-    await expect(row).toHaveCount(0);
-    await expect(table).toHaveCount(0);
-    await closeSettings();
-    await expect(page.locator(".ant-layout-header")).toContainText("Offline");
-  } finally {
-    await app.evaluate(({ dialog }, sourcePath) => {
-      dialog.showOpenDialog = async () => ({
-        canceled: false,
-        filePaths: [sourcePath],
-      });
-    }, pluginEntryPath);
-  }
-});
 
 test("安装同进程可执行插件 → 主进程 plugins-v0.json 落盘（含 executionMode/entrySource）", async () => {
   const section = await openPluginsSection();

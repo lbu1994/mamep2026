@@ -2,6 +2,9 @@
   "name": "@mamep2026/e2e-vscode",
   "private": true,
   "version": "0.0.0",
+  "exports": {
+    "./storage-harness": "./real/storage-harness.ts"
+  },
   "scripts": {
     "build": "tsc -p .",
     "pretest": "tsc -p .",

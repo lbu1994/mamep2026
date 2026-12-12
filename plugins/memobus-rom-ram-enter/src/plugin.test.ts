@@ -97,7 +97,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
       "coil",
       "discrete-input",
       "input-register",
-      "memobus-reg-non-contiguous-rw:holding-register",
+      "vendor-plugin:holding-register",
       "memobus-new-reg-non-contiguous-rw:parameter-register",
       "some-future-plugin:some-table",
     ]) {

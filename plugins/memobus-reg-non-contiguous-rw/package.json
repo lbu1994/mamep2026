@@ -9,6 +9,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config ../vitest.config.ts",
+    "test:e2e:web": "pnpm --filter @mamep2026/e2e-web exec playwright test --project=memobus-reg-non-contiguous-rw",
+    "pretest:e2e:web": "pnpm -w build:plugins",
+    "test:e2e:electron": "pnpm --filter @mamep2026/e2e-electron exec playwright test --project=memobus-reg-non-contiguous-rw",
+    "pretest:e2e:electron": "pnpm -w build:plugins && pnpm --filter @mamep2026/web build:electron",
+    "test:e2e:vscode": "pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.storage.config.ts --project=memobus-reg-non-contiguous-rw",
+    "pretest:e2e:vscode": "pnpm -w build:plugins && pnpm -w build:vscode",
+    "test:e2e:android": "pnpm --filter @mamep2026/e2e-android exec playwright test --project=memobus-reg-non-contiguous-rw",
+    "pretest:e2e:android": "pnpm -w build:plugins",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -17,9 +25,16 @@
     "@mamep2026/plugin-api": "workspace:*"
   },
   "devDependencies": {
+    "@mamep2026/e2e-android": "workspace:*",
+    "@mamep2026/e2e-fixtures": "workspace:*",
+    "@mamep2026/e2e-vscode": "workspace:*",
+    "@mamep2026/e2e-web": "workspace:*",
     "@mamep2026/platform-node": "workspace:*",
+    "@mamep2026/protocol-modbus": "workspace:*",
+    "@mamep2026/register-table": "workspace:*",
     "@mamep2026/test-kit": "workspace:*",
     "@mamep2026/typescript-config": "workspace:*",
+    "@playwright/test": "catalog:",
     "esbuild": "^0.25.0",
     "typescript": "catalog:",
     "vitest": "catalog:"

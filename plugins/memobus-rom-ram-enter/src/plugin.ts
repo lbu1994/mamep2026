@@ -6,7 +6,7 @@
  * 两个动作不声明目标表，因此适用于所有表类型。动作属于设备级命令：
  * 宿主按当前连接的标准 Modbus 路由执行（RTU FC10 / TCP MBAP+FC10），
  * 不受当前表类型 codec、表级地址变换或表可写性影响。
- * `memobus-reg-non-contiguous-rw` 等协议插件仍负责提供各自的表类型。
+ * 协议插件仍负责提供各自的表类型。
  */
 import {
   PLUGIN_API_VERSION,

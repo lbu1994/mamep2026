@@ -5,15 +5,16 @@ import {
   installPlugin,
   openPluginsSection,
   readPluginStore,
-  yaskawaPluginArtifact,
+  vendorTablePluginId,
+  vendorTablePluginName,
+  vendorTablePluginPackage,
+  vendorTableTitle,
 } from "../helpers";
 
 const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
 const enterPluginId = "memobus_rom_ram_enter";
-const yaskawaPluginId = "memobus-reg-non-contiguous-rw";
 const enterPluginName = "Memobus ROM/RAM Enter";
-const yaskawaPluginName = "Memobus Register Non-contiguous R/W";
-const table = "Memobus registers · Non-Contiguous R/W";
+const table = vendorTableTitle;
 
 /** 从存储快照中读取 schemaVersion；结构不符时返回 undefined，由断言暴露。 */
 function storedSchemaVersion(store: unknown): unknown {
@@ -60,9 +61,12 @@ async function openApp(page: Page, baseURL?: string): Promise<void> {
 
 async function installBoth(page: Page): Promise<void> {
   await installPlugin(page, {
-    filePath: yaskawaPluginArtifact,
-    pluginName: yaskawaPluginName,
-    sameProcess: true,
+    source: {
+      name: `${vendorTablePluginId}.json`,
+      mimeType: "application/json",
+      buffer: Buffer.from(vendorTablePluginPackage),
+    },
+    pluginName: vendorTablePluginName,
   });
   await installPlugin(page, {
     filePath: enterPluginArtifact,
@@ -128,14 +132,14 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
     })
     .toEqual({
       schemaVersion: 0,
-      ids: [enterPluginId, yaskawaPluginId].sort(),
+      ids: [enterPluginId, vendorTablePluginId].sort(),
     });
 
   // 刷新后从存储恢复，两个插件仍在插件管理列表中。
   await page.reload();
   await openApp(page, baseURL);
   const manager = await openPluginsSection(page);
-  await expect(manager).toContainText(yaskawaPluginName);
+  await expect(manager).toContainText(vendorTablePluginName);
   await expect(manager).toContainText(enterPluginName);
   await closeSettings(page);
 
@@ -148,7 +152,7 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
     visibleToolbar.getByRole("button", { name: "Enter RAM", exact: true }),
   ).toBeEnabled();
 
-  // 卸载 Enter 插件：动作消失，安川协议表仍由另一个插件提供。
+  // 卸载 Enter 插件：动作消失，插件表仍由另一个插件提供。
   await uninstallPlugin(page, enterPluginName);
   await expect(
     visibleToolbar.getByRole("button", { name: "Enter ROM", exact: true }),
@@ -161,10 +165,10 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
   ).toBeVisible();
   await expect
     .poll(async () => storedPluginIds(await readPluginStore(page)))
-    .toEqual([yaskawaPluginId]);
+    .toEqual([vendorTablePluginId]);
 
   // 卸载协议插件：插件表入口与被依赖的表类型一起消失。
-  await uninstallPlugin(page, yaskawaPluginName);
+  await uninstallPlugin(page, vendorTablePluginName);
   await expect(
     page.getByRole("button", { name: table, exact: true }),
   ).toHaveCount(0);
@@ -211,14 +215,14 @@ test("ROM/RAM Enter plugin adds actions to Memobus and core holding-register tab
   ).toBe(true);
   await page.setViewportSize({ width: 1600, height: 900 });
 
-  // 目标表还包含核心保持寄存器表；动作按表类型出现，不需要安川表。
+  // 目标表还包含核心保持寄存器表；动作按表类型出现，不需要插件表。
   await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
   await expect(enterRom).toBeEnabled();
   await expect(enterRam).toBeEnabled();
 
   await uninstallPlugin(page, enterPluginName);
 
-  // 卸载 Enter 插件后动作消失，安川协议表仍由另一个插件提供。
+  // 卸载 Enter 插件后动作消失，插件表仍由另一个插件提供。
   await expect(
     page.getByRole("button", { name: "Enter ROM", exact: true }),
   ).toHaveCount(0);
@@ -256,7 +260,7 @@ test("Enter ROM/RAM 在所有表类型上发送标准 FC10 帧", async ({
   await page.getByRole("tab", { name: "Comm Log" }).click();
   const log = page.getByRole("tabpanel", { name: "Comm Log" });
 
-  // 安川表：连接级路由，标准 FC10 写 0900H=0（不再使用 67H/010E）。
+  // 插件表：连接级路由，标准 FC10 写 0900H=0（不再使用 67H/010E）。
   await clearCommLog(page);
   await enterRom.click();
   await expect(log).toContainText("01 10 09 00 00 01 02 00 00");
