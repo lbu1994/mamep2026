@@ -13,6 +13,7 @@
  *
  * 全程无 console 错误。
  */
+import { waitForAutosave } from "./helpers/autosave";
 import { expect, test, type Page } from "./helpers/test";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
@@ -155,11 +156,16 @@ test("刷新后首帧渲染即已保存的主题 / 语言（无 FOUC）", async 
   await selectDarkTheme(page);
   await selectChinese(page);
   await closeSettings(page);
+  // 偏好同时写入工作区（IndexedDB）。未等自动保存就 reload，工作区会恢复旧语言
+  // 并覆盖启动缓存里的新值，导致刷新后仍是旧语言（时序相关偶发失败）。
+  await waitForAutosave(page);
 
   await installBootRecorder(page);
   await page.reload();
   // 中文界面 + 已连接（mock）：确认应用已就绪（此刻早已是「已保存偏好」）。
-  await expect(page.getByRole("banner")).toContainText("已连接", {
+  // 限定应用顶栏：表格工具栏同样是 <header>（role=banner），按 role 全局定位会
+  // 在表格挂载后命中两个元素而 strict mode 失败。
+  await expect(page.locator(".mamep-header")).toContainText("已连接", {
     timeout: 15000,
   });
 

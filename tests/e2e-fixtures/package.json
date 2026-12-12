@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./comm-log": "./src/comm-log.ts",
+    "./modal": "./src/modal.ts",
     "./polling-lifecycle": "./src/polling-lifecycle.ts",
     "./plugin-projects": "./src/plugin-projects.ts",
     "./storage-probe": "./src/storage-probe.ts",

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -21,7 +22,7 @@ test("设置可从快捷键与齿轮打开，桌面居中，移动端全屏", as
   const errors = await openApp(page);
   const modal = page.getByRole("dialog", { name: "Settings", exact: true });
   await page.keyboard.press("Control+,");
-  await expect(modal).toBeVisible();
+  await waitForModalSettled(modal);
   await expect(modal.getByRole("tab", { name: "Appearance" })).toBeVisible();
   await expect(modal.getByRole("tab", { name: "Plugins" })).toBeVisible();
   await expect(modal.getByRole("tab", { name: "Help" })).toBeVisible();
@@ -35,13 +36,14 @@ test("设置可从快捷键与齿轮打开，桌面居中，移动端全屏", as
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(modal).toBeVisible();
+  await waitForModalSettled(modal);
   await page.mouse.click(10, 10);
   await expect(modal).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect.poll(() => modal.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  await waitForModalSettled(modal);
   await modal.locator(".ant-modal-close").click();
   await expect(modal).toBeHidden();
   expect(errors).toEqual([]);
@@ -53,7 +55,13 @@ test("键盘取消工作区重置后焦点依次返回重置按钮与设置入�
   await settings.focus();
   await page.keyboard.press("Enter");
   const drawer = page.locator(".settings-modal:visible");
-  await drawer.getByRole("tab", { name: "Workspace", exact: true }).click();
+  await waitForModalSettled(drawer);
+  const workspaceTab = drawer.getByRole("tab", {
+    name: "Workspace",
+    exact: true,
+  });
+  await workspaceTab.click();
+  await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
   const reset = drawer.getByRole("button", {
     name: "Reset Workspace",
     exact: true,

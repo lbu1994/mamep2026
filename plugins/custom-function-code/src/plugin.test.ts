@@ -6,6 +6,7 @@ import {
   ContributionPointRegistry,
   PLUGIN_API_VERSION,
   PluginRegistry,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   createUnavailableSyncRegistries,
   runtimeFromLocalEntry,
@@ -34,6 +35,7 @@ function makeHarness() {
     createCodecScope: (pluginId) => codecRegistry.createScope(pluginId),
     dataType: dataTypeResolver,
     addressTransform: createAddressTransformRegistry(),
+    addressAlias: createAddressAliasRegistry(),
   };
   const registry = new PluginRegistry({
     contributionRegistry,

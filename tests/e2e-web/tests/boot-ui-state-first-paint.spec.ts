@@ -25,6 +25,9 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
     ".register-table-tabs .ant-tabs-tab-active .sheet-tab__label",
   );
   const activeBottom = document.querySelector(".bottom-panel .ant-tabs-tab-active");
+  const rowCountNode = document.querySelector(
+    ".register-table-tabs .ant-tabs-content-active [data-row-count]",
+  );
   return {
     sidebarCollapsed:
       sider === null,
@@ -37,6 +40,12 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
       // 不是闪烁）——按全量统计会把「未挂载」误判为首帧差异。
       ".register-table-tabs .ant-tabs-content-active .ant-table-tbody .ant-table-row",
     ).length,
+    // 逻辑行数（工具栏 status 的 data-row-count）：不受虚拟滚动挂载行数与
+    // 底部面板挂载时机影响，用于判断活动表的行数据是否已按持久化值就位。
+    dataRowCount:
+      rowCountNode === null
+        ? null
+        : Number(rowCountNode.getAttribute("data-row-count")),
     bottomCollapsed:
       bottom === null ? null : bottom.classList.contains("bottom-panel--collapsed"),
     bottomHeight: bottom === null ? null : round(bottom.getBoundingClientRect().height),
@@ -93,6 +102,7 @@ interface ShellSnapshot {
   tabCount: number;
   activeTabLabel: string;
   rows: number;
+  dataRowCount: number | null;
   bottomCollapsed: boolean | null;
   bottomHeight: number | null;
   activeBottomTabLabel: string;
@@ -254,13 +264,20 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
     );
   }
   // 关键断言（红 / 绿分界）：外壳首现快照 == 刷新前稳定态快照（无「先默认后切换」）。
-  expectShellStateMatch(record.shellAtFirstAppearance, settled);
+  // 不比较虚拟 DOM 行数：底部面板在表格首帧之后才挂载，表格可用高度（进而虚拟挂载行数）
+  // 在首帧与稳定态之间会变化；行数据是否就位改由逻辑行数 dataRowCount 判定。
+  expectShellStateMatch(record.shellAtFirstAppearance, settled, {
+    ignoreVirtualRowCount: true,
+  });
   // 显式复核（避免「两边都错成一样」的假绿）。
   expect(record.shellAtFirstAppearance?.tabCount).toBe(6);
   expect(record.shellAtFirstAppearance?.activeTabLabel).toBe(
     settled.activeTabLabel,
   );
-  expect(record.shellAtFirstAppearance?.rows).toBe(settled.rows);
+  expect(settled.dataRowCount).toBeGreaterThan(0);
+  expect(record.shellAtFirstAppearance?.dataRowCount).toBe(
+    settled.dataRowCount,
+  );
 
   expect(errors).toEqual([]);
 });

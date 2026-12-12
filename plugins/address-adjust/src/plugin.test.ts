@@ -5,6 +5,7 @@ import {
   ContributionPointRegistry,
   PLUGIN_API_VERSION,
   PluginRegistry,
+  createAddressAliasRegistry,
   createAddressTransformRegistry,
   createDataTypeRegistry,
   createUnavailableCommunicationApi,
@@ -40,6 +41,7 @@ function makeSyncRegistries(
     codec: { register: () => ok(undefined), list: () => [] },
     dataType: createDataTypeRegistry(),
     addressTransform,
+    addressAlias: createAddressAliasRegistry(),
   };
 }
 

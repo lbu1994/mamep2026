@@ -23,8 +23,15 @@ export async function openCommandMenu(
 }
 
 async function openTableOption(scope: Page | Frame, name: RegExp) {
-  const menu = await openCommandMenu(scope, "Table");
-  await menu.getByRole("menuitem", { name }).hover();
+  // 子菜单在 hover 后异步展开；菜单开合动画或工具栏重挂载偶发吞掉 hover，
+  // 导致子项一直不出现。整段重试（hover 与展开菜单均幂等），不使用固定 sleep。
+  await expect(async () => {
+    const menu = await openCommandMenu(scope, "Table");
+    await menu.getByRole("menuitem", { name }).hover();
+    await expect(scope.getByRole("menuitemradio").first()).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass({ timeout: 5_000 });
 }
 
 export async function setRadixHex(scope: Page | Frame) {

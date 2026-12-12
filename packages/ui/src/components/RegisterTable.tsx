@@ -4519,7 +4519,11 @@ const RegisterTableContent = memo(function RegisterTableContent({
                     {t("table.rowsSelected", { count: selectedRowIds.length })}
                   </span>
                 ) : null}
-                <span className="table-toolbar__info" role="status">
+                <span
+                  className="table-toolbar__info"
+                  role="status"
+                  data-row-count={rows.length}
+                >
                   {query
                     ? t("table.searchCount", {
                         matched: visibleRows.length,

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Worker } from "@playwright/test";
 import { createHash } from "node:crypto";
+import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import {
   applicationStorageContent,
@@ -152,6 +153,10 @@ async function openPlugins(page: Page, baseURL?: string) {
       .locator(".ant-modal-container")
       .filter({ hasText: "Connection Settings" });
     await expect(connection).toBeVisible();
+    // 同样等入场动画结束，避免 Cancel 点击落在缩放位移中的坐标上。
+    await waitForModalSettled(
+      page.locator(".ant-modal:visible").filter({ hasText: "Connection Settings" }),
+    );
     await connection
       .getByRole("button", { name: /Cancel|Close/i })
       .first()
@@ -159,10 +164,10 @@ async function openPlugins(page: Page, baseURL?: string) {
     await expect(connection).toBeHidden();
   }
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page
-    .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
-    .click();
+  // 入场 zoom 动画期间点击页签会丢失（页签只获焦点、不切换），等动画结束再点。
+  const settingsModal = page.locator(".settings-modal:visible");
+  await waitForModalSettled(settingsModal);
+  await settingsModal.getByRole("tab", { name: "Plugins" }).click();
   await expect(page.getByTestId("plugin-manager")).toBeVisible();
 }
 
