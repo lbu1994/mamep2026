@@ -17,7 +17,7 @@ const failure = (code: string) => ({
   },
 });
 
-/** 单单元插件类型（与 custom-function-code 同形）。 */
+/** 单单元插件类型（示例形态）。 */
 const speedHandlers: PluginDataTypeHandlers = {
   unitCount: 1,
   parse: (text) => {

@@ -1,5 +1,10 @@
 import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
-import { expectWriteVerify, setRadixHex, setWriteVerify, groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
+import {
+  expectWriteVerify,
+  groupTablesByType,
+  setRadixHex,
+  setWriteVerify,
+} from "@mamep2026/e2e-fixtures/register-menus";
 /**
  * Electron 端「真实串口」RTU e2e（com0com COM4↔COM5 + 真实 Web Serial）。
  *
@@ -15,10 +20,7 @@ import { expectWriteVerify, setRadixHex, setWriteVerify, groupTablesByType } fro
  * 场景与浏览器 real-serial 一致：连接 Online → FC03 读 / FC10 写 + 读回 → 写值门控
  * → 异常区 → no-response 超时 → 边界 → 扩展（分片/延迟）→ 通信日志 → 断开 → 无 console 错误。
  *
- * 插件不再随包分发/首启安装，故本 spec 在基础表用例前**先经
- * Settings → Plugins 安装** `custom-function-code` 插件（`pnpm build:plugins` 产物，
- * 安装时授权「同进程执行」——codec / dataType 属同步注册面），否则侧边栏不会出现
- * 自定义功能码分组。
+ * 插件业务用例位于各插件目录的 `tests/e2e/electron-real/`，由本平台 real config 发现。
  */
 import {
   expect,
@@ -42,8 +44,6 @@ const require = createRequire(import.meta.url);
 /** 仓库根目录（本文件位于 tests/e2e-electron/tests-real/）。 */
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 15_000;
-/** 自定义功能码示例插件（手动安装；贡献 codec / dataType / tableType）。 */
-const CUSTOM_FC_PLUGIN_ID = "custom-function-code";
 /**
  * ASCII 字符串区（从站保持寄存器 0x0010–0x001F，16 寄存器 = 32 字符）。
  * 期望文本直接由从站配置解码得出（`scripts/modbus-slave/modbus-slave.config.json`
@@ -74,16 +74,6 @@ function asciiStringRegion(): {
   }
   return { start, registerCount, text };
 }
-const CUSTOM_FC_ENTRY_PATH = path.resolve(
-  REPO_ROOT,
-  "plugins",
-  CUSTOM_FC_PLUGIN_ID,
-  "release",
-  `${CUSTOM_FC_PLUGIN_ID}.json`,
-);
-/** 侧边栏分组标题（插件 tableType 贡献的 i18n 文案，aria-label = 组标题）。 */
-const CUSTOM_FC_GROUP_LABEL = "Custom FC 65H/66H (example plugin)";
-
 // 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
@@ -228,61 +218,6 @@ async function addBasicSheet(p: Page, groupTitle: string): Promise<void> {
     .getByRole("button", { name: groupTitle, exact: true })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
-}
-
-/**
- * 经 Settings → Plugins 安装 custom-function-code 插件产物（插件一律手动安装）。
- * 生产构建下「Install Plugin」走主进程 `open-text-file` → `dialog.showOpenDialog`
- * （系统对话框无法自动化），故与 `plugin-host-execution.spec.ts` 同法用 `app.evaluate`
- * 桩替换对话框；该插件贡献 codec / dataType（同步纯函数），确认框中须授权声明的同进程执行。
- */
-async function installCustomFunctionCodePlugin(): Promise<void> {
-  await app.evaluate(async ({ dialog }, entryPath) => {
-    (dialog as unknown as { showOpenDialog: unknown }).showOpenDialog =
-      async () => ({ canceled: false, filePaths: [entryPath] });
-  }, CUSTOM_FC_ENTRY_PATH);
-
-  await page
-    .getByRole("button", { name: "Settings", exact: true })
-    .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".settings-modal:visible", {
-    timeout: 5000,
-  });
-  await page
-    .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
-    .click();
-  const section = page.getByTestId("plugin-manager");
-  await expect(section).toBeVisible();
-  await section.getByRole("button", { name: "Install Plugin" }).click();
-
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
-  await expect(
-    confirm.getByRole("button", {
-      name: "Authorize same-process execution and install",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await confirm
-    .getByRole("button", {
-      name: "Authorize same-process execution and install",
-      exact: true,
-    })
-    .click();
-  await expect(confirm).toBeHidden();
-  await expect(section).toContainText("Custom Function Code");
-
-  // 关闭 Settings（离场动画期间点击会被遮罩吞掉：等 wrapper 隐藏）。
-  await page
-    .locator(".settings-modal .ant-modal-close")
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(
-    page.locator(".settings-modal"),
-  ).toBeHidden();
 }
 
 test.beforeAll(async () => {
@@ -594,27 +529,15 @@ test("ASCII 字符串区：FC03 连续读 16 寄存器（0x0010–0x001F）+ Typ
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 });
 
-test("安装 custom-function-code 插件（手动安装 + 同进程执行）", async () => {
-  await groupTablesByType(page);
-  // 基线：未安装插件时侧边栏无自定义功能码分组。
-  const groupButton = page.getByRole("button", {
-    name: CUSTOM_FC_GROUP_LABEL,
-    exact: true,
-  });
-  await expect(groupButton).toHaveCount(0);
-
-  await installCustomFunctionCodePlugin();
-
-  // 插件的 tableType 贡献生效 → 侧边栏出现分组（后续用例据此新建自定义功能码表）。
-  await expect(groupButton.first()).toBeVisible({ timeout: CONNECTED_TIMEOUT });
-});
-
-test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + FC65/FC66", async () => {
+test("基础表（真实端口）：FC01/FC02/FC04/FC0F", async () => {
   // 所有行断言限定到活动表（多 Sheet 时不得命中隐藏表）。
   const dataCell = () =>
     activeTable(page).locator('[data-register-cell="data"]').first();
   const okDot = () =>
     activeTable(page).locator(".register-table__status-dot--success").first();
+
+  // 侧边栏切到按表类型分组，后续 addBasicSheet 按组标题新建表。
+  await groupTablesByType(page);
 
   // 线圈表：FC01 读 coil0（配置预置 1）→ 位值 "1"；FC0F 写 0 → 读回 "0"。
   await addBasicSheet(page, "COILS (R/W)");
@@ -648,29 +571,6 @@ test("基础表与自定义功能码（真实端口）：FC01/FC02/FC04/FC0F + F
   await expect(dataCell()).toHaveText("1234", {
     timeout: CONNECTED_TIMEOUT,
   });
-
-  // 自定义功能码表：FC65 读保持寄存器 1（此前 FC10 写 0x12AB）→ "12AB"；
-  // FC66 写 3=0xABCD → 回执；并用通信日志断言帧字节（FC65/FC66 与 FC03/FC10 同构，须靠帧区分）。
-  // 前置：custom-function-code 插件已在前一用例经 Settings → Plugins 安装。
-  await addBasicSheet(page, CUSTOM_FC_GROUP_LABEL);
-  await setRadixHex(page);
-  await page.getByRole("tab", { name: "Comm Log" }).click();
-  await page.getByRole("button", { name: /Clear/i }).click();
-  await setRowAddress(page, "0001");
-  await readRow(page);
-  await expectCommFrame(page, "rtu", "request", "01 65 00 01 00 01 DD C2");
-  await expect(dataCell()).toHaveText("12AB", { timeout: CONNECTED_TIMEOUT });
-
-  await setRowAddress(page, "0003");
-  await writeRow(page, "ABCD");
-  await expectCommFrame(page, "rtu", "request", "01 66 00 03 00 01 02 AB CD 9F C8");
-  await expect(okDot()).toBeVisible({ timeout: CONNECTED_TIMEOUT });
-
-  // 回到保持寄存器表，后续用例继续使用同一串口。
-  await page
-    .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" })
-    .first()
-    .evaluate((el) => (el as HTMLElement).click());
 });
 
 test("断开连接 → Offline，可重连 → Online（稳定性）", async () => {

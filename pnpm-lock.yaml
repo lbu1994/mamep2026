@@ -931,6 +931,15 @@ importers:
       '@mamep2026/data-conversion':
         specifier: workspace:*
         version: link:../../packages/data-conversion
+      '@mamep2026/e2e-android':
+        specifier: workspace:*
+        version: link:../../tests/e2e-android
+      '@mamep2026/e2e-fixtures':
+        specifier: workspace:*
+        version: link:../../tests/e2e-fixtures
+      '@mamep2026/e2e-web':
+        specifier: workspace:*
+        version: link:../../tests/e2e-web
       '@mamep2026/platform-node':
         specifier: workspace:*
         version: link:../../packages/platform-node
@@ -943,6 +952,9 @@ importers:
       '@mamep2026/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       esbuild:
         specifier: ^0.25.0
         version: 0.25.0

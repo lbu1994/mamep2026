@@ -99,7 +99,6 @@ describe("Memobus ROM/RAM Enter 插件", () => {
       "input-register",
       "memobus-reg-non-contiguous-rw:holding-register",
       "memobus-new-reg-non-contiguous-rw:parameter-register",
-      "custom-function-code:holding-register",
       "some-future-plugin:some-table",
     ]) {
       for (const actionId of ["memobus.enter-rom", "memobus.enter-ram"]) {

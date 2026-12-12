@@ -10,8 +10,10 @@
  * 3. **纯清单插件安装**：`setInputFiles(.json)` → 安全确认 → Installed → 存储落盘；
  * 4. **可执行插件安装**：内联最小隔离插件 → 安全确认 → Installed → 存储带执行面；
  * 5. **执行面真机可用**：reload 后启动路径（`startPlugins` → Blob Worker 加载）仍成功 → 卸载回收；
- * 6. **同进程执行 + 同步贡献**：以 same-process 安装 → reload 后表列表出现插件分组 → 卸载回收；
- * 7. 全程无 console 错误。
+ * 6. 全程无 console 错误。
+ *
+ * same-process 同步贡献的插件业务用例位于各插件目录的 `tests/e2e/android/`，
+ * 由本平台 Playwright 配置按目录发现。
  *
  * 两点真机约束（见 §已知限制）：
  * - **不点击 Install 按钮**：它会拉起设备侧系统文件选择器（原生 Activity），自动化无法驱动且会把
@@ -36,8 +38,6 @@ import {
   tamperStoredPlugin,
 } from "@mamep2026/e2e-fixtures/storage-helpers";
 
-/** 可执行插件（单文件 entry：codec + dataType 同步贡献）。 */
-const CUSTOM_FC_PLUGIN = "custom-function-code";
 /** 纯清单插件（无执行面，仅贡献主题色）。 */
 const THEME_PLUGIN = "example-theme";
 
@@ -180,13 +180,6 @@ async function closeTableList(): Promise<void> {
   await expect(page.locator(".mamep-mobile-drawer--sidebar")).toBeHidden({
     timeout: 10_000,
   });
-}
-
-/** 表列表中的插件贡献分组（同步注册面生效的证据；文案取 i18n `plugins.customFunctionTitle`）。 */
-function pluginContribution(page: AppSession["page"]) {
-  return page
-    .locator(".sheet-sidebar__group-title")
-    .filter({ hasText: "Custom FC 65H/66H" });
 }
 
 /** 经隐藏文件输入投递插件文件（绕过系统文件选择器）并在安全确认框中确认。 */
@@ -405,32 +398,6 @@ test("reload 后 isolated 可执行插件仍被真机加载（Blob Worker 路径
   expect(await storedPlugin("isolated-reload-regression")).toBeUndefined();
 });
 
-test("same-process 可执行插件贡献在真机生效（表列表出现插件分组），卸载后回收", async () => {
-  const page = session.page;
-
-  await openPluginsSection();
-  await installPluginByFile({
-    filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.json`),
-    sameProcess: true,
-  });
-  expect((await storedPlugin(CUSTOM_FC_PLUGIN))?.executionMode).toBe(
-    "same-process",
-  );
-  await closeSettings();
-
-  // 重载后由存储重建同进程执行面 → 同步贡献（codec / tableType）注册 → 表列表出现分组。
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await waitForAppReady();
-  await openTableList();
-  await expect(pluginContribution(page)).toBeVisible({ timeout: 15_000 });
-  await closeTableList();
-
-  await uninstallPlugin("Custom Function Code");
-  // 贡献回收：分组节点从 DOM 消失（表列表已渲染过，可直接断言）。
-  await expect(pluginContribution(page)).toHaveCount(0);
-  expect(await storedPlugin(CUSTOM_FC_PLUGIN)).toBeUndefined();
-});
-
 test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contributions", async () => {
   const page = session.page;
   const id = "memobus-reg-non-contiguous-rw";
@@ -519,11 +486,6 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
       .toBe(false);
   };
   try {
-    await openPluginsSection();
-    await installPluginByFile({
-      sameProcess: true,
-      filePath: pluginArtifact(CUSTOM_FC_PLUGIN, `${CUSTOM_FC_PLUGIN}.json`),
-    });
     await installRevision(1);
     await expect(page.locator("html")).toHaveAttribute(
       "data-vendor-revision",
@@ -533,7 +495,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await closeSettings();
     await openTableList();
     await expect(vendorGroup).toHaveCount(0);
-    await expect(pluginContribution(page)).toBeVisible();
+    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
     await closeTableList();
 
     // Replacement uses the supported disabled-plugin install path and fresh consent.
@@ -563,7 +525,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     );
     await openTableList();
     await expect(vendorGroup).toHaveCount(1);
-    await expect(pluginContribution(page)).toBeVisible();
+    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
     await closeTableList();
 
     await disableVendor();
@@ -581,7 +543,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await closeSettings();
     await openTableList();
     await expect(vendorGroup).toHaveCount(0);
-    await expect(pluginContribution(page)).toBeVisible();
+    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
     await closeTableList();
     await installRevision(4);
     await expect(page.locator("html")).toHaveAttribute(
@@ -591,7 +553,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await closeSettings();
     await openTableList();
     await expect(vendorGroup).toHaveCount(1);
-    await expect(pluginContribution(page)).toBeVisible();
+    expect(await storedPlugin(THEME_PLUGIN)).toBeDefined();
     await closeTableList();
     await openPluginsSection();
     const retained = await storedPlugin(id);
@@ -621,14 +583,8 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     });
   } finally {
     await closeTableList();
-    try {
-      if (await storedPlugin(id)) await uninstallPlugin(name);
-    } finally {
-      if (await storedPlugin(CUSTOM_FC_PLUGIN))
-        await uninstallPlugin("Custom Function Code");
-    }
+    if (await storedPlugin(id)) await uninstallPlugin(name);
     expect(await storedPlugin(id)).toBeUndefined();
-    expect(await storedPlugin(CUSTOM_FC_PLUGIN)).toBeUndefined();
     await expect(vendorGroup).toHaveCount(0);
   }
 });

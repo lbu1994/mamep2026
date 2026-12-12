@@ -1,11 +1,11 @@
 import { groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
-import { expect, test, type Page } from "./helpers/test";
-import { waitForAutosave } from "./helpers/autosave";
+import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
+import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 import {
   closeSettings,
   installExecutablePlugin,
   openPluginsSection,
-} from "./helpers/manual-plugins";
+} from "@mamep2026/e2e-web/helpers/manual-plugins";
 
 function storedTable(page: Page) {
   return page.evaluate(
