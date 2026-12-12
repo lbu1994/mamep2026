@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
  * Electron 宿主侧插件执行面 e2e。
  *
  * 验证 Electron 端「插件一律手动安装 + 同进程执行」在**主进程**的真实闭环：
- * - 经 Settings → Plugins → Install Plugin 安装 `pnpm build:plugins` 产出的可执行插件
- *   （address-adjust，manifest 经主进程 open-text-file 读取；对话框由 electronApp.evaluate 桩替换）；
+ * - 经 Settings → Plugins → Install Plugin 安装测试内生成的同进程可执行插件夹具
+ *   （manifest 经主进程 open-text-file 读取；对话框由 electronApp.evaluate 桩替换）；
  * - 确认框中显式授权「同进程执行」（Same process）→ 渲染端 `plugin-store-save` → 主进程
  *   `plugins-v0.json` 原子落盘（断言文件内容含 executionMode/entrySource）；
  * - 主进程侧插件执行面随之同步（`onPluginStoreSaved` → HostPluginRuntime.sync）：插件被主进程加载
@@ -35,15 +35,55 @@ import { applicationStorageContent } from "@mamep2026/e2e-fixtures/storage-helpe
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 
-/** 插件产物（`pnpm build:plugins` 输出；见 scripts/build-plugins.mjs）。 */
-const PLUGIN_ID = "builtin-address-adjust";
-const PLUGIN_ENTRY_PATH = path.resolve(
-  REPO_ROOT,
-  "plugins",
-  "address-adjust",
-  "release",
-  `${PLUGIN_ID}.json`,
-);
+/** 宿主执行夹具：测试内生成，避免依赖具体插件的构建产物。 */
+const PLUGIN_ID = "fixture-offset";
+let pluginEntryPath = "";
+
+function fixtureDistribution(): string {
+  const manifest = {
+    id: PLUGIN_ID,
+    name: "Offset fixture",
+    version: "1.0.0",
+    apiVersion: "0.0",
+    description: "Same-process address transform fixture.",
+    platform: { web: true, node: true },
+    permissions: [],
+    requiredCapabilities: [],
+    executionRequirements: {
+      version: 0,
+      requiredExecution: "same-process",
+      reason: "Registers a synchronous address transform.",
+    },
+    translations: { "en-US": { offsetTitle: "Offset fixture" } },
+    contributes: {
+      addressTransform: {
+        id: "fixture.offset",
+        protocol: "rtu",
+        titleKey: "offsetTitle",
+        defaultConfig: { enabled: false },
+      },
+    },
+  };
+  const entrySource = `export const manifest = ${JSON.stringify(manifest)};
+export function activate(ctx) {
+  ctx.registries.addressTransform.register({
+    id: "fixture.offset",
+    protocol: "rtu",
+    apply(value) { return { ok: true, value: value - 1 }; },
+  });
+}`;
+  return JSON.stringify({
+    format: "mamep-plugin",
+    schemaVersion: 0,
+    manifest,
+    entrySource,
+    integrity: {
+      algorithm: "SHA-256",
+      encoding: "utf-8",
+      digest: createHash("sha256").update(entrySource).digest("hex"),
+    },
+  });
+}
 
 let userDataDir = "";
 let app: ElectronApplication;
@@ -144,7 +184,7 @@ export async function activate() {
       canceled: false,
       filePaths: [sourcePath],
     });
-  }, PLUGIN_ENTRY_PATH);
+  }, pluginEntryPath);
   await closeSettings();
 });
 
@@ -181,12 +221,14 @@ async function launch(userDataDirPath: string): Promise<void> {
 
 test.beforeAll(async () => {
   userDataDir = await mkdtemp(path.join(tmpdir(), "mamep-plugin-host-"));
-  // 系统对话框不可自动化：主进程 dialog.showOpenDialog 桩 → 插件产物路径。
+  pluginEntryPath = path.join(userDataDir, "offset-fixture.json");
+  await writeFile(pluginEntryPath, fixtureDistribution(), "utf8");
+  // 系统对话框不可自动化：主进程 dialog.showOpenDialog 桩 → 插件夹具路径。
   await launch(userDataDir);
   await app.evaluate(async ({ dialog }, entryPath) => {
     (dialog as unknown as { showOpenDialog: unknown }).showOpenDialog =
       async () => ({ canceled: false, filePaths: [entryPath] });
-  }, PLUGIN_ENTRY_PATH);
+  }, pluginEntryPath);
 });
 
 test.afterAll(async () => {
@@ -290,7 +332,7 @@ test("vendor RTU contributions and host state follow enable, disable and uninsta
         canceled: false,
         filePaths: [sourcePath],
       });
-    }, PLUGIN_ENTRY_PATH);
+    }, pluginEntryPath);
   }
 });
 
@@ -317,7 +359,7 @@ test("安装同进程可执行插件 → 主进程 plugins-v0.json 落盘（含 
     })
     .click();
   await expect(confirm).toBeHidden({ timeout: 10000 });
-  await expect(section).toContainText("Address Adjust", { timeout: 10000 });
+  await expect(section).toContainText("Offset fixture", { timeout: 10000 });
   await closeSettings();
 
   // 主进程 plugins-v0.json 原子落盘：插件记录含 entrySource + executionMode。
@@ -357,7 +399,7 @@ test("重启（同 userData）→ 插件仍在（主进程按 plugins-v0.json �
   await app.close();
   await launch(userDataDir);
   const section = await openPluginsSection();
-  await expect(section).toContainText("Address Adjust", { timeout: 10000 });
+  await expect(section).toContainText("Offset fixture", { timeout: 10000 });
   await closeSettings();
 });
 
@@ -374,7 +416,7 @@ test("卸载 → plugins-v0.json 清空（宿主侧插件随之注销）", async
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Uninstall", exact: true }).click();
   await expect(confirm).toBeHidden();
-  await expect(section).not.toContainText("Address Adjust", { timeout: 10000 });
+  await expect(section).not.toContainText("Offset fixture", { timeout: 10000 });
   await closeSettings();
 
   await expect

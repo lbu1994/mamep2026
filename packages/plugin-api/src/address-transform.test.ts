@@ -4,7 +4,7 @@ import { createAddressTransformRegistry } from "./address-transform";
 
 describe("AddressTransformRegistry", () => {
   const transform = {
-    id: "builtin.address-adjust",
+    id: "fixture.offset",
     protocol: "rtu",
     titleKey: "table.addressAdjust",
     defaultConfig: { enabled: false },
@@ -16,7 +16,7 @@ describe("AddressTransformRegistry", () => {
     const result = registry.register(transform);
     expect(result.ok).toBe(true);
     expect(registry.list()).toEqual([transform]);
-    expect(registry.get("builtin.address-adjust")).toBe(transform);
+    expect(registry.get("fixture.offset")).toBe(transform);
   });
 
   it("rejects duplicate id registration (no overwrite)", () => {
@@ -31,7 +31,7 @@ describe("AddressTransformRegistry", () => {
       expect(dup.error.code).toBe("PLUGIN_TRANSFORM_ALREADY_REGISTERED");
     }
     // 原变换保留。
-    expect(registry.get("builtin.address-adjust")?.apply(5)).toEqual(ok(4));
+    expect(registry.get("fixture.offset")?.apply(5)).toEqual(ok(4));
   });
 
   it("returns undefined for unknown id and empty list initially", () => {

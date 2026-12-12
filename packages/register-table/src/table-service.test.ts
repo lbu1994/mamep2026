@@ -18,9 +18,9 @@ import {
 import { appendCrc } from "@mamep2026/protocol-modbus";
 import { RegisterTableService } from "./table-service";
 
-/** 注入式 Address Adjust 变换（插件外部化：测试模拟随包插件提供）。 */
+/** 注入式地址变换（测试模拟插件提供）。 */
 const minusOneTransform = {
-  id: "builtin.address-adjust",
+  id: "fixture.offset",
   protocol: "rtu",
   apply: (v: number) => ok(v - 1),
   validate: (v: number) => ok(v === 0 ? null : null),

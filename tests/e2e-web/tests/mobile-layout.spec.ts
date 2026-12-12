@@ -8,7 +8,6 @@ import { openCommandMenu, setRadixHex } from "@mamep2026/e2e-fixtures/register-m
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { installExecutablePlugin } from "./helpers/manual-plugins";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -23,23 +22,6 @@ async function openMobileApp(page: Page): Promise<void> {
     page.locator(".connection-cluster__button[data-conn-state='connected']"),
   ).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
-}
-
-/**
- * 安装 Address Adjust 插件（地址变换由插件贡献，不再随包安装）。
- * 在**桌面视口**下安装（Settings 入口在窄视口下可能收进「更多」菜单）：
- * 先以默认视口进入应用 → 安装（同进程，同步能力必需）→ 再切到移动视口重载（已持久化）。
- */
-async function installAddressAdjust(page: Page): Promise<void> {
-  await page.goto(BASE_URL);
-  await expect(
-    page.locator(".connection-cluster__button[data-conn-state='connected']"),
-  ).toBeVisible({ timeout: 15000 });
-  await installExecutablePlugin(page, {
-    pluginId: "builtin-address-adjust",
-    pluginName: "Address Adjust",
-    executionMode: "same-process",
-  });
 }
 
 test("移动顶栏显示设备与连接状态，侧栏打开连接设置", async ({ page }) => {
@@ -179,8 +161,6 @@ test("移动表格：横向滚动 + 无固定列 + 行高 44", async ({ page }) 
 test("移动工具栏：表格配置与通信操作分组，从站地址在工具栏", async ({
   page,
 }) => {
-  // Address Adjust 现为插件贡献：先安装（同进程）再切移动视口。
-  await installAddressAdjust(page);
   await openMobileApp(page);
 
   const toolbar = page.locator(".register-table__summary:visible");
@@ -189,7 +169,7 @@ test("移动工具栏：表格配置与通信操作分组，从站地址在工�
   const commMenu = await openCommandMenu(page, "Comm");
   await expect(commMenu.getByRole("menuitem", { name: /Read All/ })).toBeVisible();
   const menu = await openCommandMenu(page, "Table");
-  for (const name of [/Undo/, /Redo/, /write verification/i, /Address Adjust/, /Auto-fit Columns/]) {
+  for (const name of [/Undo/, /Redo/, /write verification/i, /Auto-fit Columns/]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   }
   await setRadixHex(page);

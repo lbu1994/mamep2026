@@ -587,12 +587,12 @@ describe("host-message TCP session kinds（2026-08-23 两端 TCP 接线）", () 
       type: "request",
       messageId: "req-set-addr-transform",
       kind: "session-set-address-transform",
-      payload: { transformId: "builtin.address-adjust", enabled: true },
+      payload: { transformId: "fixture.offset", enabled: true },
     });
     expect(result.ok).toBe(true);
     if (result.ok && result.value.type === "request") {
       expect(result.value.payload).toEqual({
-        transformId: "builtin.address-adjust",
+        transformId: "fixture.offset",
         enabled: true,
       });
     }

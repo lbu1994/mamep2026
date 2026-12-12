@@ -1,4 +1,3 @@
-import * as path from "node:path";
 /**
  * VSCode 端骨架 e2e（真实 VSCode + 扩展，生产构建路径）：
  * 1) 激活 → 命令 mamep2026.openMainPanel 打开主面板；
@@ -810,37 +809,47 @@ async function runReconnectLoop(): Promise<void> {
  * 安装/卸载经 plugin-store-save（不弹文件对话框）：UI 安装流程由 tests/e2e-web
  * plugin-install.spec.ts（浏览器）与 tests/e2e-electron plugin-host-execution.spec.ts 覆盖；
  * 本用例专注**宿主侧执行与生效**这一唯一可在 Extension Host 观测的路径。
- * 插件产物路径由 run-e2e.mjs 经环境变量注入（需先 `pnpm build:plugins`）。
+ * 插件载荷在测试内生成，不依赖具体插件的构建产物。
  */
 async function runPluginHostLoop(): Promise<void> {
-  const pluginRoot = process.env.MAMEP_E2E_PLUGIN_ROOT;
-  assert.ok(pluginRoot, "plugin directory is required");
-  const artifact = "builtin-address-adjust.json";
-  const candidates: string[] = [];
-  for (const folder of await fs.readdir(pluginRoot, {withFileTypes:true})) {
-    if (!folder.isDirectory()) continue;
-    const release = path.join(pluginRoot, folder.name, "release");
-    const files = await fs.readdir(release).catch((error: NodeJS.ErrnoException): string[] => {
-      if (error.code === "ENOENT") return [];
-      throw error;
-    });
-    if (files.includes(artifact)) candidates.push(path.join(release, artifact));
-  }
-  assert.equal(candidates.length, 1);
-  const [entryPath] = candidates;
-  assert.ok(entryPath);
-  const distribution = JSON.parse(await fs.readFile(entryPath, "utf8"));
-  assert.equal(distribution.manifest.id, "builtin-address-adjust");
-  const entrySource = distribution.entrySource;
-  const integrity = distribution.integrity;
-  const manifest: unknown = distribution.manifest;
-  assert.ok(typeof manifest === "object" && manifest !== null);
-  const normalizedManifest = {
-    requiredCapabilities: [],
+  const manifest = {
+    id: "fixture-offset",
+    name: "Offset fixture",
+    version: "1.0.0",
+    apiVersion: "0.0",
+    description: "Same-process address transform fixture.",
+    platform: { web: true, node: true },
     permissions: [],
-    contributes: {},
-    ...manifest,
+    requiredCapabilities: [],
+    executionRequirements: {
+      version: 0,
+      requiredExecution: "same-process",
+      reason: "Registers a synchronous address transform.",
+    },
+    translations: { "en-US": { offsetTitle: "Offset fixture" } },
+    contributes: {
+      addressTransform: {
+        id: "fixture.offset",
+        protocol: "rtu",
+        titleKey: "offsetTitle",
+        defaultConfig: { enabled: false },
+      },
+    },
   };
+  const entrySource = `export const manifest = ${JSON.stringify(manifest)};
+export function activate(ctx) {
+  ctx.registries.addressTransform.register({
+    id: "fixture.offset",
+    protocol: "rtu",
+    apply(value) { return { ok: true, value: value - 1 }; },
+  });
+}`;
+  const integrity = {
+    algorithm: "SHA-256",
+    encoding: "utf-8",
+    digest: createHash("sha256").update(entrySource).digest("hex"),
+  };
+  const normalizedManifest = manifest;
   const canonical = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(canonical);
     if (typeof value === "object" && value !== null) {
@@ -870,7 +879,7 @@ async function runPluginHostLoop(): Promise<void> {
       .digest("hex"),
     permissions: normalizedManifest.permissions,
   };
-  const TRANSFORM_ID = "builtin.address-adjust";
+  const TRANSFORM_ID = "fixture.offset";
 
   const readAt = async (address: number): Promise<unknown> => {
     const read = await rpcEnvelope("session-read-row", {

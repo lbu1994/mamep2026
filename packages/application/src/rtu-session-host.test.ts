@@ -87,7 +87,7 @@ function createHarness(): Harness {
   const host = new RtuSessionHost({
     clock,
     events: events as RtuSessionHostEvents,
-    // 地址变换解析（插件外部化）：模拟随包 address-adjust 插件提供的 resolver。
+    // 地址变换解析（插件外部化）：模拟地址变换插件提供的 resolver。
     resolveAddressTransform: (id) => (id === offset.id ? offset : null),
   });
   return { host, clock, transport, device, events };

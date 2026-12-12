@@ -1,12 +1,12 @@
 import { openCommandMenu, addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "./helpers/test";
-import { waitForAutosave } from "./helpers/autosave";
+import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
+import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 import {
   installExecutablePlugin,
   installPluginFile,
-} from "./helpers/manual-plugins";
+} from "@mamep2026/e2e-web/helpers/manual-plugins";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -169,4 +169,21 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   await expect(
     (await adjustControl(page)).locator(".ant-select-content"),
   ).toHaveText("Offset mapping");
+});
+
+test("mobile toolbar keeps the Address Adjust menu after the plugin is installed", async ({
+  page,
+}) => {
+  const errors = await openApp(page);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.reload();
+  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+    timeout: 15000,
+  });
+
+  const menu = await openCommandMenu(page, "Table");
+  await expect(
+    menu.getByRole("menuitem", { name: /Address Adjust/ }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });

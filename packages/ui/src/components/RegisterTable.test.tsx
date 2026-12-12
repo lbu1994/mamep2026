@@ -921,16 +921,16 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
     });
     registry.register(
       {
-        id: "builtin-address-adjust",
-        name: "Address Adjust",
+        id: "fixture-offset",
+        name: "Offset fixture",
         version: "1.0.0",
         apiVersion: "0.0",
-        description: "Built-in table-level Address Adjust.",
+        description: "Table-level offset fixture.",
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
           addressTransform: {
-            id: "builtin.address-adjust",
+            id: "fixture.offset",
             protocol: "rtu",
             titleKey: "Offset fixture",
             defaultConfig: { enabled: false },
@@ -943,7 +943,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         runtime: {
           activate(ctx) {
             ctx.registries.addressTransform.register({
-              id: "builtin.address-adjust",
+              id: "fixture.offset",
               pluginId: ctx.pluginId,
               protocol: "rtu",
               apply: (address) => ok(address),
@@ -999,7 +999,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
     });
   });
 
-  it("默认 OFF；切到 ON 更新本表 addressTransform（内置 builtin.address-adjust）", async () => {
+  it("默认 OFF；切到 ON 更新本表 addressTransform（注入 fixture.offset）", async () => {
     const sid = sheetId();
     expect(
       useAppStore.getState().workspace.sheets[0]?.addressTransform,
@@ -1016,14 +1016,14 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
     await waitFor(() => {
       expect(
         useAppStore.getState().workspace.sheets[0]?.addressTransform,
-      ).toEqual({ transformId: "builtin.address-adjust", enabled: true });
+      ).toEqual({ transformId: "fixture.offset", enabled: true });
     });
   });
 
   it("切回 OFF 关闭本表调整", async () => {
     const sid = sheetId();
     useAppStore.getState().setSheetAddressTransform(sid, {
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     render(<RegisterTable sheetId={sid} />);

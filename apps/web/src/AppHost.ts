@@ -155,7 +155,7 @@ export interface AppHostOptions {
    */
   syncRegistries?: PluginHostSyncRegistries | undefined;
   /**
-   * 地址变换解析：经 address-adjust 插件的
+   * 地址变换解析：经地址变换插件的
    * AddressTransformRegistry 解析 transformId → 变换；缺省不调整（核心不再内置变换）。
    */
   resolveAddressTransform?:
@@ -266,7 +266,7 @@ export class BrowserAppHost
   private pluginCleanup: Promise<Result<{ removed: number }>> | null = null;
   /** codec 注册表：插件 activate 填充；connect 按活动表协议路由。 */
   private readonly codecRegistry: CodecRegistry | null;
-  /** 地址变换解析：address-adjust 插件注册表经装配注入。 */
+  /** 地址变换解析：地址变换插件注册表经装配注入。 */
   private readonly resolveAddressTransform:
     ((transformId: string) => AddressTransform | null) | null;
   private readonly getDataTypeResolver: (() => DataTypeResolver) | null;

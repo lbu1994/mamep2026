@@ -3,6 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "exports": {
+    "./helpers/autosave": "./tests/helpers/autosave.ts",
+    "./helpers/test": "./tests/helpers/test.ts",
+    "./helpers/manual-plugins": "./tests/helpers/manual-plugins.ts"
+  },
   "scripts": {
     "test": "playwright test --config=playwright.functional.config.ts",
     "test:timing": "playwright test --project=timing --workers=1",

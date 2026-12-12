@@ -62,14 +62,14 @@ function resultFor(sheet: RegisterSheet, row: RegisterRow, address: number) {
   };
 }
 
-/** 表级启用内置 Address Adjust。 */
+/** 表级启用注入的地址变换。 */
 function adjustOn(): AddressTransformConfig {
-  return { transformId: "builtin.address-adjust", enabled: true };
+  return { transformId: "fixture.offset", enabled: true };
 }
 
-/** 注入式解析器（插件外部化：核心不再内置，测试模拟随包插件 resolver）。 */
-const resolveBuiltin: (id: string) => AddressTransform | null = (id) =>
-  id === "builtin.address-adjust"
+/** 注入式解析器（核心不内置变换，测试模拟插件 resolver）。 */
+const resolveFixture: (id: string) => AddressTransform | null = (id) =>
+  id === "fixture.offset"
     ? {
         id,
         protocol: "rtu",
@@ -152,7 +152,7 @@ describe("buildPollingTargets", () => {
     row.pollingEnabled = true;
     const sheet = makeSheet("s", [row], { addressTransform: adjustOn() });
     const targets = buildPollingTargets([sheet], {
-      resolveAddressTransform: resolveBuiltin,
+      resolveAddressTransform: resolveFixture,
     });
     expect(targets).toEqual([
       {
@@ -171,7 +171,7 @@ describe("buildPollingTargets", () => {
     expect(
       buildPollingTargets(
         [makeSheet("s", [row], { addressTransform: adjustOn() })],
-        { resolveAddressTransform: resolveBuiltin },
+        { resolveAddressTransform: resolveFixture },
       ),
     ).toEqual([]);
   });
@@ -184,7 +184,7 @@ describe("buildPollingTargets", () => {
     const sheetA = makeSheet("a", [onRow], { addressTransform: adjustOn() });
     const sheetB = makeSheet("b", [offRow]);
     const targets = buildPollingTargets([sheetA, sheetB], {
-      resolveAddressTransform: resolveBuiltin,
+      resolveAddressTransform: resolveFixture,
     });
     expect(targets).toEqual([
       {
@@ -343,10 +343,10 @@ describe("applyPollResult", () => {
     const row = makeRow(0x0003);
     row.pollingEnabled = true;
     const sheet = makeSheet("s", [row], { addressTransform: adjustOn() });
-    expect(pollResultAddressMatches(row, sheet, 0x0002, resolveBuiltin)).toBe(
+    expect(pollResultAddressMatches(row, sheet, 0x0002, resolveFixture)).toBe(
       true,
     );
-    expect(pollResultAddressMatches(row, sheet, 0x0003, resolveBuiltin)).toBe(
+    expect(pollResultAddressMatches(row, sheet, 0x0003, resolveFixture)).toBe(
       false,
     );
   });

@@ -534,12 +534,12 @@ describe("setSheetAddressTransform / setThemePrimary", () => {
     if (second === undefined) throw new Error("missing second sheet");
 
     useAppStore.getState().setSheetAddressTransform(first, {
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     const after = useAppStore.getState().workspace.sheets;
     expect(after.find((s) => s.sheetId === first)?.addressTransform).toEqual({
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     expect(
@@ -550,7 +550,7 @@ describe("setSheetAddressTransform / setThemePrimary", () => {
   it("setSheetAddressTransform(null) 关闭表级调整", () => {
     const first = firstSheetId();
     useAppStore.getState().setSheetAddressTransform(first, {
-      transformId: "builtin.address-adjust",
+      transformId: "fixture.offset",
       enabled: true,
     });
     useAppStore.getState().setSheetAddressTransform(first, null);

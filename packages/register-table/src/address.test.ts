@@ -337,7 +337,7 @@ describe("applyAddressTransform / resolveSheetAddressTransform（表级地址变
 
   it("applies an injected transform（用户地址 − 1）", () => {
     const minusOne = {
-      id: "builtin.address-adjust",
+      id: "fixture.offset",
       protocol: "rtu",
       apply: (v: number) => ok(v - 1),
       validate: () => ok(null),
@@ -349,7 +349,7 @@ describe("applyAddressTransform / resolveSheetAddressTransform（表级地址变
 
   it("transform reject user address 0（下溢 → 结构化错误）", () => {
     const minusOne = {
-      id: "builtin.address-adjust",
+      id: "fixture.offset",
       protocol: "rtu",
       apply: (v: number) =>
         v === 0
@@ -373,17 +373,17 @@ describe("applyAddressTransform / resolveSheetAddressTransform（表级地址变
     expect(resolveSheetAddressTransform(null)).toBeNull();
     expect(
       resolveSheetAddressTransform({
-        transformId: "builtin.address-adjust",
+        transformId: "fixture.offset",
         enabled: false,
       }),
     ).toBeNull();
     const enabled = resolveSheetAddressTransform(
       {
-        transformId: "builtin.address-adjust",
+        transformId: "fixture.offset",
         enabled: true,
       },
       (id) =>
-        id === "builtin.address-adjust"
+        id === "fixture.offset"
           ? {
               id,
               protocol: "rtu",
@@ -399,7 +399,7 @@ describe("applyAddressTransform / resolveSheetAddressTransform（表级地址变
   it("resolveSheetAddressTransform：缺省 resolver 不解析任何 id（核心不再内置变换）", () => {
     expect(
       resolveSheetAddressTransform({
-        transformId: "builtin.address-adjust",
+        transformId: "fixture.offset",
         enabled: true,
       }),
     ).toBeNull();
