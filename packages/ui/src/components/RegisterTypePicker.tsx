@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, useRef, useState } from "react";
+import type { DefaultOptionType } from "antd/es/cascader";
 import { CheckOutlined, DownOutlined } from "@ant-design/icons";
 import type { DataType } from "@mamep2026/domain";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../type-split";
 
 import { CellClipboardContext } from "./cell-clipboard";
+import { AllowedTypeOptionsContext } from "./allowed-type-options";
 import { HiddenTypeOptionsContext } from "./hidden-type-options";
 
 const Cascader = lazy(() => import("antd/es/cascader"));
@@ -43,6 +45,7 @@ export function RegisterTypePicker({
 }) {
   const wrapper = useRef<HTMLSpanElement>(null);
   const hiddenOptions = useContext(HiddenTypeOptionsContext);
+  const allowedOptions = useContext(AllowedTypeOptionsContext);
   const [pickerOpen, setPickerOpen] = useState(true);
   const [triggerWidth, setTriggerWidth] = useState<number | null>(null);
   const value =
@@ -119,7 +122,10 @@ export function RegisterTypePicker({
   const menuOptions = hiddenOptions?.length
     ? options.filter((option) => !hiddenOptions.includes(option.value))
     : options;
-  const choices = menuOptions.map((option) => {
+  const isAllowed = (type: string | null | undefined): boolean =>
+    allowedOptions === undefined ||
+    (type !== null && type !== undefined && allowedOptions.includes(type));
+  const choices: DefaultOptionType[] = menuOptions.flatMap((option): DefaultOptionType[] => {
     const radix = option.value;
     const current = radix === value;
     const item = {
@@ -129,18 +135,23 @@ export function RegisterTypePicker({
       "data-current": current || undefined,
     };
     if (radix !== "unsigned" && radix !== "signed") {
-      return { ...item, dataType: option.dataType ?? radix };
+      const dataType = option.dataType ?? radix;
+      return isAllowed(dataType) ? [{ ...item, dataType }] : [];
     }
-    return {
+    const factors = SCALE_OPTIONS.filter((factor) =>
+      isAllowed(combineRadixScale(radix, factor)),
+    );
+    if (factors.length === 0) return [];
+    return [{
       ...item,
-      children: SCALE_OPTIONS.map((factor) => ({
+      children: factors.map((factor) => ({
         value: factor,
         label: `×${factor}`,
         "aria-label": `${scaleLabel} ×${factor}`,
         "data-current": (current && factor === scale) || undefined,
         dataType: combineRadixScale(radix, factor),
       })),
-    };
+    }];
   });
   return (
     <Suspense fallback={trigger}>

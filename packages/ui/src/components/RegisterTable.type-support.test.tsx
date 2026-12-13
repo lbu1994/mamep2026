@@ -24,6 +24,7 @@ import { makeHost } from "../test/make-app-host";
 import { readRowById, writeRowById } from "../row-io";
 import { RegisterTable } from "./RegisterTable";
 import { RegisterTypePicker } from "./RegisterTypePicker";
+import { AllowedTypeOptionsContext } from "./allowed-type-options";
 import { HiddenTypeOptionsContext } from "./hidden-type-options";
 import { App as AntApp } from "antd";
 import { parseWorkspace, serializeWorkspace } from "@mamep2026/workspace";
@@ -76,6 +77,68 @@ it("keeps a saved type visible while the plugin hides its menu option", async ()
   rerender(<HiddenTypeOptionsContext.Provider value={undefined}>{picker}</HiddenTypeOptionsContext.Provider>);
   await screen.findByRole("menuitemcheckbox", { name: "Bool" });
   expect(change).not.toHaveBeenCalled();
+});
+
+it("offers only allowed types and scale factors", async () => {
+  const picker = (
+    <RegisterTypePicker
+      options={[
+        { value: "hex", label: "HEX" },
+        { value: "unsigned", label: "Unsigned Dec." },
+        { value: "signed", label: "Signed Dec." },
+        { value: "binary", label: "Binary" },
+      ]}
+      dataType="hex"
+      label="Type"
+      scaleLabel="Scale"
+      onChange={() => {}}
+    />
+  );
+  render(
+    <AllowedTypeOptionsContext.Provider value={["hex", "unsigned"]}>
+      {picker}
+    </AllowedTypeOptionsContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("combobox", { name: "Type" }));
+  await screen.findByRole("menuitemcheckbox", { name: "HEX" });
+  expect(
+    screen.getByRole("menuitemcheckbox", { name: "Unsigned Dec." }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("menuitemcheckbox", { name: "Signed Dec." }),
+  ).toBeNull();
+  expect(screen.queryByRole("menuitemcheckbox", { name: "Binary" })).toBeNull();
+  fireEvent.click(
+    screen.getByRole("menuitemcheckbox", { name: "Unsigned Dec." }),
+  );
+  await screen.findByRole("menuitemcheckbox", { name: "Scale ×1" });
+  expect(
+    screen.queryByRole("menuitemcheckbox", { name: "Scale ×0.1" }),
+  ).toBeNull();
+});
+
+it("keeps a saved type visible when the allowlist excludes it", async () => {
+  render(
+    <AllowedTypeOptionsContext.Provider value={["hex", "unsigned"]}>
+      <RegisterTypePicker
+        options={[
+          { value: "hex", label: "HEX" },
+          { value: "signed", label: "Signed Dec." },
+        ]}
+        dataType="signed"
+        label="Type"
+        scaleLabel="Scale"
+        onChange={() => {}}
+      />
+    </AllowedTypeOptionsContext.Provider>,
+  );
+  const trigger = screen.getByRole("combobox", { name: "Type" });
+  expect(trigger.textContent).toContain("Signed Dec.");
+  fireEvent.click(trigger);
+  await screen.findByRole("menuitemcheckbox", { name: "HEX" });
+  expect(
+    screen.queryByRole("menuitemcheckbox", { name: "Signed Dec." }),
+  ).toBeNull();
 });
 
 describe.each([false, true])("type support (mobile: %s)", (mobile) => {

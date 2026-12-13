@@ -98,6 +98,10 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
     .refine(keys => new Set(keys).size === keys.length, "Duplicate column ids")
     .optional(),
   hiddenTypeOptions: z.array(z.string().min(1).max(200)).max(128).optional(),
+  /** 类型菜单允许出现的具体数据类型 ID；存在时只显示列出的类型。 */
+  allowedTypeOptions: z.array(z.string().min(1).max(200)).min(1).max(64)
+    .refine(ids => new Set(ids).size === ids.length, "Duplicate type options")
+    .optional(),
   /** 该表对应协议不支持写入：宿主隐藏写入入口；codec 仍须自行拒绝写入。 */
   writeDisabled: z.boolean().optional(),
 });

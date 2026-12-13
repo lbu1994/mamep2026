@@ -148,6 +148,7 @@ import { ReadAllResultMessage } from "./ReadAllResultMessage";
 import { hasPlatformCapability } from "../host-contracts";
 import { CellClipboardContext, type CellClipboardTarget } from "./cell-clipboard";
 import { RegisterTypePicker } from "./RegisterTypePicker";
+import { AllowedTypeOptionsContext } from "./allowed-type-options";
 import { HiddenTypeOptionsContext } from "./hidden-type-options";
 import { TruncatedText } from "./TruncatedText";
 import {
@@ -4795,6 +4796,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
         {!treeRows.ok ? (
           <div role="alert">{t(treeRows.error.userMessageKey)}</div>
         ) : tableReady ? (
+          <AllowedTypeOptionsContext.Provider value={pluginTable?.allowedTypeOptions}>
           <HiddenTypeOptionsContext.Provider value={pluginTable?.hiddenTypeOptions}>
           <CellClipboardContext.Provider value={openCellClipboard}>
           <DndContext
@@ -4955,6 +4957,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
           </DndContext>
           </CellClipboardContext.Provider>
           </HiddenTypeOptionsContext.Provider>
+          </AllowedTypeOptionsContext.Provider>
         ) : (
           <div
             className="register-table-startup"

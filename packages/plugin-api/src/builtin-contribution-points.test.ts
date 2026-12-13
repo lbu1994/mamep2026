@@ -18,6 +18,18 @@ it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, hiddenTypeOptions: [""] }).success).toBe(false);
 });
 
+it("表类型可声明类型菜单白名单", () => {
+  const table = { id: "registers", protocolId: "test", titleKey: "test.registers" };
+  const allowed = { ...table, allowedTypeOptions: ["hex", "unsigned"] };
+  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(allowed)).toEqual(allowed);
+  for (const allowedTypeOptions of [[], [""], ["hex", "hex"],
+    Array.from({ length: 65 }, (_, index) => `type-${index}`)]) {
+    expect(
+      TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, allowedTypeOptions }).success,
+    ).toBe(false);
+  }
+});
+
 it("表类型可声明禁用写入", () => {
   const table = {
     id: "registers",
