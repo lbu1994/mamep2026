@@ -54,7 +54,19 @@ export default defineConfig({
   workers: Number(process.env.MAMEP_E2E_WEB_WORKERS ?? 4),
   reporter: [["list"]],
   projects: [
-    ...discoverPluginProjects("web", import.meta.dirname),
+    ...discoverPluginProjects("web", import.meta.dirname).map((project) => ({
+      ...project,
+      // 插件目录内的 timing 敏感用例由下面的独立 project 单 worker 执行。
+      testIgnore: TIMING_SENSITIVE_SPEC,
+    })),
+    {
+      name: "timing-example-theme",
+      testDir: join(
+        import.meta.dirname,
+        "../../plugins/example-theme/tests/e2e/web",
+      ),
+      testMatch: TIMING_SENSITIVE_SPEC,
+    },
     { name: "functional", testIgnore: TIMING_SENSITIVE_SPEC },
     { name: "timing", testMatch: TIMING_SENSITIVE_SPEC },
   ],

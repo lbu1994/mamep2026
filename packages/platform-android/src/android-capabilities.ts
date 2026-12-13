@@ -42,7 +42,7 @@ export const androidCapabilities: PlatformCapabilities = Object.freeze({
   keepAwake: true,
   hardwareBack: true,
   // 与共享 UI 同源（同一份 web 产物）：此处仅列**核心**协议扩展/表类型；插件贡献
-  // （安川 / 自定义功能码等）由 Host 读取注册表后经 deriveCapabilities 叠加。
+  // （厂商协议 / 自定义功能码等）由 Host 读取注册表后经 deriveCapabilities 叠加。
   protocolExtensions: [
     "modbus-basic-tables:coil",
     "modbus-basic-tables:discrete-input",

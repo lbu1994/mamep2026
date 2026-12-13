@@ -110,7 +110,7 @@ function createSessionHost(
       : undefined;
   const platform = new NodePlatformHost({ factory });
   // codec 注册表：基础表 codec 为核心内建，
-  // 安川 MEMOBUS 等插件 codec 由**宿主侧插件运行时**按插件存储激活后注册进同一注册表；
+  // 厂商协议插件 codec 由**宿主侧插件运行时**按插件存储激活后注册进同一注册表；
   // 会话按 session-connect 的 protocol 字段（codecId）解析 codec。
   const codecRegistry = hostPlugins.getCodecRegistry();
   registerBasicTablesCodecs(codecRegistry);

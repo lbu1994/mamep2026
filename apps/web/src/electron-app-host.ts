@@ -462,7 +462,7 @@ export class ElectronAppHost
     options?: { protocol?: string },
   ): Promise<Result<void>> {
     const result = await this.inner.connect(profile, handle, options);
-    // RTU 路径恒为 rtu（codec 协议如 MEMOBUS 亦走 RTU 串口传输，activeProtocol 仅 rtu/tcp 判别）。
+    // RTU 路径恒为 rtu（厂商 codec 协议亦走 RTU 串口传输，activeProtocol 仅 rtu/tcp 判别）。
     if (result.ok) {
       this.activeProtocol = "rtu";
       this.pluginRegistry.configureHostContributions(false);

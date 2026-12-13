@@ -2,9 +2,9 @@
  * 协议编解码器抽象（插件）。
  *
  * 让 CommunicationSession 支持「协议可注入」：内置 "rtu"/"tcp" 之外，可通过 CodecRegistry
- * 注册自定义协议（如安川 MEMOBUS 67/010D、67/010E），会话按 codecId 委托编解码与分帧。
+ * 注册自定义协议（如厂商私有功能码），会话按 codecId 委托编解码与分帧。
  *
- * 本文件协议无关：不 import protocol-modbus / protocol-memobus（保持分层，AGENTS §8.1）。
+ * 本文件协议无关：不 import protocol-modbus / 厂商协议包（保持分层，AGENTS §8.1）。
  */
 import {
   createMamepError,
@@ -68,7 +68,7 @@ export type RegisteredCodec = FullFrameCodec | ModbusPduCodec;
 
 export interface FullFrameCodec {
   readonly addressLayout?: RegisterAddressLayout;
-  /** 协议唯一 ID（如 "yaskawa-memobus"），即会话 protocol 的 codecId。 */
+  /** 协议唯一 ID（如 "vendor-codec"），即会话 protocol 的 codecId。 */
   protocolId: string;
   /** 自定义整帧协议须显式声明承载。 */
   transport: "rtu" | "tcp";

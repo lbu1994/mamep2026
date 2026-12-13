@@ -126,7 +126,6 @@ export const en = {
   table: {
     no: "No",
     name: "Name",
-    // ROM/RAM Enter（安川插件工具栏动作）。
     confirm: "Confirm",
     // 列头/工具栏「地址」文案：对线圈 / 离散输入 / 输入寄存器等表类型，
     // 「Register」不再准确，统一泛化为 Address。进制后缀沿用。
@@ -401,8 +400,6 @@ export const en = {
     settingsPlaceholder:
       "Plugin settings will be provided by the plugin runtime.",
     toolbarActionPlaceholder: "This plugin action is not available yet.",
-    // 安川插件：表类型标题（侧边栏分组头/新建表类型名）与协议标题。
-    // 自定义功能码示例插件。
     permission: {
       uiPanel: "UI Panel",
       communication: "Communication",
@@ -876,7 +873,6 @@ export const zh: TranslationResources = {
   table: {
     no: "No",
     name: "名称",
-    // ROM/RAM Enter（安川插件工具栏动作）。
     confirm: "确认",
     // 列头/工具栏「地址」文案（与 en 同步）。
     addressDec: "地址[十进制]",
@@ -1139,8 +1135,7 @@ export const zh: TranslationResources = {
     // 贡献点占位：交互内容随插件 runtime 提供。
     panelPlaceholder: "插件面板内容将由插件运行时提供。",
     settingsPlaceholder: "插件设置内容将由插件运行时提供。",
-    toolbarActionPlaceholder: "此插件动作暂不可用。", // 安川插件：表类型标题与协议标题。
-    // 自定义功能码示例插件。
+    toolbarActionPlaceholder: "此插件动作暂不可用。",
     permission: {
       uiPanel: "界面面板",
       communication: "通信",

@@ -41,22 +41,22 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
     const withTitle = PANELS_CONTRIBUTION_SCHEMA.safeParse([
       {
         id: "overview",
-        titleKey: "plugins.examplePanelTitle",
-        title: { "en-US": "Example Panel", "zh-CN": "示例面板" },
+        titleKey: "fixture.panelTitle",
+        title: { "en-US": "Fixture Panel", "zh-CN": "夹具面板" },
       },
     ]);
     expect(withTitle.success).toBe(true);
 
     const withoutTitle = PANELS_CONTRIBUTION_SCHEMA.safeParse([
-      { id: "overview", titleKey: "plugins.examplePanelTitle" },
+      { id: "overview", titleKey: "fixture.panelTitle" },
     ]);
     expect(withoutTitle.success).toBe(true);
 
     const englishOnly = PANELS_CONTRIBUTION_SCHEMA.safeParse([
       {
         id: "overview",
-        titleKey: "plugins.examplePanelTitle",
-        title: { "en-US": "Example Panel" },
+        titleKey: "fixture.panelTitle",
+        title: { "en-US": "Fixture Panel" },
       },
     ]);
     expect(englishOnly.success).toBe(true);
@@ -67,8 +67,8 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
       PANELS_CONTRIBUTION_SCHEMA.safeParse([
         {
           id: "overview",
-          titleKey: "plugins.examplePanelTitle",
-          title: { "zh-CN": "示例面板" },
+          titleKey: "fixture.panelTitle",
+          title: { "zh-CN": "夹具面板" },
         },
       ]).success,
     ).toBe(false);
@@ -76,7 +76,7 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
       PANELS_CONTRIBUTION_SCHEMA.safeParse([
         {
           id: "overview",
-          titleKey: "plugins.examplePanelTitle",
+          titleKey: "fixture.panelTitle",
           title: { "en-US": "" },
         },
       ]).success,
@@ -96,7 +96,7 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
     expect(
       THEME_COLOR_PRESET_SCHEMA.safeParse({
         id: "indigo",
-        titleKey: "plugins.exampleThemeColor",
+        titleKey: "fixture.themeColor",
         title: { "en-US": "Indigo", "zh-CN": "靛蓝" },
         colorPrimary: "#4f46e5",
       }).success,
@@ -104,7 +104,7 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
     expect(
       THEME_COLOR_PRESET_SCHEMA.safeParse({
         id: "indigo",
-        titleKey: "plugins.exampleThemeColor",
+        titleKey: "fixture.themeColor",
         title: { "zh-CN": "靛蓝" },
         colorPrimary: "#4f46e5",
       }).success,

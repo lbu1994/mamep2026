@@ -53,7 +53,7 @@ export class VscodeSessionHost {
   private readonly platform: NodePlatformHost;
   private readonly rtu: RtuSessionHost;
   private readonly tcp: TcpSessionHost;
-  /** codec 注册表：基础表/安川 codec 会话解析用；null=未注入（缺省仅 rtu）。 */
+  /** codec 注册表：基础表/厂商 codec 会话解析用；null=未注入（缺省仅 rtu）。 */
   private readonly codecRegistry: CodecRegistry | null;
   /** 当前活动协议会话（由最近一次 connect/connectTcp 决定）。 */
   private active: "rtu" | "tcp" | null = null;
@@ -107,7 +107,7 @@ export class VscodeSessionHost {
   }
 
   /** 打开并连接 RTU 会话（portId 为 enumerateSerialPorts 返回的端口）。
-   * protocol 为 codecId 时走 codec 会话（基础表/安川），缺省 rtu。 */
+   * protocol 为 codecId 时走 codec 会话（基础表/厂商 codec），缺省 rtu。 */
   async connect(
     portId: string,
     profile: RtuConnectionProfile,

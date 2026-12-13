@@ -278,7 +278,7 @@ export const sessionConnectPayloadSchema = z.object({
   portId: z.string(),
   profile: rtuConnectionProfilePayloadSchema,
   slaveAddress: z.number(),
-  /** 会话协议：缺省 rtu；基础表/安川表 = codecId。 */
+  /** 会话协议：缺省 rtu；基础表/厂商表 = codecId。 */
   protocol: z.string().optional(),
 });
 export type SessionConnectPayload = z.infer<typeof sessionConnectPayloadSchema>;
@@ -1061,7 +1061,7 @@ export const electronCapabilities: PlatformCapabilities = Object.freeze({
   backgroundLifecycle: false,
   keepAwake: false,
   hardwareBack: false,
-  // 协议扩展/表类型：仅列**核心**能力（基础表 codec）；插件贡献（安川 / 自定义
+  // 协议扩展/表类型：仅列**核心**能力（基础表 codec）；插件贡献（厂商协议 / 自定义
   // 功能码等，用户手动安装）由 Renderer 侧 Host 读取注册表后经 deriveCapabilities 叠加。
   protocolExtensions: [
     "modbus-basic-tables:coil",

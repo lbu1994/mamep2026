@@ -31,7 +31,7 @@ export interface PluginRuntime {
   /**
    * 工具栏动作处理器（插件外部化）：插件声明式 toolbarAction 贡献的执行面——
    * 经 ctx.communication（PluginCommunicationApi，走统一调度器）完成设备操作
-   * （如安川 ROM/RAM 确定指令写 0900H/0910H）。未声明 = 动作不可用（UI 置灰）。
+   * （如厂商 ROM/RAM 确定指令写入固定寄存器）。未声明 = 动作不可用（UI 置灰）。
    */
   handleToolbarAction?(
     actionId: string,

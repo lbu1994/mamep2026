@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "playwright test --config=playwright.functional.config.ts",
-    "test:timing": "playwright test --project=timing --workers=1",
+    "test:timing": "playwright test --project=timing --project=timing-example-theme --workers=1",
     "test:perf:production": "playwright test -c playwright.production-perf.config.ts",
     "test:real": "pnpm -w build:serial-picker-agent && playwright test -c playwright.real.config.ts",
     "typecheck": "tsc --noEmit",

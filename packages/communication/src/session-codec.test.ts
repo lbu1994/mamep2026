@@ -24,12 +24,12 @@ import { FakeTransport } from "./testing/fake-transport";
 import { ManualClock, advanceUntil } from "./testing/manual-clock";
 
 /**
- * 极简 MEMOBUS 形状的 fake codec（FC 0x67 + 子功能 010D/010E）：
- * 用于验证会话 codec 注入路径（编解码细节由 protocol-memobus 包专项覆盖）。
+ * 极简厂商扩展形状的 fake codec（FC 0x67 + 子功能 010D/010E）：
+ * 用于验证会话 codec 注入路径；具体厂商编解码由对应插件专项覆盖。
  */
-class FakeMemobusCodec implements FullFrameCodec {
+class FakeVendorCodec implements FullFrameCodec {
   readonly transport = "rtu";
-  readonly protocolId = "yaskawa-memobus";
+  readonly protocolId = "vendor-codec";
   readonly maxRead = 120;
   readonly maxWrite = 60;
 
@@ -145,12 +145,12 @@ class FakeMemobusCodec implements FullFrameCodec {
 
   mapException(exceptionCode: number): MamepError {
     return createMamepError({
-      code: `MEMOBUS_EXCEPTION_${exceptionCode.toString(16).toUpperCase().padStart(2, "0")}`,
+      code: `VENDOR_EXCEPTION_${exceptionCode.toString(16).toUpperCase().padStart(2, "0")}`,
       category: "modbus-exception",
       severity: "warning",
       retryable: false,
       userMessageKey: "errors.modbusException",
-      technicalMessage: `memobus exception code ${exceptionCode}`,
+      technicalMessage: `vendor exception code ${exceptionCode}`,
     });
   }
 }
@@ -163,7 +163,7 @@ function makeCodecSession(opts?: {
   const transport = new FakeTransport();
   const registry = createCodecRegistry();
   const scope = registry.createScope("vendor");
-  const codec = new FakeMemobusCodec();
+  const codec = new FakeVendorCodec();
   const config = createDefaultRtuProfile();
   if (opts?.retryCount !== undefined) config.retryCount = opts.retryCount;
   scope.register(codec);
@@ -171,7 +171,7 @@ function makeCodecSession(opts?: {
     transport,
     clock,
     config,
-    protocol: "yaskawa-memobus",
+    protocol: "vendor-codec",
     codecRegistry: registry,
     ...(opts?.onLog !== undefined ? { onLog: opts.onLog } : {}),
   });
@@ -376,7 +376,7 @@ describe("CommunicationSession codec path", () => {
     const result = await promise;
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error.code).toBe("MEMOBUS_EXCEPTION_02");
+      expect(result.error.code).toBe("VENDOR_EXCEPTION_02");
       expect(result.error.category).toBe("modbus-exception");
     }
   });
@@ -425,9 +425,9 @@ describe("CommunicationSession codec path", () => {
     await promise;
 
     const requestLog = logs.find((e) => e.direction === "request");
-    expect(requestLog?.protocol).toBe("yaskawa-memobus");
+    expect(requestLog?.protocol).toBe("vendor-codec");
     const responseLog = logs.find((e) => e.direction === "response");
-    expect(responseLog?.protocol).toBe("yaskawa-memobus");
+    expect(responseLog?.protocol).toBe("vendor-codec");
   });
 
   it("times out on the codec path when no response arrives (retries then fails)", async () => {
@@ -456,7 +456,7 @@ describe("codec generation revocation", () => {
   it("rejects an RTU codec on a shared TCP connection before sending", async () => {
     const transport = new FakeTransport();
     const registry = createCodecRegistry();
-    const codec = new FakeMemobusCodec();
+    const codec = new FakeVendorCodec();
     registry.createScope("vendor").register(codec);
     const session = new CommunicationSession({
       transport,
@@ -486,7 +486,7 @@ describe("codec generation revocation", () => {
       config: createDefaultRtuProfile(),
       codecRegistry: registry,
     });
-    const codec = new FakeMemobusCodec();
+    const codec = new FakeVendorCodec();
     const route = { protocol: codec.protocolId, unitAddress: 1 };
     const read = () =>
       session.readRegistersAt([1000], { source: "manual-read", route });
@@ -500,7 +500,7 @@ describe("codec generation revocation", () => {
     const queued = read();
     const parse = vi.spyOn(codec, "decodeResponse");
     original.dispose();
-    registry.createScope("vendor").register(new FakeMemobusCodec());
+    registry.createScope("vendor").register(new FakeVendorCodec());
     session.reconcilePluginContributions();
     expect(await queued).toMatchObject({
       ok: false,

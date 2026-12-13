@@ -192,7 +192,7 @@ describe("TCP basic table operations", () => {
     expect(h.events.onTraceSample).toHaveBeenCalled();
     expect(
       await h.host.readRow(makeRow(10), {
-        protocol: "yaskawa-memobus",
+        protocol: "vendor-codec",
         unitAddress: 7,
       }),
     ).toMatchObject({

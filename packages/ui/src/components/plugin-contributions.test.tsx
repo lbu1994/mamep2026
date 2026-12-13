@@ -35,8 +35,8 @@ function registerExamplePanel(
   panels: unknown[],
 ): void {
   registry.register({
-    id: "example-panel",
-    name: "Example Panel",
+    id: "fixture-panel",
+    name: "Fixture Panel",
     version: "1.0.0",
     apiVersion: PLUGIN_API_VERSION,
     description: "Declarative panel example.",
@@ -72,7 +72,7 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
     expect(screen.getByTestId("plugin-panels")).toBeTruthy();
     // 插件自带翻译优先于应用 i18n 的 titleKey（方案 A）。
     expect(screen.getByText("From plugin")).toBeTruthy();
-    expect(screen.queryByText("Example Panel")).toBeNull();
+    expect(screen.queryByText("Fixture Panel")).toBeNull();
     expect(
       screen.getByText(
         "Plugin panel content will be provided by the plugin runtime.",

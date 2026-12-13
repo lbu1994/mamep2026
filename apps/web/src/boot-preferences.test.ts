@@ -30,7 +30,7 @@ import {
 
 const DARK_ZH: BootPreferences = {
   theme: "dark",
-  themePrimary: "example-theme:indigo",
+  themePrimary: "fixture-theme:indigo",
   themePrimarySeed: "#4f46e5",
   language: "zh-CN",
 };
@@ -76,7 +76,7 @@ describe("parseBootPreferences", () => {
     const legacy = JSON.stringify({
       version: BOOT_PREFERENCES_VERSION,
       theme: "dark",
-      themePrimary: "example-theme:indigo",
+      themePrimary: "fixture-theme:indigo",
       language: "zh-CN",
     });
     expect(parseBootPreferences(legacy)).toEqual({
@@ -198,14 +198,14 @@ describe("hydrateBootPreferences", () => {
 
       const state = useAppStore.getState();
       expect(state.theme).toBe("dark");
-      expect(state.themePrimary).toBe("example-theme:indigo");
+      expect(state.themePrimary).toBe("fixture-theme:indigo");
       // 主色种子也要落到 store，首帧才能直接着色。
       expect(state.themeColorSeed).toBe("#4f46e5");
       // 关键：`<html lang>` effect 读的是 workspace 偏好，必须同步写入（否则会被默认 en-US 顶回）。
       expect(state.workspace.preferences).toMatchObject({
         theme: "dark",
         language: "zh-CN",
-        themePrimary: "example-theme:indigo",
+        themePrimary: "fixture-theme:indigo",
       });
     } finally {
       useAppStore.setState({
@@ -308,9 +308,9 @@ describe("installPreferencesCache", () => {
         language: "en-US",
       });
 
-      useAppStore.getState().setThemePrimary("example-theme:indigo");
+      useAppStore.getState().setThemePrimary("fixture-theme:indigo");
       expect(JSON.parse(String(raw(BOOT_PREFERENCES_KEY)))).toMatchObject({
-        themePrimary: "example-theme:indigo",
+        themePrimary: "fixture-theme:indigo",
       });
 
       // 插件就绪后 MamepApp 回写解析出的主色种子（供下次刷新首帧直接着色）。

@@ -178,7 +178,7 @@ describe("核心表类型元数据", () => {
   it("isCoreSheetType 识别核心类型、排除插件类型", () => {
     expect(isCoreSheetType("holding-register")).toBe(true);
     expect(isCoreSheetType("coil")).toBe(true);
-    expect(isCoreSheetType("yaskawa-memobus:holding-register")).toBe(false);
-    expect(coreTableTypeMeta("yaskawa-memobus:holding-register")).toBeNull();
+    expect(isCoreSheetType("vendor-plugin:holding-register")).toBe(false);
+    expect(coreTableTypeMeta("vendor-plugin:holding-register")).toBeNull();
   });
 });

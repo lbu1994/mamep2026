@@ -830,7 +830,7 @@ describe("基础表类型与 bool dataType", () => {
 
   it("合法插件表类型仍通过（<pluginId>:<tableTypeId>）", () => {
     const workspace = mutate(createEmptyWorkspace(), (w) => {
-      w.sheets[0]!.type = "yaskawa-memobus:holding-register";
+      w.sheets[0]!.type = "vendor-plugin:holding-register";
     });
     const parsed = parseWorkspace(JSON.parse(serializeWorkspace(workspace)));
     expect(parsed.ok).toBe(true);

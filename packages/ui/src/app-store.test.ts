@@ -560,10 +560,10 @@ describe("setSheetAddressTransform / setThemePrimary", () => {
   });
 
   it("setThemePrimary 持久化到 workspace.preferences.themePrimary（预设 ID）；null 重置", () => {
-    useAppStore.getState().setThemePrimary("example-theme:indigo");
-    expect(useAppStore.getState().themePrimary).toBe("example-theme:indigo");
+    useAppStore.getState().setThemePrimary("fixture-theme:indigo");
+    expect(useAppStore.getState().themePrimary).toBe("fixture-theme:indigo");
     expect(useAppStore.getState().workspace.preferences.themePrimary).toBe(
-      "example-theme:indigo",
+      "fixture-theme:indigo",
     );
     useAppStore.getState().setThemePrimary(null);
     expect(useAppStore.getState().themePrimary).toBeNull();

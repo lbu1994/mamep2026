@@ -5,9 +5,9 @@ import {
   installPlugin,
   openPluginsSection,
   readPluginStore,
+  vendorTablePluginArtifact,
   vendorTablePluginId,
   vendorTablePluginName,
-  vendorTablePluginPackage,
   vendorTableTitle,
 } from "../helpers";
 
@@ -61,12 +61,9 @@ async function openApp(page: Page, baseURL?: string): Promise<void> {
 
 async function installBoth(page: Page): Promise<void> {
   await installPlugin(page, {
-    source: {
-      name: `${vendorTablePluginId}.json`,
-      mimeType: "application/json",
-      buffer: Buffer.from(vendorTablePluginPackage),
-    },
+    filePath: vendorTablePluginArtifact,
     pluginName: vendorTablePluginName,
+    sameProcess: true,
   });
   await installPlugin(page, {
     filePath: enterPluginArtifact,

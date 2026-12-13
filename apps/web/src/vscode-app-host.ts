@@ -410,7 +410,7 @@ export class VscodeAppHost
         portId: handle.id,
         profile: toRtuConnectionProfilePayload(profile),
         slaveAddress: this.currentSlaveAddress,
-        //codec 协议（基础表/安川）透传 Extension Host；缺省 rtu。
+        //codec 协议（基础表/厂商 codec）透传 Extension Host；缺省 rtu。
         ...(options?.protocol !== undefined && options.protocol !== "rtu"
           ? { protocol: options.protocol }
           : {}),

@@ -284,7 +284,7 @@ describe("CommunicationLogEvent payload 往返", () => {
       timestamp: 1,
       direction: "request",
       bytes: Uint8Array.from([0x01, 0x67, 0x01, 0x0d, 0x00, 0x01, 0x00, 0x24]),
-      protocol: "yaskawa-memobus",
+      protocol: "vendor-codec",
       slaveAddress: 1,
       functionCode: null,
       userAddress: 0x0024,
@@ -299,9 +299,9 @@ describe("CommunicationLogEvent payload 往返", () => {
       durationMs: 1,
     };
     const payload = toCommLogEventPayload(event);
-    expect(payload.protocol).toBe("yaskawa-memobus");
+    expect(payload.protocol).toBe("vendor-codec");
     const restored = commLogEventFromPayload(payload);
-    expect(restored.protocol).toBe("yaskawa-memobus");
+    expect(restored.protocol).toBe("vendor-codec");
     expect(restored.functionCode).toBeNull();
   });
 });

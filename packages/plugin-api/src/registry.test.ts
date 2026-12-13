@@ -11,8 +11,8 @@ import type { PluginRemoteRuntime } from "./lifecycle";
 
 function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
   return {
-    id: "example-panel",
-    name: "Example Panel",
+    id: "fixture-panel",
+    name: "Fixture Panel",
     version: "1.0.0",
     apiVersion: PLUGIN_API_VERSION,
     description: "A built-in example plugin",
@@ -57,7 +57,7 @@ describe("PluginRegistry", () => {
     const result = registry.register(manifest());
     expect(result.ok).toBe(true);
     expect(registry.list()).toHaveLength(1);
-    expect(registry.list()[0]?.id).toBe("example-panel");
+    expect(registry.list()[0]?.id).toBe("fixture-panel");
   });
 
   it("rejects invalid manifests and isolates the error", () => {
@@ -83,9 +83,9 @@ describe("PluginRegistry", () => {
   it("enables and disables plugins", () => {
     const registry = new PluginRegistry();
     registry.register(manifest());
-    expect(registry.isEnabled("example-panel")).toBe(true);
-    registry.setEnabled("example-panel", false);
-    expect(registry.isEnabled("example-panel")).toBe(false);
+    expect(registry.isEnabled("fixture-panel")).toBe(true);
+    registry.setEnabled("fixture-panel", false);
+    expect(registry.isEnabled("fixture-panel")).toBe(false);
   });
 
   it("notifies subscribers on registration and state changes", () => {
@@ -93,7 +93,7 @@ describe("PluginRegistry", () => {
     const events: string[] = [];
     registry.subscribe((event) => events.push(event.type));
     registry.register(manifest());
-    registry.setEnabled("example-panel", false);
+    registry.setEnabled("fixture-panel", false);
     expect(events).toContain("registered");
     expect(events).toContain("enabled-changed");
   });
@@ -139,7 +139,7 @@ describe("PluginRegistry 来源标记与持久化", () => {
     registry.register(manifest({ id: "installed-panel" }), {
       source: "installed",
     });
-    expect(registry.getSource("example-panel")).toBe("installed");
+    expect(registry.getSource("fixture-panel")).toBe("installed");
     expect(registry.getSource("installed-panel")).toBe("installed");
     expect(registry.getSource("unknown")).toBeNull();
   });
@@ -214,7 +214,7 @@ describe("PluginRegistry 卸载", () => {
   it("builtin 插件不可卸载（PLUGIN_BUILTIN_NOT_REMOVABLE）", () => {
     const registry = new PluginRegistry();
     registry.register(manifest(), { source: "builtin" });
-    const result = registry.unregister("example-panel");
+    const result = registry.unregister("fixture-panel");
     expect(result.ok).toBe(false);
     if (!result.ok)
       expect(result.error.code).toBe("PLUGIN_BUILTIN_NOT_REMOVABLE");

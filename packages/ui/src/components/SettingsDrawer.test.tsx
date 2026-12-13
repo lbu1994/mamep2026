@@ -277,8 +277,8 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
   it("切到 Plugins 页签显示插件管理区块（插件列表 + Install Plugin）", async () => {
     const registry = makeRegistry();
     registry.register({
-      id: "example-panel",
-      name: "Example Panel",
+      id: "fixture-panel",
+      name: "Fixture Panel",
       version: "1.0.0",
       apiVersion: "0.0",
       description: "A built-in UI-safe example plugin.",
@@ -291,7 +291,7 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
 
     clickTab("Plugins");
     expect(await screen.findByTestId("plugin-manager")).toBeTruthy();
-    expect(screen.getByText("Example Panel")).toBeTruthy();
+    expect(screen.getByText("Fixture Panel")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Install Plugin/i }),
     ).toBeTruthy();

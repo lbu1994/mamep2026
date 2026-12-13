@@ -427,14 +427,12 @@ USB 的实际行为验证；这些剩余验收仍在 `ToDoList.md` 中保留。
 
 ## 平台与设备剩余验收专项
 
-Android 厂商插件的自动化用例见[表格与 Android 厂商插件验收用例](../tests/manual/table-vendor-verification.md)。
-表格组合自动化分别覆盖普通行、范围行和位明细；VSCode 场景在实际 Webview 中核验变化的
-TCP 数据与多行五字段粘贴。Android MEMOBUS 场景补充取消/批准源码替换、激活失败撤销
-贡献、健康版本恢复及导入失败保留旧版本；不能用模拟通信或类型检查代替这些平台装配验证。
-
-Android 插件存储的执行步骤、独立期望值、
-证据字段和清理要求统一见[平台与设备专项验收用例](../tests/manual/platform-device-verification.md)。
-其中 `AS-01`～`AS-04` 为自动化用例；`ToDoList.md` 只跟踪当前保留的事项。
+Android 平台插件运行时的自动化用例位于 `tests/e2e-android/tests/plugin-runtime.spec.ts`，
+覆盖 Blob Worker、WebView 存储隔离、reload 和失败恢复。厂商协议与表格组合的业务验收见
+对应插件目录的 README（例如
+[MEMOBUS 非连续读写](../../plugins/memobus-reg-non-contiguous-rw/README.md)），包括取消/批准
+源码替换、激活失败撤销贡献、健康版本恢复及导入失败保留旧版本。不能用模拟通信或类型检查
+代替这些平台装配验证。`ToDoList.md` 只跟踪当前保留的事项。
 
 Android 插件用例增加源码篡改和批准缺失的恢复检查。类型检查与测试发现可在无设备环境执行：
 

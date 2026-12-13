@@ -9,5 +9,7 @@ export default defineConfig({
   // 由独立命令单 worker 运行，仍使用基础配置的默认值）。
   expect: { timeout: 15_000 },
   projects:
-    config.projects?.filter((project) => project.name !== "timing") ?? [],
+    config.projects?.filter(
+      (project) => !project.name?.startsWith("timing"),
+    ) ?? [],
 });

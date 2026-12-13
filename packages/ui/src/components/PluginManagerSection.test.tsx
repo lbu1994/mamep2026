@@ -298,8 +298,8 @@ describe("PluginManagerSection", () => {
   it("renders author, platform capability and permission labels", () => {
     const registry = new PluginRegistry();
     registry.register({
-      id: "example-panel",
-      name: "Example Panel",
+      id: "fixture-panel",
+      name: "Fixture Panel",
       version: "1.0.0",
       apiVersion: "0.0",
       description: "A built-in UI-safe example plugin.",

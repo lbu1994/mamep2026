@@ -565,7 +565,7 @@ export class CommunicationSession {
 
   /**
    * 会话可直接承载的固定协议：自身协议、底层 RTU/TCP 连接级路由、核心基础表。
-   * 插件 codec 固定会话也允许后两者，使不依赖表协议的设备级命令（如 MEMOBUS
+   * 插件 codec 固定会话也允许后两者，使不依赖表协议的设备级命令（如厂商
    * Enter）能按当前连接发送标准 Modbus 请求。
    */
   private supportsFixedProtocol(protocol: string): boolean {
@@ -934,7 +934,7 @@ export class CommunicationSession {
 
   /**
    * codec 路径：按寄存器编号列表非连续读取。内置 rtu/tcp 不支持，返回能力错误。
-   * 一次请求可读任意不连续寄存器（如安川 MEMOBUS 67/010D，≤120）。
+   * 一次请求可读任意不连续寄存器（数量上限由具体 codec 声明）。
    */
   readRegistersAt(
     addresses: number[],
@@ -1128,7 +1128,7 @@ export class CommunicationSession {
 
   /**
    * codec 路径：按（地址, 值）列表非连续写入。内置 rtu/tcp 不支持，返回能力错误。
-   * 一次请求可写任意不连续寄存器（如安川 MEMOBUS 67/010E，≤60）。
+   * 一次请求可写任意不连续寄存器（数量上限由具体 codec 声明）。
    */
   writeRegistersAt(
     entries: CodecWriteEntry[],

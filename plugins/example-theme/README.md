@@ -218,3 +218,16 @@ base = themeConfig ?? buildTheme(dark)   // themeConfig：VSCode 完整主题
 ### 权限
 
 - 插件需在 `permissions` 中声明 `"theme"`（`packages/plugin-api/src/permissions.ts` 权限枚举）。
+
+---
+
+## 四、测试
+
+- 单测与生命周期集成：`pnpm --filter @mamep2026/example-theme test`
+  （预设载荷、注册、启停、禁用快照恢复和卸载持久化）。
+- 浏览器 E2E：`pnpm --filter @mamep2026/example-theme test:e2e:web`
+  （会先执行 `pnpm build:plugins`）。用例位于 `tests/e2e/web/`：
+  - `theme-color-presets.spec.ts`：核心主题选择器与插件色选项、禁用后回退；
+  - `plugin-theme-color-first-paint.spec.ts`：刷新后首帧即应用插件色，属于 timing 敏感用例，
+    由 `timing-example-theme` project 以单 worker 执行。
+- 类型检查 / 代码检查：`pnpm --filter @mamep2026/example-theme typecheck`、`pnpm lint`。

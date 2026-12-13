@@ -971,12 +971,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-api
     devDependencies:
+      '@mamep2026/e2e-web':
+        specifier: workspace:*
+        version: link:../../tests/e2e-web
       '@mamep2026/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
       '@mamep2026/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -990,12 +996,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-api
     devDependencies:
+      '@mamep2026/e2e-web':
+        specifier: workspace:*
+        version: link:../../tests/e2e-web
       '@mamep2026/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
       '@mamep2026/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript-config
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

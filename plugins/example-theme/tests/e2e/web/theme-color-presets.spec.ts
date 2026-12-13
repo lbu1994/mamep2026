@@ -1,6 +1,6 @@
 /**
  * 主题色预设选择器 e2e（mockTransport=1，浏览器端去字面量；
- * 主题色示例已剥离为独立插件 `plugins/example-theme`，不随包，需手动安装）。
+ * 主题色示例已剥离为独立插件 example-theme，不随包，需手动安装）。
  * 验证：
  * - 内置仅一个选项：Ant Design 默认蓝（其值由 antd 运行时令牌决定：不写死色值）；
  *   --mamep-brand-primary 与页面 --ant-color-primary 同步（浅/深）；
@@ -11,15 +11,15 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "./helpers/test";
-import { waitForAutosave } from "./helpers/autosave";
+import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
+import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 const INDIGO = "#4f46e5";
-/** example-theme 手动安装清单工件路径（自 tests/e2e-web/tests/ 上跳三级到仓库根）。 */
+/** example-theme 手动安装清单工件路径（自插件测试目录上跳三级到插件根）。 */
 const EXAMPLE_THEME_MANIFEST = path.resolve(
   import.meta.dirname,
-  "../../../plugins/example-theme/release/manifest.json",
+  "../../../release/manifest.json",
 );
 
 async function openApp(page: Page): Promise<string[]> {

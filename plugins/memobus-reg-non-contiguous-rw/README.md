@@ -27,7 +27,7 @@
 | 异常响应 | `E7H` | — | 错误码经 `MEMOBUS_EXCEPTION_XX` 呈现 |
 
 - 帧结构、CRC-16/MODBUS 和边界检查全部在插件内实现；宿主只负责 RTU/TCP 封装与统一调度。
-- RTU 使用标准 CRC；TCP 由宿主加 MBAP 头。插件本身只处理 PDU。
+- codec 声明 `transport = "modbus"`，同时适用于 RTU 与 TCP：RTU 使用标准 CRC，TCP 由宿主加 MBAP 头。插件本身只处理 PDU。
 - 手册向量与标准 CRC-16/MODBUS 一致，测试使用
   [tests/fixtures/rtu-exchanges.json](tests/fixtures/rtu-exchanges.json) 中的固定帧。
 

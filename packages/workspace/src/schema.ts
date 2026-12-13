@@ -148,8 +148,9 @@ const sheetSchema = z.object({
 
 /**
  * RTU 连接配置完整持久化（确认）：除串口/端口选择外，波特率、数据位、
- * 停止位、校验位、流控等端口参数与超时、重试、请求间隔、Address Adjust
- * 均随工作区持久化（从站地址已按表独立设置，见 sheetSchema.slaveAddress）。
+ * 停止位、校验位、流控等端口参数与超时、重试、请求间隔均随工作区持久化；
+ * 表级地址变换保存在各 sheet（见 sheetSchema），从站地址已按表独立设置
+ * （见 sheetSchema.slaveAddress）。
  * 串口/端口选择本身是运行时会话状态，不进入持久化；
  * recentPortHint 仅作端口提示（docs/AGENTS.md §19.3），不用于自动连接。
  * 端口字段带默认值：兼容「端口参数未持久化」期间写入的旧数据（缺省回填默认值，无需迁移）。

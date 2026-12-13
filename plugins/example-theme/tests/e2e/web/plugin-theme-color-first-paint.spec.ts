@@ -13,16 +13,16 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "./helpers/test";
-import { waitForAutosave } from "./helpers/autosave";
+import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
+import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
-/** 插件提供的靛蓝主题色（plugins/example-theme，与 theme-color-presets.spec.ts 同源）。 */
+/** 插件提供的靛蓝主题色（与本目录 theme-color-presets.spec.ts 同源）。 */
 const INDIGO = "#4f46e5";
-/** example-theme 手动安装清单（自 tests/e2e-web/tests/ 上跳三级到仓库根）。 */
+/** example-theme 手动安装清单（自插件测试目录上跳三级到插件根）。 */
 const EXAMPLE_THEME_MANIFEST = path.resolve(
   import.meta.dirname,
-  "../../../plugins/example-theme/release/manifest.json",
+  "../../../release/manifest.json",
 );
 
 /** 首帧记录（记录器写入 `window.__mamepThemeBoot`）。 */

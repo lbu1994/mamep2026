@@ -172,6 +172,7 @@ panels: Array<{
 ## 四、测试
 
 - 单测：`pnpm --filter @mamep2026/example-panel test`（校验注册成功、installed 来源、无 runtime、panels payload 合法）。
-- e2e（浏览器，需先构建插件产物）：`pnpm build:plugins` 后
-  `pnpm --filter @mamep2026/e2e-web test tests/plugin-panel.spec.ts`（安装 → 底栏 Plugins 页签 → 标题 → 卸载后页签消失）。
+- e2e（浏览器，需先构建插件产物）：`pnpm --filter @mamep2026/example-panel test:e2e:web`
+  （安装 → 底栏 Plugins 页签 → 标题 → 卸载后页签消失）。用例位于
+  `tests/e2e/web/plugin-panel.spec.ts`，由 `@mamep2026/e2e-web` 的 `example-panel` project 收集。
 - 类型检查 / 代码检查：`pnpm --filter @mamep2026/example-panel typecheck`、`pnpm lint`。

@@ -9,39 +9,14 @@ export const enterPluginArtifact = path.join(
   "memobus_rom_ram_enter.json",
 );
 
-/** 纯清单夹具插件：只提供插件表类型，用于验证 Enter 动作适用于插件表。 */
-export const vendorTablePluginId = "e2e-vendor-table";
-export const vendorTablePluginName = "E2E Vendor Table";
-export const vendorTableTitle = "E2E vendor registers";
-export const vendorTablePluginPackage = JSON.stringify({
-  format: "mamep-plugin",
-  schemaVersion: 0,
-  manifest: {
-    id: vendorTablePluginId,
-    name: vendorTablePluginName,
-    version: "1.0.0",
-    apiVersion: "0.0",
-    description: "Manifest-only table type fixture for Enter action E2E tests.",
-    platform: { web: true, node: true },
-    requiredCapabilities: [],
-    permissions: [],
-    translations: {
-      "en-US": { tableTitle: vendorTableTitle },
-    },
-    contributes: {
-      protocolExtension: {
-        framing: "modbus-pdu",
-        protocolId: vendorTablePluginId,
-        titleKey: `plugin-${vendorTablePluginId}:tableTitle`,
-      },
-      tableType: {
-        id: "holding-register",
-        protocolId: vendorTablePluginId,
-        titleKey: `plugin-${vendorTablePluginId}:tableTitle`,
-      },
-    },
-  },
-});
+/** 真实协议插件产物：提供插件表类型，用于验证 Enter 动作适用于插件表。 */
+export const vendorTablePluginId = "memobus-reg-non-contiguous-rw";
+export const vendorTablePluginName = "Memobus Register Non-contiguous R/W";
+export const vendorTableTitle = "Memobus registers · Non-Contiguous R/W";
+export const vendorTablePluginArtifact = path.resolve(
+  pluginRoot,
+  "../memobus-reg-non-contiguous-rw/release/memobus-reg-non-contiguous-rw.json",
+);
 
 /** 打开 设置 → Plugins 页签。 */
 export async function openPluginsSection(page: Page) {

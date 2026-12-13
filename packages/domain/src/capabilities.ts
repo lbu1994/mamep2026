@@ -41,7 +41,7 @@ export interface PlatformCapabilities {
   readonly keepAwake: boolean;
   /** 硬件返回键订阅（移动端）。 */
   readonly hardwareBack: boolean;
-  /** 已注册协议扩展 ID（如 ["yaskawa-memobus"]）。 */
+  /** 已注册协议扩展 ID（如 ["vendor-codec"]）。 */
   readonly protocolExtensions: readonly string[];
   /** 已注册表类型 ID（含核心 "holding-register"）。 */
   readonly tableTypes: readonly string[];

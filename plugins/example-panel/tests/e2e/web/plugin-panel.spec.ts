@@ -8,7 +8,7 @@
  * - 全程无 console 错误。
  *
  * Run `pnpm build:plugins` first (`plugins/example-panel/release/manifest.json`).
- * `pnpm test:e2e:web` / `test:e2e:vscode` 已自动先构建。
+ * `pnpm --filter @mamep2026/example-panel test:e2e:web` 已自动先构建。
  * 标题解析优先级（插件自带 `title` → 英文 → 应用 i18n `titleKey`）由单测覆盖
  * （`packages/ui/src/plugin/plugin-title.test.ts`、`plugin-contributions.test.tsx`），
  * 本 spec 负责「贡献 → 界面接线」的端到端验证。
@@ -19,7 +19,7 @@ import {
   installPluginFile,
   openPluginsSection,
   pluginArtifact,
-} from "./helpers/manual-plugins";
+} from "@mamep2026/e2e-web/helpers/manual-plugins";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 const PLUGIN_NAME = "Example Panel";

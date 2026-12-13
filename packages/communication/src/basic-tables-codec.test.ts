@@ -132,7 +132,7 @@ describe("core RTU request routing", () => {
       }
       for (const protocol of [
         "tcp",
-        "yaskawa-memobus",
+        "vendor-codec",
         "modbus-basic-tables:unknown",
       ]) {
         expect(
