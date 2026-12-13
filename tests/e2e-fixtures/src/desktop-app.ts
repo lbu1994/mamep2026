@@ -3,6 +3,7 @@ import {
   expect,
   type ElectronApplication,
   type Frame,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { createRequire } from "node:module";
@@ -31,11 +32,22 @@ export async function openConnectionSettings(ui: Page | Frame) {
   await button.click();
 }
 
+/**
+ * Wait until the modal's enter transition finished. antd adds `ant-zoom-*` classes
+ * while animating, and ConnectionSettingsModal resets the form in `afterOpenChange`
+ * (animation end); interacting earlier lets that reset overwrite the chosen protocol.
+ */
+async function waitForDialogOpen(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-(appear|enter)/);
+}
+
 /** Open a normal loopback connection through the desktop connection settings. */
 export async function connectDesktopTcp(ui: Page | Frame, port: number) {
   const dialog = ui.getByRole("dialog", { name: "Connection Settings" });
   if (!(await dialog.isVisible()))
     await openConnectionSettings(ui);
+  await waitForDialogOpen(dialog);
   await dialog.locator(".ant-segmented-item").filter({ hasText: "Modbus TCP" }).click();
   await dialog.getByPlaceholder("192.168.1.10").fill("127.0.0.1");
   await dialog.getByRole("spinbutton", { name: "TCP Port", exact: true }).fill(String(port));

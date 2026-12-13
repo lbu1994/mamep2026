@@ -331,11 +331,16 @@ export class VSCodeStorageRun {
     expect(
       scripts.every((src) => src !== null && src.includes("vscode-resource")),
     ).toBe(true);
+    // Startup auto-opens Connection Settings once the shell is ready, which can
+    // happen after plugins settle. Wait for it deterministically instead of
+    // sampling visibility, then close it and let the close transition finish so
+    // its mask cannot intercept the Settings click below.
     const connection = frame
       .locator(".ant-modal-container")
       .filter({ hasText: "Connection Settings" });
-    if (await connection.isVisible())
-      await connection.locator(".ant-modal-close").click();
+    await expect(connection).toBeVisible({ timeout: 15_000 });
+    await connection.locator(".ant-modal-close").click();
+    await expect(connection).toBeHidden();
     await frame.getByRole("button", { name: "Settings", exact: true }).click();
     await frame
       .locator(".settings-modal")
