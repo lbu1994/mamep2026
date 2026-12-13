@@ -2394,7 +2394,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const pluginTable = tableTypeContributions.find(
     ({ pluginId, payload }) => sheetType === `${pluginId}:${payload.id}`,
   )?.payload;
-  const sheetWritable = sheetTypeWritable(sheetType, pluginTable !== undefined);
+  // 插件表可声明协议不支持写入：连同核心只读表一起隐藏写入列与位编辑。
+  const sheetWritable =
+    sheetTypeWritable(sheetType, pluginTable !== undefined) &&
+    pluginTable?.writeDisabled !== true;
   const titleKey = coreTableTypeMeta(sheetType)?.titleKey ?? pluginTable?.titleKey;
   const tableTypeTitle = titleKey === undefined ? sheetType : t(titleKey);
   // 插件表可把地址列声明为另一种可编辑表示（如“参数” ↔“编号”）。

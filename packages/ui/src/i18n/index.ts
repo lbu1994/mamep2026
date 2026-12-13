@@ -213,6 +213,7 @@ export const en = {
       "UTC; 2 registers: unsigned seconds; 4 registers: unsigned milliseconds",
     readOnlyTable:
       "This table is read-only (discrete inputs / input registers)",
+    writeDisabled: "Writing is disabled for this table",
     // 核心表类型标题（侧边栏分组/新建表）： 起明确读/写属性、
     // 不再显示功能码（功能码在帮助/表类型说明中仍可查）。
     tableType: {
@@ -952,6 +953,7 @@ export const zh: TranslationResources = {
     unixTimestamp: "Unix 时间戳",
     unixTimestampHint: "UTC；2 个寄存器：无符号秒；4 个寄存器：无符号毫秒",
     readOnlyTable: "该表为只读（离散输入 / 输入寄存器）",
+    writeDisabled: "该表不支持写入",
     // 核心表类型标题（侧边栏分组/新建表）： 起明确读/写属性。
     tableType: {
       holdingRegister: "多个保持寄存器（读/写）",

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   protocolForSheetType,
+  tableTypeContributionForSheet,
   type TableTypeContribution,
 } from "./plugin-registries";
 import type { Contribution } from "@mamep2026/plugin-api";
@@ -80,5 +81,34 @@ describe("protocolForSheetType", () => {
 
   it("未知表类型 → 不可用", () => {
     expect(protocolForSheetType("unknown:type", noContributions, [])).toBe("");
+  });
+});
+
+describe("tableTypeContributionForSheet", () => {
+  const contributions: readonly Contribution<TableTypeContribution>[] = [
+    {
+      pluginId: "example-plugin",
+      payload: {
+        id: "ulim-register",
+        protocolId: "example-plugin",
+        titleKey: "plugins.exampleTableTypeTitle",
+        writeDisabled: true,
+      },
+    },
+  ];
+
+  it("按 <pluginId>:<tableTypeId> 精确匹配", () => {
+    expect(
+      tableTypeContributionForSheet(
+        "example-plugin:ulim-register",
+        contributions,
+      )?.payload.writeDisabled,
+    ).toBe(true);
+    expect(
+      tableTypeContributionForSheet("other:ulim-register", contributions),
+    ).toBeUndefined();
+    expect(
+      tableTypeContributionForSheet("example-plugin:other", contributions),
+    ).toBeUndefined();
   });
 });

@@ -78,6 +78,8 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
   }).strict().refine(layout => !layout.padShortHex || !!layout.scalarTypes,
     "Short hex input requires a scalar table").optional(),
   hiddenTypeOptions: z.array(z.string().min(1).max(200)).max(128).optional(),
+  /** 该表对应协议不支持写入：宿主隐藏写入入口；codec 仍须自行拒绝写入。 */
+  writeDisabled: z.boolean().optional(),
 });
 
 /** protocolExtension：协议扩展（payload 为声明式描述）。 */

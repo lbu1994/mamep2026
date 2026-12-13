@@ -21,6 +21,7 @@ import {
 import { initI18n } from "../i18n";
 import { useAppStore } from "../app-store";
 import type { AppHost } from "../host";
+import { writeRowById } from "../row-io";
 import { RegisterTable } from "./RegisterTable";
 
 class ResizeObserverStub {
@@ -34,7 +35,7 @@ const PROTOCOL = "demo-alias";
 const TABLE_TYPE = `${PROTOCOL}:register`;
 const ALIAS_ID = `${PROTOCOL}:alias`;
 
-function makeHost(): {
+function makeHost(options: { writeDisabled?: boolean } = {}): {
   host: AppHost;
   aliases: ReturnType<typeof createAddressAliasRegistry>;
 } {
@@ -78,6 +79,7 @@ function makeHost(): {
               titleKey: "Alias",
               addressTitleKey: "Number",
             },
+            ...(options.writeDisabled === true ? { writeDisabled: true } : {}),
           },
         },
       },
@@ -154,8 +156,8 @@ function makeHost(): {
   return { host, aliases };
 }
 
-function setup(type: string) {
-  const { host, aliases } = makeHost();
+function setup(type: string, options: { writeDisabled?: boolean } = {}) {
+  const { host, aliases } = makeHost(options);
   const workspace = createEmptyWorkspace();
   const sheet = workspace.sheets[0];
   if (sheet === undefined) throw new Error("missing sheet");
@@ -176,7 +178,7 @@ function setup(type: string) {
     rowSuccess: {},
     cellValidationErrors: {},
   });
-  return { sheet, row, aliases };
+  return { host, sheet, row, aliases };
 }
 
 function columnKeys(): string[] {
@@ -298,5 +300,41 @@ describe("插件表地址别名列", () => {
       view.unmount();
       useAppStore.setState({ host: null });
     }
+  });
+
+  it("插件表声明 writeDisabled 时不渲染写入列，读取仍可用", () => {
+    const { sheet } = setup(TABLE_TYPE, { writeDisabled: true });
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      const keys = columnKeys();
+      expect(keys).not.toContain("write");
+      expect(keys).toContain("read");
+      expect(keys).toContain("addressAlias");
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
+  });
+
+  it("writeRowById 对 writeDisabled 表记录错误且不发写请求", async () => {
+    const { host, sheet, row } = setup(TABLE_TYPE, { writeDisabled: true });
+    const recordManualResult = vi.fn();
+    await writeRowById(host, sheet.sheetId, row.rowId, {
+      updateRow: vi.fn(),
+      recordManualResult,
+      appendMessage: vi.fn(),
+    });
+    expect(recordManualResult).toHaveBeenCalledWith(
+      row.rowId,
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({
+          code: "TABLE_WRITE_DISABLED",
+          userMessageKey: "table.writeDisabled",
+        }),
+      }),
+      "write",
+    );
+    useAppStore.setState({ host: null });
   });
 });

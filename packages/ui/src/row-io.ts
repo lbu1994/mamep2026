@@ -20,7 +20,11 @@ import {
 } from "@mamep2026/register-table";
 import { useAppStore } from "./app-store";
 import type { CommunicationHost, HostIdentity, PluginHost } from "./host";
-import { requestRouteForSheet, sheetRouteError } from "./request-route";
+import {
+  requestRouteForSheet,
+  sheetRouteError,
+  sheetWriteDisabled,
+} from "./request-route";
 import type { ApplyManualResultOptions } from "./row-result";
 
 export interface RowIoDeps {
@@ -146,26 +150,31 @@ export async function writeRowById(
   const typeError =
     sheetRouteError(host, sheet) ??
     rowDataTypeError(sheet.type, row, state.dataTypeResolver, sheet.addressLayout);
+  const writeDisabled = sheetWriteDisabled(host, sheet);
   if (
     typeError !== null ||
+    writeDisabled ||
     !sheetTypeWritable(
       sheet.type,
       requestRouteForSheet(host, sheet).protocol.length > 0,
     )
   ) {
-    deps.recordManualResult(
-      rowId,
-      fail(
-        typeError ??
-          createMamepError({
+    const failure =
+      typeError ??
+      (writeDisabled
+        ? createMamepError({
+            code: "TABLE_WRITE_DISABLED",
+            category: "validation",
+            userMessageKey: "table.writeDisabled",
+            technicalMessage: "table protocol does not support write",
+          })
+        : createMamepError({
             code: "BASIC_TABLES_READ_ONLY",
             category: "validation",
             userMessageKey: "table.readOnlyTable",
             technicalMessage: "table is read-only",
-          }),
-      ),
-      "write",
-    );
+          }));
+    deps.recordManualResult(rowId, fail(failure), "write");
     return;
   }
   const result = await host.writeRow(

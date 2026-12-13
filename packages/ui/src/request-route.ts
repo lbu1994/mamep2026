@@ -3,6 +3,7 @@ import type { RegisterSheet, RequestRoute } from "@mamep2026/domain";
 import type { CommunicationHost, HostIdentity, PluginHost } from "./host";
 import {
   protocolForSheetType,
+  tableTypeContributionForSheet,
   type TableTypeContribution,
   type ToolbarActionContribution,
 } from "./plugin/plugin-registries";
@@ -79,6 +80,20 @@ export function requestRouteForToolbarAction(
     });
   }
   return requestRouteForSheet(host, sheet);
+}
+
+/** 插件表类型是否声明禁用写入（协议不支持写）。 */
+export function sheetWriteDisabled(
+  host: RequestRouteHost,
+  sheet: Pick<RegisterSheet, "type">,
+): boolean {
+  const tableTypes =
+    host.pluginRegistry?.getContributions<TableTypeContribution>("tableType") ??
+    [];
+  return (
+    tableTypeContributionForSheet(sheet.type, tableTypes)?.payload
+      .writeDisabled === true
+  );
 }
 
 /** Recheck the active communication contributions immediately before dispatch. */

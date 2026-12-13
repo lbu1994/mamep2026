@@ -52,6 +52,8 @@ export interface TableTypeContribution {
     addressTitleKey?: string;
   };
   hiddenTypeOptions?: string[];
+  /** 该表对应协议不支持写入；宿主据此隐藏写入入口。 */
+  writeDisabled?: boolean;
 }
 
 /** protocolExtension 贡献 payload（声明式；codec 经插件 activate 注册进会话）。 */
@@ -72,6 +74,17 @@ export interface AddressTransformContribution {
   };
 }
 
+/** 按工作区表类型 `<pluginId>:<tableTypeId>` 查找插件表类型贡献。 */
+export function tableTypeContributionForSheet(
+  sheetType: string,
+  tableTypes: readonly Contribution<TableTypeContribution>[],
+): Contribution<TableTypeContribution> | undefined {
+  return tableTypes.find(
+    ({ pluginId, payload }) =>
+      payload.id.length > 0 && sheetType === `${pluginId}:${payload.id}`,
+  );
+}
+
 /**
  * 表类型 → 会话协议：
  * - 核心 "holding-register" → "rtu"；
@@ -90,16 +103,10 @@ export function protocolForSheetType(
     const protocol = basicTablesProtocolId(sheetType);
     return supportedProtocols.includes(protocol) ? protocol : "";
   }
-  for (const contribution of tableTypes) {
-    if (
-      contribution.payload.id.length > 0 &&
-      sheetType === `${contribution.pluginId}:${contribution.payload.id}`
-    ) {
-      const protocol = contribution.payload.protocolId;
-      return supportedProtocols.includes(protocol) ? protocol : "";
-    }
-  }
-  return "";
+  const protocol =
+    tableTypeContributionForSheet(sheetType, tableTypes)?.payload.protocolId;
+  if (protocol === undefined) return "";
+  return supportedProtocols.includes(protocol) ? protocol : "";
 }
 
 /** 命令分发注册表：把插件 command 贡献（数组）聚合为 id → 元数据映射。 */

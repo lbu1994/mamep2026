@@ -4,6 +4,7 @@ import {
   requestProtocolResolver,
   requestRouteForSheet,
   requestRouteForToolbarAction,
+  sheetWriteDisabled,
 } from "./request-route";
 import { makeHost } from "./test/make-app-host";
 
@@ -97,6 +98,49 @@ describe("requestRouteForSheet", () => {
       protocol: "modbus-basic-tables:coil",
       addressTransform: null,
     });
+  });
+});
+
+describe("sheetWriteDisabled", () => {
+  const contribution = {
+    pluginId: "example-plugin",
+    payload: {
+      id: "ulim-register",
+      protocolId: "example-plugin",
+      titleKey: "plugins.exampleTableTypeTitle",
+      writeDisabled: true,
+    },
+  };
+
+  it("插件表声明 writeDisabled 时为 true", () => {
+    const { host } = makeHost();
+    vi.spyOn(host.pluginRegistry!, "getContributions").mockReturnValue([
+      contribution,
+    ] as never);
+    expect(
+      sheetWriteDisabled(host, { type: "example-plugin:ulim-register" }),
+    ).toBe(true);
+    expect(sheetWriteDisabled(host, { type: "holding-register" })).toBe(false);
+    expect(sheetWriteDisabled(host, { type: "example-plugin:other" })).toBe(
+      false,
+    );
+  });
+
+  it("未声明 writeDisabled 时为 false", () => {
+    const { host } = makeHost();
+    vi.spyOn(host.pluginRegistry!, "getContributions").mockReturnValue([
+      {
+        pluginId: "example-plugin",
+        payload: {
+          id: "ulim-register",
+          protocolId: "example-plugin",
+          titleKey: "plugins.exampleTableTypeTitle",
+        },
+      },
+    ] as never);
+    expect(
+      sheetWriteDisabled(host, { type: "example-plugin:ulim-register" }),
+    ).toBe(false);
   });
 });
 

@@ -18,6 +18,26 @@ it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, hiddenTypeOptions: [""] }).success).toBe(false);
 });
 
+it("表类型可声明禁用写入", () => {
+  const table = {
+    id: "registers",
+    protocolId: "test",
+    titleKey: "test.registers",
+  };
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.parse({ ...table, writeDisabled: true }),
+  ).toMatchObject({ writeDisabled: true });
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.parse({ ...table, writeDisabled: false }),
+  ).toMatchObject({ writeDisabled: false });
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      writeDisabled: "true",
+    }).success,
+  ).toBe(false);
+});
+
 it("toolbarAction 接受旧声明和两种显示位置，拒绝未知位置", () => {
   const action = { id: "example.save", titleKey: "example.save" };
   for (const fields of [
