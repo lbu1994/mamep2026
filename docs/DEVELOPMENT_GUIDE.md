@@ -14,7 +14,7 @@
 - `pnpm dist:portable` — 免安装绿色版打包（build:electron → staging 组装 → electron-builder `--dir`，产出 `release/win-unpacked/` 整个文件夹，拷贝即用；配置 `electron-builder.yml` + `scripts/package-electron.mjs`）
 - `pnpm dist:vscode` — VSCode 扩展 VSIX 打包（build:vscode → staging 组装 release/vscode-extension/ → npm 装 serialport 生产依赖 → vsce package，产出 `release/mamep2026-<version>.vsix`，仅打包不发布；staging 原因与流程见 `scripts/package-vscode.mjs` 头注释）
 - `pnpm build:vscode` — VSCode 端构建（`node scripts/build-vscode.mjs`：`vite --mode vscode` 构建共享 UI → 拷贝到 `apps/vscode-extension/dist/media/` → esbuild 打包扩展宿主 `dist/extension.js` 与 webview bridge `dist/media/vscode-bridge.js`）
-- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录，不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、完整源码与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`，生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
+- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录和一层分组子目录（如 `plugins/memobus/<plugin>`），不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、完整源码与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`；分组目录额外生成 `plugins/<group>/release/<group>-plugins.json` 合并包（`format: "mamep-plugin-bundle"`），用于一次安装同组插件。生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
 - `pnpm build:android` — Android 构建（`node scripts/build-android.mjs`：web `--mode android` 产物 `apps/web/dist-android/` → `cap sync` → `gradlew assembleDebug`；产出 `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`）。**需 JDK ≤24**（脚本自动探测，见 `apps/android/README.md`）
 - `pnpm build:winform` — WinForm（WebView2）构建：`pnpm build:winform-web`（web `--mode winform` → `apps/web/dist-winform/`）+ `dotnet build apps/winform/WinFormHost.csproj`。使用 .NET SDK 8，通过 NuGet 获取 `net481` 参考库，无需 Visual Studio 或单独安装 Developer Pack；产物 `apps/winform/bin/Release/net481/Mamep2026.exe`。运行需 .NET Framework 4.8.1 和 WebView2 Runtime，不需要 .NET 8 Desktop Runtime；分发须保留整个输出目录，详见 `apps/winform/README.md`。
 - `pnpm build:android:release` — Android 发布打包：`assembleRelease` + `bundleRelease` → `app-release.apk`（有签名材料）/ `app-release-unsigned.apk`（无）+ `app-release.aab`。签名材料不入库：`apps/android/android/app/keystore.properties`（已 gitignore）或 `MAMEP_ANDROID_KEYSTORE_{PATH,STORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}`；`--aab-only` 仅产 AAB（见 `apps/android/README.md`「发布打包与签名」）
@@ -23,7 +23,7 @@
 - `pnpm lint` — ESLint（全仓）
 - `pnpm typecheck` — turbo 全包类型检查（各包 `tsc --noEmit`）
 - `pnpm test` — turbo 全包 vitest（各包单测）；排除验收包和四个 E2E 包，验收测试只由 `pnpm test:acceptance` 执行一次
-- `pnpm test:plugins` — 只执行 `plugins/*` 的单元与集成测试；使用内存插件存储、注入式宿主、Fake Transport 和 Virtual Clock，不启动浏览器或设备。完整编排已通过 `pnpm test` 包含这些测试，不再追加此步骤。归属与保留的 E2E 见[插件测试分层](testing/插件测试分层.md)。
+- `pnpm test:plugins` — 只执行 `plugins/*` 和 `plugins/memobus/*` 的单元与集成测试；使用内存插件存储、注入式宿主、Fake Transport 和 Virtual Clock，不启动浏览器或设备。完整编排已通过 `pnpm test` 包含这些测试，不再追加此步骤。归属与保留的 E2E 见[插件测试分层](testing/插件测试分层.md)。
 - `pnpm test:all` — 一条命令跑完全量测试，顺序固定：三端真实端口 e2e（浏览器 `web:real` 最先，其次 `electron:real`、`vscode:real`）→ `pnpm test`（单测）→ `test:acceptance` → mock e2e（`e2e:web`）→ 生产 Web 性能门禁（`test:perf:production`）→ `e2e:electron` / `e2e:vscode` → `test:serial:virtual` → `pnpm lint` → `pnpm typecheck`（**不含 `test:e2e:android`**：需真机硬件，另行手动执行）。每个测试入口互斥：验收用例只运行一次，虚拟串口文件从普通 `platform-node` 单测中排除并只由专项配置运行。real 环节缺环境 SKIP 不失败（`e2e-real.mjs` 退出码 0）；fail-fast（任一环节失败即中断并返回非 0）；浏览器 real 首次需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。**运行本命令前不得先运行任何其他指令（如启动服务器、启动从站等）**——前置环境由 `e2e-real.mjs` 统一编排（预检/启停从站/设置 `MAMEP_REAL`）；环境已有手动启动的进程时须先清理（按根 `AGENTS.md` 的测试与验证要求）。
 - `pnpm --filter @mamep2026/e2e-web test` — Web E2E 的 `functional` 项目（4 worker 并行）；`pnpm --filter @mamep2026/e2e-web test:timing` — 计时敏感用例（单 worker 串行）。`test:e2e:web` 两者依次执行。Web E2E 的 webServer 每次运行都会先执行 `build:e2e`（`vite build --mode e2e`，产物 `apps/web/dist-e2e`）再用 `vite preview` 提供服务，因此**运行前需先停止占用 5173 端口的 dev server**；测试门控（`?mockTransport=1` 等）仅在 dev 与 `--mode e2e` 中生效，正式产物中恒为关闭。
 - `pnpm test:winform` — WinForm 宿主 C# 单元测试（xUnit，`apps/winform-tests`，使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上执行）：协议解析与校验、应答与事件格式、TCP 管道（回环端口）、取消与超时、保持唤醒。不纳入 `pnpm test` 与 `pnpm test:all`；页面侧 WinForm 测试随 `pnpm test` 执行。详见 `apps/winform/README.md`。
@@ -430,7 +430,7 @@ USB 的实际行为验证；这些剩余验收仍在 `ToDoList.md` 中保留。
 Android 平台插件运行时的自动化用例位于 `tests/e2e-android/tests/plugin-runtime.spec.ts`，
 覆盖 Blob Worker、WebView 存储隔离、reload 和失败恢复。厂商协议与表格组合的业务验收见
 对应插件目录的 README（例如
-[MEMOBUS 非连续读写](../../plugins/memobus-reg-non-contiguous-rw/README.md)），包括取消/批准
+[MEMOBUS 非连续读写](../../plugins/memobus/memobus-reg-non-contiguous-rw/README.md)），包括取消/批准
 源码替换、激活失败撤销贡献、健康版本恢复及导入失败保留旧版本。不能用模拟通信或类型检查
 代替这些平台装配验证。`ToDoList.md` 只跟踪当前保留的事项。
 

@@ -51,9 +51,10 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
   const root = JSON.parse(await read("package.json"));
   assert.match(
     root.scripts["test:plugins"],
-    /pnpm --filter "\.\/plugins\/\*" test/,
+    /pnpm --filter "\.\/plugins\/\*" --filter "\.\/plugins\/memobus\/\*" test/,
   );
   assert.match(await read("pnpm-workspace.yaml"), /"plugins\/\*"/);
+  assert.match(await read("pnpm-workspace.yaml"), /"plugins\/memobus\/\*"/);
   const turbo = JSON.parse(await read("turbo.json"));
   assert.ok(turbo.tasks.test.inputs.includes("$TURBO_DEFAULT$"));
   assert.ok(
@@ -67,22 +68,20 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
   assert.doesNotMatch(await read("scripts/test-all.mjs"), /"test:plugins"/);
   assert.doesNotMatch(root.scripts.test, /--filter=!.*plugins/);
 
-  const plugins = await readdir(path.join(ROOT, "plugins"), {
-    withFileTypes: true,
-  });
-  const tracked = new Set(
-    execFileSync("git", ["ls-files", "--", "plugins/*/package.json"], {
+  const trackedPackages = execFileSync(
+    "git",
+    ["ls-files", "--", "plugins"],
+    {
       cwd: ROOT,
       encoding: "utf8",
-    })
-      .trim()
-      .split(/\r?\n/),
-  );
-  for (const plugin of plugins) {
-    if (!tracked.has(`plugins/${plugin.name}/package.json`)) continue;
-    if (!plugin.isDirectory()) continue;
-    const base = `plugins/${plugin.name}`;
-    const manifest = JSON.parse(await read(`${base}/package.json`));
+    },
+  )
+    .trim()
+    .split(/\r?\n/)
+    .filter((file) => file.endsWith("/package.json") && file.startsWith("plugins/"));
+  for (const packageFile of trackedPackages) {
+    const base = path.posix.dirname(packageFile);
+    const manifest = JSON.parse(await read(packageFile));
     if (manifest.scripts.test === "vitest run --config vitest.config.ts") {
       assert.equal(
         manifest.scripts.test,
@@ -121,9 +120,13 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
       continue;
     }
 
+    const expectedTest = `vitest run --config ${path.posix.relative(
+      base,
+      "plugins/vitest.config.ts",
+    )}`;
     assert.equal(
       manifest.scripts.test,
-      "vitest run --config ../vitest.config.ts",
+      expectedTest,
       `${base} must collect its source tests`,
     );
     const files = await readdir(path.join(ROOT, base, "src"));

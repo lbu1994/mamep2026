@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config ../vitest.config.ts",
+    "test": "vitest run --config ../../vitest.config.ts",
     "test:e2e:web": "pnpm --filter @mamep2026/e2e-web exec playwright test --project=memobus-rom-ram-enter",
     "pretest:e2e:web": "pnpm -w build:plugins",
     "verify:dev-install": "playwright test --config tests/manual/playwright.config.ts --headed",

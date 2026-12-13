@@ -465,6 +465,23 @@ export const en = {
     authorizeSameProcess: "Authorize same-process execution and install",
     executionReason: "Plugin-provided reason: {{reason}}",
     entryIsolated: "Isolated worker",
+    executionMode: "Execution mode",
+    sameProcess: "Same-process",
+    bundleInstallConfirmTitle: "Install {{total}} plugins?",
+    bundleInstallConfirmWarning:
+      "You are about to install untrusted third-party plugins from one bundle. They may access the device or file capabilities declared in their manifests. Only continue if you trust the source of every listed plugin.",
+    bundleExecutionModeWarning:
+      "{{total}} plugin(s) in this bundle require same-process execution. Same-process execution grants the application's own privileges, including full Node.js access on desktop hosts. Authorize only if you fully trust every listed plugin.",
+    bundleInstallConfirmSkipped:
+      "{{skipped}} already-installed plugin(s) will be skipped.",
+    bundleInstallOk: "Install all",
+    bundleAuthorizeSameProcess:
+      "Authorize same-process execution and install all",
+    bundleInstallNone:
+      "All {{total}} plugins in this bundle are already installed.",
+    bundleInstallSuccess:
+      "Installed {{installed}} plugin(s); skipped {{skipped}} already installed.",
+    bundleInstallFailed: "Failed to install {{name}}: {{reason}}",
   },
   help: {
     title: "Help / About",
@@ -1197,6 +1214,20 @@ export const zh: TranslationResources = {
     authorizeSameProcess: "授权同进程执行并安装",
     executionReason: "插件提供的原因：{{reason}}",
     entryIsolated: "隔离线程",
+    executionMode: "执行方式",
+    sameProcess: "同进程",
+    bundleInstallConfirmTitle: "安装这 {{total}} 个插件？",
+    bundleInstallConfirmWarning:
+      "你将从一个合并包安装多个未受信任的第三方插件。它们可能访问各自清单中声明的设备或文件能力。请仅在信任列表中每个插件的来源时继续。",
+    bundleExecutionModeWarning:
+      "此合并包中有 {{total}} 个插件要求同进程执行。同进程执行意味着它们拥有与应用相同的权限，桌面端还包括完整 Node.js 能力。请仅在完全信任列表中每个插件时授权。",
+    bundleInstallConfirmSkipped: "将跳过 {{skipped}} 个已安装的插件。",
+    bundleInstallOk: "安装全部",
+    bundleAuthorizeSameProcess: "授权同进程执行并安装全部",
+    bundleInstallNone: "合并包中的 {{total}} 个插件都已安装。",
+    bundleInstallSuccess:
+      "已安装 {{installed}} 个插件，跳过 {{skipped}} 个已安装插件。",
+    bundleInstallFailed: "安装 {{name}} 失败：{{reason}}",
   },
   help: {
     title: "帮助 / 关于",

@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../../..");
 const PLUGIN_ID = "memobus-reg-non-contiguous-rw";
 const PLUGIN_NAME = "Memobus Register Non-contiguous R/W";
 const TABLE_NAME = "Memobus registers · Non-Contiguous R/W";

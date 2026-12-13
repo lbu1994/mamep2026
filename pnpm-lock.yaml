@@ -1015,45 +1015,45 @@ importers:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
 
-  plugins/memobus-reg-non-contiguous-rw:
+  plugins/memobus/memobus-reg-non-contiguous-rw:
     dependencies:
       '@mamep2026/communication':
         specifier: workspace:*
-        version: link:../../packages/communication
+        version: link:../../../packages/communication
       '@mamep2026/domain':
         specifier: workspace:*
-        version: link:../../packages/domain
+        version: link:../../../packages/domain
       '@mamep2026/plugin-api':
         specifier: workspace:*
-        version: link:../../packages/plugin-api
+        version: link:../../../packages/plugin-api
     devDependencies:
       '@mamep2026/e2e-android':
         specifier: workspace:*
-        version: link:../../tests/e2e-android
+        version: link:../../../tests/e2e-android
       '@mamep2026/e2e-fixtures':
         specifier: workspace:*
-        version: link:../../tests/e2e-fixtures
+        version: link:../../../tests/e2e-fixtures
       '@mamep2026/e2e-vscode':
         specifier: workspace:*
-        version: link:../../tests/e2e-vscode
+        version: link:../../../tests/e2e-vscode
       '@mamep2026/e2e-web':
         specifier: workspace:*
-        version: link:../../tests/e2e-web
+        version: link:../../../tests/e2e-web
       '@mamep2026/platform-node':
         specifier: workspace:*
-        version: link:../../packages/platform-node
+        version: link:../../../packages/platform-node
       '@mamep2026/protocol-modbus':
         specifier: workspace:*
-        version: link:../../packages/protocol-modbus
+        version: link:../../../packages/protocol-modbus
       '@mamep2026/register-table':
         specifier: workspace:*
-        version: link:../../packages/register-table
+        version: link:../../../packages/register-table
       '@mamep2026/test-kit':
         specifier: workspace:*
-        version: link:../../packages/test-kit
+        version: link:../../../packages/test-kit
       '@mamep2026/typescript-config':
         specifier: workspace:*
-        version: link:../../tooling/typescript-config
+        version: link:../../../tooling/typescript-config
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.62.1
@@ -1067,21 +1067,21 @@ importers:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
 
-  plugins/memobus-rom-ram-enter:
+  plugins/memobus/memobus-rom-ram-enter:
     dependencies:
       '@mamep2026/plugin-api':
         specifier: workspace:*
-        version: link:../../packages/plugin-api
+        version: link:../../../packages/plugin-api
     devDependencies:
       '@mamep2026/platform-node':
         specifier: workspace:*
-        version: link:../../packages/platform-node
+        version: link:../../../packages/platform-node
       '@mamep2026/test-kit':
         specifier: workspace:*
-        version: link:../../packages/test-kit
+        version: link:../../../packages/test-kit
       '@mamep2026/typescript-config':
         specifier: workspace:*
-        version: link:../../tooling/typescript-config
+        version: link:../../../tooling/typescript-config
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.62.1

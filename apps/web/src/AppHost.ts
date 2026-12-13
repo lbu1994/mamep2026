@@ -375,7 +375,7 @@ export class BrowserAppHost
           import.meta.env.DEV || import.meta.env.MODE === "e2e"
             ? Object.values(
                 import.meta.glob<{ read: number; write: number }>(
-                  "../../../plugins/*/tests/fixtures/holding-functions.json",
+                  "../../../plugins/**/tests/fixtures/holding-functions.json",
                   { eager: true, import: "default" },
                 ),
               )
@@ -383,7 +383,7 @@ export class BrowserAppHost
           import.meta.env.DEV || import.meta.env.MODE === "e2e"
             ? Object.values(
                 import.meta.glob<{ request: number[]; response: number[] }[]>(
-                  "../../../plugins/*/tests/fixtures/rtu-exchanges.json",
+                  "../../../plugins/**/tests/fixtures/rtu-exchanges.json",
                   { eager: true, import: "default" },
                 ),
               ).flat()

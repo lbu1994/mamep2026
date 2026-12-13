@@ -8,6 +8,7 @@ import { findPluginArtifact } from "@mamep2026/e2e-fixtures/plugin-projects";
  * for same-process execution in the installation dialog.
  *
  * Run `pnpm build:plugins` first; each plugin's `release/` is gitignored.
+ * Grouped plugins may also be installed as `<group>/release/<group>-plugins.json`.
  */
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";

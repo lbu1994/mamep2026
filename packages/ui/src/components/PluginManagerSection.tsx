@@ -20,10 +20,12 @@ import Typography from "antd/es/typography";
 import { CheckOutlined, ClearOutlined, DeleteOutlined, MinusOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import {
   PERMISSION_LABEL_KEYS,
-  parsePluginJson,
-  type PluginManifest,
   getRequiredPluginExecution,
+  parsePluginDistributionJson,
   type PermissionId,
+  type PluginBundle,
+  type PluginManifest,
+  type PluginPackage,
 } from "@mamep2026/plugin-api";
 import { useAppStore } from "../app-store";
 
@@ -196,11 +198,220 @@ export function PluginManagerSection({
     installation.destroy = () => dialog.destroy();
   };
 
-  /** Route a validated JSON package, retaining its integrity metadata for execution. */
+  /** Show one authorization for every missing package, then install them in order. */
+  const handlePluginBundle = async (bundle: PluginBundle): Promise<void> => {
+    if (registry === null || host === null || activeHostRef.current !== host)
+      return;
+    const installed = new Set(registry.list().map((plugin) => plugin.id));
+    const pending = bundle.plugins.filter(
+      (plugin) => !installed.has(plugin.manifest.id),
+    );
+    const skipped = bundle.plugins.length - pending.length;
+    if (pending.length === 0) {
+      message.info(t("plugins.bundleInstallNone", { total: bundle.plugins.length }));
+      return;
+    }
+    const executable = pending.filter(
+      (plugin) => plugin.entrySource !== undefined,
+    );
+    if (executable.length > 0 && !host.capabilities.executablePlugins) {
+      message.error(t("plugins.executableUnsupported"));
+      return;
+    }
+    for (const plugin of pending) {
+      const supported = registry.checkExecutionSupport(plugin.manifest);
+      if (!supported.ok) {
+        message.error(t(supported.error.userMessageKey));
+        return;
+      }
+    }
+
+    installationRef.current?.controller.abort();
+    installationRef.current?.destroy?.();
+    const installation: NonNullable<typeof installationRef.current> = {
+      controller: new AbortController(),
+    };
+    installationRef.current = installation;
+    const { signal } = installation.controller;
+    const clearInstallation = () => {
+      if (installationRef.current === installation)
+        installationRef.current = null;
+    };
+
+    // Verify every executable package before the user authorizes the bundle.
+    for (const plugin of executable) {
+      const preview = await host.previewPluginEntry(
+        JSON.stringify(plugin),
+        getRequiredPluginExecution(plugin.manifest),
+        signal,
+      );
+      if (signal.aborted || activeHostRef.current !== host) {
+        clearInstallation();
+        return;
+      }
+      if (!preview.ok) {
+        message.error(t(preview.error.userMessageKey));
+        clearInstallation();
+        return;
+      }
+    }
+
+    const sameProcessCount = pending.filter(
+      (plugin) =>
+        getRequiredPluginExecution(plugin.manifest) === "same-process",
+    ).length;
+    const requiresSameProcess = sameProcessCount > 0;
+    const executionLabel = (plugin: PluginPackage): string =>
+      getRequiredPluginExecution(plugin.manifest) === "same-process"
+        ? t("plugins.sameProcess")
+        : t("plugins.entryIsolated");
+
+    const dialog = modal.confirm({
+      ...(requiresSameProcess && { className: "plugin-execution-confirm" }),
+      title: t("plugins.bundleInstallConfirmTitle", {
+        total: pending.length,
+      }),
+      content: (
+        <div>
+          <Typography.Paragraph type="secondary">
+            {t("plugins.bundleInstallConfirmWarning")}
+          </Typography.Paragraph>
+          {requiresSameProcess ? (
+            <Typography.Paragraph type="warning">
+              {t("plugins.bundleExecutionModeWarning", {
+                total: sameProcessCount,
+              })}
+            </Typography.Paragraph>
+          ) : null}
+          {skipped > 0 ? (
+            <Typography.Paragraph type="secondary">
+              {t("plugins.bundleInstallConfirmSkipped", { skipped })}
+            </Typography.Paragraph>
+          ) : null}
+          <div style={{ maxHeight: 260, overflowY: "auto" }}>
+            {pending.map((plugin) => (
+              <div key={plugin.manifest.id} style={{ marginBottom: 10 }}>
+                <Typography.Text strong>{plugin.manifest.name}</Typography.Text>{" "}
+                <Typography.Text type="secondary">
+                  {plugin.manifest.version}
+                </Typography.Text>
+                <div>
+                  <Typography.Text type="secondary">
+                    {t("plugins.permissions")}:{" "}
+                    {plugin.manifest.permissions.length > 0
+                      ? plugin.manifest.permissions
+                          .map((permission: PermissionId) =>
+                            permissionLabel(t, permission),
+                          )
+                          .join(", ")
+                      : "—"}{" "}
+                    · {t("plugins.executionMode")}: {executionLabel(plugin)}
+                  </Typography.Text>
+                </div>
+                <Space size={4}>
+                  <PlatformTag
+                    name={t("plugins.platformWeb")}
+                    supported={plugin.manifest.platform.web}
+                  />
+                  <PlatformTag
+                    name={t("plugins.platformNode")}
+                    supported={plugin.manifest.platform.node}
+                  />
+                </Space>
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+      okText: t(
+        requiresSameProcess
+          ? "plugins.bundleAuthorizeSameProcess"
+          : "plugins.bundleInstallOk",
+      ),
+      cancelText: t("connection.cancel"),
+      focusable: { autoFocusButton: "cancel" },
+      okButtonProps: { danger: requiresSameProcess },
+      onCancel: () => installation.controller.abort(),
+      afterClose: () => {
+        installation.controller.abort();
+        clearInstallation();
+      },
+      onOk: async () => {
+        let installedCount = 0;
+        for (const plugin of pending) {
+          if (signal.aborted || activeHostRef.current !== host) return;
+          if (plugin.entrySource !== undefined) {
+            const text = JSON.stringify(plugin);
+            const mode = getRequiredPluginExecution(plugin.manifest);
+            const preview = await host.previewPluginEntry(text, mode, signal);
+            if (signal.aborted || activeHostRef.current !== host) return;
+            if (!preview.ok) {
+              message.error(t(preview.error.userMessageKey));
+              forceRender((value) => value + 1);
+              return;
+            }
+            const result = await host.installPluginEntry(text, mode);
+            if (signal.aborted || activeHostRef.current !== host) return;
+            if (!result.ok) {
+              message.error(
+                t("plugins.bundleInstallFailed", {
+                  name: plugin.manifest.name,
+                  reason: t(result.error.userMessageKey),
+                }),
+              );
+              forceRender((value) => value + 1);
+              return;
+            }
+          } else {
+            const result = registry.register(plugin.manifest, {
+              source: "installed",
+            });
+            if (!result.ok) {
+              message.error(
+                t("plugins.bundleInstallFailed", {
+                  name: plugin.manifest.name,
+                  reason: t(result.error.userMessageKey),
+                }),
+              );
+              forceRender((value) => value + 1);
+              return;
+            }
+            const saved = await host.flushPlugins();
+            if (!saved.ok) {
+              registry.unregister(plugin.manifest.id);
+              message.error(
+                t("plugins.bundleInstallFailed", {
+                  name: plugin.manifest.name,
+                  reason: t(saved.error.userMessageKey),
+                }),
+              );
+              forceRender((value) => value + 1);
+              return;
+            }
+          }
+          installedCount += 1;
+        }
+        message.success(
+          t("plugins.bundleInstallSuccess", {
+            installed: installedCount,
+            skipped,
+          }),
+        );
+        forceRender((value) => value + 1);
+      },
+    });
+    installation.destroy = () => dialog.destroy();
+  };
+
+  /** Route a validated JSON package or bundle, retaining integrity metadata for execution. */
   const handlePluginFileText = (text: string): void => {
-    const parsed = parsePluginJson(text);
+    const parsed = parsePluginDistributionJson(text);
     if (!parsed.ok) {
       message.error(t(parsed.error.userMessageKey));
+      return;
+    }
+    if (parsed.value.format === "mamep-plugin-bundle") {
+      void handlePluginBundle(parsed.value);
       return;
     }
     if (parsed.value.entrySource !== undefined) {

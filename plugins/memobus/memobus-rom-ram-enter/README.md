@@ -78,7 +78,7 @@
 pnpm build:plugins
 ```
 
-产物为 `plugins/memobus-rom-ram-enter/release/memobus_rom_ram_enter.json`（`release/` 不提交）。
+产物为 `plugins/memobus/memobus-rom-ram-enter/release/memobus_rom_ram_enter.json`（`release/` 不提交）。
 
 插件单测与生命周期测试：
 

@@ -10,6 +10,7 @@
  * 插件管理并入 Settings（删除顶栏 Plugin Manager 入口），助手按 Settings → Plugins 导航。
  * 注意：隐藏文件输入框随插件管理区块挂载（在 Settings 的 Plugins 页签内），安装前必须先打开该页签。
  */
+import { createHash } from "node:crypto";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
@@ -107,6 +108,69 @@ test("安装成功：文件选择 → 安全确认 → 确认后注册并显示 
   // 列表出现安装的插件 + Installed 标签。
   await expect(modal).toContainText("E2E Installed");
   await expect(modal).toContainText("Installed");
+  expect(errors).toEqual([]);
+});
+
+test("合并包：一次确认安装全部插件", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`CONSOLE: ${message.text()}`);
+  });
+  const executableManifest = {
+    ...manifest,
+    id: "e2e-bundle-executable",
+    name: "E2E Bundle Executable",
+    executionRequirements: {
+      version: 0,
+      requiredExecution: "isolated",
+      reason: "Runs a no-op entry.",
+    },
+  };
+  const entrySource = `export const manifest = ${JSON.stringify(executableManifest)};\nexport function activate() {}`;
+  const bundle = {
+    format: "mamep-plugin-bundle",
+    schemaVersion: 0,
+    plugins: [
+      {
+        format: "mamep-plugin",
+        schemaVersion: 0,
+        manifest: {
+          ...manifest,
+          id: "e2e-bundle-manifest",
+          name: "E2E Bundle Manifest",
+        },
+      },
+      {
+        format: "mamep-plugin",
+        schemaVersion: 0,
+        manifest: executableManifest,
+        entrySource,
+        integrity: {
+          algorithm: "SHA-256",
+          encoding: "utf-8",
+          digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
+        },
+      },
+    ],
+  };
+
+  await openApp(page);
+  const modal = await openPluginManager(page);
+  await modal.getByRole("button", { name: "Install Plugin" }).click();
+  await pickManifestFile(page, "bundle.json", JSON.stringify(bundle));
+
+  const confirm = page
+    .locator(".ant-modal-container")
+    .filter({ hasText: "Install 2 plugins?" });
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText("E2E Bundle Manifest");
+  await expect(confirm).toContainText("E2E Bundle Executable");
+  await confirm.getByRole("button", { name: "Install all", exact: true }).click();
+  await expect(confirm).toBeHidden();
+
+  await expect(modal).toContainText("E2E Bundle Manifest");
+  await expect(modal).toContainText("E2E Bundle Executable");
   expect(errors).toEqual([]);
 });
 

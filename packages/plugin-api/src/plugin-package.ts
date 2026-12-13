@@ -41,15 +41,79 @@ export const pluginPackageSchema = z
   });
 export type PluginPackage = z.infer<typeof pluginPackageSchema>;
 
+/** A bundle installs several complete plugin packages through one local file. */
+export const pluginBundleSchema = z
+  .object({
+    format: z.literal("mamep-plugin-bundle"),
+    schemaVersion: z.literal(0),
+    plugins: z.array(pluginPackageSchema).min(1),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const ids = value.plugins.map((plugin) => plugin.manifest.id);
+    if (new Set(ids).size !== ids.length) {
+      context.addIssue({
+        code: "custom",
+        message: "duplicate plugin ID in bundle",
+      });
+    }
+  });
+export type PluginBundle = z.infer<typeof pluginBundleSchema>;
+export type PluginDistribution = PluginPackage | PluginBundle;
+
+/** Parse one package value without executing it. */
+function parsePackageValue(data: unknown): Result<PluginPackage> {
+  const parsed = pluginPackageSchema.safeParse(data);
+  if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
+  if (parsed.data.entrySource !== undefined)
+    assertPluginSourceBudget(parsed.data.entrySource);
+  return ok(parsed.data);
+}
+
+/** Parse one bundle value, enforcing the same per-package source budget. */
+function parseBundleValue(data: unknown): Result<PluginBundle> {
+  const parsed = pluginBundleSchema.safeParse(data);
+  if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
+  for (const plugin of parsed.data.plugins) {
+    if (plugin.entrySource !== undefined)
+      assertPluginSourceBudget(plugin.entrySource);
+  }
+  return ok(parsed.data);
+}
+
 /** Parse JSON without executing it. Only versioned packages are accepted. */
 export function parsePluginJson(text: string): Result<PluginPackage> {
   try {
+    return parsePackageValue(JSON.parse(text));
+  } catch (error) {
+    return fail(pluginPackageError(String(error)));
+  }
+}
+
+/** Parse a versioned bundle without executing any embedded plugin source. */
+export function parsePluginBundleJson(text: string): Result<PluginBundle> {
+  try {
+    return parseBundleValue(JSON.parse(text));
+  } catch (error) {
+    return fail(pluginPackageError(String(error)));
+  }
+}
+
+/** Parse a single package or bundle and preserve the caller's existing entry path. */
+export function parsePluginDistributionJson(
+  text: string,
+): Result<PluginDistribution> {
+  try {
     const data: unknown = JSON.parse(text);
-    const parsed = pluginPackageSchema.safeParse(data);
-    if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
-    if (parsed.data.entrySource !== undefined)
-      assertPluginSourceBudget(parsed.data.entrySource);
-    return ok(parsed.data);
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      !Array.isArray(data) &&
+      (data as { format?: unknown }).format === "mamep-plugin-bundle"
+    ) {
+      return parseBundleValue(data);
+    }
+    return parsePackageValue(data);
   } catch (error) {
     return fail(pluginPackageError(String(error)));
   }

@@ -180,7 +180,7 @@
 
 ## 5. 测试向量汇总（实现/测试用）
 
-来源：手册表 6.11 / 6.12。手册向量与标准 CRC-16/MODBUS（poly 0x8005，init 0xFFFF，反射，低字节在前）一致，`plugins/memobus-reg-non-contiguous-rw` 插件按标准 CRC-16/MODBUS 实现。
+来源：手册表 6.11 / 6.12。手册向量与标准 CRC-16/MODBUS（poly 0x8005，init 0xFFFF，反射，低字节在前）一致，`plugins/memobus/memobus-reg-non-contiguous-rw` 插件按标准 CRC-16/MODBUS 实现。
 
 | 用例                  | 帧字节                                                  |
 | --------------------- | ------------------------------------------------------- |

@@ -111,7 +111,7 @@ pnpm --filter @mamep2026/custom-function-code test:e2e:android
 ```
 
 - Vitest 收集 `src/**/*.test.ts`；E2E 由对应平台的 Playwright project
-  `custom-function-code` 收集，平台配置通过 `plugins/*/tests/e2e/<平台>/` 自动发现。
+  `custom-function-code` 收集，平台配置通过 `plugins/**/tests/e2e/<平台>/` 自动发现，包括分组目录。
 - Web E2E 验证真实 JSON 产物的安装、贡献消费、刷新恢复与卸载。
 - Electron real 与 Android real 依赖真实硬件；环境不可用时按门控 skip，不能替代离线集成测试。
 - 公共夹具位于 `packages/test-kit/src/plugin.ts`，从 `@mamep2026/test-kit/plugin` 导入。

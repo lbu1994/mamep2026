@@ -2,7 +2,7 @@ import { findPluginArtifact } from "@mamep2026/e2e-fixtures/plugin-projects";
 /**
  * Helpers for Android plugin E2E tests.
  *
- * Build artifacts come from `plugins/<directory>/release/` via `pnpm build:plugins`.
+ * Build artifacts come from each plugin's `release/` via `pnpm build:plugins`.
  * Read the `plugins` key in the `kv` store of IndexedDB `mamep2026`
  * to check persisted installation and removal results.
  *

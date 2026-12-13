@@ -48,7 +48,7 @@ pnpm build:plugins
 产物：
 
 ```text
-plugins/memobus-reg-non-contiguous-rw/release/memobus-reg-non-contiguous-rw.json
+plugins/memobus/memobus-reg-non-contiguous-rw/release/memobus-reg-non-contiguous-rw.json
 ```
 
 `release/` 不提交。安装时在 **Settings → Plugins → Install Plugin** 选择该 JSON，并授权同进程执行。

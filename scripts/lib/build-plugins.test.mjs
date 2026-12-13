@@ -18,9 +18,21 @@ import { buildPlugins, discoverPluginBuilds } from "./build-plugins.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 // Private build scripts own their output format and API version. Validate package contracts for tracked plugins.
-const tracked = new Set(execFileSync("git", ["ls-files", "--", "plugins"], { cwd: ROOT, encoding: "utf8" })
-  .split("\n").map((file) => file.split("/")[1]));
-const builds = discoverPluginBuilds(ROOT).filter(({ kind, directory }) => kind !== "skip" && tracked.has(path.basename(directory)));
+const tracked = new Set(
+  execFileSync("git", ["ls-files", "--", "plugins"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split(/\r?\n/)
+    .filter((file) => file.endsWith("/package.json"))
+    .map((file) => path.posix.dirname(file)),
+);
+const relativeDirectory = (directory) =>
+  path.relative(ROOT, directory).split(path.sep).join("/");
+const builds = discoverPluginBuilds(ROOT).filter(
+  ({ kind, directory }) =>
+    kind !== "skip" && tracked.has(relativeDirectory(directory)),
+);
 describe("plugin distribution build", () => {
   let output;
 
@@ -38,9 +50,9 @@ describe("plugin distribution build", () => {
   });
 
   for (const build of builds) {
-    const directory = path.basename(build.directory);
-    it(`writes its distribution into plugins/${directory}/release with its package contract intact`, () => {
-      const release = path.join(ROOT, "plugins", directory, "release");
+    const directory = relativeDirectory(build.directory);
+    it(`writes its distribution into ${directory}/release with its package contract intact`, () => {
+      const release = path.join(build.directory, "release");
       const packages = readdirSync(release)
         .filter((file) => file.endsWith(".json"))
         .map((file) => ({
@@ -82,7 +94,7 @@ describe("plugin distribution build", () => {
             distribution.manifest,
             JSON.parse(
               readFileSync(
-                path.join(ROOT, "plugins", directory, "manifest.json"),
+                path.join(build.directory, "manifest.json"),
                 "utf8",
               ),
             ),
@@ -136,6 +148,46 @@ describe("dynamic plugin discovery", () => {
       createHash("sha256")
         .update(distribution.entrySource, "utf8")
         .digest("hex"),
+    );
+  });
+
+  it("builds grouped plugins and writes one bundle per group", async (context) => {
+    const { root, put } = fixture(context);
+    put("solo/manifest.json", JSON.stringify({ id: "solo", apiVersion: "0.0" }));
+    put(
+      "group-a/one/manifest.json",
+      JSON.stringify({ id: "one", apiVersion: "0.0" }),
+    );
+    put(
+      "group-a/two/src/plugin.ts",
+      'export const manifest = {id: "two", apiVersion: "0.0"}; export function activate() {}',
+    );
+    assert.deepEqual(
+      discoverPluginBuilds(root)
+        .filter((build) => build.group === "group-a")
+        .map((build) => path.basename(build.directory)),
+      ["one", "two"],
+    );
+    await buildPlugins(root);
+    const bundle = JSON.parse(
+      readFileSync(
+        path.join(root, "plugins/group-a/release/group-a-plugins.json"),
+        "utf8",
+      ),
+    );
+    assert.equal(bundle.format, "mamep-plugin-bundle");
+    assert.equal(bundle.schemaVersion, 0);
+    assert.deepEqual(
+      bundle.plugins.map((distribution) => distribution.manifest.id),
+      ["one", "two"],
+    );
+    assert.equal(
+      existsSync(path.join(root, "plugins/solo/release/manifest.json")),
+      true,
+    );
+    assert.equal(
+      existsSync(path.join(root, "plugins/group-a/one/release/manifest.json")),
+      true,
     );
   });
 

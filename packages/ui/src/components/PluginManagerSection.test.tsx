@@ -295,6 +295,170 @@ describe("PluginManagerSection", () => {
     expect(registry.getEntrySource(manifestJson.id)).toBeNull();
   });
 
+  it("installs a bundle once, skipping already-installed plugins", async () => {
+    const registry = new PluginRegistry();
+    registry.register(manifestJson, { source: "installed" });
+    const manifestOnly = {
+      ...manifestJson,
+      id: "bundle-b",
+      name: "Bundle B",
+      permissions: [],
+      contributes: { panels: [] },
+    };
+    const executableManifest = {
+      ...manifestJson,
+      id: "bundle-c",
+      name: "Bundle C",
+      executionRequirements: {
+        version: 0 as const,
+        requiredExecution: "same-process" as const,
+        reason: "Registers a synchronous codec.",
+      },
+    };
+    const executablePackage = {
+      format: "mamep-plugin",
+      schemaVersion: 0,
+      manifest: executableManifest,
+      entrySource: "export function activate() {}",
+      integrity: {
+        algorithm: "SHA-256",
+        encoding: "utf-8",
+        digest: "a".repeat(64),
+      },
+    };
+    const previewPluginEntry = vi.fn(async (text: string) => ({
+      ok: true as const,
+      value: JSON.parse(text).manifest,
+    }));
+    const installPluginEntry = vi.fn(
+      async (_text: string, _mode: string) => ({
+        ok: true as const,
+        value: executableManifest,
+      }),
+    );
+    setHostWithPlugin(registry, {
+      capabilities: { ...browserCaps, executablePlugins: true },
+      previewPluginEntry,
+      installPluginEntry,
+    });
+    renderSection();
+    const input = screen.getByTestId(
+      "plugin-manifest-file-input",
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(
+            [
+              JSON.stringify({
+                format: "mamep-plugin-bundle",
+                schemaVersion: 0,
+                plugins: [
+                  {
+                    format: "mamep-plugin",
+                    schemaVersion: 0,
+                    manifest: manifestJson,
+                  },
+                  {
+                    format: "mamep-plugin",
+                    schemaVersion: 0,
+                    manifest: manifestOnly,
+                  },
+                  executablePackage,
+                ],
+              }),
+            ],
+            "bundle.json",
+            { type: "application/json" },
+          ),
+        ],
+      },
+    });
+    await waitFor(() =>
+      expect(screen.getAllByText("Install 2 plugins?").length).toBeGreaterThan(
+        0,
+      ),
+    );
+    expect(previewPluginEntry).toHaveBeenCalledTimes(1);
+    expect(installPluginEntry).not.toHaveBeenCalled();
+    clickConfirmOk();
+    await waitFor(() =>
+      expect(installPluginEntry).toHaveBeenCalledTimes(1),
+    );
+    expect(previewPluginEntry).toHaveBeenCalledTimes(2);
+    const call = installPluginEntry.mock.calls[0];
+    expect(call).toBeDefined();
+    if (call === undefined) return;
+    const [installedText, installedMode] = call;
+    expect(JSON.parse(installedText).manifest.id).toBe("bundle-c");
+    expect(installedMode).toBe("same-process");
+    await waitFor(() =>
+      expect(registry.list().some((plugin) => plugin.id === "bundle-b")).toBe(
+        true,
+      ),
+    );
+    expect(registry.list().some((plugin) => plugin.id === manifestJson.id)).toBe(
+      true,
+    );
+  });
+
+  it("rejects a bundle before confirmation when an executable fails preview", async () => {
+    const registry = new PluginRegistry();
+    const previewPluginEntry = vi.fn(async () => pluginEntryUnavailable());
+    const installPluginEntry = vi.fn();
+    setHostWithPlugin(registry, {
+      capabilities: { ...browserCaps, executablePlugins: true },
+      previewPluginEntry,
+      installPluginEntry,
+    });
+    renderSection();
+    const executableManifest = {
+      ...manifestJson,
+      id: "bundle-failed",
+      name: "Bundle Failed",
+      executionRequirements: {
+        version: 0 as const,
+        requiredExecution: "same-process" as const,
+      },
+    };
+    const input = screen.getByTestId(
+      "plugin-manifest-file-input",
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(
+            [
+              JSON.stringify({
+                format: "mamep-plugin-bundle",
+                schemaVersion: 0,
+                plugins: [
+                  {
+                    format: "mamep-plugin",
+                    schemaVersion: 0,
+                    manifest: executableManifest,
+                    entrySource: "export function activate() {}",
+                    integrity: {
+                      algorithm: "SHA-256",
+                      encoding: "utf-8",
+                      digest: "a".repeat(64),
+                    },
+                  },
+                ],
+              }),
+            ],
+            "bundle.json",
+            { type: "application/json" },
+          ),
+        ],
+      },
+    });
+    await waitFor(() => expect(previewPluginEntry).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Install 1 plugins?")).toBeNull();
+    expect(installPluginEntry).not.toHaveBeenCalled();
+    expect(registry.list()).toHaveLength(0);
+  });
+
   it("renders author, platform capability and permission labels", () => {
     const registry = new PluginRegistry();
     registry.register({

@@ -51,7 +51,7 @@
     "preview": "pnpm --filter @mamep2026/web preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:plugins": "node scripts/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" test"
+    "test:plugins": "node scripts/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" --filter \"./plugins/memobus/*\" test"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",

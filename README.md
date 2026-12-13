@@ -40,7 +40,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
 - `apps/winform/`：Windows Forms 与 WebView2 宿主；`apps/winform-tests/` 为 C# 宿主测试。
 - `packages/`：共享领域与基础设施包，包括寄存器模型、Modbus 协议、数据转换、通信会话、工作区、日志、插件 API、平台适配、共享 UI、主题和测试工具。
-- `plugins/`：手动安装的扩展，包括协议、工具、示例面板和主题色插件；每个插件的用途、构建与测试见其目录内的 README。`pnpm build:plugins` 将可安装产物生成到 `plugins/<pluginDirectory>/release/`。
+- `plugins/`：手动安装的扩展，包括协议、工具、示例面板和主题色插件；同类插件可放在分组目录（如 `plugins/memobus/`），每个插件的用途、构建与测试见其目录内的 README。`pnpm build:plugins` 将可安装产物生成到插件自己的 `release/`，并为分组目录生成一个 `<group>/release/<group>-plugins.json` 合并包。
 - `config/`：真实设备和自动化联调使用的连接参数。
 - `scripts/`：开发、构建、打包、图标、测试编排和 RTU/TCP 模拟从站工具。
 - `tests/`：验收测试，以及 Web、Electron、VSCode、Android 的端到端测试。
@@ -60,7 +60,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `pnpm build:android`：同步 Android 工程并构建调试 APK。
 - `pnpm build:android:release`：构建发布 APK 和 AAB；未配置签名材料时生成未签名 APK。
 - `pnpm build:winform`：构建共享页面和 WinForm 宿主；`pnpm build:winform-web` 只构建页面。
-- `pnpm build:plugins`：构建可安装的外部插件到 `plugins/<pluginDirectory>/release/`。
+- `pnpm build:plugins`：构建可安装的外部插件到各自 `release/`，并为分组目录生成 `<group>-plugins.json` 合并包。
 - `pnpm preview`：本地预览浏览器构建产物。
 
 ### 测试与检查
@@ -116,7 +116,7 @@ WinForm 的构建输出位于 `apps/winform/bin/Release/net481/`，包含同目�
 
 ### 安装插件
 
-执行 `pnpm build:plugins` 后，在设置 → 插件中选择 `plugins/<pluginDirectory>/release/` 下的安装包，检查所需权限并确认安装。插件由用户手动安装，构建或启动主程序不会自动安装它们。
+执行 `pnpm build:plugins` 后，在设置 → 插件中选择插件自己的 `release/` 安装包，或选择分组目录 `release/` 下的合并包（如 `plugins/memobus/release/memobus-plugins.json`），检查所需权限并确认安装。合并包会跳过已安装的插件，只安装缺失项。插件由用户手动安装，构建或启动主程序不会自动安装它们。
 
 可执行插件默认隔离运行；需要同进程运行的插件须由用户明确授权。设备工具复用宿主当前连接，具体协议、操作和设备要求由插件说明。更新插件后需重新导入生成的安装包，主程序更新不会自动替换已安装插件。
 
