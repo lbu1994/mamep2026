@@ -38,6 +38,42 @@ it("表类型可声明禁用写入", () => {
   ).toBe(false);
 });
 
+it("表类型可隐藏核心列并声明新行默认类型", () => {
+  const table = {
+    id: "registers",
+    protocolId: "test",
+    titleKey: "test.registers",
+  };
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.parse({
+      ...table,
+      addressLayout: { bits: 16, stride: 1, defaultDataType: "unsigned" },
+      hiddenColumns: ["type"],
+    }),
+  ).toMatchObject({
+    hiddenColumns: ["type"],
+    addressLayout: { defaultDataType: "unsigned" },
+  });
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      hiddenColumns: ["scale"],
+    }).success,
+  ).toBe(false);
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      hiddenColumns: ["type", "type"],
+    }).success,
+  ).toBe(false);
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      addressLayout: { bits: 16, stride: 1, defaultDataType: "" },
+    }).success,
+  ).toBe(false);
+});
+
 it("toolbarAction 接受旧声明和两种显示位置，拒绝未知位置", () => {
   const action = { id: "example.save", titleKey: "example.save" };
   for (const fields of [

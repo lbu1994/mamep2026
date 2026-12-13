@@ -12,6 +12,8 @@ export interface RegisterAddressLayout {
   containingUnit?: boolean | undefined;
   /** Accept a shorter hex draft for a scalar row and pad it at commit. */
   padShortHex?: boolean | undefined;
+  /** New-row default data type; `scalarTypes[0]` wins when both are present. */
+  defaultDataType?: string | undefined;
   /**
    * Scalar rows. Each type is a plugin data type (`<pluginId>:<typeId>`), which
    * decides its own unit count and text conversion. The first option is the new-row default.

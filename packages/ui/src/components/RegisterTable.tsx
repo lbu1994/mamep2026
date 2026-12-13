@@ -3546,7 +3546,8 @@ const RegisterTableContent = memo(function RegisterTableContent({
   }, [addressDescending, sheetId]);
 
   const baseColumns = useMemo<ColumnType<RegisterRow>[]>(
-    () => [
+    () =>
+      ([
       {
         title: t("table.no"),
         key: "no",
@@ -3859,7 +3860,10 @@ const RegisterTableContent = memo(function RegisterTableContent({
           );
         },
       },
-    ],
+      ] as ColumnType<RegisterRow>[]).filter(
+        (column) =>
+          !(pluginTable?.hiddenColumns ?? []).includes(String(column.key)),
+      ),
     [
       t,
       addressLayout,
@@ -3878,6 +3882,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       addressColumnLabel,
       addressMainLabel,
       addressRadixLabel,
+      pluginTable?.hiddenColumns,
     ],
   );
   function fitColumns(): void {

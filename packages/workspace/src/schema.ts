@@ -69,6 +69,7 @@ const sheetSchema = z.object({
     stride: z.union([z.literal(1), z.literal(2)]),
     containingUnit: z.boolean().optional(),
     padShortHex: z.boolean().optional(),
+    defaultDataType: z.string().min(1).max(200).optional(),
     scalarTypes: z.array(z.object({
       type: z.string().regex(pluginScalarTypePattern),
       label: z.string().min(1).max(64),

@@ -14,6 +14,28 @@ import {
   type RegisterRow,
 } from "./workspace-model";
 
+describe("createEmptyRow 的布局默认类型", () => {
+  it("使用 addressLayout.defaultDataType 作为新行类型", () => {
+    const row = createEmptyRow("plugin:registers", {
+      bits: 16,
+      stride: 1,
+      defaultDataType: "unsigned",
+    });
+    expect(row.dataType).toBe("unsigned");
+    expect(row.registerCount).toBe(1);
+  });
+
+  it("scalarTypes 首项优先于 defaultDataType", () => {
+    const row = createEmptyRow("plugin:registers", {
+      bits: 16,
+      stride: 1,
+      defaultDataType: "unsigned",
+      scalarTypes: [{ type: "plugin:scalar", label: "Scalar" }],
+    });
+    expect(row.dataType).toBe("plugin:scalar");
+  });
+});
+
 describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 行）", () => {
   it("新建表默认 type=holding-register", () => {
     const sheet = createRegisterSheet("S", 0);

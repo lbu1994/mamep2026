@@ -49,6 +49,20 @@ export const TOOLBAR_ACTION_CONTRIBUTION_SCHEMA = z.array(
   TOOLBAR_ACTION_ITEM_SCHEMA,
 );
 
+/** tableType.hiddenColumns 允许隐藏的核心列 key（与 UI 列 key 对齐）。 */
+const TABLE_COLUMN_IDS = [
+  "no",
+  "name",
+  "addressAlias",
+  "address",
+  "wp",
+  "read",
+  "data",
+  "write",
+  "type",
+  "comment",
+] as const;
+
 /** tableType：寄存器表类型（payload 为声明式描述）。 */
 export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
   id: z.string().min(1),
@@ -71,12 +85,18 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z.object({
     stride: z.union([z.literal(1), z.literal(2)]),
     containingUnit: z.boolean().optional(),
     padShortHex: z.boolean().optional(),
+    /** 新行默认数据类型（scalarTypes 首项优先）；必须是内置或已注册类型。 */
+    defaultDataType: z.string().min(1).max(200).optional(),
     scalarTypes: z.array(z.object({
       type: z.string().regex(pluginScalarTypePattern),
       label: z.string().min(1).max(64),
     }).strict()).min(1).max(18).refine(options => new Set(options.map(o => o.type)).size === options.length).optional(),
   }).strict().refine(layout => !layout.padShortHex || !!layout.scalarTypes,
     "Short hex input requires a scalar table").optional(),
+  /** 只影响渲染：隐藏指定的核心列，不改变数据语义或持久化。 */
+  hiddenColumns: z.array(z.enum(TABLE_COLUMN_IDS)).max(TABLE_COLUMN_IDS.length)
+    .refine(keys => new Set(keys).size === keys.length, "Duplicate column ids")
+    .optional(),
   hiddenTypeOptions: z.array(z.string().min(1).max(200)).max(128).optional(),
   /** 该表对应协议不支持写入：宿主隐藏写入入口；codec 仍须自行拒绝写入。 */
   writeDisabled: z.boolean().optional(),

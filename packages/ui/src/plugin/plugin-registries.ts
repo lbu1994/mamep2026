@@ -52,6 +52,8 @@ export interface TableTypeContribution {
     addressTitleKey?: string;
   };
   hiddenTypeOptions?: string[];
+  /** 只影响渲染：隐藏指定的核心列（如 "type"）。 */
+  hiddenColumns?: string[];
   /** 该表对应协议不支持写入；宿主据此隐藏写入入口。 */
   writeDisabled?: boolean;
 }

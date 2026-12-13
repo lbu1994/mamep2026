@@ -108,6 +108,27 @@ function clearAllSheetRows(): void {
   }));
 }
 
+describe("addSheet 的布局默认类型", () => {
+  it("按 addressLayout.defaultDataType 初始化默认行与后续新增行", () => {
+    useAppStore.getState().addSheet("vendor:registers", "Vendor", {
+      bits: 16,
+      stride: 1,
+      defaultDataType: "unsigned",
+    });
+    const sheets = useAppStore.getState().workspace.sheets;
+    const sheet = sheets[sheets.length - 1];
+    if (sheet === undefined) throw new Error("missing sheet");
+    expect(sheet.rows.length).toBeGreaterThan(0);
+    expect(sheet.rows.every((row) => row.dataType === "unsigned")).toBe(true);
+
+    useAppStore.getState().addRow(sheet.sheetId);
+    const updated = useAppStore
+      .getState()
+      .workspace.sheets.find((candidate) => candidate.sheetId === sheet.sheetId);
+    expect(updated?.rows.every((row) => row.dataType === "unsigned")).toBe(true);
+  });
+});
+
 describe("moveSheetTo", () => {
   it("把表格移动到目标位置并重编号 order", () => {
     const store = useAppStore.getState();

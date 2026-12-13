@@ -548,7 +548,7 @@ export function createEmptyRow(
     addressDraft: "",
     addressValue: null,
     registerCount: firstScalar === undefined ? 1 : unitCountOf(firstScalar),
-    dataType: layout?.scalarTypes?.[0]?.type ?? coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
+    dataType: layout?.scalarTypes?.[0]?.type ?? layout?.defaultDataType ?? coreTableTypeMeta(sheetType)?.defaultDataType ?? "hex",
     pollingEnabled: false,
     cellText: "",
     registerValues: null,

@@ -35,7 +35,9 @@ const PROTOCOL = "demo-alias";
 const TABLE_TYPE = `${PROTOCOL}:register`;
 const ALIAS_ID = `${PROTOCOL}:alias`;
 
-function makeHost(options: { writeDisabled?: boolean } = {}): {
+function makeHost(
+  options: { writeDisabled?: boolean; hiddenColumns?: string[] } = {},
+): {
   host: AppHost;
   aliases: ReturnType<typeof createAddressAliasRegistry>;
 } {
@@ -80,6 +82,9 @@ function makeHost(options: { writeDisabled?: boolean } = {}): {
               addressTitleKey: "Number",
             },
             ...(options.writeDisabled === true ? { writeDisabled: true } : {}),
+            ...(options.hiddenColumns === undefined
+              ? {}
+              : { hiddenColumns: options.hiddenColumns }),
           },
         },
       },
@@ -156,7 +161,10 @@ function makeHost(options: { writeDisabled?: boolean } = {}): {
   return { host, aliases };
 }
 
-function setup(type: string, options: { writeDisabled?: boolean } = {}) {
+function setup(
+  type: string,
+  options: { writeDisabled?: boolean; hiddenColumns?: string[] } = {},
+) {
   const { host, aliases } = makeHost(options);
   const workspace = createEmptyWorkspace();
   const sheet = workspace.sheets[0];
@@ -310,6 +318,27 @@ describe("插件表地址别名列", () => {
       expect(keys).not.toContain("write");
       expect(keys).toContain("read");
       expect(keys).toContain("addressAlias");
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
+  });
+
+  it("插件表声明 hiddenColumns 时不渲染对应列", () => {
+    const { sheet } = setup(TABLE_TYPE, { hiddenColumns: ["type"] });
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      expect(columnKeys()).toEqual([
+        "no",
+        "name",
+        "addressAlias",
+        "address",
+        "wp",
+        "read",
+        "data",
+        "write",
+        "comment",
+      ]);
     } finally {
       view.unmount();
       useAppStore.setState({ host: null });

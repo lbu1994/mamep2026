@@ -1919,9 +1919,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       );
       if (addressLayout) sheet.addressLayout = addressLayout;
       const firstType = addressLayout?.scalarTypes?.[0]?.type;
-      if (firstType) {
-        sheet.registerRadix = "hex";
-        sheet.rows = sheet.rows.map(row => ({ ...row, dataType: firstType, registerCount: get().dataTypeResolver.unitCount(firstType) ?? 1 }));
+      const defaultType = firstType ?? addressLayout?.defaultDataType;
+      if (defaultType !== undefined) {
+        if (firstType !== undefined) sheet.registerRadix = "hex";
+        sheet.rows = sheet.rows.map((row) => ({
+          ...row,
+          dataType: defaultType,
+          ...(firstType === undefined
+            ? {}
+            : {
+                registerCount:
+                  get().dataTypeResolver.unitCount(firstType) ?? 1,
+              }),
+        }));
       }
       return {
         workspace: {

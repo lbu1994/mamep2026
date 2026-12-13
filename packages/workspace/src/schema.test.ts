@@ -57,6 +57,26 @@ it("round-trips the exported row, table configuration and layout without losing 
   expect(serializeWorkspace(result.value)).toBe(serializeWorkspace(workspace));
 });
 
+it("round-trips a plugin address layout with defaultDataType", () => {
+  const workspace = createEmptyWorkspace();
+  const sheet = workspace.sheets[0];
+  if (sheet === undefined) throw new Error("Missing fixture sheet.");
+  sheet.type = "plugin:registers";
+  sheet.addressLayout = {
+    bits: 16,
+    stride: 1,
+    defaultDataType: "unsigned",
+  };
+  const result = parseWorkspace(JSON.parse(serializeWorkspace(workspace)));
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error(result.error.technicalMessage);
+  expect(result.value.sheets[0]?.addressLayout).toEqual({
+    bits: 16,
+    stride: 1,
+    defaultDataType: "unsigned",
+  });
+});
+
 it("round-trips optional TCP codec and transform parameters without changing legacy defaults", () => {
   const workspace = createEmptyWorkspace();
   const profile = {
