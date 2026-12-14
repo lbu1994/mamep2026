@@ -4,7 +4,7 @@ import {
   createEmptyWorkspace,
   ok,
 } from "@mamep2026/domain";
-import { PluginRegistry } from "@mamep2026/plugin-api";
+import { PluginRegistry } from "@mamep2026/plugin-api/host";
 import type {
   AppHost,
   ClipboardHost,

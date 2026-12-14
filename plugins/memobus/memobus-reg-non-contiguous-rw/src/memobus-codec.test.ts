@@ -13,7 +13,7 @@ function hex(hexString: string): Uint8Array {
 
 function readExpect(addresses: number[]): CodecExpect {
   return {
-    protocolId: "memobus-reg-non-contiguous-rw",
+    protocolId: "standard",
     kind: "read",
     request: { slaveAddress: 1, addresses },
   };
@@ -23,7 +23,7 @@ function writeExpect(
   entries: Array<{ address: number; value: number }>,
 ): CodecExpect {
   return {
-    protocolId: "memobus-reg-non-contiguous-rw",
+    protocolId: "standard",
     kind: "write",
     request: { slaveAddress: 1, entries },
   };

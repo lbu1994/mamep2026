@@ -9,8 +9,8 @@ import {
   PluginRegistry,
   createAddressAliasRegistry,
   createAddressTransformRegistry,
-  type PluginContext,
-} from "@mamep2026/plugin-api";
+  type SyncContributionContext,
+} from "@mamep2026/plugin-api/host";
 import { createPluginSyncRegistries } from "./sync-registries";
 
 const codec: FullFrameCodec = {
@@ -38,7 +38,7 @@ function setup() {
       addressAliasRegistry: aliases,
     }),
   });
-  const contexts: PluginContext[] = [];
+  const contexts: SyncContributionContext[] = [];
   const install = (fail = false) =>
     registry.register(
       {
@@ -49,7 +49,21 @@ function setup() {
         description: "Codec lifecycle fixture",
         platform: { web: true, node: true },
         permissions: [],
-        contributes: {},
+        contributes: {
+          protocols: [
+            { protocolId: "vendor", titleKey: "v", framing: "custom-frame" },
+          ],
+          tableTypes: [
+            {
+              id: "words",
+              protocolId: "vendor",
+              titleKey: "v",
+              addressAlias: { id: "alias", titleKey: "alias" },
+            },
+          ],
+          dataTypes: [{ id: "sample", titleKey: "sample" }],
+          addressTransforms: [{ id: "mapped", protocol: "rtu" }],
+        },
       },
       {
         source: "installed",
@@ -98,7 +112,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
   it("keeps pending registrations private and preserves the first owner on collision", async () => {
     const { registry, codecs, dataTypes, transforms, install } = setup();
     install();
-    const original = transforms.get("mapped");
+    const original = transforms.get("vendor:mapped");
     let finish: () => void = () => {
       throw new Error("activation gate was not initialized");
     };
@@ -114,7 +128,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
         description: "",
         platform: { web: true, node: true },
         permissions: [],
-        contributes: {},
+        contributes: { dataTypes: [{ id: "pending", titleKey: "pending" }] },
       },
       {
         runtime: {
@@ -141,13 +155,13 @@ describe("plugin codec scopes in the shared host adapter", () => {
       },
     );
     expect(result.ok).toBe(true);
-    expect(dataTypes.get("pending")).toBeUndefined();
+    expect(dataTypes.get("second-owner:pending")).toBeUndefined();
     finish();
     await registry.waitForActivation("second-owner");
     expect(registry.getLifecycleState("second-owner")).toBe("failed");
-    expect(dataTypes.get("pending")).toBeUndefined();
-    expect(transforms.get("mapped")).toBe(original);
-    expect(codecs.list()).toContain("vendor");
+    expect(dataTypes.get("second-owner:pending")).toBeUndefined();
+    expect(transforms.get("vendor:mapped")).toBe(original);
+    expect(codecs.list()).toContain("vendor:vendor");
     await registry.dispose();
   });
 
@@ -165,16 +179,18 @@ describe("plugin codec scopes in the shared host adapter", () => {
         install,
       } = setup();
       expect(install().ok).toBe(true);
-      const lease = codecs.capture("vendor");
+      const lease = codecs.capture("vendor:vendor");
       if (action === "disable") await registry.setEnabled("vendor", false);
       else if (action === "uninstall") registry.unregister("vendor");
       else await registry.dispose();
       expect(codecs.list()).toEqual(coreIds);
-      expect(dataTypes.isKnown("sample")).toBe(false);
-      expect(transforms.get("mapped")).toBeUndefined();
-      expect(aliases.get("alias")).toBeUndefined();
+      expect(dataTypes.isKnown("vendor:sample")).toBe(false);
+      expect(transforms.get("vendor:mapped")).toBeUndefined();
+      expect(aliases.get("vendor:alias")).toBeUndefined();
       expect(lease?.isCurrent()).toBe(false);
-      expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
+      expect(
+        contexts[0]?.registries.protocol.registerFrame(codec),
+      ).toMatchObject({
         ok: false,
       });
       expect(contexts[0]?.registries).not.toHaveProperty("createCodecScope");
@@ -188,7 +204,7 @@ describe("plugin codec scopes in the shared host adapter", () => {
     async (action) => {
       const { codecs, registry, contexts, install } = setup();
       install();
-      const lease = codecs.capture("vendor");
+      const lease = codecs.capture("vendor:vendor");
       if (action === "enable") {
         await registry.setEnabled("vendor", false);
         await registry.setEnabled("vendor", true);
@@ -196,12 +212,20 @@ describe("plugin codec scopes in the shared host adapter", () => {
         registry.unregister("vendor");
         install();
       }
-      expect(codecs.get("vendor")).toBe(codec);
+      expect(
+        codecs
+          .get("vendor:vendor")
+          ?.encodeRead({ slaveAddress: 1, addresses: [1] }),
+      ).toEqual(new Uint8Array([1]));
       expect(lease?.isCurrent()).toBe(false);
-      expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
+      expect(
+        contexts[0]?.registries.protocol.registerFrame(codec),
+      ).toMatchObject({
         ok: false,
       });
-      expect(contexts[1]?.registries.protocol.registerFrame(codec).ok).toBe(true);
+      expect(contexts[1]?.registries.protocol.registerFrame(codec).ok).toBe(
+        false,
+      );
       await registry.dispose();
     },
   );
@@ -220,12 +244,14 @@ describe("plugin codec scopes in the shared host adapter", () => {
     install(true);
     expect(registry.getLifecycleState("vendor")).toBe("failed");
     expect(codecs.list()).toEqual(coreIds);
-    expect(dataTypes.isKnown("sample")).toBe(false);
-    expect(transforms.get("mapped")).toBeUndefined();
-    expect(aliases.get("alias")).toBeUndefined();
-    expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject({
-      ok: false,
-    });
+    expect(dataTypes.isKnown("vendor:sample")).toBe(false);
+    expect(transforms.get("vendor:mapped")).toBeUndefined();
+    expect(aliases.get("vendor:alias")).toBeUndefined();
+    expect(contexts[0]?.registries.protocol.registerFrame(codec)).toMatchObject(
+      {
+        ok: false,
+      },
+    );
     await registry.dispose();
   });
 });

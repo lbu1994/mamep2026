@@ -1,6 +1,6 @@
 /**
  * 安川 MEMOBUS 插件（用户手动安装的单文件插件）。
- * manifest 声明式贡献 protocolExtension / tableType / documentation；
+ * manifest 声明式贡献 protocols / tableTypes / documentation；
  * 单文件 entry 导出 `manifest` + `activate(ctx)`，由平台侧同进程加载器加载
  * （安装时用户需在确认框中显式授权「同进程执行」）：
  * - `manifest.executionRequirements` 要求 same-process；
@@ -12,18 +12,19 @@
  */
 import {
   PLUGIN_API_VERSION,
-  type PluginContext,
-  type PluginManifest,
-} from "@mamep2026/plugin-api";
+  type SyncContributionContext,
+  definePlugin,
+} from "@mamep2026/plugin-api/sdk";
 import { MemobusCodec } from "./memobus-codec";
 
 export const YASKAWA_MEMOBUS_PLUGIN_ID = "memobus-reg-non-contiguous-rw";
-export const YASKAWA_MEMOBUS_PROTOCOL_ID = "memobus-reg-non-contiguous-rw";
+export const YASKAWA_MEMOBUS_PROTOCOL_ID =
+  "memobus-reg-non-contiguous-rw:standard";
 /** 安川表类型（sheet.type）：<pluginId>:<tableTypeId>（tableTypeId 复用核心 holding-register）。 */
 export const YASKAWA_MEMOBUS_TABLE_TYPE =
   "memobus-reg-non-contiguous-rw:holding-register";
 
-export const yaskawaMemobusManifest: PluginManifest = {
+export const yaskawaMemobusManifest = definePlugin({
   id: YASKAWA_MEMOBUS_PLUGIN_ID,
   name: "Memobus Register Non-contiguous R/W",
   version: "0.0.0",
@@ -53,62 +54,68 @@ export const yaskawaMemobusManifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: ["ui-contribution"],
   contributes: {
-    protocolExtension: { framing: "modbus-pdu",
-      protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
-      titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaMemobusTitle",
-    },
-    tableType: {
-      id: "holding-register",
-      hiddenTypeOptions: ["bool"],
-      protocolId: YASKAWA_MEMOBUS_PROTOCOL_ID,
-      titleKey:
-        "plugin-memobus-reg-non-contiguous-rw:yaskawaTableTypeTitle",
-    },
+    protocols: [
+      {
+        framing: "modbus-pdu",
+        protocolId: "standard",
+        titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaMemobusTitle",
+      },
+    ],
+    tableTypes: [
+      {
+        id: "holding-register",
+        hiddenTypeOptions: ["bool"],
+        protocolId: "standard",
+        titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaTableTypeTitle",
+      },
+    ],
     // 寄存器手册：documentation 贡献点，Help 弹窗轻量渲染。
-    documentation: {
-      id: "yaskawa.register-manual",
-      titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaManualTitle",
-      markdown: [
-        "# Yaskawa MEMOBUS 67H/010DH/010EH",
-        "",
-        "非连续读写：一次请求可读写任意不连续的保持寄存器（本表仍按连续行模型使用）。",
-        "",
-        "## 功能码",
-        "",
-        "- `67H 010DH`：非连续读（数量 1~120）",
-        "- `67H 010EH`：非连续写（数量 1~60）",
-        "",
-        "## 读请求帧",
-        "",
-        "```",
-        "从站 + 67H + 01H + 0DH + 个数(2) + 寄存器编号×N + CRC-16",
-        "```",
-        "",
-        "## 写请求帧",
-        "",
-        "```",
-        "从站 + 67H + 01H + 0EH + 个数(2) + 字节数(2) + (编号+数据)×N + CRC-16",
-        "```",
-        "",
-        "## 异常响应",
-        "",
-        "从站 + `E7H` + 错误代码 + CRC-16。常见错误码：`02` 非法数据地址、`03` 数量超限（读 >120 / 写 >60）。",
-        "",
-        "## 说明",
-        "",
-        "本插件仅为协议扩展示例，寄存器地址分配请查阅对应驱动器的 MEMOBUS 手册。",
-      ].join("\n"),
-    },
+    documentation: [
+      {
+        id: "register-manual",
+        titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaManualTitle",
+        markdown: [
+          "# Yaskawa MEMOBUS 67H/010DH/010EH",
+          "",
+          "非连续读写：一次请求可读写任意不连续的保持寄存器（本表仍按连续行模型使用）。",
+          "",
+          "## 功能码",
+          "",
+          "- `67H 010DH`：非连续读（数量 1~120）",
+          "- `67H 010EH`：非连续写（数量 1~60）",
+          "",
+          "## 读请求帧",
+          "",
+          "```",
+          "从站 + 67H + 01H + 0DH + 个数(2) + 寄存器编号×N + CRC-16",
+          "```",
+          "",
+          "## 写请求帧",
+          "",
+          "```",
+          "从站 + 67H + 01H + 0EH + 个数(2) + 字节数(2) + (编号+数据)×N + CRC-16",
+          "```",
+          "",
+          "## 异常响应",
+          "",
+          "从站 + `E7H` + 错误代码 + CRC-16。常见错误码：`02` 非法数据地址、`03` 数量超限（读 >120 / 写 >60）。",
+          "",
+          "## 说明",
+          "",
+          "本插件仅为协议扩展示例，寄存器地址分配请查阅对应驱动器的 MEMOBUS 手册。",
+        ].join("\n"),
+      },
+    ],
   },
-};
+});
 
 /**
  * 单文件 entry 导出：安装时同进程加载器 import 本模块，从 entry
  * 提取 manifest 并调用 `activate`。
  */
-export const manifest: PluginManifest = yaskawaMemobusManifest;
+export const manifest = yaskawaMemobusManifest;
 
-export function activate(ctx: PluginContext): void {
+export function activate(ctx: SyncContributionContext): void {
   const protocol = ctx.registries.protocol.registerPdu(new MemobusCodec());
   if (!protocol.ok) throw new Error(protocol.error.technicalMessage);
 }

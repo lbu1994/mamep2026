@@ -9,7 +9,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 import type { DocumentationContribution } from "./documentation-markdown";
 import { useTranslation } from "react-i18next";
 import { ClearOutlined, DownloadOutlined, UndoOutlined } from "@ant-design/icons";
@@ -134,7 +134,7 @@ export function SettingsDrawer({
   // 插件主题贡献：仅需选项列表（是否应用由 MamepApp 装配；禁用/卸载后选项消失）。
   const themeContributions = usePluginContributions<ThemeContribution>(
     host,
-    "theme",
+    "themes",
   );
   const themeColorOptions = useMemo(
     () => buildThemeColorOptions(themeContributions),

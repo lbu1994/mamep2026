@@ -828,18 +828,18 @@ async function runPluginHostLoop(): Promise<void> {
     },
     translations: { "en-US": { offsetTitle: "Offset fixture" } },
     contributes: {
-      addressTransform: {
-        id: "fixture.offset",
+      addressTransforms: [{
+        id: "offset",
         protocol: "rtu",
         titleKey: "offsetTitle",
         defaultConfig: { enabled: false },
-      },
+      }],
     },
   };
   const entrySource = `export const manifest = ${JSON.stringify(manifest)};
 export function activate(ctx) {
   ctx.registries.addressTransform.register({
-    id: "fixture.offset",
+    id: "offset",
     protocol: "rtu",
     apply(value) { return { ok: true, value: value - 1 }; },
   });
@@ -879,7 +879,7 @@ export function activate(ctx) {
       .digest("hex"),
     permissions: normalizedManifest.permissions,
   };
-  const TRANSFORM_ID = "fixture.offset";
+  const TRANSFORM_ID = "fixture-offset:offset";
 
   const readAt = async (address: number): Promise<unknown> => {
     const read = await rpcEnvelope("session-read-row", {

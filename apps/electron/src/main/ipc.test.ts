@@ -14,7 +14,7 @@ import {
 import type { TcpConnectionProfile } from "@mamep2026/domain";
 import { serializeWorkspace } from "@mamep2026/workspace";
 import type { WorkspaceRepositoryPort } from "@mamep2026/workspace";
-import { createEmptyPluginStoreData } from "@mamep2026/plugin-api";
+import { createEmptyPluginStoreData } from "@mamep2026/plugin-api/host";
 import {
   HOST_MESSAGE_PROTOCOL_VERSION,
   electronCapabilities,

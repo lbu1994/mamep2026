@@ -32,13 +32,13 @@ import {
 import { initI18n } from "../i18n";
 import { useAppStore } from "../app-store";
 import type { AppHost } from "../host";
-import { PluginRegistry } from "@mamep2026/plugin-api";
+import { PluginRegistry } from "@mamep2026/plugin-api/host";
 import {
   createAddressTransformRegistry,
   createUnavailableSyncRegistries,
-  ADDRESS_TRANSFORM_CONTRIBUTION_SCHEMA,
+  ADDRESS_TRANSFORMS_SCHEMA,
   ContributionPointRegistry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { computeNoColumnWidth } from "../no-column-width";
 import { RegisterTable } from "./RegisterTable";
 
@@ -836,11 +836,11 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          addressTransform: {
-            id: "tcp.offset",
+          addressTransforms: [{
+            id: "offset",
             protocol: "tcp",
             defaultConfig: { enabled: false, parameters: { offset: 4 } },
-          },
+          }],
         },
       },
       {
@@ -848,7 +848,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         runtime: {
           activate(ctx) {
             ctx.registries.addressTransform.register({
-              id: "tcp.offset",
+              id: "offset",
               pluginId: ctx.pluginId,
               protocol: "tcp",
               apply: (address) => ok(address),
@@ -877,10 +877,10 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         { timeout: 5000 },
       ),
     );
-    await screen.findByRole("option", { name: "tcp.offset" });
+    await screen.findByRole("option", { name: "tcp-offset:offset" });
     const tcpOption = Array.from(
       document.querySelectorAll(".ant-select-item-option-content"),
-    ).find((element) => element.textContent === "tcp.offset");
+    ).find((element) => element.textContent === "tcp-offset:offset");
     if (tcpOption === undefined)
       throw new Error("missing TCP transform option");
     fireEvent.click(tcpOption);
@@ -899,7 +899,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         .workspace.sheets.find((sheet) => sheet.sheetId === sid)
         ?.addressTransform,
     ).toEqual({
-      transformId: "tcp.offset",
+      transformId: "tcp-offset:offset",
       enabled: true,
       parameters: { offset: 9 },
     });
@@ -909,8 +909,8 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
   function makeHostWithAdjust(): AppHost {
     const contributionRegistry = new ContributionPointRegistry();
     contributionRegistry.registerPoint({
-      id: "addressTransform",
-      schema: ADDRESS_TRANSFORM_CONTRIBUTION_SCHEMA,
+      id: "addressTransforms",
+      schema: ADDRESS_TRANSFORMS_SCHEMA, perItem: true,
     });
     const registry = new PluginRegistry({
       contributionRegistry,
@@ -929,12 +929,12 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          addressTransform: {
-            id: "fixture.offset",
+          addressTransforms: [{
+            id: "offset",
             protocol: "rtu",
             titleKey: "Offset fixture",
             defaultConfig: { enabled: false },
-          },
+          }],
         },
       },
       // 插件外部化：随应用分发插件以 installed 来源注册（可禁用/卸载）。
@@ -943,7 +943,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
         runtime: {
           activate(ctx) {
             ctx.registries.addressTransform.register({
-              id: "fixture.offset",
+              id: "offset",
               pluginId: ctx.pluginId,
               protocol: "rtu",
               apply: (address) => ok(address),
@@ -999,7 +999,7 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
     });
   });
 
-  it("默认 OFF；切到 ON 更新本表 addressTransform（注入 fixture.offset）", async () => {
+  it("默认 OFF；切到 ON 更新本表 addressTransform（注入 fixture-offset:offset）", async () => {
     const sid = sheetId();
     expect(
       useAppStore.getState().workspace.sheets[0]?.addressTransform,
@@ -1016,14 +1016,14 @@ describe("RegisterTable 工具栏表级 Address Adjust", () => {
     await waitFor(() => {
       expect(
         useAppStore.getState().workspace.sheets[0]?.addressTransform,
-      ).toEqual({ transformId: "fixture.offset", enabled: true });
+      ).toEqual({ transformId: "fixture-offset:offset", enabled: true });
     });
   });
 
   it("切回 OFF 关闭本表调整", async () => {
     const sid = sheetId();
     useAppStore.getState().setSheetAddressTransform(sid, {
-      transformId: "fixture.offset",
+      transformId: "fixture-offset:offset",
       enabled: true,
     });
     render(<RegisterTable sheetId={sid} />);

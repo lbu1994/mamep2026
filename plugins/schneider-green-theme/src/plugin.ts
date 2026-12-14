@@ -8,15 +8,11 @@
  * 缺失语言时消费方回退英文（title["en-US"]），再回退应用 i18n 的 titleKey。
  * 仅提供单一明亮模式主色（种子），暗色/链接/hover/active 由 antd 色彩算法自动派生。
  */
-import {
-  PLUGIN_API_VERSION,
-  type PluginManifest,
-  type PluginRegistry,
-} from "@mamep2026/plugin-api";
+import { PLUGIN_API_VERSION, definePlugin } from "@mamep2026/plugin-api/sdk";
 
 export const SCHNEIDER_GREEN_THEME_PLUGIN_ID = "schneider-green-theme";
 
-export const schneiderGreenThemeManifest: PluginManifest = {
+export const schneiderGreenThemeManifest = definePlugin({
   id: SCHNEIDER_GREEN_THEME_PLUGIN_ID,
   name: "Schneider Green Theme",
   version: "0.0.0",
@@ -28,26 +24,13 @@ export const schneiderGreenThemeManifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: ["theme"],
   contributes: {
-    theme: {
-      colors: [
-        {
-          id: "green",
-          titleKey: "plugins.schneiderGreenThemeColor",
-          title: { "en-US": "Schneider Green", "zh-CN": "施耐德绿" },
-          colorPrimary: "#009E4D",
-        },
-      ],
-    },
+    themes: [
+      {
+        id: "green",
+        titleKey: "plugins.schneiderGreenThemeColor",
+        title: { "en-US": "Schneider Green", "zh-CN": "施耐德绿" },
+        colorPrimary: "#009E4D",
+      },
+    ],
   },
-};
-
-/**
- * 注册施耐德绿主题色插件（手动安装，installed 来源）：仅声明式贡献，无 runtime。
- * 供单元测试与文档示例使用；应用装配不调用本函数（不随包一次性安装）。
- * 返回注册结果（测试断言 + 文档可检查失败）。
- */
-export function registerSchneiderGreenThemePlugin(registry: PluginRegistry) {
-  return registry.register(schneiderGreenThemeManifest, {
-    source: "installed",
-  });
-}
+});

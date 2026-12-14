@@ -23,14 +23,22 @@ function setup(web = true) {
       platform: { web, node: true },
       permissions: [],
       contributes: {
-        protocolExtension: { framing: "custom-frame", protocolId: "vendor-codec", titleKey: "Vendor" },
-        tableType: {
-          id: "registers",
-          protocolId: "vendor-codec",
-          titleKey: "Vendor",
-        },
-        addressTransform: { id: "vendor-address", protocol: "rtu" },
-        dataType: { id: "local-type", titleKey: "Local" },
+        protocols: [
+          {
+            framing: "custom-frame",
+            protocolId: "vendor-codec",
+            titleKey: "Vendor",
+          },
+        ],
+        tableTypes: [
+          {
+            id: "registers",
+            protocolId: "vendor-codec",
+            titleKey: "Vendor",
+          },
+        ],
+        addressTransforms: [{ id: "vendor-address", protocol: "rtu" }],
+        dataTypes: [{ id: "local-type", titleKey: "Local" }],
         panels: [{ id: "info", titleKey: "Info" }],
       },
     },
@@ -47,9 +55,9 @@ function setup(web = true) {
         contentDigest: null,
         stage: "active",
         contributions: {
-          protocolIds: ["vendor-codec"],
+          protocolIds: ["vendor:vendor-codec"],
           dataTypeIds: [],
-          addressTransformIds: ["vendor-address"],
+          addressTransformIds: ["vendor:vendor-address"],
         },
         errors: [],
       },
@@ -104,19 +112,19 @@ describe("host contribution results", () => {
     registry.markHostPluginPending("vendor");
     registry.applyHostSnapshot({ ...snapshot, revision: 2 });
     expect(registry.getHostState("vendor")?.stage).toBe("loading");
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
     registry.completeHostPluginSync();
-    expect(registry.getContributions("protocolExtension")).toHaveLength(1);
+    expect(registry.getContributions("protocols")).toHaveLength(1);
   });
   it("filters remote protocols, tables and transforms while retaining renderer contributions", () => {
     const { registry, snapshot } = setup();
     registry.configureHostContributions(true);
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
     registry.applyHostSnapshot(snapshot);
     for (const point of [
-      "protocolExtension",
-      "tableType",
-      "addressTransform",
+      "protocols",
+      "tableTypes",
+      "addressTransforms",
       "panels",
     ])
       expect(registry.getContributions(point)).toHaveLength(1);
@@ -128,12 +136,12 @@ describe("host contribution results", () => {
         stage: "failed",
       })),
     });
-    for (const point of ["protocolExtension", "tableType", "addressTransform"])
+    for (const point of ["protocols", "tableTypes", "addressTransforms"])
       expect(registry.getContributions(point)).toEqual([]);
     expect(registry.getContributions("panels")).toHaveLength(1);
-    expect(registry.getContributions("dataType")).toEqual([]);
+    expect(registry.getContributions("dataTypes")).toEqual([]);
     registry.configureHostContributions(false);
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
   });
 
   it("rejects late, malformed and mismatched content results and clears removed states", () => {
@@ -162,12 +170,12 @@ describe("host contribution results", () => {
         contentDigest: "other-content",
       })),
     });
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
     registry.applyHostSnapshot({ ...snapshot, revision: 5 });
-    expect(registry.getContributions("protocolExtension")).toHaveLength(1);
+    expect(registry.getContributions("protocols")).toHaveLength(1);
     registry.applyHostSnapshot({ ...snapshot, revision: 6, plugins: [] });
     expect(registry.getHostState("vendor")).toBeUndefined();
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
   });
 
   it("requires a registered codec even when activation succeeded and blocks store failures", () => {
@@ -180,14 +188,14 @@ describe("host contribution results", () => {
         contributions: { ...plugin.contributions, protocolIds: [] },
       })),
     });
-    expect(registry.getContributions("protocolExtension")).toEqual([]);
-    expect(registry.getContributions("tableType")).toEqual([]);
+    expect(registry.getContributions("protocols")).toEqual([]);
+    expect(registry.getContributions("tableTypes")).toEqual([]);
     registry.applyHostSnapshot({
       ...snapshot,
       revision: 2,
       error: { code: "STORE_FAILED", technicalMessage: "Read failed" },
     });
-    expect(registry.getContributions("addressTransform")).toEqual([]);
+    expect(registry.getContributions("addressTransforms")).toEqual([]);
     expect(
       hostPluginSnapshotSchema.safeParse({ ...snapshot, revision: -1 }).success,
     ).toBe(false);

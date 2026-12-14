@@ -6,15 +6,11 @@
  * i18n（方案 A）：插件经 `title` 字段自带翻译（en-US 必填 / zh-CN 可选），
  * 缺失语言由消费方回退英文，再回退应用 i18n 的 `titleKey`。
  */
-import {
-  PLUGIN_API_VERSION,
-  type PluginManifest,
-  type PluginRegistry,
-} from "@mamep2026/plugin-api";
+import { PLUGIN_API_VERSION, definePlugin } from "@mamep2026/plugin-api/sdk";
 
 export const EXAMPLE_PANEL_PLUGIN_ID = "example-panel";
 
-export const examplePanelManifest: PluginManifest = {
+export const examplePanelManifest = definePlugin({
   id: EXAMPLE_PANEL_PLUGIN_ID,
   name: "Example Panel",
   version: "0.0.0",
@@ -34,13 +30,4 @@ export const examplePanelManifest: PluginManifest = {
       },
     ],
   },
-};
-
-/**
- * 注册 panels 示例插件（手动安装，installed 来源）：仅声明式贡献，无 runtime。
- * 供单元测试与文档示例使用；应用装配不调用本函数（插件一律由用户手动安装）。
- * 返回注册结果（测试断言 + 文档可检查失败）。
- */
-export function registerExamplePanelPlugin(registry: PluginRegistry) {
-  return registry.register(examplePanelManifest, { source: "installed" });
-}
+});

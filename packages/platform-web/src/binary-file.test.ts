@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { openBrowserBinaryFile } from "./binary-file";
-import { TOOL_LIMITS } from "@mamep2026/plugin-api";
+import { TOOL_LIMITS } from "@mamep2026/plugin-api/host";
 const originalArrayBuffer = Object.getOwnPropertyDescriptor(
   Blob.prototype,
   "arrayBuffer",

@@ -10,19 +10,19 @@
  */
 import {
   PLUGIN_API_VERSION,
-  type PluginContext,
-  type PluginManifest,
-} from "@mamep2026/plugin-api";
+  type CommandContext,
+  definePlugin,
+} from "@mamep2026/plugin-api/sdk";
 
-export const MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID = "memobus_rom_ram_enter";
+export const MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID = "memobus-rom-ram-enter";
 
 /** Enter 确定指令寄存器（安川 GA500 手册）：0900H=EEPROM+RAM，0910H=仅 RAM；写入值 0 触发。 */
 export const MEMOBUS_COMMAND_REGISTER: Readonly<Record<string, number>> = {
-  "memobus.enter-rom": 0x0900,
-  "memobus.enter-ram": 0x0910,
+  "enter-rom": 0x0900,
+  "enter-ram": 0x0910,
 };
 
-export const manifest: PluginManifest = {
+export const manifest = definePlugin({
   id: MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
   name: "Memobus ROM/RAM Enter",
   version: "0.0.0",
@@ -50,42 +50,32 @@ export const manifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: ["communication", "device-write", "ui-contribution"],
   contributes: {
-    toolbarAction: [
+    commands: [
       {
-        id: "memobus.enter-rom",
-        titleKey: `plugin-${MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID}:enterRom`,
-        icon: "SaveOutlined",
-        scope: "table-toolbar",
-        placement: "toolbar",
-        requiresConfirm: false,
+        id: "enter-rom",
+        titleKey: "enterRom",
+        scope: "device",
+        operation: "write",
       },
       {
-        id: "memobus.enter-ram",
-        titleKey: `plugin-${MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID}:enterRam`,
-        icon: "SaveOutlined",
-        scope: "table-toolbar",
-        placement: "toolbar",
-        requiresConfirm: false,
+        id: "enter-ram",
+        titleKey: "enterRam",
+        scope: "device",
+        operation: "write",
       },
     ],
-    command: [
-      {
-        id: "memobus.enter-rom",
-        titleKey: `plugin-${MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID}:enterRom`,
-      },
-      {
-        id: "memobus.enter-ram",
-        titleKey: `plugin-${MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID}:enterRam`,
-      },
+    menus: [
+      { command: "enter-rom", location: "table.toolbar", icon: "SaveOutlined" },
+      { command: "enter-ram", location: "table.toolbar", icon: "SaveOutlined" },
     ],
   },
-};
+});
 
 /** 本插件没有同步注册面；构建脚本和本地运行时仍要求导出 `activate`。 */
 export function activate(): void {}
 
 /** Enter ROM/RAM 确定指令：写 0，不回读、不触发轮询刷新。 */
-export function handleToolbarAction(actionId: string, ctx: PluginContext) {
+export function executeCommand(actionId: string, ctx: CommandContext) {
   const address = MEMOBUS_COMMAND_REGISTER[actionId];
   if (address === undefined) {
     return;

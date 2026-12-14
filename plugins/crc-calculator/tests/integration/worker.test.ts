@@ -4,9 +4,8 @@ import { expect, it } from "vitest";
 import { createNodePluginRemoteRuntime } from "@mamep2026/platform-node";
 import {
   createUnavailableCommunicationApi,
-  createUnavailableSyncRegistries,
   encodeToolBytes,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { calculator } from "../../src/plugin";
 
 it("loads the real bundled entry in an isolated worker and processes binary chunks", async () => {
@@ -31,7 +30,6 @@ it("loads the real bundled entry in an isolated worker and processes binary chun
     await runtime.activate({
       pluginId: "crc-calculator",
       communication: createUnavailableCommunicationApi(),
-      registries: createUnavailableSyncRegistries(),
     });
     const invoke = runtime.handleToolRequest?.bind(runtime);
     if (invoke === undefined) throw new Error("Missing tool bridge");

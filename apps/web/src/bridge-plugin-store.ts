@@ -12,7 +12,7 @@ import type {
   PluginStoreData,
   PluginStorePort,
   UnsupportedStoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { MamepHostApi } from "@mamep2026/platform-api";
 import {
   pluginStoreCleanupResponseSchema,

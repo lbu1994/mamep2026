@@ -9,15 +9,13 @@
   "requiredCapabilities": [],
   "permissions": ["theme"],
   "contributes": {
-    "theme": {
-      "colors": [
-        {
-          "id": "blue",
-          "titleKey": "plugins.yaskawaBlueThemeColor",
-          "title": { "en-US": "Yaskawa Blue", "zh-CN": "安川蓝" },
-          "colorPrimary": "#005BB6"
-        }
-      ]
-    }
+    "themes": [
+      {
+        "id": "blue",
+        "titleKey": "plugins.yaskawaBlueThemeColor",
+        "title": { "en-US": "Yaskawa Blue", "zh-CN": "安川蓝" },
+        "colorPrimary": "#005BB6"
+      }
+    ]
   }
 }

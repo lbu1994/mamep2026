@@ -4,7 +4,7 @@ import path from "node:path";
 /** 先运行 `pnpm dev:slave`，再运行本用例；浏览器会实际打开并放慢操作。 */
 const artifact = path.resolve(
   import.meta.dirname,
-  "../../release/memobus_rom_ram_enter.json",
+  "../../release/memobus-rom-ram-enter.json",
 );
 
 test("开发服务器：重置工作区后安装 release JSON", async ({ page }) => {
@@ -102,7 +102,7 @@ test("开发服务器：重置工作区后安装 release JSON", async ({ page })
         };
       }),
   );
-  expect(JSON.stringify(stored)).toContain("memobus_rom_ram_enter");
+  expect(JSON.stringify(stored)).toContain("memobus-rom-ram-enter");
 
   // 留一点时间让人工观察结果。
   await page.waitForTimeout(2_000);

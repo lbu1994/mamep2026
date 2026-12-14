@@ -9,8 +9,8 @@
  */
 import type { CodecRegistry } from "@mamep2026/communication";
 import type { DataTypeResolver } from "@mamep2026/data-conversion";
-import type { PluginHostSyncRegistries } from "@mamep2026/plugin-api";
-import { createUnavailableSyncRegistries } from "@mamep2026/plugin-api";
+import type { PluginHostSyncRegistries } from "@mamep2026/plugin-api/host";
+import { createUnavailableSyncRegistries } from "@mamep2026/plugin-api/host";
 
 /**
  * 构造插件同步注册面。

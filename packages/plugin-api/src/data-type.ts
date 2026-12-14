@@ -8,10 +8,17 @@
  * 插件类型可占多个单元（`unitCount`）：单元的宽度由插件的表布局决定
  * （字节表为 8 位，字表为 16 位），宿主只按数量搬运，不解释数值含义。
  */
-import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
+import {
+  validPluginUnitCount,
+  isBuiltinDataType,
+  createMamepError,
+  fail,
+  ok,
+  type Result,
+} from "@mamep2026/domain";
 
 /** 一个值占用的单元数上限（与单次寄存器读写上限一致）。 */
-export const PLUGIN_DATA_TYPE_MAX_UNITS = 120;
+export { PLUGIN_DATA_TYPE_MAX_UNITS } from "@mamep2026/domain";
 
 /** 解析/格式化时的上下文：行的起始地址。 */
 export interface PluginDataTypeContext {
@@ -53,11 +60,7 @@ export function createDataTypeRegistry(): DataTypeRegistry & {
   const types = new Map<string, PluginDataTypeHandlers>();
   return {
     register(id, handlers) {
-      if (
-        !Number.isInteger(handlers.unitCount) ||
-        handlers.unitCount < 1 ||
-        handlers.unitCount > PLUGIN_DATA_TYPE_MAX_UNITS
-      ) {
+      if (!validPluginUnitCount(handlers.unitCount)) {
         return fail(
           createMamepError({
             code: "PLUGIN_DATA_TYPE_INVALID_UNIT_COUNT",
@@ -69,7 +72,7 @@ export function createDataTypeRegistry(): DataTypeRegistry & {
           }),
         );
       }
-      if (types.has(id)) {
+      if (isBuiltinDataType(id) || types.has(id)) {
         return fail(
           createMamepError({
             code: "PLUGIN_DATA_TYPE_ALREADY_REGISTERED",

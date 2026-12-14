@@ -22,7 +22,9 @@ const speedHandlers: PluginDataTypeHandlers = {
   unitCount: 1,
   parse: (text) => {
     const value = Number(text);
-    return Number.isNaN(value) ? failure("BAD") : { ok: true as const, value: { units: [value] } };
+    return Number.isNaN(value)
+      ? failure("BAD")
+      : { ok: true as const, value: { units: [value] } };
   },
   format: (units) => `${units[0]} rpm`,
 };
@@ -34,7 +36,8 @@ const longHandlers: PluginDataTypeHandlers = {
   parse: (text, { address }) => {
     seenAddresses.push(address);
     const value = Number(text);
-    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) return failure("RANGE");
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff)
+      return failure("RANGE");
     return {
       ok: true as const,
       value: {
@@ -43,8 +46,7 @@ const longHandlers: PluginDataTypeHandlers = {
       },
     };
   },
-  format: (units) =>
-    String(units.reduce((acc, unit) => acc * 256 + unit, 0)),
+  format: (units) => String(units.reduce((acc, unit) => acc * 256 + unit, 0)),
 };
 
 describe("DataTypeResolver", () => {
@@ -99,12 +101,15 @@ describe("DataTypeResolver", () => {
     const parsed = resolver.parseUnits("305419896", "my-plugin:long", 0x1000);
     expect(parsed).toEqual({
       ok: true,
-      value: { units: [0x12, 0x34, 0x56, 0x78], writeMask: [0xff, 0xff, 0xff, 0xff] },
+      value: {
+        units: [0x12, 0x34, 0x56, 0x78],
+        writeMask: [0xff, 0xff, 0xff, 0xff],
+      },
     });
     expect(seenAddresses.at(-1)).toBe(0x1000);
-    expect(resolver.formatUnits([0x12, 0x34, 0x56, 0x78], "my-plugin:long", 0x1000)).toBe(
-      "305419896",
-    );
+    expect(
+      resolver.formatUnits([0x12, 0x34, 0x56, 0x78], "my-plugin:long", 0x1000),
+    ).toBe("305419896");
     // 多单元类型不能用单值入口（会返回单元数错误，而不是静默取第一个单元）。
     expect(resolver.parse("1", "my-plugin:long").ok).toBe(false);
   });
@@ -118,7 +123,8 @@ describe("DataTypeResolver", () => {
     });
     const parsed = resolver.parseUnits("1", "my-plugin:bad", 0);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.error.code).toBe("DATA_INVALID_REGISTER_COUNT");
+    if (!parsed.ok)
+      expect(parsed.error.code).toBe("DATA_INVALID_REGISTER_COUNT");
   });
 
   it("受限解析器只放行当前激活的插件类型", () => {
@@ -141,4 +147,30 @@ describe("DataTypeResolver", () => {
     if (!second.ok)
       expect(second.error.code).toBe("PLUGIN_DATA_TYPE_ALREADY_REGISTERED");
   });
+});
+
+it("rejects invalid widths and malformed unit or mask arrays at the host boundary", () => {
+  const resolver = createDataTypeResolver();
+  for (const unitCount of [0, 1.5, 121, NaN]) {
+    expect(
+      resolver.register("sample:bad", { ...speedHandlers, unitCount }).ok,
+    ).toBe(false);
+  }
+  for (const [index, value] of [
+    { units: [-1] },
+    { units: [65536] },
+    { units: [1.2] },
+    { units: [2], writeMask: [] },
+    { units: [2], writeMask: [NaN] },
+    { units: [2], writeMask: [65536] },
+  ].entries()) {
+    const id = `sample:t${index}`;
+    expect(
+      resolver.register(id, {
+        ...speedHandlers,
+        parse: () => ({ ok: true, value }),
+      }).ok,
+    ).toBe(true);
+    expect(resolver.parseUnits("", id, 0).ok).toBe(false);
+  }
 });

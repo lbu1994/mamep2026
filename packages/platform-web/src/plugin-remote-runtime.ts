@@ -3,7 +3,7 @@ import {
   BoundedPluginRemoteRuntime,
   type PluginCommunicationApi,
   type PluginRemoteRuntime,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   createSandboxedPluginWorker,
   type PluginWorkerEndpoint,

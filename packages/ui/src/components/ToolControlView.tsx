@@ -9,7 +9,7 @@ import Progress from "antd/es/progress";
 import CopyOutlined from "@ant-design/icons/es/icons/CopyOutlined";
 import CheckOutlined from "@ant-design/icons/es/icons/CheckOutlined";
 import UploadOutlined from "@ant-design/icons/es/icons/UploadOutlined";
-import type { ToolDefinition, ToolControl } from "@mamep2026/plugin-api";
+import type { ToolDefinition, ToolControl } from "@mamep2026/plugin-api/host";
 import type { ToolSession } from "./useToolSession";
 import { ToolPixelDisplay } from "./ToolPixelDisplay";
 

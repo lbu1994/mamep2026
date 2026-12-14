@@ -15,7 +15,7 @@ import {
   PluginRegistry,
   type ToolDefinition,
   type ToolRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { makeHost } from "../test/make-app-host";
 import { initI18n } from "../i18n";
 import { DevicePluginTool } from "./DevicePluginTool";
@@ -67,12 +67,6 @@ const tool: ToolDefinition = {
       enabledWhen: { field: "resource", equals: "other" },
     },
   ],
-  input: {
-    title: { "en-US": "Input" },
-    formatField: "resource",
-    fileValue: "unused",
-  },
-  outputs: [],
 };
 const exchange = { pdu: [0x41], response: [{ size: 2 }] };
 const registries: PluginRegistry[] = [];

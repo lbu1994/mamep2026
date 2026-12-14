@@ -6,7 +6,7 @@ import {
   createEmptyPluginStoreData,
   pluginManifestSchema,
   type PluginStoreData,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { BrowserAppHost } from "./AppHost";
 
 vi.mock("@mamep2026/platform-web", async (importOriginal) => {

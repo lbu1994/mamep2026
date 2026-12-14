@@ -1,5 +1,5 @@
 import { CalculatorError } from "./i18n";
-import { decodeToolBytes } from "@mamep2026/plugin-api";
+import { decodeToolBytes } from "@mamep2026/plugin-api/sdk";
 
 /** Encode exact characters without adding a BOM or replacing unrepresentable characters. */
 export function encodeText(text: string, encoding: string): Uint8Array {

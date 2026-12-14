@@ -9,15 +9,13 @@
   "requiredCapabilities": [],
   "permissions": ["theme"],
   "contributes": {
-    "theme": {
-      "colors": [
-        {
-          "id": "indigo",
-          "titleKey": "plugins.exampleThemeColor",
-          "title": { "en-US": "Indigo", "zh-CN": "靛蓝" },
-          "colorPrimary": "#4f46e5"
-        }
-      ]
-    }
+    "themes": [
+      {
+        "id": "indigo",
+        "titleKey": "plugins.exampleThemeColor",
+        "title": { "en-US": "Indigo", "zh-CN": "靛蓝" },
+        "colorPrimary": "#4f46e5"
+      }
+    ]
   }
 }

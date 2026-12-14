@@ -17,7 +17,7 @@ import {
   PluginRegistry,
   createAddressAliasRegistry,
   createUnavailableSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { initI18n } from "../i18n";
 import { useAppStore } from "../app-store";
 import type { AppHost } from "../host";
@@ -33,7 +33,7 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const PROTOCOL = "demo-alias";
 const TABLE_TYPE = `${PROTOCOL}:register`;
-const ALIAS_ID = `${PROTOCOL}:alias`;
+const ALIAS_ID = "alias";
 
 function makeHost(
   options: { writeDisabled?: boolean; hiddenColumns?: string[] } = {},
@@ -65,12 +65,12 @@ function makeHost(
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          protocolExtension: {
+          protocols: [{
             framing: "modbus-pdu",
             protocolId: PROTOCOL,
             titleKey: "Demo protocol",
-          },
-          tableType: {
+          }],
+          tableTypes: [{
             id: "register",
             protocolId: PROTOCOL,
             titleKey: "Demo alias table",
@@ -85,7 +85,7 @@ function makeHost(
             ...(options.hiddenColumns === undefined
               ? {}
               : { hiddenColumns: options.hiddenColumns }),
-          },
+          }],
         },
       },
       {
@@ -140,7 +140,7 @@ function makeHost(
       pluginInstall: "upload",
       executablePlugins: false,
       hostPlugins: false,
-      protocolExtensions: [PROTOCOL],
+      protocolExtensions: [`${PROTOCOL}:${PROTOCOL}`],
       tableTypes: ["holding-register", TABLE_TYPE],
     },
     pluginRegistry: registry,

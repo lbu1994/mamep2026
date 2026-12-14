@@ -11,8 +11,8 @@ import type {
   ToolDefinition,
   ToolPanel,
   ToolReply,
-  ToolRequest,
-} from "@mamep2026/plugin-api";
+  ToolEvent,
+} from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
 import { readToolState, saveToolState } from "../plugin/tool-state";
 import { isAnyModalOpen, isTextInputTarget } from "../keyboard/guards";
@@ -46,7 +46,7 @@ export function InteractivePluginTool({
 }: {
   host: AppHost;
   pluginId: string;
-  tool: Extract<ToolDefinition, { mode?: undefined }>;
+  tool: Extract<ToolDefinition, { mode: "interactive" }>;
   panel: ToolPanel;
   isActive: boolean;
 }) {
@@ -77,7 +77,7 @@ export function InteractivePluginTool({
   );
   const invoke = async (
     session: Session,
-    request: Omit<ToolRequest, "version" | "toolId" | "sessionId">,
+    request: ToolEvent<"version" | "toolId" | "sessionId">,
   ) => {
     const result = await host.pluginRegistry.invokeTool(pluginId, {
       version: 0,

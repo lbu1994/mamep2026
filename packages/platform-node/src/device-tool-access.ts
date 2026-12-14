@@ -7,7 +7,7 @@ import {
   type PluginStoreData,
   pluginPermissionDenied,
   type PluginStorePort,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 interface Grant {
   current: boolean;

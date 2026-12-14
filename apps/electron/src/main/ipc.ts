@@ -2,7 +2,7 @@ import { captureStoredDeviceToolAccess, reconcileStoredDeviceGrants } from "@mam
 import type {
   HostPluginSnapshot,
   StoredSheetCheckRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 /**
  * 安全 IPC 处理核心（可测纯函数，docs/TECH_DESIGN.md §22.3、docs/AGENTS.md §23）。
  * 与 electron 运行时解耦：外部能力经 IpcDeps 注入，便于单测校验/分发/拒绝路径
@@ -49,8 +49,8 @@ import {
 } from "@mamep2026/platform-api";
 import { parseWorkspace, serializeWorkspace } from "@mamep2026/workspace";
 import type { WorkspaceRepositoryPort } from "@mamep2026/workspace";
-import type { PluginStorePort } from "@mamep2026/plugin-api";
-import { PLUGIN_RUNTIME_NOT_AVAILABLE } from "@mamep2026/plugin-api";
+import type { PluginStorePort } from "@mamep2026/plugin-api/host";
+import { PLUGIN_RUNTIME_NOT_AVAILABLE } from "@mamep2026/plugin-api/host";
 
 /** 主进程侧 TCP 会话能力（ElectronSessionHost 实现；测试注入 fake）。 */
 export interface ElectronSessionLike {

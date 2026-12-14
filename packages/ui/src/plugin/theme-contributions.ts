@@ -1,39 +1,20 @@
 /**
- * theme 贡献点消费方（docs/architecture/ports/plugin-api/插件契约.md §3，逆转任意取色）。
- * 插件经 theme 贡献点注册一个或多个可选主题色（colors[]）→ Settings 主题色选择器选项；
+ * themes 贡献点消费方（docs/architecture/ports/plugin-api/插件契约.md §3，逆转任意取色）。
+ * 插件经 themes 贡献点注册一个或多个可选主题色→ Settings 主题色选择器选项；
  * 用户选择经 workspace.preferences.themePrimary（预设 ID = `<pluginId>:<colorId>`）持久化 →
  * 装配链解析为 token 覆盖。**不再自动应用**（「插件层最高优先」已移除）；
  * 禁用/卸载插件后解析不到 → 回退默认 Ant Design 蓝。
  */
 import { theme as antdTheme, type ThemeConfig } from "antd";
-import type { Contribution } from "@mamep2026/plugin-api";
-import {
-  pluginLocalizedTitle,
-  type PluginLocalizedTitle,
-} from "./plugin-title";
+import type {
+  Contribution,
+  PluginContributions,
+} from "@mamep2026/plugin-api/host";
+import { pluginLocalizedTitle } from "./plugin-title";
 
-/** 插件注册的单条可选主题色（与 plugin-api THEME_COLOR_PRESET_SCHEMA 结构一致）。
- *  方案 A：新增 `title` 插件自带翻译（en-US 必填 / zh-CN 可选），缺失语言回退英文；
- * `title` 类型改复用 `PluginLocalizedTitle`（theme / panels 共用一份解析）。
- * 仅要求 `colorPrimary`（单一明亮主色），链接色跟随主色、暗色由 antd 算法派生。 */
-export interface ThemeColorPreset {
-  id: string;
-  titleKey: string;
-  title?: PluginLocalizedTitle;
-  colorPrimary: string;
-}
-
-export interface ThemeContribution {
-  colors?: ThemeColorPreset[];
-}
-
-/** Settings 主题色选择器选项：完整预设 ID = `<pluginId>:<colorId>`。 */
-export interface ThemeColorOption {
-  id: string;
-  titleKey: string;
-  title?: PluginLocalizedTitle;
-  colorPrimary: string;
-}
+export type ThemeContribution = NonNullable<PluginContributions["themes"]>;
+export type ThemeColorPreset = ThemeContribution[number];
+export type ThemeColorOption = ThemeColorPreset;
 
 /** 解析主题色显示名（方案 A）：插件自带 title → 英文 → 应用 i18n titleKey → titleKey。
  * 解析实现抽到 `plugin-title`（与 panels 共用），本函数行为不变。 */
@@ -54,7 +35,7 @@ export function buildThemeColorOptions(
 ): ThemeColorOption[] {
   const options: ThemeColorOption[] = [];
   for (const contribution of contributions) {
-    for (const preset of contribution.payload.colors ?? []) {
+    for (const preset of contribution.payload) {
       options.push({
         id: `${contribution.pluginId}:${preset.id}`,
         titleKey: preset.titleKey,

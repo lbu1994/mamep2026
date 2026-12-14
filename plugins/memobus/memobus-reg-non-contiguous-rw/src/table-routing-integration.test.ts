@@ -9,7 +9,7 @@ import {
   createDefaultTcpProfile,
   createEmptyRow,
 } from "@mamep2026/domain";
-import { runtimeFromLocalEntry } from "@mamep2026/plugin-api";
+import { runtimeFromLocalEntry } from "@mamep2026/plugin-api/host";
 import { buildRtuFrame, buildTcpFrame } from "@mamep2026/protocol-modbus";
 import { commitAddress, RegisterTableService } from "@mamep2026/register-table";
 import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
@@ -49,8 +49,8 @@ describe.each(["rtu", "tcp"] as const)(
           }).ok,
         ).toBe(true);
         const table = fixture.registry
-          .getContributions<{ protocolId: string }>("tableType")
-          .find((item) => item.payload.protocolId === entry.manifest.id);
+          .getContributions<{ protocolId: string }>("tableTypes")
+          .find((item) => item.payload.protocolId === `${entry.manifest.id}:standard`);
         if (!table) throw new Error("Table missing");
         const route = {
           protocol: table.payload.protocolId,

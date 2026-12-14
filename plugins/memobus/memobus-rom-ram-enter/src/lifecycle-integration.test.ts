@@ -8,7 +8,7 @@ import {
   getRequiredPluginExecution,
   pluginManifestSchema,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHostPluginRuntime } from "@mamep2026/platform-node/plugin";
 import {
   createPluginTestHarness,
@@ -45,7 +45,7 @@ async function approved(): Promise<StoredPlugin> {
   return { ...record, approval: await createPluginApproval(record, hash) };
 }
 
-describe("memobus_rom_ram_enter installation and lifecycle integration", () => {
+describe("memobus-rom-ram-enter installation and lifecycle integration", () => {
   it("revokes every contribution on disable, restores on enable and persists uninstall", async () => {
     const store = new MemoryPluginStore();
     const fixture = createPluginTestHarness(store);
@@ -58,7 +58,7 @@ describe("memobus_rom_ram_enter installation and lifecycle integration", () => {
       fixture.registry.applyHostSnapshot(runtime.getSnapshot());
     };
     const checkActive = () => {
-      expect(fixture.registry.getContributions("toolbarAction")).toHaveLength(
+      expect(fixture.registry.getContributions("menus")).toHaveLength(
         1,
       );
       expect(runtime.getSnapshot().plugins[0]).toMatchObject({
@@ -67,7 +67,7 @@ describe("memobus_rom_ram_enter installation and lifecycle integration", () => {
       });
     };
     const checkInactive = () => {
-      expect(fixture.registry.getContributions("toolbarAction")).toEqual([]);
+      expect(fixture.registry.getContributions("menus")).toEqual([]);
     };
     try {
       expect(getRequiredPluginExecution(manifest)).toBe("same-process");

@@ -20,7 +20,7 @@ import {
   deniedPluginAuthorization,
   type PluginAuthorization,
   type PluginCommunicationApi,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 export interface PluginCommunicationDeps {
   /** 当前会话提供器（未连接/无会话时返回 null → 能力错误）。 */

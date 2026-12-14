@@ -11,7 +11,7 @@ import { App as AntApp } from "antd";
 import userEvent from "@testing-library/user-event";
 import type { PlatformCapabilities, Result } from "@mamep2026/domain";
 import { browserCapabilities, createEmptyWorkspace } from "@mamep2026/domain";
-import { PluginRegistry } from "@mamep2026/plugin-api";
+import { PluginRegistry } from "@mamep2026/plugin-api/host";
 import { initI18n } from "../i18n";
 import { useAppStore } from "../app-store";
 import type { AppHost } from "../host";

@@ -8,14 +8,14 @@
  * 存储 schema 版本独立于工作区 schemaVersion / 消息协议版本。
  */
 import { z } from "zod";
-import { pluginIntegritySchema, type PluginIntegrity } from "./plugin-package";
+import {
+  packagedManifestSchema,
+  pluginIntegritySchema,
+  type PluginIntegrity,
+} from "./plugin-package";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import { pluginApprovalSchema, type PluginApproval } from "./plugin-approval";
-import {
-  PLUGIN_API_VERSION,
-  pluginManifestSchema,
-  type PluginManifest,
-} from "./manifest";
+import { PLUGIN_API_VERSION, type PluginManifest } from "./manifest";
 
 /** Storage schema is frozen until app 1.0.0. */
 export const PLUGIN_STORE_SCHEMA_VERSION = 0 as const;
@@ -53,10 +53,7 @@ export type PluginStoreSnapshot = Pick<
 /** 存储数据 Zod 校验（主进程/扩展宿主/测试在落盘前校验，与 manifest 校验一致）。 */
 export const storedPluginSchema = z.object({
   approval: pluginApprovalSchema.optional(),
-  manifest: pluginManifestSchema.refine(
-    (manifest) => manifest.apiVersion === PLUGIN_API_VERSION,
-    "Unsupported plugin API version",
-  ),
+  manifest: packagedManifestSchema,
   enabled: z.boolean(),
   entrySource: z.string().optional(),
   integrity: pluginIntegritySchema.optional(),
@@ -80,7 +77,9 @@ export function createEmptyPluginStoreData(): PluginStoreData {
 /** Validate the current storage format before registering any plugins. */
 export function parsePluginStoreData(input: unknown): Result<PluginStoreData> {
   const parsed = pluginStoreDataSchema.safeParse(input);
-  return parsed.success ? ok(parsed.data) : fail(schemaInvalidError(parsed.error.message));
+  return parsed.success
+    ? ok(parsed.data)
+    : fail(schemaInvalidError(parsed.error.message));
 }
 
 /** 存储中无法通过当前 Schema 解析的已安装插件记录（用于逐条清理）。 */

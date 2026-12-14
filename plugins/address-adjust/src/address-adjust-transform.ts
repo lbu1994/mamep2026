@@ -1,6 +1,6 @@
 /**
  * Address Adjust 地址变换（插件外部化：自 packages/register-table/src/address.ts 移出）。
- * 保留现名（用户决策）：transformId "builtin.address-adjust" 不变（工作区数据零迁移）。
+ * 保留现名（用户决策）：transformId "address-adjust:subtract-one" 不变（工作区数据零迁移）。
  * 语义：ON 时发送地址 = 用户地址 − 1，0 下溢报错（决策）。
  */
 import {
@@ -10,13 +10,13 @@ import {
   type AddressTransform,
 } from "@mamep2026/domain";
 
-export const ADDRESS_ADJUST_TRANSFORM_ID = "builtin.address-adjust";
+export const ADDRESS_ADJUST_TRANSFORM_ID = "address-adjust:subtract-one";
 
 /** 表级 Address Adjust 变换（发送 = 用户 − 1，0 下溢报错）。 */
 export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
   id: ADDRESS_ADJUST_TRANSFORM_ID,
   protocol: "rtu",
-  titleKey: "plugin-builtin-address-adjust:transformTitle",
+  titleKey: "plugin-address-adjust:transformTitle",
   defaultConfig: { enabled: false },
   apply(userAddress) {
     if (userAddress === 0) {
@@ -25,7 +25,7 @@ export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
           code: "ADDRESS_ADJUST_UNDERFLOW",
           category: "validation",
           userMessageKey:
-            "plugin-builtin-address-adjust:addressAdjustUnderflow",
+            "plugin-address-adjust:addressAdjustUnderflow",
           technicalMessage: "address 0 cannot be adjusted by -1",
         }),
       );
@@ -39,7 +39,7 @@ export const ADDRESS_ADJUST_TRANSFORM: AddressTransform = {
           code: "ADDRESS_ADJUST_UNDERFLOW",
           category: "validation",
           userMessageKey:
-            "plugin-builtin-address-adjust:addressAdjustUnderflow",
+            "plugin-address-adjust:addressAdjustUnderflow",
           technicalMessage: "address 0 cannot be adjusted by -1",
         }),
       );

@@ -7,10 +7,11 @@
  */
 
 /** 插件自带翻译的显示名（与 plugin-api `LOCALIZED_TITLE_SCHEMA` 结构一致）。 */
-export interface PluginLocalizedTitle {
-  "en-US": string;
-  "zh-CN"?: string;
-}
+export type PluginLocalizedTitle = NonNullable<
+  NonNullable<
+    import("@mamep2026/plugin-api/host").PluginContributions["panels"]
+  >[number]["title"]
+>;
 
 /** 解析插件提供的标题：插件 `title`（当前语言 → 英文）→ `t(titleKey)` → `titleKey`。 */
 export function pluginLocalizedTitle(

@@ -26,7 +26,7 @@
 | 文件                 | 运行时      | 用途                                                                                        |
 | -------------------- | ----------- | ------------------------------------------------------------------------------------------- |
 | `release/manifest.json` | ✅ 唯一需要 | 插件「名片」：安装时被读取、校验、注册。交付所用。                                          |
-| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`examplePanelManifest`）+ `registerExamplePanelPlugin`（供单测） |
+| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`examplePanelManifest`） |
 | `src/index.ts`       | ❌          | 包出口（`exports` 指向），`export * from "./plugin"`                                        |
 | `src/plugin.test.ts` | ❌          | 单元测试：模拟注册表验证 manifest 合法、可注册                                              |
 | `package.json`       | ❌          | 声明为 pnpm workspace 包（`@mamep2026/example-panel`），提供 `typecheck/test/lint` 脚本     |
@@ -152,7 +152,7 @@ panels: Array<{
 ### 校验（Zod）
 
 - `PANELS_CONTRIBUTION_SCHEMA`：`packages/plugin-api/src/builtin-contribution-points.ts`（数组形态）。
-- `title` 与 `theme` 贡献点共用同一 `LOCALIZED_TITLE_SCHEMA`（`en-US` 必填、非空串）。
+- `title` 与 `themes` 贡献点共用同一 `LOCALIZED_TITLE_SCHEMA`（`en-US` 必填、非空串）。
 
 ### 本体侧消费方（渲染）
 

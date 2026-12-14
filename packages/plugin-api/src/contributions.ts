@@ -15,6 +15,7 @@ export type ContributionPointId = string;
 export interface ContributionPoint<TSchema> {
   id: ContributionPointId;
   schema: z.ZodType<TSchema>;
+  perItem?: boolean;
 }
 
 /** 某插件对某贡献点的一条有效贡献（payload 已经对应点 schema 校验）。 */
@@ -83,6 +84,7 @@ export class ContributionPointRegistry {
   addContributions(
     pluginId: string,
     contributes: Record<string, unknown>,
+    resolve?: (owner: string, point: string, value: unknown) => unknown,
   ): PluginContributionError[] {
     const errors: PluginContributionError[] = [];
     for (const [pointId, rawPayload] of Object.entries(contributes)) {
@@ -107,7 +109,15 @@ export class ContributionPointRegistry {
         continue;
       }
       const list = this.contributions.get(pointId) ?? [];
-      list.push({ pluginId, payload: parsed.data });
+      const items: unknown[] =
+        point.perItem && Array.isArray(parsed.data)
+          ? parsed.data
+          : [parsed.data];
+      for (const payload of items)
+        list.push({
+          pluginId,
+          payload: resolve ? resolve(pluginId, pointId, payload) : payload,
+        });
       this.contributions.set(pointId, list);
     }
     return errors;

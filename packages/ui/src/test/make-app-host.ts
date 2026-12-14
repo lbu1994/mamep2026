@@ -10,7 +10,7 @@ import type {
   PlatformCapabilities,
   Result,
 } from "@mamep2026/domain";
-import { PluginRegistry } from "@mamep2026/plugin-api";
+import { PluginRegistry } from "@mamep2026/plugin-api/host";
 import type { AppHost, CommProperties } from "../host";
 
 /** 插件入口加载失败的结构化错误（默认桩：测试不实际安装插件）。 */

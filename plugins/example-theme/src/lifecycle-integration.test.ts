@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THEME_CONTRIBUTION_SCHEMA } from "@mamep2026/plugin-api";
+import { THEME_CONTRIBUTION_SCHEMA } from "@mamep2026/plugin-api/host";
 import {
   createPluginTestHarness,
   MemoryPluginStore,
@@ -9,7 +9,7 @@ import { exampleThemeManifest as manifest } from "./plugin";
 describe("example-theme contribution and persistence integration", () => {
   it("publishes the shipped contribution only after registration and removes it on disable", async () => {
     const fixture = createPluginTestHarness();
-    const contributions = () => fixture.registry.getContributions("theme");
+    const contributions = () => fixture.registry.getContributions("themes");
     try {
       expect(contributions()).toEqual([]);
       expect(fixture.registry.snapshot().plugins).toEqual([]);
@@ -20,7 +20,7 @@ describe("example-theme contribution and persistence integration", () => {
       const payload = THEME_CONTRIBUTION_SCHEMA.parse(
         contributions()[0]?.payload,
       );
-      expect(payload.colors).toMatchObject([
+      expect(payload).toMatchObject([
         { id: "indigo", colorPrimary: "#4f46e5" },
       ]);
       expect(fixture.registry.getRuntime(manifest.id)).toBeUndefined();
@@ -53,14 +53,14 @@ describe("example-theme contribution and persistence integration", () => {
       await original.dispose();
       restored.registry.hydrate(saved.value);
       expect(restored.registry.isEnabled(manifest.id)).toBe(false);
-      expect(restored.registry.getContributions("theme")).toEqual([]);
+      expect(restored.registry.getContributions("themes")).toEqual([]);
       await restored.registry.setEnabled(manifest.id, true);
-      expect(restored.registry.getContributions("theme")).toHaveLength(1);
+      expect(restored.registry.getContributions("themes")).toHaveLength(1);
       expect(restored.registry.unregister(manifest.id).ok).toBe(true);
       expect((await restored.persistence.flush()).ok).toBe(true);
       removed.registry.hydrate((await store.load()).value);
       expect(removed.registry.list()).toEqual([]);
-      expect(removed.registry.getContributions("theme")).toEqual([]);
+      expect(removed.registry.getContributions("themes")).toEqual([]);
       // A saved snapshot is independent of later registry changes.
       expect(saved.value.plugins).toEqual([{ manifest, enabled: false }]);
     } finally {

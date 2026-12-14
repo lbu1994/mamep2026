@@ -19,7 +19,7 @@ import {
   type PluginStoreData,
   type PluginStorePort,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   createHostPluginRuntime,
   loadNodePluginEntry,
@@ -84,7 +84,7 @@ function contributionRegistry(): ContributionPointRegistry {
   return registry;
 }
 
-describe("memobus_rom_ram_enter 安装与运行集成", () => {
+describe("memobus-rom-ram-enter 安装与运行集成", () => {
   it("分发包和安装记录通过生产校验路径（含 JSON 往返）", async () => {
     const record = await installRecord();
     const distribution = {
@@ -151,7 +151,7 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
       ).toBe(true);
       await sync();
       expect(await stored()).toMatchObject([{ enabled: true }]);
-      expect(fixture.registry.getContributions("toolbarAction")).toHaveLength(
+      expect(fixture.registry.getContributions("menus")).toHaveLength(
         1,
       );
       expect(runtime.getSnapshot().plugins[0]).toMatchObject({
@@ -162,7 +162,7 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
       await fixture.registry.setEnabled(pluginId, false);
       await sync();
       expect(await stored()).toMatchObject([{ enabled: false }]);
-      expect(fixture.registry.getContributions("toolbarAction")).toEqual([]);
+      expect(fixture.registry.getContributions("menus")).toEqual([]);
 
       await fixture.registry.setEnabled(pluginId, true);
       await sync();
@@ -192,7 +192,7 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
         }).ok,
       ).toBe(true);
       expect(restarted.registry.getLifecycleState(pluginId)).toBe("active");
-      expect(restarted.registry.getContributions("toolbarAction")).toHaveLength(
+      expect(restarted.registry.getContributions("menus")).toHaveLength(
         1,
       );
       await restarted.dispose();
@@ -245,23 +245,21 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
     // 分发包清单不声明目标表：核心只读表也能触发设备级 Enter 动作。
     for (const sheetType of ["coil", "discrete-input", "input-register"]) {
       expect(
-        registry.canHandleToolbarAction(
+        registry.canExecuteCommand(
           pluginId,
-          "memobus.enter-rom",
+          "enter-rom",
           sheetType,
         ),
       ).toBe(true);
     }
 
     expect(
-      await registry.invokeToolbarAction(pluginId, "memobus.enter-rom", {
-        confirmed: false,
+      await registry.executeCommand(pluginId, "enter-rom", {
         sheetType: "coil",
       }),
     ).toMatchObject({ ok: true });
     expect(
-      await registry.invokeToolbarAction(pluginId, "memobus.enter-ram", {
-        confirmed: false,
+      await registry.executeCommand(pluginId, "enter-ram", {
         sheetType: "input-register",
       }),
     ).toMatchObject({ ok: true });
@@ -273,9 +271,8 @@ describe("memobus_rom_ram_enter 安装与运行集成", () => {
     registry.setEnabled(pluginId, false);
     expect(
       (
-        await registry.invokeToolbarAction(pluginId, "memobus.enter-rom", {
-          confirmed: false,
-        })
+        await registry.executeCommand(pluginId, "enter-rom", {
+          })
       ).ok,
     ).toBe(false);
     expect(writes).toHaveLength(2);

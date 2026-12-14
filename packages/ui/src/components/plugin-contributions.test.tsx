@@ -11,7 +11,7 @@ import {
   ContributionPointRegistry,
   PLUGIN_API_VERSION,
   PluginRegistry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
 import { initI18n } from "../i18n";
 import { PluginPanels } from "./plugin-contributions";

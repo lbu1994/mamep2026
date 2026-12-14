@@ -11,7 +11,7 @@ import {
   createDataTypeRegistry,
   runtimeFromLocalEntry,
   type PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import * as pluginEntry from "./plugin";
 import {
   YASKAWA_MEMOBUS_PLUGIN_ID,
@@ -79,26 +79,26 @@ describe("Memobus Register Non-contiguous R/W 插件（单文件手动安装）"
     );
   });
 
-  it("声明式贡献被聚合：tableType / protocolExtension / documentation", () => {
+  it("声明式贡献被聚合：tableTypes / protocols / documentation", () => {
     const { contributionRegistry } = makeHarness();
 
     const tableTypes = contributionRegistry.getContributions<{
       id: string;
       protocolId: string;
-    }>("tableType");
+    }>("tableTypes");
     expect(tableTypes).toHaveLength(1);
     expect(tableTypes[0]?.payload.protocolId).toBe(YASKAWA_MEMOBUS_PROTOCOL_ID);
 
     const protocolExtensions = contributionRegistry.getContributions<{
       protocolId: string;
-    }>("protocolExtension");
+    }>("protocols");
     expect(protocolExtensions).toHaveLength(1);
     expect(protocolExtensions[0]?.payload.protocolId).toBe(
       YASKAWA_MEMOBUS_PROTOCOL_ID,
     );
 
-    expect(contributionRegistry.getContributions("toolbarAction")).toEqual([]);
-    expect(contributionRegistry.getContributions("command")).toEqual([]);
+    expect(contributionRegistry.getContributions("menus")).toEqual([]);
+    expect(contributionRegistry.getContributions("commands")).toEqual([]);
 
     // 寄存器手册：documentation 贡献点含 markdown。
     const docs = contributionRegistry.getContributions<{
@@ -107,14 +107,14 @@ describe("Memobus Register Non-contiguous R/W 插件（单文件手动安装）"
       markdown: string;
     }>("documentation");
     expect(docs).toHaveLength(1);
-    expect(docs[0]?.payload.id).toBe("yaskawa.register-manual");
+    expect(docs[0]?.payload.id).toBe("register-manual");
     expect(docs[0]?.payload.markdown.length).toBeGreaterThan(50);
   });
 
   it("禁用插件后贡献被过滤、生命周期 deactivated", () => {
     const { registry, contributionRegistry } = makeHarness();
     registry.setEnabled(YASKAWA_MEMOBUS_PLUGIN_ID, false);
-    expect(contributionRegistry.getContributions("tableType")).toHaveLength(0);
+    expect(contributionRegistry.getContributions("tableTypes")).toHaveLength(0);
     expect(registry.getLifecycleState(YASKAWA_MEMOBUS_PLUGIN_ID)).toBe(
       "deactivated",
     );

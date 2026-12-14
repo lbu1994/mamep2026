@@ -28,7 +28,7 @@ import {
   type HostPluginSnapshot,
   PLUGIN_API_VERSION,
   PLUGIN_RUNTIME_LIMITS,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 import {
   createHostPluginRuntime,
@@ -102,7 +102,22 @@ export const manifest = {
   description: "host plugin test",
   platform: { web: true, node: true },
   permissions: [],
-  contributes: {},
+  contributes: ${JSON.stringify({
+    ...(opts.protocolId
+      ? {
+          protocols: [
+            {
+              protocolId: opts.protocolId,
+              framing: "custom-frame",
+              titleKey: "protocol",
+            },
+          ],
+        }
+      : {}),
+    ...(opts.transformId
+      ? { addressTransforms: [{ id: opts.transformId, protocol: "rtu" }] }
+      : {}),
+  })},
 };
 export function activate(ctx) {
   const log = globalThis.__hostActivations || (globalThis.__hostActivations = []);
@@ -138,12 +153,15 @@ function storedPlugin(opts: {
       opts.source ??
       entrySource({
         pluginId: opts.pluginId,
-        transformId: `${opts.pluginId}.t`,
+        transformId: "t",
       }),
     ...(opts.executionMode !== undefined
       ? { executionMode: opts.executionMode }
       : { executionMode: "same-process" as const }),
   };
+  const declaration = record.entrySource?.match(/contributes: (\{.*\}),/);
+  if (declaration?.[1])
+    record.manifest.contributes = JSON.parse(declaration[1]);
   record.integrity = {
     algorithm: "SHA-256",
     encoding: "utf-8",
@@ -237,12 +255,12 @@ describe("host execution snapshots", () => {
       await runtime.sync();
       expect(
         runtime.getSnapshot().plugins[0]?.contributions.protocolIds,
-      ).toEqual(["owned-codec"]);
+      ).toEqual(["codec-owner:owned-codec"]);
       expect(
         runtime.getSnapshot().plugins[1]?.contributions.protocolIds,
-      ).toEqual([]);
+      ).toEqual(["codec-conflict:owned-codec"]);
       for (const id of coreIds) expect(codecs.get(id)).toBeDefined();
-      expect(codecs.get("owned-codec")).toBeDefined();
+      expect(codecs.get("codec-owner:owned-codec")).toBeDefined();
     } finally {
       runtime.dispose();
     }
@@ -317,8 +335,8 @@ describe("host execution snapshots", () => {
       expect(runtime.getSnapshot().plugins[0]).toMatchObject({
         stage: "active",
         contributions: {
-          protocolIds: ["delayed-codec"],
-          addressTransformIds: ["delayed-transform"],
+          protocolIds: ["delayed-state:delayed-codec"],
+          addressTransformIds: ["delayed-state:delayed-transform"],
         },
       });
       expect(
@@ -370,9 +388,13 @@ describe("host execution snapshots", () => {
           },
         ],
       });
-      expect(runtime.getCodecRegistry().get("retry-codec")).toBeUndefined();
-      expect(runtime.resolveAddressTransform("retry-transform")).toBeNull();
-      expect(runtime.resolveAddressTransform("healthy-state.t")).not.toBeNull();
+      expect(
+        runtime.getCodecRegistry().get("retry-state:retry-codec"),
+      ).toBeUndefined();
+      expect(
+        runtime.resolveAddressTransform("retry-state:retry-transform"),
+      ).toBeNull();
+      expect(runtime.resolveAddressTransform("healthy-state:t")).not.toBeNull();
       vi.stubGlobal("__hostStateFail", false);
       await runtime.reload("retry-state");
       const recovered = runtime
@@ -382,7 +404,9 @@ describe("host execution snapshots", () => {
       expect(recovered?.errors).toEqual([]);
       expect(recovered?.generation).toBeGreaterThan(failed?.generation ?? 0);
       expect(log.filter((id) => id === "healthy-state")).toHaveLength(1);
-      expect(runtime.resolveAddressTransform("retry-transform")).not.toBeNull();
+      expect(
+        runtime.resolveAddressTransform("retry-state:retry-transform"),
+      ).not.toBeNull();
     } finally {
       runtime.dispose();
       vi.unstubAllGlobals();
@@ -432,7 +456,9 @@ describe("host execution snapshots", () => {
       release();
       await vi.advanceTimersByTimeAsync(0);
       expect(onState).toHaveBeenCalledTimes(published);
-      expect(runtime.getCodecRegistry().get("timeout-codec")).toBeUndefined();
+      expect(
+        runtime.getCodecRegistry().get("timeout-state:timeout-codec"),
+      ).toBeUndefined();
     } finally {
       release();
       runtime.dispose();
@@ -544,7 +570,7 @@ describe("HostPluginRuntime", () => {
         pluginId: "alpha",
         source: entrySource({
           pluginId: "alpha",
-          transformId: "alpha.transform",
+          transformId: "transform",
           protocolId: "alpha-protocol",
         }),
       }),
@@ -576,12 +602,12 @@ describe("HostPluginRuntime", () => {
     expect(runtime.listLoadedPluginIds()).toEqual(["alpha"]);
     expect(log).toEqual(["alpha"]);
 
-    const transform = runtime.resolveAddressTransform("alpha.transform");
+    const transform = runtime.resolveAddressTransform("alpha:transform");
     expect(transform).not.toBeNull();
     const applied = transform?.apply(1000);
     expect(applied?.ok && applied.value).toBe(999);
-    expect(runtime.resolveAddressTransform("beta.t")).toBeNull();
-    expect(runtime.getCodecRegistry().list()).toContain("alpha-protocol");
+    expect(runtime.resolveAddressTransform("beta:t")).toBeNull();
+    expect(runtime.getCodecRegistry().list()).toContain("alpha:alpha-protocol");
   });
 
   it("未变化时重复 sync 幂等（不重复激活）", async () => {
@@ -613,7 +639,7 @@ describe("HostPluginRuntime", () => {
       }),
     ]);
     await runtime.sync();
-    expect(codecRegistry.list()).toContain("alpha-protocol");
+    expect(codecRegistry.list()).toContain("alpha:alpha-protocol");
   });
 
   it("禁用 → sync 后卸载并回收同步能力（变换不再可解析）", async () => {
@@ -622,13 +648,13 @@ describe("HostPluginRuntime", () => {
     store.setPlugins([storedPlugin({ pluginId: "alpha" })]);
     const runtime = createHostPluginRuntime({ store });
     await runtime.sync();
-    expect(runtime.resolveAddressTransform("alpha.t")).not.toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).not.toBeNull();
 
     store.setPlugins([storedPlugin({ pluginId: "alpha", enabled: false })]);
     await runtime.sync();
 
     expect(runtime.listLoadedPluginIds()).toEqual([]);
-    expect(runtime.resolveAddressTransform("alpha.t")).toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).toBeNull();
   });
 
   it("卸载（存储中移除）→ sync 后宿主不再加载", async () => {
@@ -642,7 +668,7 @@ describe("HostPluginRuntime", () => {
     await runtime.sync();
 
     expect(runtime.listLoadedPluginIds()).toEqual([]);
-    expect(runtime.resolveAddressTransform("alpha.t")).toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).toBeNull();
   });
 
   it("entrySource 变化 → 重建：新变换生效、旧变换消失", async () => {
@@ -651,18 +677,18 @@ describe("HostPluginRuntime", () => {
     store.setPlugins([storedPlugin({ pluginId: "alpha" })]);
     const runtime = createHostPluginRuntime({ store });
     await runtime.sync();
-    expect(runtime.resolveAddressTransform("alpha.t")).not.toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).not.toBeNull();
 
     store.setPlugins([
       storedPlugin({
         pluginId: "alpha",
-        source: entrySource({ pluginId: "alpha", transformId: "alpha.t.v2" }),
+        source: entrySource({ pluginId: "alpha", transformId: "t-v2" }),
       }),
     ]);
     await runtime.sync();
 
-    expect(runtime.resolveAddressTransform("alpha.t")).toBeNull();
-    expect(runtime.resolveAddressTransform("alpha.t.v2")).not.toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t-v2")).not.toBeNull();
     expect(log).toEqual(["alpha", "alpha"]);
   });
 
@@ -685,7 +711,7 @@ describe("HostPluginRuntime", () => {
     await runtime.sync();
 
     expect(runtime.listLoadedPluginIds()).toEqual(["alpha"]);
-    expect(runtime.resolveAddressTransform("alpha.t")).not.toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).not.toBeNull();
     expect(issues).toContainEqual(
       expect.objectContaining({
         pluginId: "broken",
@@ -718,7 +744,7 @@ describe("HostPluginRuntime", () => {
         code: "PLUGIN_HOOK_FAILED",
       }),
     );
-    expect(runtime.resolveAddressTransform("beta.t")).not.toBeNull();
+    expect(runtime.resolveAddressTransform("beta:t")).not.toBeNull();
   });
 
   it("store 记录清单不合法 → 上报 PLUGIN_MANIFEST_INVALID 且不加载", async () => {
@@ -810,7 +836,7 @@ describe("HostPluginRuntime", () => {
     runtime.dispose();
 
     expect(runtime.listLoadedPluginIds()).toEqual([]);
-    expect(runtime.resolveAddressTransform("alpha.t")).toBeNull();
+    expect(runtime.resolveAddressTransform("alpha:t")).toBeNull();
   });
 
   it("does not load plugins from a store response delivered after disposal", async () => {
@@ -851,7 +877,7 @@ describe("host codec generations", () => {
       store.setPlugins([record]);
       const runtime = createHostPluginRuntime({ store, codecRegistry: codecs });
       await runtime.sync();
-      const lease = codecs.capture("vendor-codec");
+      const lease = codecs.capture("vendor:vendor-codec");
       expect(lease?.isCurrent()).toBe(true);
       if (change === "dispose") runtime.dispose();
       else {
@@ -871,12 +897,12 @@ describe("host codec generations", () => {
       }
       expect(lease?.isCurrent()).toBe(false);
       expect(codecs.list()).toEqual(
-        change === "source" ? [...coreIds, "vendor-codec"] : coreIds,
+        change === "source" ? [...coreIds, "vendor:vendor-codec"] : coreIds,
       );
       if (change !== "dispose") {
         store.setPlugins([record]);
         await runtime.sync();
-        expect(codecs.get("vendor-codec")).toBeDefined();
+        expect(codecs.get("vendor:vendor-codec")).toBeDefined();
         expect(lease?.isCurrent()).toBe(false);
       }
       runtime.dispose();
@@ -893,7 +919,7 @@ describe("host codec generations", () => {
     store.setPlugins([record]);
     const runtime = createHostPluginRuntime({ store });
     await runtime.sync();
-    const lease = runtime.getCodecRegistry().capture("vendor-codec");
+    const lease = runtime.getCodecRegistry().capture("vendor:vendor-codec");
     const snapshot = await store.load();
     let release: (value: Result<PluginStoreData>) => void = () => {};
     const pending = new Promise<Result<PluginStoreData>>((resolve) => {
@@ -909,7 +935,9 @@ describe("host codec generations", () => {
     await Promise.all([first, second]);
     expect(load).toHaveBeenCalledTimes(2);
     expect(lease?.isCurrent()).toBe(false);
-    expect(runtime.getCodecRegistry().get("vendor-codec")).toBeUndefined();
+    expect(
+      runtime.getCodecRegistry().get("vendor:vendor-codec"),
+    ).toBeUndefined();
     runtime.dispose();
   });
 });

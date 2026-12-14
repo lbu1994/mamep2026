@@ -4,7 +4,7 @@ import {
   encodeToolBytes,
   TOOL_LIMITS,
   type ToolValues,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   activate,
   deactivate,

@@ -14,7 +14,7 @@ import {
   BUILTIN_CONTRIBUTION_POINTS,
   ContributionPointRegistry,
   PluginRegistry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   browserCapabilities,
   createEmptyWorkspace,
@@ -170,7 +170,7 @@ const scalarTableCodec: FullFrameCodec = {
     bits: 32,
     stride: 1,
     padShortHex: true,
-    scalarTypes: [{ type: "scalar-table:int8", label: "CHAR" }],
+    scalarTypes: [{ type: "int8", label: "CHAR" }],
   },
   encodeRead: () => {
     throw new Error("not exercised by this wiring test");
@@ -213,14 +213,14 @@ describe("startAppHost", () => {
           platform: { web: true, node: false },
           permissions: ["ui-contribution"],
           contributes: {
-            dataType: { id: "example:word", titleKey: "example.word" },
+            dataTypes: [{ id: "word", titleKey: "example.word" }],
           },
         },
         {
           source: "installed",
           runtime: {
             activate(ctx) {
-              ctx.registries.dataType.register("example:word", {
+              ctx.registries.dataType.register("word", {
                 unitCount: 1,
                 parse: () => ({ ok: true, value: { units: [1] } }),
                 format: (units) => String(units[0]),
@@ -234,12 +234,12 @@ describe("startAppHost", () => {
     await startAppHost(deps, controller.signal);
     const latestResolver = () =>
       vi.mocked(deps.sinks.setDataTypeResolver).mock.lastCall?.[0];
-    expect(latestResolver()?.isKnown("example:word")).toBe(true);
+    expect(latestResolver()?.isKnown("example-word:word")).toBe(true);
     await host.pluginRegistry.setEnabled("example-word", false);
-    expect(deps.context.dataTypeResolver.isKnown("example:word")).toBe(false);
-    expect(latestResolver()?.isKnown("example:word")).toBe(false);
+    expect(deps.context.dataTypeResolver.isKnown("example-word:word")).toBe(false);
+    expect(latestResolver()?.isKnown("example-word:word")).toBe(false);
     await host.pluginRegistry.setEnabled("example-word", true);
-    expect(latestResolver()?.isKnown("example:word")).toBe(true);
+    expect(latestResolver()?.isKnown("example-word:word")).toBe(true);
     expect(host.pluginRegistry.unregister("example-word").ok).toBe(true);
     expect(latestResolver()?.list()).toEqual([]);
     controller.abort();
@@ -271,8 +271,8 @@ describe("startAppHost", () => {
           platform: { web: true, node: false },
           permissions: ["ui-contribution"],
           contributes: {
-            protocolExtension: { framing: "custom-frame", protocolId: "scalar-table", titleKey: "scalar.table" },
-            tableType: {
+            protocols: [{ framing: "custom-frame", protocolId: "scalar-table", titleKey: "scalar.table" }],
+            tableTypes: [{
               id: "memory",
               protocolId: "scalar-table",
               titleKey: "scalar.table",
@@ -280,9 +280,9 @@ describe("startAppHost", () => {
                 bits: 32,
                 stride: 1,
                 padShortHex: true,
-                scalarTypes: [{ type: scalar, label: "CHAR" }],
+                scalarTypes: [{ type: "int8", label: "CHAR" }],
               },
-            },
+            }],
           },
         },
         {
@@ -290,7 +290,7 @@ describe("startAppHost", () => {
           runtime: {
             activate(ctx) {
               ctx.registries.protocol.registerFrame(scalarTableCodec);
-              ctx.registries.dataType.register(scalar, {
+              ctx.registries.dataType.register("int8", {
                 unitCount: 1,
                 parse: (text) => ({ ok: true, value: { units: [Number(text)] } }),
                 format: (units) => String(units[0]),

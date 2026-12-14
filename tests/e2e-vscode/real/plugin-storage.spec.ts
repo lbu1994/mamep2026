@@ -124,9 +124,9 @@ storageTest(
           ];
           const route = {
             unitAddress: 1,
-            protocol: "fixture-tcp",
+            protocol: "tcp-routing-fixture:fixture-tcp",
             addressTransform: {
-              transformId: "fixture.offset",
+              transformId: "tcp-routing-fixture:offset",
               enabled: true,
               parameters: { offset: 5 },
             },

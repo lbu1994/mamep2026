@@ -1,5 +1,5 @@
 import type { BinaryFileSource } from "@mamep2026/platform-api";
-import { TOOL_LIMITS } from "@mamep2026/plugin-api";
+import { TOOL_LIMITS } from "@mamep2026/plugin-api/host";
 
 /** Use Chromium's user-driven file chooser in the browser and shared Webviews. */
 export async function openBrowserBinaryFile(

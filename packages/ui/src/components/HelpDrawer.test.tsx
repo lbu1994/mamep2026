@@ -8,7 +8,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 import { initI18n } from "../i18n";
 import { HelpTabs } from "./HelpDrawer";
 import type { DocumentationContribution } from "./documentation-markdown";

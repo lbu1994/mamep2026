@@ -24,7 +24,7 @@ async function openApp(page: Page): Promise<string[]> {
   //地址变换由插件提供（不再随包安装）——先手动安装，
   // 并在确认框中授权「同进程执行」（隔离线程无法提供同步变换）。
   await installExecutablePlugin(page, {
-    pluginId: "builtin-address-adjust",
+    pluginId: "address-adjust",
     pluginName: "Address Adjust",
     executionMode: "same-process",
   });
@@ -83,12 +83,12 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
     executionRequirements: { version: 0, requiredExecution: "same-process" },
     translations: { "en-US": { offsetTitle: "Offset mapping" } },
     contributes: {
-      addressTransform: {
+      addressTransforms: [{
         id: "offset-fixture",
         protocol: "rtu",
         titleKey: "offsetTitle",
         defaultConfig: { enabled: true, parameters: { offset: 2 } },
-      },
+      }],
     },
   };
   const entrySource = `export const manifest = ${JSON.stringify(fixtureManifest)};

@@ -20,7 +20,7 @@ import {
   createAddressTransformRegistry,
   type AddressAliasHandlers,
   type PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { CompatibilityEnv, KeyValueStore } from "@mamep2026/platform-web";
 // IndexedDB KV（浏览器 / Android 共用能力）：四端构建共用该模块，非平台专属依赖。
 import { createIdbKeyValueStore } from "@mamep2026/platform-web";

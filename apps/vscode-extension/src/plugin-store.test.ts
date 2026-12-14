@@ -4,12 +4,12 @@ import {
   type KeyValueMemento,
   type PluginSourceFiles,
 } from "./plugin-store";
-import type { PluginManifest, PluginStoreData } from "@mamep2026/plugin-api";
+import type { PluginManifest, PluginStoreData } from "@mamep2026/plugin-api/host";
 import {
   createPluginApproval,
   createPluginIntegrity,
   matchesPluginApproval,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";

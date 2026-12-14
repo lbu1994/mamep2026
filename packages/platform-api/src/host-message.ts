@@ -4,13 +4,13 @@ import {
   decodeToolBytes,
   type DeviceTransferRequest,
   type DeviceTransferReply,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   hostPluginSnapshotSchema,
   type HostPluginSnapshot,
   type StoredSheetCheckRequest,
   storedSheetCheckRequestSchema,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 /**
  * 跨边界 Host 消息协议 v2（docs/TECH_DESIGN.md §22.2、docs/AGENTS.md §23）。
  * Electron（及后续 VSCode Webview）的跨边界消息必须使用版本化 Envelope：

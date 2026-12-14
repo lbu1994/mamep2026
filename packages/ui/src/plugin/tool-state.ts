@@ -4,7 +4,7 @@ import {
   toolValuesSchema,
   type ToolDefinition,
   type ToolValues,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { PluginId } from "@mamep2026/domain";
 import { useAppStore } from "../app-store";
 
@@ -90,15 +90,4 @@ export function saveToolState(
       },
     };
   });
-}
-export function removeToolState(pluginId: string): void {
-  useAppStore.setState((state) => ({
-    workspace: {
-      ...state.workspace,
-      updatedAt: Date.now(),
-      pluginStates: state.workspace.pluginStates.filter(
-        (item) => item.pluginId !== pluginId,
-      ),
-    },
-  }));
 }

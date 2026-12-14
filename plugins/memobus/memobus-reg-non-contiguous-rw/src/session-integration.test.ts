@@ -39,7 +39,7 @@ function makeSession() {
     transport,
     clock,
     config: createDefaultRtuProfile(),
-    protocol: "memobus-reg-non-contiguous-rw",
+    protocol: "standard",
     codecRegistry: registry,
   });
   return { clock, transport, session };

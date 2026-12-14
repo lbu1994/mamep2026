@@ -8,12 +8,12 @@ import type { CommunicationHost, PluginHost } from "./host";
 
 export interface PluginToolbarActionDeps {
   appendMessage: (message: ApplicationMessage) => void;
-  invocation?: { sheetType: string; confirmed: boolean; route?: RequestRoute };
+  invocation?: { sheetType: string; route?: RequestRoute };
 }
 
 /**
  * 执行插件工具栏动作（经 PluginRegistry 委托插件同进程 runtime）。
- * 前置：已连接（否则提示）；确认流程由 UI 层按贡献点 confirmKey 处理（此处不重复）。
+ * 前置：已连接（否则提示）。
  */
 export async function runPluginToolbarAction(
   host: CommunicationHost & PluginHost,
@@ -31,7 +31,7 @@ export async function runPluginToolbarAction(
     });
     return;
   }
-  const result = await host.pluginRegistry.invokeToolbarAction(
+  const result = await host.pluginRegistry.executeCommand(
     pluginId,
     actionId,
     ...(deps.invocation ? [deps.invocation] : []),

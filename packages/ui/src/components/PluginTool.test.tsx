@@ -14,7 +14,7 @@ import {
   PluginRegistry,
   PLUGIN_API_VERSION,
   type ToolDefinition,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createEmptyWorkspace } from "@mamep2026/domain";
 import { makeHost } from "../test/make-app-host";
 import { useAppStore } from "../app-store";
@@ -25,6 +25,7 @@ import { MamepApp } from "../MamepApp";
 import "./PluginTool";
 
 const tool: ToolDefinition = {
+  mode: "form",
   version: 0,
   id: "echo",
   title: { "en-US": "Echo tool" },
@@ -68,6 +69,7 @@ const tool: ToolDefinition = {
   ],
 };
 const singleButton: ToolDefinition = {
+  mode: "form",
   version: 0,
   id: "ping",
   title: { "en-US": "Ping tool" },
@@ -115,7 +117,9 @@ beforeEach(() => {
       runtime: {
         activate() {},
         handleToolRequest: (request) =>
-          request.event === "finish" ? { outputs: { result: "done" } } : {},
+          request.event === "finish" && request.toolId === "echo"
+            ? { outputs: { result: "done" } }
+            : {},
       },
     },
   );

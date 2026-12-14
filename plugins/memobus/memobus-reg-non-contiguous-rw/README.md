@@ -5,14 +5,14 @@
 
 - 插件 ID：`memobus-reg-non-contiguous-rw`
 - 显示名：Memobus Register Non-contiguous R/W
-- 协议 ID：`memobus-reg-non-contiguous-rw`（与插件 ID 同名）
+- 协议 ID：`memobus-reg-non-contiguous-rw:standard`
 - 表类型 ID：`memobus-reg-non-contiguous-rw:holding-register`
 - 执行方式：`same-process`（同步注册协议 codec，安装时需显式授权）
 
 ## 功能
 
-- `protocolExtension`：注册 `MemobusCodec`，负责 67H/010D、67H/010E 的 PDU 编解码、数量上限和异常码映射。
-- `tableType`：提供“Memobus寄存器 · 非连续读写”表，地址和数据的读写经插件 codec 进入统一调度器。
+- `protocols`：注册 `MemobusCodec`，负责 67H/010D、67H/010E 的 PDU 编解码、数量上限和异常码映射。
+- `tableTypes`：提供“Memobus寄存器 · 非连续读写”表，地址和数据的读写经插件 codec 进入统一调度器。
 - `documentation`：在 Help → Plugin Documentation 中提供寄存器手册摘要。
 
 帧结构、示例帧、错误码和无响应条件的完整摘录见

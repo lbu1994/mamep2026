@@ -9,15 +9,13 @@
   "requiredCapabilities": [],
   "permissions": ["theme"],
   "contributes": {
-    "theme": {
-      "colors": [
-        {
-          "id": "green",
-          "titleKey": "plugins.schneiderGreenThemeColor",
-          "title": { "en-US": "Schneider Green", "zh-CN": "施耐德绿" },
-          "colorPrimary": "#009E4D"
-        }
-      ]
-    }
+    "themes": [
+      {
+        "id": "green",
+        "titleKey": "plugins.schneiderGreenThemeColor",
+        "title": { "en-US": "Schneider Green", "zh-CN": "施耐德绿" },
+        "colorPrimary": "#009E4D"
+      }
+    ]
   }
 }

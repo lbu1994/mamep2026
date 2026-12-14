@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PANELS_CONTRIBUTION_SCHEMA } from "@mamep2026/plugin-api";
+import { PANELS_CONTRIBUTION_SCHEMA } from "@mamep2026/plugin-api/host";
 import {
   createPluginTestHarness,
   MemoryPluginStore,

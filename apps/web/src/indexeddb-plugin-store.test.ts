@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { KeyValueStore } from "@mamep2026/platform-web";
 import { IndexedDBPluginStore } from "./indexeddb-plugin-store";
-import type { PluginStoreData } from "@mamep2026/plugin-api";
+import type { PluginStoreData } from "@mamep2026/plugin-api/host";
 
 const manifest = {
   id: "installed-a",

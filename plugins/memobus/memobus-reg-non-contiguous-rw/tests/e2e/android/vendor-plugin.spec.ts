@@ -255,7 +255,7 @@ export function activate(ctx) {
   ${failActivation ? 'throw new Error("MEMOBUS activation regression");' : `document.documentElement.dataset.vendorRevision = "${revision}";`}
 }
 export function deactivate() { delete document.documentElement.dataset.vendorRevision; }
-export const handleToolbarAction = original.handleToolbarAction;
+export const executeCommand = original.executeCommand;
 `;
   return executablePackage(
     { ...originalPackage.manifest, version: `1.0.${revision}` },

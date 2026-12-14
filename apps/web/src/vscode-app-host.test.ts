@@ -1,4 +1,4 @@
-import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
+import type { HostPluginSnapshot } from "@mamep2026/plugin-api/host";
 /**
  * VscodeAppHost 单测（VSCode 端骨架）：能力矩阵如实声明（RTU/TCP/串口/文件
  * 均未支持）、主题初始化与 color-theme-changed 事件映射共享 store、剪贴板透传 VSCode 桥、
@@ -895,7 +895,7 @@ describe("host plugin state bridge", () => {
           generation: 1,
           stage: "active",
           contributions: {
-            protocolIds: ["vendor-protocol"],
+            protocolIds: ["bridge-vendor:vendor-protocol"],
             dataTypeIds: [],
             addressTransformIds: [],
           },
@@ -929,10 +929,10 @@ describe("host plugin state bridge", () => {
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          protocolExtension: { framing: "custom-frame",
+          protocols: [{ framing: "custom-frame",
             protocolId: "vendor-protocol",
             titleKey: "Vendor",
-          },
+          }],
         },
       },
       { source: "installed" },
@@ -956,14 +956,14 @@ describe("host plugin state bridge", () => {
       ),
     );
     expect(host.capabilities.protocolExtensions).not.toContain(
-      "vendor-protocol",
+      "bridge-vendor:vendor-protocol",
     );
     expect((await host.reloadHostPlugin("bridge-vendor")).ok).toBe(true);
     expect(host.pluginRegistry.getHostState("bridge-vendor")?.stage).toBe(
       "active",
     );
     expect(bridge.reloadHostPlugin).toHaveBeenCalledWith("bridge-vendor");
-    expect(host.capabilities.protocolExtensions).toContain("vendor-protocol");
+    expect(host.capabilities.protocolExtensions).toContain("bridge-vendor:vendor-protocol");
     await host.dispose();
   });
 });

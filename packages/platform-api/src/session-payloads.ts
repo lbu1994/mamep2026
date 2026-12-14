@@ -9,7 +9,7 @@
  * 不反向依赖 host-message.ts，避免循环导入。
  */
 import { z } from "zod";
-import { PLUGIN_API_VERSION, pluginManifestSchema } from "@mamep2026/plugin-api";
+import { PLUGIN_API_VERSION, pluginManifestSchema } from "@mamep2026/plugin-api/host";
 import {
   RawRegisterValue,
   RegisterAddress,

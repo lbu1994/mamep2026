@@ -148,7 +148,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
     });
     await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
     await page.getByRole("combobox", { name: "Address Adjust" }).click();
-    await page.getByText("fixture.offset", { exact: true }).last().click();
+    await page.getByText("tcp-routing-fixture:offset", { exact: true }).last().click();
     await expect(page.getByLabel("offset", { exact: true })).toHaveValue("5");
     await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
     const addressName = /^Address.*row 1,/;
@@ -222,7 +222,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
       return bridge.sessionBatchRead(
         "revoked",
         [{ key: "row", sheetId: "sheet", address: 10 }],
-        { unitAddress: 1, protocol: "fixture-tcp" },
+        { unitAddress: 1, protocol: "tcp-routing-fixture:fixture-tcp" },
       );
     });
     expect(rejected).toMatchObject({ ok: false, error: { code: "REQUEST_ROUTE_PROTOCOL_MISMATCH" } });

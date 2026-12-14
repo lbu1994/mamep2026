@@ -7,7 +7,7 @@ import {
   type PluginStoreData,
   type PluginStorePort,
   type UnsupportedStoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { BrowserAppHost } from "./AppHost";
 
 const validManifest = pluginManifestSchema.parse({

@@ -14,13 +14,13 @@ import type {
   PluginStorePort,
   PluginStoreSalvage,
   UnsupportedStoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
   pluginStoreDataSchema,
   salvagePluginStoreData,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { access, open, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 

@@ -5,8 +5,8 @@ import {
   deviceTransferReplySchema,
   type DeviceTransferRequest,
   type DeviceTransferReply,
-} from "@mamep2026/plugin-api";
-import { pluginPermissionDenied } from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
+import { pluginPermissionDenied } from "@mamep2026/plugin-api/host";
 /**
  * VSCode Webview Renderer Host（docs/TECH_DESIGN.md §5.1.6、§6.3、§22.2）。
  * 实现共享 UI 的 AppHost 契约。VSCode RTU 接线：通信在 Extension Host 执行
@@ -73,7 +73,7 @@ import type {
   PluginRegistry,
   PluginStorePort,
   PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   buildVscodeTheme,
   readVscodeCssVars,

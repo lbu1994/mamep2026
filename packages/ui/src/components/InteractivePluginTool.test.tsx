@@ -7,17 +7,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import {
-  createMamepError,
-  fail,
-  ok,
-} from "@mamep2026/domain";
+import { createMamepError, fail, ok } from "@mamep2026/domain";
 import type {
   ToolDefinition,
   ToolPanel,
   ToolReply,
   ToolRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { makeHost } from "../test/make-app-host";
 import { initI18n } from "../i18n";
 import { InteractivePluginTool } from "./InteractivePluginTool";
@@ -50,7 +46,8 @@ const panel: ToolPanel = {
   ],
   buttons: [{ id: "home", title: title("Home"), row: 1, column: 1 }],
 };
-const tool: Extract<ToolDefinition, { mode?: undefined }> = {
+const tool: Extract<ToolDefinition, { mode: "interactive" }> = {
+  mode: "interactive",
   version: 0,
   id: "display",
   title: title("Test display"),
@@ -203,9 +200,7 @@ it("continues local rendering after disconnect without reusing the token after r
   ).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "End" }));
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Start" }),
-    ).toBeTruthy(),
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy(),
   );
   expect(cancelled).toBe(true);
   expect(f.unsubscribe).toHaveBeenCalledOnce();

@@ -3,7 +3,7 @@ import { captureStoredDeviceToolAccess, reconcileStoredDeviceGrants } from "@mam
 import type {
   HostPluginSnapshot,
   StoredSheetCheckRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { VscodeWorkspaceRepository } from "./workspace-repository";
 /**
  * VSCode 扩展宿主 RPC 处理核心（可测纯函数，docs/TECH_DESIGN.md §22.2、§22.4、docs/AGENTS.md §23）。
@@ -47,8 +47,8 @@ import {
   type SerialPortOption,
   type VscodeHostDebugState,
 } from "@mamep2026/platform-api";
-import type { PluginStorePort } from "@mamep2026/plugin-api";
-import { PLUGIN_RUNTIME_NOT_AVAILABLE } from "@mamep2026/plugin-api";
+import type { PluginStorePort } from "@mamep2026/plugin-api/host";
+import { PLUGIN_RUNTIME_NOT_AVAILABLE } from "@mamep2026/plugin-api/host";
 
 /** 错误响应 category（与 host-message.ts 的 errorCategorySchema 对齐）。 */
 export type HostErrorCategory =

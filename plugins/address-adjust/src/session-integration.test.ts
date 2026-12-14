@@ -6,7 +6,7 @@ import {
   RegisterAddress,
   ok,
 } from "@mamep2026/domain";
-import { runtimeFromLocalEntry } from "@mamep2026/plugin-api";
+import { runtimeFromLocalEntry } from "@mamep2026/plugin-api/host";
 import { appendCrc } from "@mamep2026/protocol-modbus";
 import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
 import { createPluginTestHarness } from "@mamep2026/test-kit/plugin";
@@ -72,7 +72,7 @@ describe("Address Adjust through the unified session", () => {
       ).toBe(true);
       for (const [index, enabled] of [true, false, true].entries()) {
         session.setAddressTransform({
-          transformId: "builtin.address-adjust",
+          transformId: "address-adjust:subtract-one",
           enabled,
         });
         const read = session.readRow(row(1));
@@ -101,11 +101,11 @@ describe("Address Adjust through the unified session", () => {
         ...entry.manifest,
         id: "offset-owner",
         contributes: {
-          addressTransform: {
+          addressTransforms: [{
             id: "parameter-offset",
             protocol: "rtu",
             titleKey: "Offset",
-          },
+          }],
         },
       };
       fixture.registry.register(second, {
@@ -125,7 +125,7 @@ describe("Address Adjust through the unified session", () => {
         unitAddress: 2,
         protocol: "rtu",
         addressTransform: {
-          transformId: "parameter-offset",
+          transformId: "offset-owner:parameter-offset",
           enabled: true,
           parameters: { offset: 7 },
         },

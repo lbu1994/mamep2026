@@ -138,7 +138,7 @@ import type {
   AddressTransformContribution,
   DataTypeContribution,
   TableTypeContribution,
-  ToolbarActionContribution,
+  MenuCommand,
 } from "../plugin/plugin-registries";
 import { fitRegisterColumns } from "./fit-register-columns";
 import { clampColumnWidth } from "./column-resize";
@@ -1764,7 +1764,7 @@ function TypeControl({
   const dataTypeResolver = useAppStore((s) => s.dataTypeResolver);
   const dataTypeContributions = usePluginContributions<DataTypeContribution>(
     host,
-    "dataType",
+    "dataTypes",
   );
   const registeredTypes = dataTypeResolver.list();
   const pluginDataTypeOptions = dataTypeContributions
@@ -2377,7 +2377,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   // antd 全局 message（App.useApp）：Read All 完成结果富内容提示；
   // 由插件声明需要确认的命令使用宿主弹窗。
   // 应用已在 MamepApp 用 <AntApp> 包裹（测试须包 <AntApp>，见 BottomPanel.test.tsx）。
-  const { message, modal } = AntApp.useApp();
+  const { message } = AntApp.useApp();
   const host = useAppStore((s) => s.host);
   // 插件工具栏动作贡献：payload 为数组（一插件可贡献多个动作），
   // 按目标表类型过滤（核心表匹配 holding-register；插件表匹配 <pluginId>:<tableTypeId>）。
@@ -2390,7 +2390,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const dataTypeResolver = useAppStore((s) => s.dataTypeResolver);
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
-    "tableType",
+    "tableTypes",
   );
   const pluginTable = tableTypeContributions.find(
     ({ pluginId, payload }) => sheetType === `${pluginId}:${payload.id}`,
@@ -2416,25 +2416,17 @@ const RegisterTableContent = memo(function RegisterTableContent({
     pluginAlias?.addressTitleKey === undefined
       ? null
       : t(pluginAlias.addressTitleKey);
-  const toolbarActions = usePluginContributions<ToolbarActionContribution[]>(
-    host,
-    "toolbarAction",
-  )
-    .flatMap((contribution) =>
-      contribution.payload.map((payload) => ({
-        pluginId: contribution.pluginId,
-        payload,
-      })),
-    )
-    .filter((action) => {
-      if (action.payload.targetTableTypes)
-        return action.payload.targetTableTypes.includes(sheetType);
-      const target = action.payload.targetTableType;
-      if (target === undefined) return true;
-      if (sheetType === "holding-register")
-        return target === "holding-register";
-      return sheetType === `${action.pluginId}:${target}`;
+  const commands = usePluginContributions<import("@mamep2026/plugin-api/host").PluginCommand[]>(host,"commands");
+  const menus = usePluginContributions<import("@mamep2026/plugin-api/host").PluginMenu[]>(host,"menus");
+  const toolbarActions = menus.flatMap(({pluginId,payload}) => {
+    const owned = commands.find(group => group.pluginId === pluginId)?.payload;
+    return payload.flatMap(menu => {
+      const command = owned?.find(item => item.id === menu.command);
+      if (!command || (command.scope === "table" && !command.targetTableTypes.includes(sheetType))) return [];
+      const placement: MenuCommand["placement"] = menu.location === "table.toolbar" ? "toolbar" : "communication-menu";
+      return [{pluginId, payload: {...command, placement}}];
     });
+  });
   // 连接状态订阅：连接/断开时刷新（工具栏「从站地址 / Unit ID」label 按活动协议切换，
   // TCP Unit ID 会话内动态修改；协议只在连接时变化）。
   const connectionState = useAppStore((s) => s.connectionState);
@@ -2495,66 +2487,21 @@ const RegisterTableContent = memo(function RegisterTableContent({
     scheduleAfterInput(() => addRow(sheetId));
   }, [addRow, sheetId]);
   const appendMessage = useAppStore((s) => s.appendMessage);
-  // 确认说明由动作所属插件提供，执行前复核当前表与激活身份。
   const handlePluginToolbarAction = useCallback(
-    (action: { pluginId: string; payload: ToolbarActionContribution }) => {
-      const actionId = action.payload.id;
-      const selectedAtClick = useAppStore.getState().activeSheetId;
-      const current = host?.pluginRegistry.captureRegistration(action.pluginId) ?? (() => false);
-      const run = (confirmed: boolean) => {
-        if (
-          host === null ||
-          host === undefined ||
-          !isCommunicationAvailable(useAppStore.getState().connectionState)
-        ) {
-          return;
-        }
-        const state = useAppStore.getState();
-        const sheet = state.workspace.sheets.find(
-          (item) => item.sheetId === sheetId,
-        );
-        if (!sheet) return;
-        const route = requestRouteForToolbarAction(host, sheet, action.payload);
-        if (
-          state.activeSheetId !== selectedAtClick ||
-          state.unavailablePluginSheetIds.has(sheetId) || !sheet.open ||
-          !current() ||
-          !host.pluginRegistry.canHandleToolbarAction(
-            action.pluginId,
-            actionId,
-            sheet.type,
-          ) ||
-          !route.protocol ||
-          (sheet.addressTransform?.enabled &&
-            !host.pluginRegistry
-              .getContributions<AddressTransformContribution>(
-                "addressTransform",
-              )
-              .some(
-                ({ payload }) =>
-                  payload.id === sheet.addressTransform?.transformId,
-              ))
-        )
-          return;
-        void runPluginToolbarAction(host, action.pluginId, actionId, {
-          invocation: { sheetType: sheet.type, confirmed, route },
-          appendMessage,
-        });
-      };
-      if (host?.pluginRegistry.toolbarActionNeedsConfirmation(action.pluginId, actionId)) {
-        if (!action.payload.confirmKey || !i18n.exists(action.payload.confirmKey)) return;
-        modal.confirm({
-          title: t(action.payload.titleKey),
-          content: t(action.payload.confirmKey),
-          okText: t("table.confirm"),
-          cancelText: t("connection.cancel"),
-          onOk: () => run(true),
-        });
-      } else {
-        run(false);
-      }
-    },
-    [appendMessage, host, i18n, modal, sheetId, t],
+    (action: { pluginId: string; payload: MenuCommand }) => {
+      const state = useAppStore.getState();
+      if (!host || !isCommunicationAvailable(state.connectionState) || state.activeSheetId !== sheetId ||
+        state.unavailablePluginSheetIds.has(sheetId)) return;
+      const sheet = state.workspace.sheets.find(item => item.sheetId === sheetId);
+      if (!sheet?.open || !host.pluginRegistry.canExecuteCommand(action.pluginId, action.payload.id, sheet.type)) return;
+      if (action.payload.scope === "table" && (sheetRouteError(host,sheet) ||
+        (action.payload.operation === "write" && !sheetWritable))) return;
+      const route = requestRouteForToolbarAction(host, sheet, action.payload);
+      if (!route.protocol) return;
+      void runPluginToolbarAction(host, action.pluginId, action.payload.id, {
+        invocation: { sheetType: sheet.type, route }, appendMessage,
+      });
+    }, [appendMessage,host,sheetId,sheetWritable],
   );
   const setSheetRegisterRadix = useAppStore((s) => s.setSheetRegisterRadix);
   const setSheetColumnWidths = useAppStore((s) => s.setSheetColumnWidths);
@@ -2929,7 +2876,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
   const addressTransformContributions =
     usePluginContributions<AddressTransformContribution>(
       host,
-      "addressTransform",
+      "addressTransforms",
     );
   // 活动协议：TCP 连接时工具栏值语义为 Unit ID（label 随之切换）；
   // 未连接/RTU 时恒为从站地址。
@@ -3863,7 +3810,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
       },
       ] as ColumnType<RegisterRow>[]).filter(
         (column) =>
-          !(pluginTable?.hiddenColumns ?? []).includes(String(column.key)),
+          !pluginTable?.hiddenColumns?.some(key=>key===column.key),
       ),
     [
       t,
@@ -3895,7 +3842,7 @@ const RegisterTableContent = memo(function RegisterTableContent({
     }
     const typeContributions =
       host?.pluginRegistry?.getContributions<DataTypeContribution>(
-        "dataType",
+        "dataTypes",
       ) ?? [];
     const widths = fitRegisterColumns({
       columns: baseColumns.map((column) => ({
@@ -4416,22 +4363,15 @@ const RegisterTableContent = memo(function RegisterTableContent({
   ];
   const actionItems = toolbarActions.map((action) => {
     const canHandle =
-      host?.pluginRegistry.canHandleToolbarAction(
+      host?.pluginRegistry.canExecuteCommand(
         action.pluginId,
         action.payload.id,
         sheetType,
       ) ?? false;
     const disabledReason = !communicationAvailable
       ? t("table.connectBeforeCommunication")
-      : host?.pluginRegistry.toolbarActionNeedsConfirmation(
-            action.pluginId,
-            action.payload.id,
-          ) &&
-          (!action.payload.confirmKey ||
-            !i18n.exists(action.payload.confirmKey))
-        ? t("plugins.missingConfirmation")
-        : !canHandle
-          ? t("plugins.toolbarActionPlaceholder")
+      : !canHandle
+          ? t("plugins.commandUnavailable")
           : null;
     const item = {
       key: JSON.stringify([action.pluginId, action.payload.id]),

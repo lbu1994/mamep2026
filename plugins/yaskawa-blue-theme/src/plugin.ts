@@ -8,15 +8,11 @@
  * 缺失语言时消费方回退英文（title["en-US"]），再回退应用 i18n 的 titleKey。
  * 仅提供单一明亮模式主色（种子），暗色/链接/hover/active 由 antd 色彩算法自动派生。
  */
-import {
-  PLUGIN_API_VERSION,
-  type PluginManifest,
-  type PluginRegistry,
-} from "@mamep2026/plugin-api";
+import { PLUGIN_API_VERSION, definePlugin } from "@mamep2026/plugin-api/sdk";
 
 export const YASKAWA_BLUE_THEME_PLUGIN_ID = "yaskawa-blue-theme";
 
-export const yaskawaBlueThemeManifest: PluginManifest = {
+export const yaskawaBlueThemeManifest = definePlugin({
   id: YASKAWA_BLUE_THEME_PLUGIN_ID,
   name: "Yaskawa Blue Theme",
   version: "0.0.0",
@@ -28,24 +24,13 @@ export const yaskawaBlueThemeManifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: ["theme"],
   contributes: {
-    theme: {
-      colors: [
-        {
-          id: "blue",
-          titleKey: "plugins.yaskawaBlueThemeColor",
-          title: { "en-US": "Yaskawa Blue", "zh-CN": "安川蓝" },
-          colorPrimary: "#005BB6",
-        },
-      ],
-    },
+    themes: [
+      {
+        id: "blue",
+        titleKey: "plugins.yaskawaBlueThemeColor",
+        title: { "en-US": "Yaskawa Blue", "zh-CN": "安川蓝" },
+        colorPrimary: "#005BB6",
+      },
+    ],
   },
-};
-
-/**
- * 注册安川蓝主题色插件（手动安装，installed 来源）：仅声明式贡献，无 runtime。
- * 供单元测试与文档示例使用；应用装配不调用本函数（不随包一次性安装）。
- * 返回注册结果（测试断言 + 文档可检查失败）。
- */
-export function registerYaskawaBlueThemePlugin(registry: PluginRegistry) {
-  return registry.register(yaskawaBlueThemeManifest, { source: "installed" });
-}
+});

@@ -3,11 +3,11 @@
 手动安装的同进程可执行插件，提供一个表级地址变换：**发送地址 = 用户输入地址 − 1**，默认关闭。
 
 - 包名：`@mamep2026/address-adjust`
-- 插件 ID：`builtin-address-adjust`
-- 变换 ID：`builtin.address-adjust`
+- 插件 ID：`address-adjust`
+- 变换 ID：`address-adjust:subtract-one`
 - 执行方式：`same-process`（同步变换无法在隔离线程提供）
 - 权限：无
-- 安装方式：**用户手动安装**（Settings → Plugins → Install Plugin，选择 `release/builtin-address-adjust.json`，并在确认框中显式授权同进程执行）
+- 安装方式：**用户手动安装**（Settings → Plugins → Install Plugin，选择 `release/address-adjust.json`，并在确认框中显式授权同进程执行）
 
 插件 ID 与变换 ID 是持久兼容标识：工作区已保存的表级配置无需迁移。
 
@@ -36,7 +36,7 @@
 pnpm build:plugins
 ```
 
-产物：`plugins/address-adjust/release/builtin-address-adjust.json`。
+产物：`plugins/address-adjust/release/address-adjust.json`。
 构建脚本按目录扫描插件，目录名与插件 ID 可以不同；可执行产物的文件名始终使用插件 ID。
 
 ## 测试

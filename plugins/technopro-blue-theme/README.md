@@ -6,7 +6,7 @@
 
 - 包名：`@mamep2026/technopro-blue-theme`
 - 插件 ID：`technopro-blue-theme`
-- 贡献点：`theme`（唯一）
+- 贡献点：`themes`（唯一）
 - 性质：纯清单、**无 runtime**、`source:"installed"`
 - 安装方式：**手动安装** `release/manifest.json`（Settings → Plugins → Install Plugin）
 
@@ -25,7 +25,7 @@
 | 文件                 | 运行时      | 用途                                                                                                                    |
 | -------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `release/manifest.json` | ✅ 唯一需要 | 插件「名片」：安装时被读取、校验、注册。交付所用。                                                                      |
-| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`technoproBlueThemeManifest`）+ `registerTechnoproBlueThemePlugin`（供单测）；`tsc` 能查错。 |
+| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`technoproBlueThemeManifest`）；`tsc` 能查错。 |
 | `src/index.ts`       | ❌          | 包出口（`exports` 指向），`export * from "./plugin"`。                                                                  |
 | `src/plugin.test.ts` | ❌          | 单元测试：模拟注册表验证 manifest 合法、可注册。                                                                        |
 | `package.json`       | ❌          | 声明为 pnpm workspace 包（`@mamep2026/technopro-blue-theme`），提供 `typecheck/test/lint` 脚本。                        |
@@ -34,7 +34,7 @@
 
 ## 纯数据插件（本插件即此类）
 
-插件的构建输入是一份 `manifest.json`（带类型的 TS 导出）。无 `entry`、无 runtime、不执行任何代码，仅经 `theme` 贡献点声明式提交颜色数据。
+插件的构建输入是一份 `manifest.json`（带类型的 TS 导出）。无 `entry`、无 runtime、不执行任何代码，仅经 `themes` 贡献点声明式提交颜色数据。
 
 ## 最小可交付清单
 
@@ -56,7 +56,7 @@
 - **不提供运行时 / 不执行脚本**：无 `runtime`、无 `entry`，仅声明式贡献。
 - **不做对比度校验**：插件色按注册值直接应用，不提供 AA 守卫。
 - **不做颜色残留缓存**：插件被禁用/卸载后，已持久化选中的该色回退默认蓝。
-- **不修改核心 / 不使用 `any`**：只经 `theme` 贡献点提交声明式数据。
+- **不修改核心 / 不使用 `any`**：只经 `themes` 贡献点提交声明式数据。
 
 ### 支持的多语言
 

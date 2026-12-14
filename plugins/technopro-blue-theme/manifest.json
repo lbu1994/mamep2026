@@ -9,15 +9,13 @@
   "requiredCapabilities": [],
   "permissions": ["theme"],
   "contributes": {
-    "theme": {
-      "colors": [
-        {
-          "id": "blue",
-          "titleKey": "plugins.technoproBlueThemeColor",
-          "title": { "en-US": "Technopro Blue", "zh-CN": "善诚蓝" },
-          "colorPrimary": "#007F9F"
-        }
-      ]
-    }
+    "themes": [
+      {
+        "id": "blue",
+        "titleKey": "plugins.technoproBlueThemeColor",
+        "title": { "en-US": "Technopro Blue", "zh-CN": "善诚蓝" },
+        "colorPrimary": "#007F9F"
+      }
+    ]
   }
 }

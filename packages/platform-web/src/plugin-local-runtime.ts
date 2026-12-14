@@ -3,7 +3,7 @@
  *
  * 与 `WebPluginRemoteRuntime`（隔离线程，Worker）对称：本加载器在**宿主同一进程**中
  * `import()` 单文件 JS 插件 entry（Blob URL），提取 `manifest` 与 `activate` /
- * `deactivate` / `handleToolbarAction`。用于「用户显式授权同进程执行」的插件
+ * `deactivate` / `executeCommand`。用于「用户显式授权同进程执行」的插件
  * （可贡献 codec/dataType/addressTransform 等**同步**能力——函数不可跨线程/序列化）。
  *
  * 安全边界：同进程执行 = 插件代码获得与应用同等权限（渲染端含 DOM / IndexedDB 访问）。
@@ -15,7 +15,7 @@ import {
   PLUGIN_RUNTIME_LIMITS,
   withPluginDeadline,
   type PluginLocalEntry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 function entryError(code: string, technicalMessage: string) {
   return createMamepError({
@@ -62,7 +62,7 @@ export async function loadWebPluginEntry(
     }
     const deactivate = module.deactivate;
     const acceptsStoredSheet = module.acceptsStoredSheet;
-    const handleToolbarAction = module.handleToolbarAction;
+    const executeCommand = module.executeCommand;
     const handleToolRequest = module.handleToolRequest;
     // 结构化收窄：只保留已知的执行面（避免把任意导出带出加载边界）。
     return ok({
@@ -93,12 +93,10 @@ export async function loadWebPluginEntry(
             ).bind(module),
           }
         : {}),
-      ...(typeof handleToolbarAction === "function"
+      ...(typeof executeCommand === "function"
         ? {
-            handleToolbarAction: (
-              handleToolbarAction as NonNullable<
-                PluginLocalEntry["handleToolbarAction"]
-              >
+            executeCommand: (
+              executeCommand as NonNullable<PluginLocalEntry["executeCommand"]>
             ).bind(module),
           }
         : {}),

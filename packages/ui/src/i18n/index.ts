@@ -400,7 +400,7 @@ export const en = {
       "Plugin panel content will be provided by the plugin runtime.",
     settingsPlaceholder:
       "Plugin settings will be provided by the plugin runtime.",
-    toolbarActionPlaceholder: "This plugin action is not available yet.",
+    commandUnavailable: "The active connection or plugin cannot execute this command.",
     permission: {
       uiPanel: "UI Panel",
       communication: "Communication",
@@ -452,8 +452,6 @@ export const en = {
       "This will remove the plugin and its contributions from this environment. This cannot be undone.",
     uninstallConfirmOk: "Uninstall",
     uninstallSuccess: "Plugin uninstalled.",
-    missingConfirmation:
-      "The plugin has not supplied confirmation text for this action.",
     actionSucceeded: "Plugin action completed.",
     // 单文件 JS 可执行插件（插件一律手动安装）。
     executableUnsupported:
@@ -1154,7 +1152,7 @@ export const zh: TranslationResources = {
     // 贡献点占位：交互内容随插件 runtime 提供。
     panelPlaceholder: "插件面板内容将由插件运行时提供。",
     settingsPlaceholder: "插件设置内容将由插件运行时提供。",
-    toolbarActionPlaceholder: "此插件动作暂不可用。",
+    commandUnavailable: "当前连接或插件无法执行此命令。",
     permission: {
       uiPanel: "界面面板",
       communication: "通信",
@@ -1203,7 +1201,6 @@ export const zh: TranslationResources = {
       "这将从当前环境中移除该插件及其贡献。此操作不可撤销。",
     uninstallConfirmOk: "卸载",
     uninstallSuccess: "插件已卸载。",
-    missingConfirmation: "插件缺少此操作的确认说明。",
     actionSucceeded: "插件动作执行完成。",
     // 单文件 JS 可执行插件（插件一律手动安装）。
     executableUnsupported: "当前环境不支持可执行插件。",

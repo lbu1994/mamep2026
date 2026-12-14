@@ -211,7 +211,7 @@ export function ConnectionSettingsModal(): React.ReactNode {
   // Android 串口连接使用活动表协议；桌面和浏览器在发起表请求时选择协议。
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
-    "tableType",
+    "tableTypes",
   );
   const sheetProtocol = protocolForSheetType(
     activeSheetType,

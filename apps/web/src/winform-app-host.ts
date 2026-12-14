@@ -44,7 +44,7 @@ import {
   pluginPermissionDenied,
   type DeviceTransferReply,
   type DeviceTransferRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { BrowserAppHost, type AppHostOptions } from "./AppHost";
 
 export interface WinFormAppHostOptions extends AppHostOptions {
@@ -85,6 +85,7 @@ export class WinFormAppHost extends BrowserAppHost {
     super({
       ...appOptions,
       platformName: "winform",
+      pluginSession: () => this.activeProtocol === "tcp" ? this.tcp.getSession() : super.getSession(),
       capabilities: winformCapabilities,
     });
     this.bridge = bridge;

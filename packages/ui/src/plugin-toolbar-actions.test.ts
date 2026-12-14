@@ -1,6 +1,6 @@
 /**
  * 插件工具栏动作执行（插件外部化）单测：
- * 执行经 PluginRegistry.invokeToolbarAction 委托插件同进程 runtime；
+ * 执行经 PluginRegistry.executeCommand 委托插件同进程 runtime；
  * 前置：未连接提示；成功/失败消息；无路径硬编码厂商地址（已移入插件）。
  */
 import { describe, expect, it, vi } from "vitest";
@@ -13,20 +13,20 @@ function makeHost(overrides: {
   invokeResult?: unknown;
 }): {
   host: AppHost;
-  invokeToolbarAction: ReturnType<typeof vi.fn>;
+  executeCommand: ReturnType<typeof vi.fn>;
   messages: Array<{ messageKey: string; level: string }>;
 } {
   const messages: Array<{ messageKey: string; level: string }> = [];
-  const invokeToolbarAction = vi.fn(async () =>
+  const executeCommand = vi.fn(async () =>
     overrides.invokeResult === undefined
       ? { ok: true as const, value: undefined }
       : overrides.invokeResult,
   );
   const host = {
     getConnectionState: () => overrides.connectionState ?? "connected",
-    pluginRegistry: { invokeToolbarAction },
+    pluginRegistry: { executeCommand },
   } as unknown as AppHost;
-  return { host, invokeToolbarAction, messages };
+  return { host, executeCommand, messages };
 }
 
 function appendDeps(messages: Array<{ messageKey: string; level: string }>) {
@@ -39,7 +39,7 @@ function appendDeps(messages: Array<{ messageKey: string; level: string }>) {
 
 describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
   it("未连接：提示 notConnected，不调用插件", async () => {
-    const { host, invokeToolbarAction, messages } = makeHost({
+    const { host, executeCommand, messages } = makeHost({
       connectionState: "disconnected",
     });
     await runPluginToolbarAction(
@@ -48,19 +48,19 @@ describe("runPluginToolbarAction（2026-09-02 插件外部化）", () => {
       "action-under-test",
       appendDeps(messages),
     );
-    expect(invokeToolbarAction).not.toHaveBeenCalled();
+    expect(executeCommand).not.toHaveBeenCalled();
     expect(messages.at(-1)?.messageKey).toBe("errors.notConnected");
   });
 
-  it("已连接：委托 registry.invokeToolbarAction（pluginId + actionId），成功提示", async () => {
-    const { host, invokeToolbarAction, messages } = makeHost({});
+  it("已连接：委托 registry.executeCommand（pluginId + actionId），成功提示", async () => {
+    const { host, executeCommand, messages } = makeHost({});
     await runPluginToolbarAction(
       host,
       "plugin-under-test",
       "action-under-test",
       appendDeps(messages),
     );
-    expect(invokeToolbarAction).toHaveBeenCalledWith(
+    expect(executeCommand).toHaveBeenCalledWith(
       "plugin-under-test",
       "action-under-test",
     );

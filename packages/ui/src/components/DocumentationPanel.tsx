@@ -5,7 +5,7 @@
  * （`renderMarkdown`/`DocumentationContribution`）。本文件只导出组件
  * （react-refresh only-export-components 约束）。
  */
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 import Typography from "antd/es/typography";
 import type { ReactNode } from "react";
 import {

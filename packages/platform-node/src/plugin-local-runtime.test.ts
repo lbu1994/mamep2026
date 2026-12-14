@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   createUnavailableCommunicationApi,
   createUnavailableSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 import { loadNodePluginEntry } from "./plugin-local-runtime";
 
@@ -28,23 +28,23 @@ export function activate(ctx) {
 export function deactivate() {
   globalThis.__nodeEntryDeactivated = true;
 }
-export function handleToolbarAction(actionId) {
+export function executeCommand(actionId) {
   globalThis.__nodeEntryAction = actionId;
 }
 `;
 
 describe("loadNodePluginEntry", () => {
-  it("加载合法 entry：暴露 manifest 与 activate / deactivate / handleToolbarAction", async () => {
+  it("加载合法 entry：暴露 manifest 与 activate / deactivate / executeCommand", async () => {
     const result = await loadNodePluginEntry(ENTRY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.manifest).toMatchObject({ id: "test-entry" });
     expect(typeof result.value.activate).toBe("function");
     expect(typeof result.value.deactivate).toBe("function");
-    expect(typeof result.value.handleToolbarAction).toBe("function");
+    expect(typeof result.value.executeCommand).toBe("function");
   });
 
-  it("activate / deactivate / handleToolbarAction 绑定 entry 模块（可访问模块内状态）", async () => {
+  it("activate / deactivate / executeCommand 绑定 entry 模块（可访问模块内状态）", async () => {
     const result = await loadNodePluginEntry(ENTRY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -59,10 +59,9 @@ describe("loadNodePluginEntry", () => {
       registries: createUnavailableSyncRegistries(),
     });
     result.value.deactivate?.();
-    result.value.handleToolbarAction?.("do-it", {
+    result.value.executeCommand?.("do-it", {
       pluginId: "test-entry",
       communication: createUnavailableCommunicationApi(),
-      registries: createUnavailableSyncRegistries(),
     });
 
     expect(scope.__nodeEntryActivated).toBe(1);

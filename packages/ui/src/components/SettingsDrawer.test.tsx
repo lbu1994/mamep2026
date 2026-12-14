@@ -19,7 +19,7 @@ import {
   BUILTIN_CONTRIBUTION_POINTS,
   ContributionPointRegistry,
   PluginRegistry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
 import { initI18n } from "../i18n";
 import { useAppStore } from "../app-store";

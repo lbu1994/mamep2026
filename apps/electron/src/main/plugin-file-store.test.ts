@@ -9,9 +9,9 @@ import {
   createPluginApproval,
   createPluginIntegrity,
   matchesPluginApproval,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
-import type { PluginManifest, PluginStoreData } from "@mamep2026/plugin-api";
+import type { PluginManifest, PluginStoreData } from "@mamep2026/plugin-api/host";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";

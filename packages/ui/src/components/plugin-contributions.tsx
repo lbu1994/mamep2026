@@ -8,17 +8,11 @@ import Empty from "antd/es/empty";
 import { useTranslation } from "react-i18next";
 import type { AppHost } from "../host";
 import { usePluginContributions } from "../plugin/use-contributions";
-import {
-  pluginLocalizedTitle,
-  type PluginLocalizedTitle,
-} from "../plugin/plugin-title";
+import { pluginLocalizedTitle } from "../plugin/plugin-title";
 
-export interface PanelContribution {
-  id: string;
-  titleKey: string;
-  /** 插件自带翻译（方案 A）：缺失当前语言时回退英文，再回退 titleKey。 */
-  title?: PluginLocalizedTitle;
-}
+export type PanelContribution = NonNullable<
+  import("@mamep2026/plugin-api/host").PluginContributions["panels"]
+>[number];
 
 /** panels 贡献点消费方：host 为空或无可渲染面板时返回 null。 */
 export function PluginPanels({

@@ -55,18 +55,18 @@ function fixtureDistribution(): string {
     },
     translations: { "en-US": { offsetTitle: "Offset fixture" } },
     contributes: {
-      addressTransform: {
-        id: "fixture.offset",
+      addressTransforms: [{
+        id: "offset",
         protocol: "rtu",
         titleKey: "offsetTitle",
         defaultConfig: { enabled: false },
-      },
+      }],
     },
   };
   const entrySource = `export const manifest = ${JSON.stringify(manifest)};
 export function activate(ctx) {
   ctx.registries.addressTransform.register({
-    id: "fixture.offset",
+    id: "offset",
     protocol: "rtu",
     apply(value) { return { ok: true, value: value - 1 }; },
   });

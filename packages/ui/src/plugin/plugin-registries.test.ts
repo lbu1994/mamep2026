@@ -7,7 +7,7 @@ import {
   tableTypeContributionForSheet,
   type TableTypeContribution,
 } from "./plugin-registries";
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 
 const noContributions: readonly Contribution<TableTypeContribution>[] = [];
 

@@ -13,17 +13,27 @@ export const manifest = {
     reason: "Synchronous TCP codec fixture",
   },
   contributes: {
-    protocolExtension: { framing: "custom-frame", protocolId: "fixture-tcp", titleKey: "TCP fixture" },
-    tableType: {
-      id: "registers",
-      protocolId: "fixture-tcp",
-      titleKey: "TCP fixture",
-    },
-    addressTransform: {
-      id: "fixture.offset",
-      protocol: "fixture-tcp",
-      defaultConfig: { enabled: false, parameters: { offset: 5 } },
-    },
+    protocols: [
+      {
+        framing: "custom-frame",
+        protocolId: "fixture-tcp",
+        titleKey: "TCP fixture",
+      },
+    ],
+    tableTypes: [
+      {
+        id: "registers",
+        protocolId: "fixture-tcp",
+        titleKey: "TCP fixture",
+      },
+    ],
+    addressTransforms: [
+      {
+        id: "offset",
+        protocol: "fixture-tcp",
+        defaultConfig: { enabled: false, parameters: { offset: 5 } },
+      },
+    ],
   },
 };
 
@@ -122,7 +132,7 @@ export function activate(ctx) {
   const registered = ctx.registries.protocol.registerFrame(codec);
   if (!registered.ok) throw new Error(registered.error.code);
   const transform = ctx.registries.addressTransform.register({
-    id: "fixture.offset",
+    id: "offset",
     protocol: "fixture-tcp",
     apply: (address, parameters) => ({
       ok: true,

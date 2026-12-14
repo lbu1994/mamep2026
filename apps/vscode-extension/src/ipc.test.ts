@@ -10,7 +10,7 @@ import {
 } from "@mamep2026/platform-api";
 import { createMamepError, fail, ok } from "@mamep2026/domain";
 import type { ConnectionState } from "@mamep2026/communication";
-import { createEmptyPluginStoreData } from "@mamep2026/plugin-api";
+import { createEmptyPluginStoreData } from "@mamep2026/plugin-api/host";
 import {
   extractMessageId,
   handleVscodeInvoke,

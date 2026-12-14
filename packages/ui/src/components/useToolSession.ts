@@ -4,12 +4,12 @@ import {
   encodeToolBytes,
   type ToolDefinition,
   type ToolValues,
-  type ToolRequest,
+  type ToolEvent,
   type ToolVisibility,
   type ToolButton,
   type ToolControl,
   type ToolPixelFrame,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { BinaryFileSource } from "@mamep2026/platform-api";
 import type { AppHost } from "../host";
 import { readToolState, saveToolState } from "../plugin/tool-state";
@@ -30,7 +30,7 @@ function errorText(cause: unknown): ToolErrorText {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-type FormTool = Extract<ToolDefinition, { mode?: undefined }>;
+type FormTool = Extract<ToolDefinition, { mode: "form" }>;
 export function useToolSession(
   host: AppHost,
   pluginId: string,
@@ -69,7 +69,7 @@ export function useToolSession(
     setOutputs({});
     setCopied(null);
   };
-  const invoke = async (request: Omit<ToolRequest, "version" | "toolId">) => {
+  const invoke = async (request: ToolEvent) => {
     const reply = await host.pluginRegistry.invokeTool(pluginId, {
       ...request,
       version: 0,

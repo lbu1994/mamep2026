@@ -49,7 +49,11 @@ export function discoverPluginBuilds(root) {
       const childDirectory = path.join(directory, child.name);
       const childEntry = buildEntryOf(childDirectory);
       if (childEntry !== null)
-        grouped.push({ directory: childDirectory, ...childEntry, group: entry.name });
+        grouped.push({
+          directory: childDirectory,
+          ...childEntry,
+          group: entry.name,
+        });
     }
     if (grouped.length > 0) builds.push(...grouped);
     else builds.push({ directory, kind: "skip" });
@@ -62,13 +66,7 @@ export function discoverPluginBuilds(root) {
 /** Derive the output filename from the manifest without allowing path escapes. */
 function pluginIdOf(manifest, directory) {
   const id = manifest?.id;
-  if (
-    typeof id !== "string" ||
-    id.trim() !== id ||
-    id.length === 0 ||
-    /[<>:"/\\|?*\x00-\x1f]/.test(id) ||
-    /[. ]$/.test(id)
-  ) {
+  if (typeof id !== "string" || !/^[a-z][a-z0-9-]{0,79}$/.test(id)) {
     throw new Error(`[build:plugins] ${directory}: invalid manifest ID`);
   }
   if (manifest.apiVersion !== "0.0") {
@@ -173,7 +171,7 @@ function writeGroupBundles(root, distributions) {
 }
 
 /** Build each discovered plugin in order; propagate the first build failure. */
-export async function buildPlugins(root) {
+export async function buildPlugins(root, validateManifest) {
   const distributions = [];
   for (const { directory, kind, source, group } of discoverPluginBuilds(root)) {
     if (kind === "skip") {
@@ -190,13 +188,16 @@ export async function buildPlugins(root) {
         cwd: directory,
         stdio: "inherit",
       });
-      for (const distribution of readReleasedPackages(directory))
+      for (const distribution of readReleasedPackages(directory)) {
+        validateManifest?.(distribution.manifest);
         distributions.push({ group, distribution });
+      }
       continue;
     }
     if (kind === "manifest") {
       const manifest = JSON.parse(readFileSync(source, "utf8"));
       pluginIdOf(manifest, directory);
+      validateManifest?.(manifest);
       const distribution = {
         format: "mamep-plugin",
         schemaVersion: 0,
@@ -222,6 +223,7 @@ export async function buildPlugins(root) {
       `data:text/javascript;base64,${Buffer.from(entrySource).toString("base64")}`
     );
     const pluginId = pluginIdOf(module.manifest, directory);
+    validateManifest?.(module.manifest);
     if (typeof module.activate !== "function") {
       throw new Error(`[build:plugins] ${directory}: missing activate export`);
     }

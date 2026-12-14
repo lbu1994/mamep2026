@@ -6,7 +6,7 @@ import {
   pluginManifestSchema,
   type PluginStorePort,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   authorizeStoredDeviceTool,
   captureStoredDeviceToolAccess,

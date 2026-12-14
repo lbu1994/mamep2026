@@ -3,13 +3,16 @@
  * 平台能力过滤：浏览器不接受 node-only 插件；加载错误不阻止应用启动。
  * 来源标记：builtin=随应用构建的内置插件（不持久化），
  * installed=用户经安装入口注册的插件（持久化 manifest + 启用状态）。
- * 可执行化扩展：register 校验兼容性（apiVersion 三级判定）、
+ * 可执行化扩展：register 校验兼容性（apiVersion 精确匹配）、
  * 经贡献点注册表登记 contributes（逐点错误隔离）、可选内置同进程 runtime 激活
  * （activate/deactivate + PLUGIN_HOOK_FAILED 错误隔离，贡献随状态过滤）。
  */
 import {
   createMamepError,
   DEFAULT_ADDRESS_LAYOUT,
+  contributionId,
+  validPluginUnitCount,
+  isBuiltinDataType,
   fail,
   ok,
   type RegisterSheet,
@@ -20,6 +23,7 @@ import {
   toolRequestSchema,
   toolReplySchema,
   toolsContributionSchema,
+  type ToolDefinition,
   type ToolRequest,
   type ToolReply,
 } from "./tools";
@@ -33,6 +37,12 @@ import {
   withPluginDeadline,
   isPluginMessageWithinBudget,
 } from "./runtime-limits";
+import {
+  declarations,
+  resolvePayload,
+  transformProtocol,
+  ownedCodec,
+} from "./declarations";
 import type { PluginIntegrity } from "./plugin-package";
 import type { PluginApproval } from "./plugin-approval";
 import type { UnsupportedStoredPlugin } from "./plugin-store";
@@ -42,8 +52,9 @@ import {
   type HostPluginState,
 } from "./host-plugin-state";
 import {
-  TABLE_TYPE_CONTRIBUTION_SCHEMA,
-  TOOLBAR_ACTION_CONTRIBUTION_SCHEMA,
+  COMMAND_CONTRIBUTION_SCHEMA,
+  MENU_CONTRIBUTION_SCHEMA,
+  type PluginCommand,
 } from "./builtin-contribution-points";
 import { pluginManifestSchema, type PluginManifest } from "./manifest";
 import {
@@ -66,6 +77,7 @@ import {
 import {
   PLUGIN_HOOK_FAILED,
   type PluginContext,
+  type SyncContributionContext,
   type PluginLifecycleState,
   type PluginRemoteRuntime,
   type PluginRuntime,
@@ -95,10 +107,7 @@ function localizeContribution(
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value).map(([field, item]) => {
-      if (
-        (field === "titleKey" || field === "confirmKey") &&
-        typeof item === "string"
-      ) {
+      if (field === "titleKey" && typeof item === "string") {
         return [field, messageKeyForPlugin(manifest, item)];
       }
       return [field, localizeContribution(item, manifest)];
@@ -168,11 +177,13 @@ export interface PluginRegistryOptions {
   syncRegistries?: PluginHostSyncRegistries;
   executionPlatform?:
     "web" | "node" | ((manifest: PluginManifest) => "web" | "node");
+  commandAvailable?: () => boolean;
   supportsCapability?: (id: string) => boolean;
 }
 
 /** 同步注册面不可用时的兜底（未注入注册表的宿主 / 测试）。 */
-export function createUnavailableSyncRegistries(): PluginHostSyncRegistries & PluginSyncRegistries {
+export function createUnavailableSyncRegistries(): PluginHostSyncRegistries &
+  PluginSyncRegistries {
   const unavailable = () =>
     fail(
       createMamepError({
@@ -184,7 +195,11 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries & Pl
       }),
     );
   return {
-    protocol: { registerPdu: unavailable, registerFrame: unavailable, list: () => [] },
+    protocol: {
+      registerPdu: unavailable,
+      registerFrame: unavailable,
+      list: () => [],
+    },
     codec: { register: unavailable, list: () => [] },
     createCodecScope: () => ({
       register: unavailable,
@@ -213,6 +228,10 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries & Pl
 }
 
 interface RegisteredPlugin {
+  /** 随注册实例失效，避免每个工具事件和表格渲染重复解析清单。 */
+  commands: readonly PluginCommand[];
+  tools: readonly ToolDefinition[];
+  declared: ReturnType<typeof declarations>;
   manifest: PluginManifest;
   enabled: boolean;
   source: PluginSource;
@@ -230,6 +249,7 @@ interface RegisteredPlugin {
   generation: object;
   syncRegistries?: PluginSyncRegistries;
   registeredIds?: {
+    tables: Set<string>;
     protocols: Set<string>;
     dataTypes: Set<string>;
     transforms: Set<string>;
@@ -428,18 +448,46 @@ export class PluginRegistry {
       );
     }
 
+    const commands =
+      COMMAND_CONTRIBUTION_SCHEMA.safeParse(manifest.contributes.commands)
+        .data ?? [];
+    const menus = MENU_CONTRIBUTION_SCHEMA.safeParse(
+      manifest.contributes.menus,
+    ).data;
+    const validMenus = menus?.filter((menu) => {
+      if (commands.some((cmd) => cmd.id === menu.command)) return true;
+      this.loadErrors.push({
+        pluginId: manifest.id,
+        errorCode: "PLUGIN_CONTRIBUTION_INVALID",
+        message: `Missing command: ${menu.command}`,
+      });
+      return false;
+    });
+    const contributions = validMenus
+      ? { ...manifest.contributes, menus: validMenus }
+      : manifest.contributes;
+    const declared = declarations(manifest);
+    for (const table of declared.tables) {
+      if (!declared.protocols.some((p) => p.protocolId === table.protocolId))
+        this.loadErrors.push({
+          pluginId: manifest.id,
+          errorCode: "PLUGIN_CONTRIBUTION_INVALID",
+          message: `Missing protocol: ${table.protocolId}`,
+        });
+    }
     // 贡献点登记：逐点校验，未知点/坏 payload 记错误但不阻断注册。
     if (this.contributionRegistry) {
       const contribErrors = this.contributionRegistry.addContributions(
         manifest.id,
         manifest.translations
           ? Object.fromEntries(
-              Object.entries(manifest.contributes).map(([point, payload]) => [
+              Object.entries(contributions).map(([point, payload]) => [
                 point,
                 localizeContribution(payload, manifest),
               ]),
             )
-          : manifest.contributes,
+          : contributions,
+        resolvePayload,
       );
       for (const e of contribErrors) {
         this.loadErrors.push({
@@ -453,6 +501,13 @@ export class PluginRegistry {
 
     this.plugins.set(manifest.id, {
       manifest,
+      commands,
+      declared,
+      tools:
+        manifest.contributes.tools === undefined
+          ? []
+          : (toolsContributionSchema.safeParse(manifest.contributes.tools)
+              .data ?? []),
       enabled,
       approval: options?.approval,
       integrity: options?.integrity,
@@ -596,29 +651,78 @@ export class PluginRegistry {
     if (!isPluginMessageWithinBudget(request))
       throw new Error("Tool request exceeds the message budget.");
     const parsed = toolRequestSchema.safeParse(request);
-    const tools = toolsContributionSchema.safeParse(
-      plugin?.manifest.contributes.tools,
-    );
     if (
       !parsed.success ||
-      !tools.success ||
-      !tools.data.some((tool) => tool.id === request.toolId) ||
       !plugin?.enabled ||
       plugin.lifecycleState !== "active" ||
       !plugin.grantedPermissions.includes("ui-contribution") ||
       runtime?.handleToolRequest === undefined
     )
       throw new Error("Tool is unavailable or not authorized.");
-    if (request.source === "file" && !this.canUseToolFiles(pluginId))
+    if (
+      "source" in request &&
+      request.source === "file" &&
+      !this.canUseToolFiles(pluginId)
+    )
       throw new Error("File access is not authorized.");
-    const tool = tools.data.find((item) => item.id === request.toolId);
-    const panel = tool?.mode === undefined ? tool?.panel : undefined;
+    const tool = plugin.tools.find((item) => item.id === request.toolId);
+    if (!tool) throw new Error("Unknown tool.");
+    const panel = tool.mode === "interactive" ? tool.panel : undefined;
+    if (
+      (tool.mode === "form" && request.event === "receive") ||
+      (tool.mode !== "form" &&
+        (request.event === "chunk" ||
+          (request.event === "start" &&
+            (request.actionId !== undefined ||
+              request.source !== undefined)))) ||
+      (tool.mode !== "device" && ["query", "export"].includes(request.event))
+    )
+      throw new Error("Unsupported tool event.");
+    if (request.event === "export" && !this.canExportToolFiles(pluginId))
+      throw new Error("File export is not authorized.");
+    const controls =
+      tool.mode === "device"
+        ? []
+        : tool.sections.flatMap((section) => section.controls);
+    if (
+      request.event === "start" &&
+      request.actionId !== undefined &&
+      !controls.some(
+        (c) =>
+          c.type === "actions" &&
+          c.buttons.some(
+            (b) =>
+              b.action.type === "run" &&
+              b.action.id === request.actionId &&
+              b.action.input?.type === request.source,
+          ),
+      )
+    )
+      throw new Error("Unknown tool action.");
+    const validFields = (values?: Record<string, string | boolean>) =>
+      Object.entries(values ?? {}).every(([id, value]) =>
+        tool.fields.some(
+          (field) =>
+            field.id === id &&
+            typeof field.initial === typeof value &&
+            (field.type !== "select" ||
+              field.options?.some((option) => option.value === value)),
+        ),
+      );
+    if (
+      ("values" in request && !validFields(request.values)) ||
+      (request.event === "change" &&
+        request.changedField !== undefined &&
+        !tool.fields.some((f) => f.id === request.changedField))
+    )
+      throw new Error("Invalid tool fields.");
     if ((request.event === "tick" || request.event === "input") && !panel)
       throw new Error("Interactive input requires a declared panel.");
-    if (panel && !this.canUseDeviceTool(pluginId))
+    if (tool.mode !== "form" && !this.canUseDeviceTool(pluginId))
       throw new Error("Device panel access is not authorized.");
     if (
-      request.keys?.some(
+      request.event === "input" &&
+      request.keys.some(
         (key) => !panel?.buttons.some((button) => button.id === key),
       )
     )
@@ -643,6 +747,22 @@ export class PluginRegistry {
       throw new Error("Tool response exceeds the message budget.");
     const checked = toolReplySchema.safeParse(reply);
     if (!checked.success) throw new Error("Invalid tool response.");
+    const result = checked.data;
+    if (
+      !validFields(result.values) ||
+      Object.keys(result.outputs ?? {}).some(
+        (id) => !controls.some((c) => c.type === "output" && c.id === id),
+      ) ||
+      (result.exchange !== undefined &&
+        (tool.mode === "form" ||
+          result.complete === true ||
+          !["start", "receive", "tick", "cancel"].includes(request.event))) ||
+      (result.result !== undefined && request.event !== "query") ||
+      (result.artifact !== undefined && request.event !== "export") ||
+      (result.inputReady !== undefined && !panel) ||
+      (result.error !== undefined && Object.keys(result).length > 1)
+    )
+      throw new Error("Invalid tool response for event.");
     if (
       checked.data.indicators &&
       (!panel ||
@@ -652,13 +772,9 @@ export class PluginRegistry {
     )
       throw new Error("Indicator state does not match the panel declaration.");
     if (checked.data.pixelFrame !== undefined) {
-      const declaration = tools.data.find((tool) => tool.id === request.toolId);
-      const display =
-        declaration?.mode === undefined
-          ? declaration?.sections
-              .flatMap((section) => section.controls)
-              .find((control) => control.type === "pixelDisplay")
-          : undefined;
+      const display = controls.find(
+        (control) => control.type === "pixelDisplay",
+      );
       if (
         display?.type !== "pixelDisplay" ||
         display.width !== checked.data.pixelFrame.width ||
@@ -668,63 +784,50 @@ export class PluginRegistry {
     }
     return checked.data;
   }
-  /**
-   * 按动作清单决定点击后是否需要再次确认。
-   */
-  toolbarActionNeedsConfirmation(pluginId: string, actionId: string): boolean {
+  private command(pluginId: string, id: string, sheetType?: string) {
     const plugin = this.plugins.get(pluginId);
-    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
-      plugin?.manifest.contributes.toolbarAction,
+    if (
+      this.options.commandAvailable?.() === false ||
+      !plugin?.enabled ||
+      plugin.lifecycleState !== "active" ||
+      !plugin.runtime?.executeCommand
+    )
+      return;
+    return plugin.commands.find(
+      (command) =>
+        command.id === id &&
+        (command.scope === "device" ||
+          (sheetType !== undefined &&
+            command.targetTableTypes.includes(sheetType))),
     );
-    const action = actions.success
-      ? actions.data.find((item) => item.id === actionId)
-      : undefined;
-    return action?.requiresConfirm === true;
   }
 
-  canHandleToolbarAction(
-    pluginId: string,
-    actionId: string,
-    sheetType?: string,
-  ): boolean {
-    const plugin = this.plugins.get(pluginId);
-    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
-      plugin?.manifest.contributes.toolbarAction,
-    );
+  canExecuteCommand(pluginId: string, id: string, sheetType?: string): boolean {
+    const command = this.command(pluginId, id, sheetType);
     return (
-      !!plugin?.runtime?.handleToolbarAction &&
-      plugin.enabled &&
-      plugin.lifecycleState === "active" &&
-      actions.success &&
-      actions.data.some((action) => {
-        if (action.id !== actionId) return false;
-        if (sheetType === undefined) return true;
-        if (action.targetTableTypes)
-          return action.targetTableTypes.includes(sheetType);
-        const target = action.targetTableType;
-        return (
-          !target ||
-          sheetType ===
-            (target === "holding-register" ? target : `${pluginId}:${target}`)
-        );
-      })
+      !!command &&
+      hasCommunicationPermission(
+        this.plugins.get(pluginId)?.grantedPermissions ?? [],
+        command.operation,
+      )
     );
   }
 
   /**
    * 执行插件工具栏动作（插件外部化）：委托相应插件同进程 runtime 的
-   * handleToolbarAction（经 PluginCommunicationApi 走统一调度器）。未注册/无 handler/
+   * executeCommand（经 PluginCommunicationApi 走统一调度器）。未注册/无 handler/
    * 已禁用 → PLUGIN_ACTION_NOT_HANDLED 能力错误（UI 层置灰，不会到这里）。
    */
-  async invokeToolbarAction(
+  async executeCommand(
     pluginId: string,
     actionId: string,
-    invocation?: { sheetType?: string; confirmed?: boolean; route?: RequestRoute },
+    invocation?: { sheetType?: string; route?: RequestRoute },
   ): Promise<Result<void>> {
     const plugin = this.plugins.get(pluginId);
+    const command = this.command(pluginId, actionId, invocation?.sheetType);
     if (
-      !this.canHandleToolbarAction(pluginId, actionId, invocation?.sheetType) ||
-      plugin?.runtime?.handleToolbarAction === undefined ||
+      !command ||
+      plugin?.runtime?.executeCommand === undefined ||
       !plugin.enabled ||
       plugin.lifecycleState === "failed"
     ) {
@@ -738,33 +841,23 @@ export class PluginRegistry {
       );
     }
     const generation = plugin.generation;
-    const actions = TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse(
-      plugin.manifest.contributes.toolbarAction,
-    );
-    const action = actions.success
-      ? actions.data.find((item) => item.id === actionId)
-      : undefined;
     if (
-      action?.requiresConfirm &&
-      (!action.confirmKey?.trim() || !invocation?.confirmed)
+      !hasCommunicationPermission(plugin.grantedPermissions, command.operation)
     )
-      return fail(
-        pluginPermissionDenied(
-          "This device action requires a confirmation message and user confirmation.",
-        ),
-      );
+      return fail(pluginPermissionDenied("Command permission not granted"));
     const access = this.createAccess(
       pluginId,
-      action !== undefined && (!action.requiresConfirm || invocation?.confirmed === true),
+      command.operation === "write",
       invocation?.route,
     );
-    const ctx: PluginContext = {
-      pluginId,
-      communication: access.api,
-      registries: this.registriesFor(pluginId, plugin),
-    };
+    const ctx = { pluginId, communication: access.api };
     try {
-      const result = await plugin.runtime.handleToolbarAction(actionId, ctx);
+      const execute = plugin.runtime.executeCommand.bind(plugin.runtime);
+      const result = await withPluginDeadline(
+        () => execute(actionId, ctx),
+        PLUGIN_RUNTIME_LIMITS.requestTimeoutMs,
+        "command",
+      );
       if (
         this.plugins.get(pluginId) !== plugin ||
         plugin.generation !== generation
@@ -945,18 +1038,23 @@ export class PluginRegistry {
       (this.getHostError() || this.getHostState(owner)?.stage !== "active")
     )
       return "unavailable";
-    const raw = plugin.manifest.contributes.tableType;
+    const raw = plugin.manifest.contributes.tableTypes;
     if (raw === undefined) return "incompatible";
-    const declared = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(raw);
-    if (!declared.success) return "unavailable";
-    if (declared.data.id !== sheet.type.slice(separator + 1))
-      return "incompatible";
+    if (!plugin.declared.validTables) return "unavailable";
+    const declared = plugin.declared.tables.find(
+      (t) => t.id === sheet.type.slice(separator + 1),
+    );
+    if (!declared) return "incompatible";
     const storedLayout = sheet.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-    const layout = declared.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-    if (storedLayout.bits !== layout.bits || storedLayout.stride !== layout.stride) return "unavailable";
-    const available = this.getContributions<{ id: string }>("tableType").some(
+    const layout = declared.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+    if (
+      storedLayout.bits !== layout.bits ||
+      storedLayout.stride !== layout.stride
+    )
+      return "unavailable";
+    const available = this.getContributions<{ id: string }>("tableTypes").some(
       ({ pluginId, payload }) =>
-        pluginId === owner && payload.id === declared.data.id,
+        pluginId === owner && payload.id === declared.id,
     );
     if (!available) return "unavailable";
     const hostState = hostOnly ? this.getHostState(owner) : undefined;
@@ -987,22 +1085,28 @@ export class PluginRegistry {
       this.contributionRegistry?.getContributions<TSchema>(pointId) ?? [];
     if (
       !this.requireHostContributions ||
-      !["protocolExtension", "tableType", "addressTransform"].includes(pointId)
+      !["protocols", "tableTypes", "addressTransforms"].includes(pointId)
     ) {
       return contributions.filter(({ pluginId, payload }) => {
         if (typeof payload !== "object" || payload === null) return true;
         const ids = this.plugins.get(pluginId)?.registeredIds;
-        if (pointId === "protocolExtension" || pointId === "tableType")
+        if (pointId === "tableTypes")
+          return (
+            "id" in payload &&
+            typeof payload.id === "string" &&
+            ids?.tables.has(payload.id)
+          );
+        if (pointId === "protocols")
           return (
             "protocolId" in payload &&
             typeof payload.protocolId === "string" &&
             ids?.protocols.has(payload.protocolId)
           );
-        if (pointId === "dataType" || pointId === "addressTransform")
+        if (pointId === "dataTypes" || pointId === "addressTransforms")
           return (
             "id" in payload &&
             typeof payload.id === "string" &&
-            (pointId === "dataType" ? ids?.dataTypes : ids?.transforms)?.has(
+            (pointId === "dataTypes" ? ids?.dataTypes : ids?.transforms)?.has(
               payload.id,
             )
           );
@@ -1014,8 +1118,19 @@ export class PluginRegistry {
       const state = this.getHostState(contribution.pluginId);
       if (this.getHostError() || state?.stage !== "active") return false;
       const payload: unknown = contribution.payload;
+      const plugin = this.plugins.get(contribution.pluginId);
+      if (
+        pointId === "tableTypes" &&
+        plugin?.runtime &&
+        (!payload ||
+          typeof payload !== "object" ||
+          !("id" in payload) ||
+          typeof payload.id !== "string" ||
+          !plugin.registeredIds?.tables.has(payload.id))
+      )
+        return false;
       if (typeof payload !== "object" || payload === null) return false;
-      if (pointId === "addressTransform") {
+      if (pointId === "addressTransforms") {
         return (
           "id" in payload &&
           typeof payload.id === "string" &&
@@ -1179,9 +1294,7 @@ export class PluginRegistry {
   }
 
   /** 更新持久化中无法解析的插件记录；内容未变化时不触发订阅。 */
-  setUnsupportedStoredPlugins(
-    list: readonly UnsupportedStoredPlugin[],
-  ): void {
+  setUnsupportedStoredPlugins(list: readonly UnsupportedStoredPlugin[]): void {
     if (sameUnsupportedStoredPlugins(this.unsupportedStoredPlugins, list))
       return;
     this.unsupportedStoredPlugins = list.map((item) => ({ ...item }));
@@ -1206,7 +1319,7 @@ export class PluginRegistry {
     const plugin = this.plugins.get(pluginId);
     if (plugin?.runtime === undefined) return;
     const generation = plugin.generation;
-    const ctx: PluginContext = {
+    const ctx: SyncContributionContext = {
       pluginId,
       communication: this.createAccess(pluginId, false).api,
       registries: this.registriesFor(pluginId, plugin),
@@ -1274,7 +1387,6 @@ export class PluginRegistry {
     const ctx: PluginContext = {
       pluginId,
       communication: this.createAccess(pluginId, false).api,
-      registries: this.registriesFor(pluginId, plugin),
     };
     plugin.activation = withPluginDeadline(
       () => plugin.remoteRuntime?.activate(ctx),
@@ -1386,7 +1498,11 @@ export class PluginRegistry {
       const { codec, dataType, addressTransform, addressAlias } =
         this.syncRegistries;
       return {
-        protocol: { registerPdu: codec.register, registerFrame: codec.register, list: codec.list },
+        protocol: {
+          registerPdu: codec.register,
+          registerFrame: codec.register,
+          list: codec.list,
+        },
         dataType: {
           register: dataType.register,
           get: dataType.get,
@@ -1405,7 +1521,16 @@ export class PluginRegistry {
       };
     }
     const scope = this.syncRegistries.createCodecScope(pluginId);
+    const declared = plugin.declared;
+    const full = (id: string) => contributionId(pluginId, id);
+    const denied = () =>
+      fail(
+        pluginPermissionDenied(
+          "Contribution not declared or registration closed",
+        ),
+      );
     const ids = {
+      tables: new Set<string>(),
       protocols: new Set<string>(),
       dataTypes: new Set<string>(),
       transforms: new Set<string>(),
@@ -1441,7 +1566,7 @@ export class PluginRegistry {
     const register = (publish: () => Result<void>): Result<void> => {
       if (!current)
         return fail(pluginPermissionDenied("registration was revoked"));
-      if (published) return publish();
+      if (published) return denied();
       pending.push(publish);
       return ok(undefined);
     };
@@ -1451,6 +1576,30 @@ export class PluginRegistry {
         const result = publish();
         if (!result.ok)
           throw new Error(result.error.technicalMessage ?? result.error.code);
+      }
+      for (const table of declared.tables) {
+        const layout = table.addressLayout;
+        const defaultId = layout?.defaultDataType;
+        const dependencies = [
+          ...(layout?.scalarTypes?.map((o) => o.type) ?? []),
+          ...(defaultId && !isBuiltinDataType(defaultId) ? [defaultId] : []),
+        ];
+        if (!declared.protocols.some((p) => p.protocolId === table.protocolId))
+          continue;
+        if (
+          !ids.protocols.has(full(table.protocolId)) ||
+          (table.addressAlias &&
+            !ids.addressAliases.has(full(table.addressAlias.id))) ||
+          dependencies.some((id) => !ids.dataTypes.has(full(id)))
+        ) {
+          this.loadErrors.push({
+            pluginId,
+            errorCode: "PLUGIN_CONTRIBUTION_INVALID",
+            message: `Missing runtime dependency for table: ${table.id}`,
+          });
+          continue;
+        }
+        ids.tables.add(table.id);
       }
       published = true;
       stagedData.clear();
@@ -1471,55 +1620,85 @@ export class PluginRegistry {
       for (const id of ids.transforms) host.addressTransform.remove(id);
       for (const id of ids.addressAliases) host.addressAlias.remove(id);
     });
-    const registerCodec = (codec: PluginRegisteredCodec, framing: "modbus-pdu" | "custom-frame") => {
-      const extension = plugin.manifest.contributes.protocolExtension;
-      if (framing !== (codec.transport === "modbus" ? "modbus-pdu" : "custom-frame") ||
-          (codec.transport !== "modbus" && codec.transport !== "rtu" && codec.transport !== "tcp") ||
-          extension !== undefined && (typeof extension !== "object" || extension === null ||
-          !("framing" in extension) || extension.framing !== framing)) {
-        return fail(createMamepError({
-          code: "PLUGIN_FRAMING_MISMATCH", category: "plugin",
-          userMessageKey: "errors.pluginRuntimeNotAvailable",
-          technicalMessage: "Codec framing differs from the manifest",
-        }));
-      }
-      const table = TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(plugin.manifest.contributes.tableType);
-      if (table.success && table.data.protocolId === codec.protocolId) {
-        const declared = table.data.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-        const actual = codec.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
-        if (actual.bits !== declared.bits || actual.stride !== declared.stride ||
-            !!actual.containingUnit !== !!declared.containingUnit ||
-            JSON.stringify(actual.scalarTypes?.map(o => o.type)) !== JSON.stringify(declared.scalarTypes?.map(o => o.type))) {
-          return fail(createMamepError({
-            code: "PLUGIN_ADDRESS_LAYOUT_MISMATCH", category: "plugin",
+    const registerCodec = (
+      codec: PluginRegisteredCodec,
+      framing: "modbus-pdu" | "custom-frame",
+    ) => {
+      const extension = declared.protocols.find(
+        (p) => p.protocolId === codec.protocolId,
+      );
+      if (!current || published || !extension) return denied();
+      if (
+        framing !==
+          (codec.transport === "modbus" ? "modbus-pdu" : "custom-frame") ||
+        (codec.transport !== "modbus" &&
+          codec.transport !== "rtu" &&
+          codec.transport !== "tcp") ||
+        extension.framing !== framing
+      ) {
+        return fail(
+          createMamepError({
+            code: "PLUGIN_FRAMING_MISMATCH",
+            category: "plugin",
             userMessageKey: "errors.pluginRuntimeNotAvailable",
-            technicalMessage: "Table and codec address layouts must match",
-          }));
+            technicalMessage: "Codec framing differs from the manifest",
+          }),
+        );
+      }
+      for (const table of declared.tables.filter(
+        (t) => t.protocolId === codec.protocolId,
+      )) {
+        const declared = table.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+        const actual = codec.addressLayout ?? DEFAULT_ADDRESS_LAYOUT;
+        if (
+          actual.bits !== declared.bits ||
+          actual.stride !== declared.stride ||
+          !!actual.containingUnit !== !!declared.containingUnit ||
+          JSON.stringify(actual.scalarTypes?.map((o) => o.type)) !==
+            JSON.stringify(declared.scalarTypes?.map((o) => o.type))
+        ) {
+          return fail(
+            createMamepError({
+              code: "PLUGIN_ADDRESS_LAYOUT_MISMATCH",
+              category: "plugin",
+              userMessageKey: "errors.pluginRuntimeNotAvailable",
+              technicalMessage: "Table and codec address layouts must match",
+            }),
+          );
         }
       }
+      const bound = ownedCodec(pluginId, codec);
       if (!published && current) {
         if (
-          stagedProtocols.has(codec.protocolId) ||
-          scope.list().includes(codec.protocolId) ||
+          stagedProtocols.has(bound.protocolId) ||
+          scope.list().includes(bound.protocolId) ||
           ["rtu", "tcp"].includes(codec.protocolId)
         )
           return conflict(codec.protocolId);
-        stagedProtocols.add(codec.protocolId);
+        stagedProtocols.add(bound.protocolId);
       }
       return register(() => {
-        const result = scope.register(codec);
-        if (result.ok) ids.protocols.add(codec.protocolId);
+        const result = scope.register(bound);
+        if (result.ok) ids.protocols.add(bound.protocolId);
         return result;
       });
     };
     plugin.syncRegistries = {
       protocol: {
-        registerPdu: codec => registerCodec(codec, "modbus-pdu"),
-        registerFrame: codec => registerCodec(codec, "custom-frame"),
+        registerPdu: (codec) => registerCodec(codec, "modbus-pdu"),
+        registerFrame: (codec) => registerCodec(codec, "custom-frame"),
         list: () => [...new Set([...scope.list(), ...stagedProtocols])],
       },
       dataType: {
-        register: (id, handlers) => {
+        register: (local, handlers) => {
+          if (
+            !current ||
+            published ||
+            !declared.dataTypes.has(local) ||
+            !validPluginUnitCount(handlers.unitCount)
+          )
+            return denied();
+          const id = full(local);
           if (!published && current) {
             if (host.dataType.get(id) || stagedData.has(id))
               return conflict(id);
@@ -1535,7 +1714,20 @@ export class PluginRegistry {
         list: () => [...host.dataType.list(), ...stagedData.keys()],
       },
       addressTransform: {
-        register: (transform) => {
+        register: (input) => {
+          if (
+            !current ||
+            published ||
+            !declared.transforms.some(
+              (t) => t.id === input.id && t.protocol === input.protocol,
+            )
+          )
+            return denied();
+          const transform = {
+            ...input,
+            id: full(input.id),
+            protocol: transformProtocol(pluginId, input.protocol),
+          };
           if (!published && current) {
             if (
               host.addressTransform.get(transform.id) ||
@@ -1560,7 +1752,10 @@ export class PluginRegistry {
         ],
       },
       addressAlias: {
-        register: (id, handlers) => {
+        register: (local, handlers) => {
+          if (!current || published || !declared.aliases.has(local))
+            return denied();
+          const id = full(local);
           if (!published && current) {
             if (host.addressAlias.get(id) || stagedAliases.has(id))
               return conflict(id);
@@ -1590,7 +1785,11 @@ export class PluginRegistry {
   }
 
   /** Bind access to one registration and one generation; commands get a bounded write scope. */
-  private createAccess(pluginId: string, allowWrite: boolean, route?: RequestRoute) {
+  private createAccess(
+    pluginId: string,
+    allowWrite: boolean,
+    route?: RequestRoute,
+  ) {
     const plugin = this.plugins.get(pluginId);
     const generation = plugin?.generation;
     let closed = false;

@@ -3,7 +3,6 @@ import { CheckOutlined, DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
-  App,
   Button,
   Empty,
   Form,
@@ -22,12 +21,13 @@ import {
   type ToolDefinition,
   type ToolReply,
   type ToolRequest,
-} from "@mamep2026/plugin-api";
+  type ToolEvent,
+} from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
 import { readToolState, saveToolState } from "../plugin/tool-state";
 import "./device-plugin-tool.css";
 
-type View = NonNullable<ToolRequest["view"]>;
+type View = Extract<ToolRequest, { event: "query" }>["view"];
 const PAGE_SIZE = 50;
 const newJobId = () => crypto.randomUUID();
 const errorText = (error: unknown) =>
@@ -44,7 +44,6 @@ export function DevicePluginTool({
   tool: Extract<ToolDefinition, { mode: "device" }>;
 }): React.ReactNode {
   const { i18n } = useTranslation();
-  const { modal } = App.useApp();
   const formId = useId();
   const words = (en: string, zh: string) =>
     i18n.language.startsWith("zh") ? zh : en;
@@ -70,7 +69,6 @@ export function DevicePluginTool({
   const mounted = useRef(false);
   const querySequence = useRef(0);
   const active = useRef<{ id: string; cancelled: boolean } | null>(null);
-  const dismissConfirmation = useRef<(() => void) | null>(null);
   const resultSession = useRef("view");
   const definition = tool.device;
   const supportsFiles =
@@ -97,7 +95,7 @@ export function DevicePluginTool({
       resource !== undefined &&
       field.enabledWhen?.equals === values[resource.id],
   );
-  const invoke = async (request: Omit<ToolRequest, "version" | "toolId">) => {
+  const invoke = async (request: ToolEvent) => {
     const reply = await host.pluginRegistry.invokeTool(pluginId, {
       version: 0,
       toolId: tool.id,
@@ -124,7 +122,7 @@ export function DevicePluginTool({
         view: nextView,
         offset: (nextPage - 1) * PAGE_SIZE,
         query: nextSearch,
-        selection: nextSelection,
+        ...(nextSelection ? { selection: nextSelection } : {}),
       });
       if (!mounted.current || sequence !== querySequence.current) return;
       setResult(reply.result);
@@ -137,7 +135,6 @@ export function DevicePluginTool({
   useEffect(() => {
     mounted.current = true;
     const sequence = querySequence;
-    const confirmation = dismissConfirmation;
     void host.pluginRegistry
       .invokeTool(pluginId, {
         version: 0,
@@ -158,8 +155,6 @@ export function DevicePluginTool({
     return () => {
       mounted.current = false;
       sequence.current++;
-      confirmation.current?.();
-      confirmation.current = null;
       unsubscribe();
       if (active.current !== null) active.current.cancelled = true;
       else
@@ -209,7 +204,7 @@ export function DevicePluginTool({
       });
   };
 
-  const run = async (trigger: HTMLElement) => {
+  const run = async () => {
     if (
       active.current !== null ||
       definition === undefined ||
@@ -241,40 +236,11 @@ export function DevicePluginTool({
       return response.value.pdu ?? [];
     };
     try {
-      const configured = await invoke({
+      await invoke({
         event: "change",
         sessionId: job.id,
         values: valuesRef.current,
       });
-      if (configured.confirmation !== undefined) {
-        const confirmation = configured.confirmation;
-        const accepted = await new Promise<boolean>((resolve) => {
-          const dialog = modal.confirm({
-            title: label(confirmation.title),
-            content: label(confirmation.message),
-            okButtonProps: { danger: true },
-            focusable: { autoFocusButton: "cancel" },
-            afterClose: () => {
-              if (trigger.isConnected && !trigger.matches(":disabled")) {
-                trigger.focus({ preventScroll: true });
-              }
-            },
-            onOk: () => {
-              dismissConfirmation.current = null;
-              resolve(true);
-            },
-            onCancel: () => {
-              dismissConfirmation.current = null;
-              resolve(false);
-            },
-          });
-          dismissConfirmation.current = () => {
-            dialog.destroy();
-            resolve(false);
-          };
-        });
-        if (!accepted) return;
-      }
       if (job.cancelled || !mounted.current) return;
       const opened = await host.deviceTransfer({
         version: 0,
@@ -483,7 +449,7 @@ export function DevicePluginTool({
                 connection.connectionState !== "connected" ||
                 host.deviceTransfer === undefined
               }
-              onClick={(event) => void run(event.currentTarget)}
+              onClick={() => void run()}
             >
               {words("Read Selected", "读取当前项")}
             </Button>

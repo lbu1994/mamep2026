@@ -12,20 +12,18 @@ RTU 的 CRC 与 TCP 的 MBAP 头由宿主统一封装。
 | --- | --- |
 | 包名 | `@mamep2026/custom-function-code` |
 | 插件 ID | `custom-function-code` |
-| 协议 ID | `custom-function-code` |
+| 协议 ID | `custom-function-code:standard` |
 | 表类型 | `custom-function-code:holding-register`（复用核心 `holding-register`） |
 | 插件数据类型 | `custom-function-code:scaled`（单寄存器，显示值 = 原始值 ÷ 10） |
 | 执行方式 | `same-process`（用户安装时显式授权） |
-| 权限 | `communication`、`device-write`、`ui-contribution` |
+| 权限 | `ui-contribution` |
 | 平台 | Web、Node（Electron / VSCode 宿主） |
 
 ## 贡献点
 
-- `protocolExtension`：声明 `framing: "modbus-pdu"` 的协议 `custom-function-code`。
-- `tableType`：把 `holding-register` 映射到该协议，侧边栏出现独立分组。
-- `toolbarAction` / `command`：声明 `custom-function.zero` 示例动作；没有 handler，
-  由宿主渲染为置灰占位，不在插件内绘制按钮。
-- `dataType`：注册 `custom-function-code:scaled` 类型及其 parse/format 函数。
+- `protocols`：声明 `framing: "modbus-pdu"` 的局部协议 `standard`。
+- `tableTypes`：把 `holding-register` 映射到该协议，侧边栏出现独立分组。
+- `dataTypes`：注册 `custom-function-code:scaled` 类型及其 parse/format 函数。
 
 插件本身不访问 DOM、共享 Store、Transport 或宿主 UI。`activate(ctx)` 只通过
 `ctx.registries.protocol.registerPdu(...)` 和 `ctx.registries.dataType.register(...)`

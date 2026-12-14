@@ -1,3 +1,4 @@
+import { pluginNamePattern } from "@mamep2026/domain";
 import { z } from "zod";
 import { devicePduSchema } from "./device-transfer";
 
@@ -24,7 +25,7 @@ export const toolValuesSchema = z
 const condition = z.object({ field: identifier, equals: scalar }).strict();
 const toolFormSchema = z
   .object({
-    id: identifier,
+    id: z.string().regex(pluginNamePattern),
     title,
     fields: z
       .array(
@@ -234,20 +235,16 @@ const panelSchema = z
   .strict();
 export type ToolPanel = z.infer<typeof panelSchema>;
 
+const sectionTool = toolFormSchema.extend({
+  version: z.literal(0),
+  sections: z.array(section).min(1).max(12),
+});
 export const toolDefinitionSchema = z.discriminatedUnion("mode", [
-  toolFormSchema.extend({
-    version: z.literal(0),
-    mode: z.undefined().optional(),
-    panel: panelSchema.optional(),
-    sections: z.array(section).min(1).max(12),
-  }),
+  sectionTool.extend({ mode: z.literal("form") }),
+  sectionTool.extend({ mode: z.literal("interactive"), panel: panelSchema }),
   toolFormSchema.extend({
     version: z.literal(0),
     mode: z.literal("device"),
-    input: z
-      .object({ title, formatField: identifier, fileValue: z.string().max(80) })
-      .strict(),
-    outputs: z.array(z.object({ id: identifier, title }).strict()).max(10),
     device: z
       .object({
         resourceField: identifier,
@@ -291,14 +288,12 @@ export const toolsContributionSchema = z
       }
       if (
         new Set(tool.fields.map((field) => field.id)).size !==
-          tool.fields.length ||
-        (tool.mode === "device" &&
-          !tool.fields.some((field) => field.id === tool.input.formatField))
+        tool.fields.length
       )
         ctx.addIssue({ code: "custom", message: "Invalid tool fields" });
       const outputs =
         tool.mode === "device"
-          ? tool.outputs
+          ? []
           : tool.sections.flatMap((section) =>
               section.controls.filter((control) => control.type === "output"),
             );
@@ -308,7 +303,7 @@ export const toolsContributionSchema = z
       )
         ctx.addIssue({ code: "custom", message: "Invalid output IDs" });
       if (tool.mode !== "device") {
-        if (tool.panel) {
+        if (tool.mode === "interactive") {
           const panel = tool.panel;
           const shortcuts = panel.buttons.flatMap((button) =>
             button.shortcut ? [button.shortcut] : [],
@@ -437,47 +432,86 @@ export const toolsContributionSchema = z
       }
     }
   });
-export const toolRequestSchema = z
+const envelope = z
   .object({
     version: z.literal(0),
-    toolId: identifier,
+    toolId: z.string().regex(pluginNamePattern),
     sessionId: z.string().min(1).max(100),
-    event: z.enum([
-      "change",
-      "start",
-      "chunk",
-      "finish",
-      "cancel",
-      "receive",
-      "query",
-      "export",
-      "release",
-      "tick",
-      "input",
-    ]),
-    response: z.array(z.number().int().min(0).max(255)).max(253).optional(),
-    keys: z.array(identifier).max(20).optional(),
-    failure: z.string().max(1000).optional(),
-    offset: z
-      .number()
-      .int()
-      .min(0)
-      .max(50 * 1024 * 1024)
-      .optional(),
-    view: z.enum(["table", "hex", "files", "text"]).optional(),
-    query: z.string().max(200).optional(),
-    selection: z.string().max(200).optional(),
-    values: toolValuesSchema.optional(),
-    actionId: identifier.optional(),
-    changedField: identifier.optional(),
-    source: z.enum(["text", "file"]).optional(),
-    data: z
-      .string()
-      .max(43692)
-      .regex(/^[A-Za-z0-9+/]*={0,2}$/)
-      .optional(),
   })
   .strict();
+export type ToolContext = z.infer<typeof envelope>;
+const source = z.enum(["text", "file"]).optional();
+const offset = z.number().int().min(0).max(TOOL_LIMITS.fileBytes);
+const selection = z.string().min(1).max(200);
+const values = toolValuesSchema.optional();
+export const toolRequestSchema = z
+  .discriminatedUnion("event", [
+    envelope.extend({
+      event: z.literal("change"),
+      values,
+      changedField: identifier.optional(),
+    }),
+    envelope.extend({
+      event: z.literal("start"),
+      values,
+      actionId: identifier.optional(),
+      source,
+    }),
+    envelope.extend({
+      event: z.literal("chunk"),
+      source,
+      data: z
+        .string()
+        .min(1)
+        .max(43692)
+        .refine((data) => {
+          if (data.length > 43692) return false;
+          try {
+            return decodeToolBytes(data).length <= TOOL_LIMITS.chunkBytes;
+          } catch {
+            return false;
+          }
+        }),
+    }),
+    envelope.extend({ event: z.literal("finish") }),
+    envelope.extend({ event: z.literal("cancel") }),
+    envelope.extend({ event: z.literal("release") }),
+    envelope.extend({ event: z.literal("tick") }),
+    envelope.extend({
+      event: z.literal("input"),
+      keys: z
+        .array(identifier)
+        .max(20)
+        .refine((keys) => new Set(keys).size === keys.length),
+    }),
+    envelope.extend({
+      event: z.literal("receive"),
+      response: z
+        .array(z.number().int().min(0).max(255))
+        .min(1)
+        .max(253)
+        .optional(),
+      failure: z.string().min(1).max(1000).optional(),
+    }),
+    envelope.extend({
+      event: z.literal("query"),
+      values,
+      view: z.enum(["table", "hex", "files", "text"]),
+      offset,
+      query: z.string().max(200).optional(),
+      selection: selection.optional(),
+    }),
+    envelope.extend({ event: z.literal("export"), values, offset, selection }),
+  ])
+  .refine(
+    (req) =>
+      req.event !== "receive" ||
+      (req.response === undefined) !== (req.failure === undefined),
+  );
+export type ToolEvent<
+  K extends keyof ToolRequest = "version" | "toolId",
+  T = ToolRequest,
+> = T extends ToolRequest ? Omit<T, K> : never;
 /** Bounded packed pixels fit the existing Worker message budget. */
 export const toolPixelFrameSchema = z
   .object({
@@ -534,7 +568,6 @@ export const toolReplySchema = z
     progress: z.number().min(0).max(100).optional(),
     complete: z.boolean().optional(),
     notice: z.string().max(2000).optional(),
-    confirmation: z.object({ title, message: title }).strict().optional(),
     result: z
       .object({
         columns: z.array(z.object({ id: identifier, title }).strict()).max(40),

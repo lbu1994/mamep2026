@@ -11,7 +11,7 @@ import {
   createUnavailableSyncRegistries,
   runtimeFromLocalEntry,
   type PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import * as pluginEntry from "./plugin";
 import {
   CUSTOM_FUNCTION_PLUGIN_ID,
@@ -90,29 +90,25 @@ describe("custom-function-code 插件（用户手动安装的单文件插件）"
     expect(bad.ok).toBe(false);
   });
 
-  it("声明 protocolExtension/tableType/toolbarAction/dataType 贡献", () => {
+  it("声明 protocols/tableTypes/dataTypes 贡献", () => {
     const { contributionRegistry } = makeHarness();
 
     const protocolExtensions = contributionRegistry.getContributions<{
       protocolId: string;
-    }>("protocolExtension");
+    }>("protocols");
     expect(protocolExtensions).toHaveLength(1);
     expect(protocolExtensions[0]?.payload.protocolId).toBe(
       CUSTOM_FUNCTION_PROTOCOL_ID,
     );
 
     const tableTypes = contributionRegistry.getContributions<{ id: string }>(
-      "tableType",
+      "tableTypes",
     );
     expect(tableTypes[0]?.payload.id).toBe("holding-register");
 
-    const actions =
-      contributionRegistry.getContributions<{ id: string }[]>("toolbarAction");
-    expect(actions).toHaveLength(1);
-    expect(actions[0]?.payload[0]?.id).toBe("custom-function.zero");
-
+    expect(contributionRegistry.getContributions("menus")).toEqual([]);
     const dataTypes = contributionRegistry.getContributions<{ id: string }>(
-      "dataType",
+      "dataTypes",
     );
     expect(dataTypes[0]?.payload.id).toBe(CUSTOM_PLUGIN_DATA_TYPE);
   });

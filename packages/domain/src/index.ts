@@ -13,3 +13,4 @@ export * from "./workspace-model";
 export * from "./persistence-version";
 export * from "./workspace-limits";
 export * from "./device-transfer";
+export * from "./plugin-values";

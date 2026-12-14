@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import type { PluginRegistry } from "@mamep2026/plugin-api";
+import type { PluginRegistry } from "@mamep2026/plugin-api/host";
 
 /** Each plugin owns one namespace; retiring an activation removes its resources. */
 export function bindPluginTranslations(registry: PluginRegistry): () => void {

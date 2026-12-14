@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultRtuProfile } from "@mamep2026/domain";
 import type { CommunicationLogEvent } from "@mamep2026/communication";
 import { InMemoryWorkspaceRepository } from "@mamep2026/test-kit";
-import { pluginManifestSchema } from "@mamep2026/plugin-api";
+import { pluginManifestSchema } from "@mamep2026/plugin-api/host";
 import type { PluginWorkerFactory } from "@mamep2026/platform-web";
 import { BrowserAppHost } from "./AppHost";
 

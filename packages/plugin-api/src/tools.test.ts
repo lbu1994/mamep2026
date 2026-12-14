@@ -15,6 +15,7 @@ import {
 } from "./tools";
 
 const tool: ToolDefinition = {
+  mode: "form",
   version: 0,
   id: "echo",
   title: { "en-US": "Echo" },
@@ -107,6 +108,7 @@ describe("tool contracts", () => {
     const title = { "en-US": "Panel" };
     const declaration = {
       ...tool,
+      mode: "interactive",
       fields: [
         { id: "address", title, type: "text", initial: "255" },
         {
@@ -369,7 +371,6 @@ describe("tool contracts", () => {
     const device = {
       title: tool.title,
       id: tool.id,
-      outputs: [],
       version: 0,
       mode: "device",
       device: { resourceField: "resource", addressField: "address" },
@@ -386,7 +387,6 @@ describe("tool contracts", () => {
         },
         { id: "address", title: tool.title, type: "text", initial: "1" },
       ],
-      input: { title: tool.title, fileValue: "file", formatField: "resource" },
     };
     expect(toolsContributionSchema.safeParse([device]).success).toBe(true);
     for (const fileResources of [[], ["package"], ["data", "package"]])
@@ -597,4 +597,72 @@ describe("tool contracts", () => {
     await expect(pending).rejects.toThrow(/revoked/);
     await registry.dispose();
   });
+});
+
+it("rejects ambiguous requests, missing event fields and implicit modes", () => {
+  expect(
+    toolsContributionSchema.safeParse([{ ...tool, mode: undefined }]).success,
+  ).toBe(false);
+  const base = { version: 0, toolId: "echo", sessionId: "session" };
+  for (const event of [
+    { event: "receive" },
+    { event: "receive", response: [1], failure: "timeout" },
+    { event: "chunk" },
+    { event: "chunk", data: "A===" },
+    { event: "input" },
+    { event: "input", keys: ["a", "a"] },
+    { event: "query", view: "hex" },
+    { event: "export", offset: 0 },
+    { event: "release", values: {} },
+  ]) {
+    expect(toolRequestSchema.safeParse({ ...base, ...event }).success).toBe(
+      false,
+    );
+  }
+  expect(
+    toolRequestSchema.safeParse({
+      ...base,
+      event: "receive",
+      failure: "timeout",
+    }).success,
+  ).toBe(true);
+});
+
+it("rejects undeclared actions, output, conflicting replies and cross-mode events", async () => {
+  const registry = new PluginRegistry();
+  let reply: ToolReply = {};
+  registry.register(manifest, {
+    approvedPermissions: ["ui-contribution"],
+    runtime: { activate() {}, handleToolRequest: () => reply },
+  });
+  const base = { version: 0 as const, toolId: "echo", sessionId: "session" };
+  try {
+    await expect(
+      registry.invokeTool("echo", {
+        ...base,
+        event: "start",
+        actionId: "hidden",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      registry.invokeTool("echo", {
+        ...base,
+        event: "query",
+        view: "hex",
+        offset: 0,
+      }),
+    ).rejects.toThrow();
+    for (reply of [
+      { outputs: { hidden: "bad" } },
+      { values: { unknown: true } },
+      { error: "bad", complete: true },
+      { exchange: { pdu: [3], response: [{ size: 2 }] }, complete: true },
+    ]) {
+      await expect(
+        registry.invokeTool("echo", { ...base, event: "finish" }),
+      ).rejects.toThrow();
+    }
+  } finally {
+    await registry.dispose();
+  }
 });

@@ -4,8 +4,8 @@ import {
   deviceTransferReplySchema,
   type DeviceTransferRequest,
   type DeviceTransferReply,
-} from "@mamep2026/plugin-api";
-import { pluginPermissionDenied } from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
+import { pluginPermissionDenied } from "@mamep2026/plugin-api/host";
 /**
  * Electron Renderer Host（docs/TECH_DESIGN.md §5.1.6、§6.2）。
  * 实现共享 UI 的 AppHost 契约。串口使用下拉框选择：
@@ -75,7 +75,7 @@ import type {
   PluginRegistry,
   PluginStorePort,
   PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   BrowserPlatformHost,
   usbDeviceLabel,

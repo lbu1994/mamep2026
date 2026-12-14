@@ -4,10 +4,13 @@
  * - `entry`：可执行入口模块路径，由隔离运行时加载；
  * - `requiredCapabilities`：平台能力要求（如 ["modbus-rtu"]）；
  * - `contributions`：`Record<ContributionPointId, unknown>`，key = 贡献点
- *   ID，value = 该点 payload（单对象或数组，按贡献点 schema 校验）；
+ *   ID，value = 该点 payload（数组，按贡献点 schema 校验）；
  * - `permissions`：类型化 PermissionId[]。
  */
-import type { PlatformCapabilities } from "@mamep2026/domain";
+import {
+  pluginNamePattern,
+  type PlatformCapabilities,
+} from "@mamep2026/domain";
 import { z } from "zod";
 import { PERMISSION_IDS } from "./permissions";
 
@@ -52,7 +55,7 @@ export const pluginExecutionRequirementsSchema = z
   .strict();
 
 export const pluginManifestSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().regex(pluginNamePattern),
   name: z.string().min(1),
   version: z.string().min(1),
   apiVersion: z.string().min(1),

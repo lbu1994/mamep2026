@@ -8,7 +8,7 @@ import {
   getRequiredPluginExecution,
   pluginManifestSchema,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHostPluginRuntime } from "@mamep2026/platform-node/plugin";
 import {
   createPluginTestHarness,
@@ -59,12 +59,12 @@ describe("address-adjust installation and lifecycle integration", () => {
     };
     const checkActive = () => {
       expect(
-        runtime.resolveAddressTransform("builtin.address-adjust")?.apply(1),
+        runtime.resolveAddressTransform("address-adjust:subtract-one")?.apply(1),
       ).toEqual({ ok: true, value: 0 });
     };
     const checkInactive = () => {
       expect(
-        runtime.resolveAddressTransform("builtin.address-adjust"),
+        runtime.resolveAddressTransform("address-adjust:subtract-one"),
       ).toBeNull();
     };
     try {

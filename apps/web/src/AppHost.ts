@@ -2,7 +2,7 @@ import {
   deviceTransferRequestSchema,
   type DeviceTransferRequest,
   type DeviceTransferReply,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { openBrowserBinaryFile } from "@mamep2026/platform-web";
 /**
  * 浏览器 Host 装配（composition root，docs/TECH_DESIGN.md §5.1.6）。
@@ -86,7 +86,7 @@ import {
   pluginApprovalContent,
   pluginPermissionDenied,
   createUnavailableCommunicationApi,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type {
   PluginIntegrity,
   PluginExecutionMode,
@@ -96,7 +96,7 @@ import type {
   PluginStorePort,
   PluginHostSyncRegistries,
   StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { SaveStatus, WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import { AutoSaveCoordinator } from "@mamep2026/workspace";
 import type {
@@ -153,6 +153,7 @@ export interface AppHostOptions {
    * 同步贡献注册面：插件 `activate(ctx)` 经 `ctx.registries` 注册
    * codec / dataType / addressTransform；由组合根（apps/web App.tsx）装配后注入注册表。
    */
+  pluginSession?: () => CommunicationSession | null;
   syncRegistries?: PluginHostSyncRegistries | undefined;
   /**
    * 地址变换解析：经地址变换插件的
@@ -201,14 +202,14 @@ export function deriveCapabilities(
   const protocolExtensions = new Set(base.protocolExtensions);
   for (const contribution of registry.getContributions<{
     protocolId: string;
-  }>("protocolExtension")) {
+  }>("protocols")) {
     protocolExtensions.add(contribution.payload.protocolId);
   }
   const tableTypes = new Set(base.tableTypes);
   for (const contribution of registry.getContributions<{
     id: string;
     protocolId: string;
-  }>("tableType")) {
+  }>("tableTypes")) {
     tableTypes.add(`${contribution.pluginId}:${contribution.payload.id}`);
   }
   return {
@@ -333,7 +334,9 @@ export class BrowserAppHost
     for (const point of BUILTIN_CONTRIBUTION_POINTS) {
       this.contributionRegistry.registerPoint(point);
     }
+    const pluginSession = options.pluginSession ?? (() => this.rtu.getSession());
     this.pluginRegistry = new PluginRegistry({
+      commandAvailable: () => pluginSession() !== null,
       executionPlatform: (manifest) =>
         !manifest.platform.web && this.baseCapabilities.hostPlugins
           ? "node"
@@ -345,9 +348,9 @@ export class BrowserAppHost
       // 请求经统一调度器执行，日志携带来源插件 id。
       communicationApiFactory: (pluginId, authorization, route) =>
         createPluginCommunicationApi({
-          getSession: () => this.rtu.getSession(),
+          getSession: pluginSession,
           getRoute: () =>
-            route ?? this.rtu.getSession()?.getCurrentRoute() ?? {
+            route ?? pluginSession()?.getCurrentRoute() ?? {
               unitAddress: this.currentSlaveAddress,
               protocol: "rtu",
             },

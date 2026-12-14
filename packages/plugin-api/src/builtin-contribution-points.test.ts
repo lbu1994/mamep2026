@@ -7,25 +7,44 @@ import {
   PANELS_CONTRIBUTION_SCHEMA,
   TABLE_TYPE_CONTRIBUTION_SCHEMA,
   THEME_COLOR_PRESET_SCHEMA,
-  TOOLBAR_ACTION_CONTRIBUTION_SCHEMA,
+  COMMAND_CONTRIBUTION_SCHEMA,
+  MENU_CONTRIBUTION_SCHEMA,
 } from "./builtin-contribution-points";
 
 it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
-  const table = { id: "registers", protocolId: "test", titleKey: "test.registers" };
+  const table = {
+    id: "registers",
+    protocolId: "test",
+    titleKey: "test.registers",
+  };
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(table)).toEqual(table);
   const filtered = { ...table, hiddenTypeOptions: ["bool", "custom:word"] };
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(filtered)).toEqual(filtered);
-  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, hiddenTypeOptions: [""] }).success).toBe(false);
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      hiddenTypeOptions: [""],
+    }).success,
+  ).toBe(false);
 });
 
 it("表类型可声明类型菜单白名单", () => {
-  const table = { id: "registers", protocolId: "test", titleKey: "test.registers" };
+  const table = {
+    id: "registers",
+    protocolId: "test",
+    titleKey: "test.registers",
+  };
   const allowed = { ...table, allowedTypeOptions: ["hex", "unsigned"] };
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(allowed)).toEqual(allowed);
-  for (const allowedTypeOptions of [[], [""], ["hex", "hex"],
-    Array.from({ length: 65 }, (_, index) => `type-${index}`)]) {
+  for (const allowedTypeOptions of [
+    [],
+    [""],
+    ["hex", "hex"],
+    Array.from({ length: 65 }, (_, index) => `type-${index}`),
+  ]) {
     expect(
-      TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, allowedTypeOptions }).success,
+      TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({ ...table, allowedTypeOptions })
+        .success,
     ).toBe(false);
   }
 });
@@ -86,20 +105,34 @@ it("表类型可隐藏核心列并声明新行默认类型", () => {
   ).toBe(false);
 });
 
-it("toolbarAction 接受旧声明和两种显示位置，拒绝未知位置", () => {
-  const action = { id: "example.save", titleKey: "example.save" };
-  for (const fields of [
-    {},
-    { placement: "toolbar" },
-    { placement: "communication-menu" },
-  ]) {
-    expect(
-      TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.parse([{ ...action, ...fields }])[0],
-    ).toMatchObject({ ...action, ...fields });
-  }
+it("checks command identity, scope, targets and menu locations", () => {
+  const cmd = {
+    id: "read",
+    titleKey: "read",
+    scope: "device",
+    operation: "read",
+  };
+  expect(COMMAND_CONTRIBUTION_SCHEMA.safeParse([cmd, cmd]).success).toBe(false);
   expect(
-    TOOLBAR_ACTION_CONTRIBUTION_SCHEMA.safeParse([
-      { ...action, placement: "sidebar" },
+    COMMAND_CONTRIBUTION_SCHEMA.safeParse([{ ...cmd, scope: "table" }]).success,
+  ).toBe(false);
+  expect(
+    COMMAND_CONTRIBUTION_SCHEMA.safeParse([
+      {
+        ...cmd,
+        scope: "table",
+        targetTableTypes: ["holding-register", "owner:holding-register"],
+      },
+    ]).success,
+  ).toBe(true);
+  for (const location of ["table.toolbar", "table.communication-menu"])
+    expect(
+      MENU_CONTRIBUTION_SCHEMA.safeParse([{ command: "read", location }])
+        .success,
+    ).toBe(true);
+  expect(
+    MENU_CONTRIBUTION_SCHEMA.safeParse([
+      { command: "read", location: "sidebar" },
     ]).success,
   ).toBe(false);
 });
@@ -178,4 +211,16 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+it("rejects delimiters in a local table ID before workspace serialization", async () => {
+  const { TABLE_TYPE_CONTRIBUTION_SCHEMA } =
+    await import("./builtin-contribution-points");
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      id: "part:bad",
+      protocolId: "test",
+      titleKey: "t",
+    }).success,
+  ).toBe(false);
 });

@@ -1,4 +1,4 @@
-import type { ToolControl, ToolDefinition } from "@mamep2026/plugin-api";
+import type { ToolControl, ToolDefinition } from "@mamep2026/plugin-api/sdk";
 import { PRESETS } from "./presets";
 import { messages, title } from "./i18n";
 
@@ -34,6 +34,7 @@ function output(
   };
 }
 export const calculator: ToolDefinition = {
+  mode:"form",
   version: 0,
   id: "calculator",
   title: title("CRC Calculator", "CRC 计算器"),

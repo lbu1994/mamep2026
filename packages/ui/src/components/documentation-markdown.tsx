@@ -15,11 +15,9 @@ import Typography from "antd/es/typography";
 import { Fragment, type ReactNode } from "react";
 
 /** documentation 贡献 payload。 */
-export interface DocumentationContribution {
-  id: string;
-  titleKey: string;
-  markdown: string;
-}
+export type DocumentationContribution = NonNullable<
+  import("@mamep2026/plugin-api/host").PluginContributions["documentation"]
+>[number];
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   // 处理 **bold** 与 `code`。

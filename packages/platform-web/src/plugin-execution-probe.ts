@@ -18,7 +18,7 @@
  * 永不抛出：Worker 创建失败 / entry 加载失败 / 超时一律返回 `false`（调用方据此如实降级）。
  */
 import type { Clock } from "@mamep2026/communication";
-import { createUnavailableCommunicationApi } from "@mamep2026/plugin-api";
+import { createUnavailableCommunicationApi } from "@mamep2026/plugin-api/host";
 import {
   WebPluginRemoteRuntime,
   type PluginCommunicationApiFactory,

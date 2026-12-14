@@ -1,10 +1,11 @@
 import { beforeEach, expect, it } from "vitest";
 import { createEmptyWorkspace } from "@mamep2026/domain";
-import type { ToolDefinition } from "@mamep2026/plugin-api";
+import type { ToolDefinition } from "@mamep2026/plugin-api/host";
 import { useAppStore } from "../app-store";
 import { useToolWindows, toolWindowKey } from "./tool-windows";
-import { readToolState, saveToolState, removeToolState } from "./tool-state";
+import { readToolState, saveToolState } from "./tool-state";
 const tool: ToolDefinition = {
+  mode:"form",
   version: 0,
   id: "echo",
   title: { "en-US": "Echo" },
@@ -72,7 +73,9 @@ it("round-trips only the namespaced form state through a workspace reload", () =
     values: { format: "file" },
     text: "saved text",
   });
-  removeToolState("example");
+  useToolWindows.getState().retain([]);
+  expect(readToolState("example", tool).text).toBe("saved text");
+  useAppStore.setState({workspace: createEmptyWorkspace()});
   expect(readToolState("example", tool)).toEqual({
     values: { format: "text" },
     text: "",

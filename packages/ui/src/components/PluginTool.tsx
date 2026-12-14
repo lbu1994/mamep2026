@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import Form from "antd/es/form";
 import ToolOutlined from "@ant-design/icons/es/icons/ToolOutlined";
-import type { ToolDefinition } from "@mamep2026/plugin-api";
+import type { ToolDefinition } from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
 import { DevicePluginTool } from "./DevicePluginTool";
 import { InteractivePluginTool } from "./InteractivePluginTool";
@@ -16,7 +16,7 @@ function DeclaredPluginTool({
 }: {
   host: AppHost;
   pluginId: string;
-  tool: Extract<ToolDefinition, { mode?: undefined }>;
+  tool: Extract<ToolDefinition, { mode: "form" }>;
 }): React.ReactNode {
   const { i18n } = useTranslation();
   const session = useToolSession(host, pluginId, tool);
@@ -82,7 +82,7 @@ export function PluginTool(props: {
 }): React.ReactNode {
   return props.tool.mode === "device" ? (
     <DevicePluginTool {...props} tool={props.tool} />
-  ) : props.tool.panel ? (
+  ) : props.tool.mode === "interactive" ? (
     <InteractivePluginTool
       {...props}
       tool={props.tool}

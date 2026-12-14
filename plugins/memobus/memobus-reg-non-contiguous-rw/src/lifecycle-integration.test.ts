@@ -8,7 +8,7 @@ import {
   getRequiredPluginExecution,
   pluginManifestSchema,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHostPluginRuntime } from "@mamep2026/platform-node/plugin";
 import {
   createPluginTestHarness,
@@ -58,10 +58,10 @@ describe("memobus-reg-non-contiguous-rw installation and lifecycle integration",
       fixture.registry.applyHostSnapshot(runtime.getSnapshot());
     };
     const checkActive = () => {
-      expect(runtime.getCodecRegistry().get(manifest.id)).toBeDefined();
+      expect(runtime.getCodecRegistry().get(`${manifest.id}:standard`)).toBeDefined();
     };
     const checkInactive = () => {
-      expect(runtime.getCodecRegistry().get(manifest.id)).toBeUndefined();
+      expect(runtime.getCodecRegistry().get(`${manifest.id}:standard`)).toBeUndefined();
     };
     try {
       expect(getRequiredPluginExecution(manifest)).toBe("same-process");

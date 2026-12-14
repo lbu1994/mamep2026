@@ -4,7 +4,7 @@ import {
   BoundedPluginRemoteRuntime,
   type PluginCommunicationApi,
   type PluginRemoteRuntime,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { PLUGIN_NODE_WORKER_BOOTSTRAP } from "./plugin-node-worker-bootstrap";
 
 export type PluginCommunicationApiFactory = (

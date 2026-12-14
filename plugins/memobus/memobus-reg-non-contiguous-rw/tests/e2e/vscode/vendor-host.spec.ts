@@ -105,7 +105,7 @@ storageTest(
       ok: true,
       value: {
         plugins: [
-          { stage: "active", contributions: { protocolIds: [PLUGIN_ID] } },
+          { stage: "active", contributions: { protocolIds: [`${PLUGIN_ID}:standard`] } },
         ],
       },
     });

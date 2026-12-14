@@ -1,4 +1,4 @@
-import type { HostPluginSnapshot } from "@mamep2026/plugin-api";
+import type { HostPluginSnapshot } from "@mamep2026/plugin-api/host";
 /**
  * ElectronAppHost 单测（扩展为下拉框枚举）：
  * 能力翻转（RTU 支持 / serialPorts enumerated）、enumerated 串口选择（requestPort 直接
@@ -889,7 +889,7 @@ describe("host plugin state bridge", () => {
           generation: 1,
           stage: "active",
           contributions: {
-            protocolIds: ["vendor-protocol"],
+            protocolIds: ["bridge-vendor:vendor-protocol"],
             dataTypeIds: [],
             addressTransformIds: [],
           },
@@ -927,10 +927,10 @@ describe("host plugin state bridge", () => {
         platform: { web: true, node: true },
         permissions: [],
         contributes: {
-          protocolExtension: { framing: "custom-frame",
+          protocols: [{ framing: "custom-frame",
             protocolId: "vendor-protocol",
             titleKey: "Vendor",
-          },
+          }],
         },
       },
       { source: "installed" },
@@ -954,7 +954,7 @@ describe("host plugin state bridge", () => {
       ),
     );
     expect(host.capabilities.protocolExtensions).not.toContain(
-      "vendor-protocol",
+      "bridge-vendor:vendor-protocol",
     );
     expect((await host.reloadHostPlugin("bridge-vendor")).ok).toBe(true);
     expect(host.pluginRegistry.getHostState("bridge-vendor")?.stage).toBe(
@@ -962,7 +962,7 @@ describe("host plugin state bridge", () => {
     );
     expect(bridge.reloadHostPlugin).toHaveBeenCalledWith("bridge-vendor");
     expect(host.capabilities.protocolExtensions).not.toContain(
-      "vendor-protocol",
+      "bridge-vendor:vendor-protocol",
     );
     await host.dispose();
   });

@@ -41,7 +41,7 @@ import {
   fakeOpenTextFile,
   fakeSaveTextFile,
 } from "./dev-fake-dialog";
-import type { PluginStorePort } from "@mamep2026/plugin-api";
+import type { PluginStorePort } from "@mamep2026/plugin-api/host";
 import { GlobalStatePluginStore } from "./plugin-store";
 import { VscodeWorkspaceRepository } from "./workspace-repository";
 import {

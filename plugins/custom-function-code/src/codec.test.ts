@@ -5,7 +5,7 @@ describe("CustomFunctionCodec", () => {
   const codec = new CustomFunctionCodec();
 
   it("暴露示例协议 ID 与数量上限", () => {
-    expect(codec.protocolId).toBe("custom-function-code");
+    expect(codec.protocolId).toBe("standard");
     expect(codec.maxRead).toBe(64);
     expect(codec.maxWrite).toBe(64);
   });
@@ -37,7 +37,7 @@ describe("CustomFunctionCodec", () => {
   it("解码 0x65 读响应", () => {
     const frame = Uint8Array.from([0x65, 0x04, 0x12, 0x34, 0xab, 0xcd]);
     const result = codec.decodeResponse(frame, {
-      protocolId: "custom-function-code",
+      protocolId: "standard",
       kind: "read",
       request: { slaveAddress: 1, addresses: [0, 1] },
     });
@@ -49,7 +49,7 @@ describe("CustomFunctionCodec", () => {
   it("解码 0x66 写回执（echo address+quantity）", () => {
     const frame = Uint8Array.from([0x66, 0x00, 0x01, 0x00, 0x02]);
     const result = codec.decodeResponse(frame, {
-      protocolId: "custom-function-code",
+      protocolId: "standard",
       kind: "write",
       request: {
         slaveAddress: 1,
@@ -66,7 +66,7 @@ describe("CustomFunctionCodec", () => {
   it("解码异常响应（0x65|0x80）", () => {
     const frame = Uint8Array.from([0xe5, 0x02]);
     const result = codec.decodeResponse(frame, {
-      protocolId: "custom-function-code",
+      protocolId: "standard",
       kind: "read",
       request: { slaveAddress: 1, addresses: [0] },
     });
@@ -78,7 +78,7 @@ describe("CustomFunctionCodec", () => {
   it("函数不匹配返回失败", () => {
     const frame = Uint8Array.from([0x03, 0x02, 0x12, 0x34]);
     const result = codec.decodeResponse(frame, {
-      protocolId: "custom-function-code",
+      protocolId: "standard",
       kind: "read",
       request: { slaveAddress: 1, addresses: [0] },
     });
@@ -89,14 +89,14 @@ describe("CustomFunctionCodec", () => {
   it("期望长度：读 2+2N、写 5", () => {
     expect(
       codec.responseLength({
-        protocolId: "custom-function-code",
+        protocolId: "standard",
         kind: "read",
         request: { slaveAddress: 1, addresses: [0, 1] },
       }),
     ).toEqual([{ size: 6 }]);
     expect(
       codec.responseLength({
-        protocolId: "custom-function-code",
+        protocolId: "standard",
         kind: "write",
         request: { slaveAddress: 1, entries: [{ address: 0, value: 1 }] },
       }),

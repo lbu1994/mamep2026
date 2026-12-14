@@ -1,6 +1,5 @@
-import type { ToolDefinition } from "@mamep2026/plugin-api";
+import type { ToolDefinition } from "@mamep2026/plugin-api/host";
 import { useToolWindows, toolWindowKey } from "./plugin/tool-windows";
-import { removeToolState } from "./plugin/tool-state";
 import { ToolOutlined } from "@ant-design/icons";
 import {
   lazy,
@@ -245,7 +244,6 @@ function MamepAppContent({
   useEffect(
     () =>
       host?.pluginRegistry.subscribe((event) => {
-        if (event.type === "unregistered") removeToolState(event.pluginId);
         if (
           event.type === "unregistered" ||
           (event.type === "enabled-changed" && !event.enabled) ||
@@ -409,7 +407,7 @@ function MamepAppContent({
   // 自行读取）；**不再自动应用**（插件层最高优先已移除）。
   const themeContributions = usePluginContributions<ThemeContribution>(
     host,
-    "theme",
+    "themes",
   );
   // 首帧主色过渡：插件贡献晚于首帧到达，就绪前用启动缓存里上次解析出的色种子，
   // 避免「先默认蓝再变插件色」（解析规则见 resolveThemeColorSeed）。
@@ -452,7 +450,7 @@ function MamepAppContent({
   // 表类型贡献：侧边栏按协议分组，插件组动态加载（插件启用 + 能力矩阵支持）。
   const tableTypeContributions = usePluginContributions<TableTypeContribution>(
     host,
-    "tableType",
+    "tableTypes",
   );
   const sheetGroups = useMemo(() => {
     const supportedProtocols = host?.capabilities.protocolExtensions ?? [];

@@ -50,7 +50,7 @@ import {
   type PluginHostSyncRegistries,
   type HostPluginSnapshot,
   type HostPluginState,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 import { loadNodePluginEntry } from "./plugin-local-runtime";
 

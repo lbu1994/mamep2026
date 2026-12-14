@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { App as AntApp, ConfigProvider } from "antd";
-import { PluginRegistry, type PluginManifest } from "@mamep2026/plugin-api";
+import { PluginRegistry, type PluginManifest } from "@mamep2026/plugin-api/host";
 import type { OpenTextFileResponse } from "@mamep2026/platform-api";
 import { browserCapabilities, type Result } from "@mamep2026/domain";
 import type { AppHost } from "../host";

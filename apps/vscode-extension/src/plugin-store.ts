@@ -20,7 +20,7 @@ import {
   type PluginStorePort,
   type StoredPlugin,
   type UnsupportedStoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 /** Minimum globalState interface, also used by injected test stores. */
 export interface KeyValueMemento {

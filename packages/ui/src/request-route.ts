@@ -5,7 +5,7 @@ import {
   protocolForSheetType,
   tableTypeContributionForSheet,
   type TableTypeContribution,
-  type ToolbarActionContribution,
+  type MenuCommand,
 } from "./plugin/plugin-registries";
 
 type RequestRouteHost = HostIdentity &
@@ -23,7 +23,7 @@ function requestProtocolForSheetType(
   sheetType: string,
 ): string {
   const tableTypes =
-    host.pluginRegistry?.getContributions<TableTypeContribution>("tableType") ??
+    host.pluginRegistry?.getContributions<TableTypeContribution>("tableTypes") ??
     [];
   if (sheetType === "holding-register") {
     return host.getCommProperties().protocol;
@@ -58,22 +58,16 @@ export function requestRouteForSheet(
 /**
  * 工具栏动作的请求路由。
  *
- * 未声明目标表的动作属于设备级命令（例如厂商确定指令），适用于所有表，
+ * 设备级命令（例如厂商确定指令），适用于所有表，
  * 并按当前连接的标准 Modbus 路由执行：不使用当前表类型的 codec，也不套用表级地址
  * 变换。声明了目标表的动作仍按表解析协议。
  */
 export function requestRouteForToolbarAction(
   host: RequestRouteHost,
   sheet: Pick<RegisterSheet, "type" | "slaveAddress" | "addressTransform">,
-  action: Pick<
-    ToolbarActionContribution,
-    "targetTableType" | "targetTableTypes"
-  >,
+  action: Pick<MenuCommand, "scope">,
 ): RequestRoute {
-  if (
-    action.targetTableType === undefined &&
-    action.targetTableTypes === undefined
-  ) {
+  if (action.scope === "device") {
     return requestRouteForSheet(host, {
       type: "holding-register",
       slaveAddress: sheet.slaveAddress,
@@ -88,7 +82,7 @@ export function sheetWriteDisabled(
   sheet: Pick<RegisterSheet, "type">,
 ): boolean {
   const tableTypes =
-    host.pluginRegistry?.getContributions<TableTypeContribution>("tableType") ??
+    host.pluginRegistry?.getContributions<TableTypeContribution>("tableTypes") ??
     [];
   return (
     tableTypeContributionForSheet(sheet.type, tableTypes)?.payload
@@ -111,7 +105,7 @@ export function sheetRouteError(host: RequestRouteHost, sheet: RegisterSheet) {
   if (!sheet.addressTransform?.enabled) return null;
   const transforms =
     host.pluginRegistry?.getContributions<{ id: string; protocol: string }>(
-      "addressTransform",
+      "addressTransforms",
     ) ?? [];
   if (
     transforms.some(

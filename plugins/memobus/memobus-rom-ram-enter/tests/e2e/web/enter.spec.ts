@@ -12,7 +12,7 @@ import {
 } from "../helpers";
 
 const localUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}`;
-const enterPluginId = "memobus_rom_ram_enter";
+const enterPluginId = "memobus-rom-ram-enter";
 const enterPluginName = "Memobus ROM/RAM Enter";
 const table = vendorTableTitle;
 

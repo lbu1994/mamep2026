@@ -10,6 +10,8 @@ import {
   createMamepError,
   fail,
   isBuiltinDataType,
+  validPluginUnitCount,
+  validPluginUnits,
   ok,
   type Result,
 } from "@mamep2026/domain";
@@ -50,11 +52,7 @@ export interface DataTypeResolver {
     address: number,
   ): Result<PluginDataTypeParsed>;
   /** 格式化读取到的单元值（内置与插件类型）。 */
-  formatUnits(
-    units: readonly number[],
-    type: string,
-    address: number,
-  ): string;
+  formatUnits(units: readonly number[], type: string, address: number): string;
   /** 插件类型占用的单元数；内置类型或未注册返回 null。 */
   unitCount(type: string): number | null;
   /** 类型允许的寄存器数（插件类型为 [unitCount]）。 */
@@ -131,7 +129,11 @@ function alreadyRegisteredError(type: string) {
   });
 }
 
-function unitCountMismatchError(type: string, expected: number, actual: number) {
+function unitCountMismatchError(
+  type: string,
+  expected: number,
+  actual: number,
+) {
   return createMamepError({
     code: "DATA_INVALID_REGISTER_COUNT",
     category: "validation",
@@ -145,7 +147,8 @@ function unitCountMismatchError(type: string, expected: number, actual: number) 
 /** 建解析器（内置 + 插件注册，Map 存储保留注册顺序）。 */
 export function createDataTypeResolver(): DataTypeResolver {
   const plugins = new Map<string, PluginDataTypeHandlers>();
-  const pluginUnitCount = (type: string): number => plugins.get(type)?.unitCount ?? 1;
+  const pluginUnitCount = (type: string): number =>
+    plugins.get(type)?.unitCount ?? 1;
 
   const parseUnits = (
     text: string,
@@ -160,9 +163,29 @@ export function createDataTypeResolver(): DataTypeResolver {
     if (handlers === undefined) return fail(unsupportedTypeError(type));
     const parsed = handlers.parse(text, { address });
     if (!parsed.ok) return parsed;
-    if (parsed.value.units.length !== handlers.unitCount)
+    if (
+      Array.isArray(parsed.value?.units) &&
+      parsed.value.units.length !== handlers.unitCount
+    )
       return fail(
-        unitCountMismatchError(type, handlers.unitCount, parsed.value.units.length),
+        unitCountMismatchError(
+          type,
+          handlers.unitCount,
+          parsed.value.units.length,
+        ),
+      );
+    if (
+      !validPluginUnits(parsed.value?.units, handlers.unitCount) ||
+      (parsed.value.writeMask !== undefined &&
+        !validPluginUnits(parsed.value.writeMask, handlers.unitCount))
+    )
+      return fail(
+        createMamepError({
+          code: "PLUGIN_DATA_TYPE_INVALID_UNITS",
+          category: "validation",
+          userMessageKey: "errors.internal",
+          technicalMessage: `Invalid units or write mask for ${type}`,
+        }),
       );
     return parsed;
   };
@@ -215,6 +238,15 @@ export function createDataTypeResolver(): DataTypeResolver {
       plugins.delete(id);
     },
     register(type, handlers) {
+      if (!validPluginUnitCount(handlers.unitCount))
+        return fail(
+          createMamepError({
+            code: "PLUGIN_DATA_TYPE_INVALID_UNIT_COUNT",
+            category: "plugin",
+            userMessageKey: "errors.internal",
+            technicalMessage: `Invalid unitCount for ${type}`,
+          }),
+        );
       if (isBuiltinDataType(type) || plugins.has(type))
         return fail(alreadyRegisteredError(type));
       plugins.set(type, handlers);

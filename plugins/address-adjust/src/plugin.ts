@@ -5,22 +5,19 @@
  * 单文件 entry 导出 `manifest` + `activate(ctx)`，由平台侧同进程加载器加载（安装时用户需在
  * 确认框中显式授权「同进程执行」）；`activate` 经 `ctx.registries.addressTransform` 注册变换
  * （apply/validate 是函数，不能进 manifest 的 contributes payload）。
- * 稳定 ID：插件 id "builtin-address-adjust"、transformId
- * "builtin.address-adjust"（工作区数据无需迁移）。
+ * 稳定 ID：插件 id "address-adjust"、transformId
+ * "address-adjust:subtract-one"（工作区数据无需迁移）。
  */
 import {
   PLUGIN_API_VERSION,
-  type PluginContext,
-  type PluginManifest,
-} from "@mamep2026/plugin-api";
-import {
-  ADDRESS_ADJUST_TRANSFORM,
-  ADDRESS_ADJUST_TRANSFORM_ID,
-} from "./address-adjust-transform";
+  type SyncContributionContext,
+  definePlugin,
+} from "@mamep2026/plugin-api/sdk";
+import { ADDRESS_ADJUST_TRANSFORM } from "./address-adjust-transform";
 
-export const ADDRESS_ADJUST_PLUGIN_ID = "builtin-address-adjust";
+export const ADDRESS_ADJUST_PLUGIN_ID = "address-adjust";
 
-export const addressAdjustManifest: PluginManifest = {
+export const addressAdjustManifest = definePlugin({
   id: ADDRESS_ADJUST_PLUGIN_ID,
   name: "Address Adjust",
   version: "0.0.0",
@@ -48,25 +45,28 @@ export const addressAdjustManifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: [],
   contributes: {
-    addressTransform: {
-      id: ADDRESS_ADJUST_TRANSFORM_ID,
-      protocol: "rtu",
-      titleKey: "plugin-builtin-address-adjust:transformTitle",
-      defaultConfig: { enabled: false },
-    },
+    addressTransforms: [
+      {
+        id: "subtract-one",
+        protocol: "rtu",
+        titleKey: "plugin-address-adjust:transformTitle",
+        defaultConfig: { enabled: false },
+      },
+    ],
   },
-};
+});
 
 /**
  * 单文件 entry 导出：安装时同进程加载器 import 本模块并调用
  * `activate`（manifest 嵌入 entry，安装流程从 entry 提取）。
  */
-export const manifest: PluginManifest = addressAdjustManifest;
+export const manifest = addressAdjustManifest;
 
-export function activate(ctx: PluginContext): void {
-  const result = ctx.registries.addressTransform.register(
-    ADDRESS_ADJUST_TRANSFORM,
-  );
+export function activate(ctx: SyncContributionContext): void {
+  const result = ctx.registries.addressTransform.register({
+    ...ADDRESS_ADJUST_TRANSFORM,
+    id: "subtract-one",
+  });
   if (!result.ok) {
     // 注册失败（如重复注册）抛错 → 生命周期 failed + 贡献禁用（错误隔离）。
     throw new Error(

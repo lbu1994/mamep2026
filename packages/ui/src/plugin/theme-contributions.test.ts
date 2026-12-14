@@ -10,7 +10,7 @@ import {
   resolveThemeColorSeed,
   type ThemeContribution,
 } from "./theme-contributions";
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 
 function contribution(
   pluginId: string,
@@ -26,8 +26,7 @@ describe("theme 贡献消费方（注册可选主题色）", () => {
 
   it("多色注册：扁平化为 `<pluginId>:<colorId>`，保留顺序；仅需单一明亮主色", () => {
     const options = buildThemeColorOptions([
-      contribution("p1", {
-        colors: [
+      contribution("p1", [
           {
             id: "indigo",
             titleKey: "plugins.p1Indigo",
@@ -38,18 +37,15 @@ describe("theme 贡献消费方（注册可选主题色）", () => {
             titleKey: "plugins.p1Teal",
             colorPrimary: "#0d9488",
           },
-        ],
-      }),
-      contribution("p2", {
-        colors: [
+        ]),
+      contribution("p2", [
           {
             id: "amber",
             titleKey: "plugins.p2Amber",
             title: { "en-US": "Amber", "zh-CN": "琥珀" },
             colorPrimary: "#d97706",
           },
-        ],
-      }),
+        ]),
     ]);
     expect(options).toEqual([
       {
@@ -73,15 +69,13 @@ describe("theme 贡献消费方（注册可选主题色）", () => {
 
   it("findThemeColorOption：按完整预设 ID 查找；未找到/插件禁用后返回 null", () => {
     const contributions = [
-      contribution("p1", {
-        colors: [
+      contribution("p1", [
           {
             id: "indigo",
             titleKey: "plugins.p1Indigo",
             colorPrimary: "#4f46e5",
           },
-        ],
-      }),
+        ]),
     ];
     expect(findThemeColorOption(contributions, "p1:indigo")?.id).toBe(
       "p1:indigo",

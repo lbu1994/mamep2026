@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { decodeToolBytes, type ToolPixelFrame } from "@mamep2026/plugin-api";
+import { decodeToolBytes, type ToolPixelFrame } from "@mamep2026/plugin-api/host";
 
 /** Render validated plugin pixels without exposing DOM or device handles to the plugin. */
 export function ToolPixelDisplay({

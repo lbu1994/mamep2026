@@ -83,9 +83,15 @@ describe("plugin JSON distribution", () => {
     for (const data of [
       manifest,
       { ...pack, schemaVersion: 1 },
-      { ...pack, manifest: { ...manifest, contributes: {
-        protocolExtension: { protocolId: "old-wire", titleKey: "old" },
-      } } },
+      {
+        ...pack,
+        manifest: {
+          ...manifest,
+          contributes: {
+            protocols: [{ protocolId: "old-wire", titleKey: "old" }],
+          },
+        },
+      },
       { ...pack, manifest: { ...manifest, apiVersion: "2.2" } },
       { ...pack, manifest: { ...manifest, apiVersion: "0.1" } },
       { ...pack, schemaVersion: 2 },

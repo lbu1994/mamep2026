@@ -12,8 +12,8 @@ import {
   createUnavailableSyncRegistries,
   type PluginHostSyncRegistries,
   runtimeFromLocalEntry,
-  type PluginContext,
-} from "@mamep2026/plugin-api";
+  type SyncContributionContext,
+} from "@mamep2026/plugin-api/host";
 import * as pluginEntry from "./plugin";
 import { ADDRESS_ADJUST_PLUGIN_ID, manifest } from "./plugin";
 import {
@@ -46,11 +46,16 @@ function makeSyncRegistries(
 }
 
 /** 插件上下文：由装配层/注册表注入。 */
-function makeContext(registries: PluginHostSyncRegistries): PluginContext {
+function makeContext(
+  registries: PluginHostSyncRegistries,
+): SyncContributionContext {
   return {
     pluginId: ADDRESS_ADJUST_PLUGIN_ID,
     communication: createUnavailableCommunicationApi(),
-    registries: { ...registries, protocol: createUnavailableSyncRegistries().protocol },
+    registries: {
+      ...registries,
+      protocol: createUnavailableSyncRegistries().protocol,
+    },
   };
 }
 
@@ -62,15 +67,15 @@ describe("address-adjust 插件（用户手动安装的单文件插件）", () =
       version: 0,
       requiredExecution: "same-process",
     });
-    expect(manifest.contributes.addressTransform).toMatchObject({
-      id: "builtin.address-adjust",
-    });
+    expect(manifest.contributes.addressTransforms).toMatchObject([
+      { id: "subtract-one" },
+    ]);
   });
 
   it("activate 经 ctx.registries.addressTransform 注册变换", () => {
     const transformRegistry = createAddressTransformRegistry();
     pluginEntry.activate(makeContext(makeSyncRegistries(transformRegistry)));
-    expect(transformRegistry.get("builtin.address-adjust")).toBeDefined();
+    expect(transformRegistry.get("subtract-one")).toBeDefined();
   });
 
   it("重复 activate 注册失败时抛错（错误隔离 → PLUGIN_HOOK_FAILED）", () => {
@@ -96,13 +101,13 @@ describe("address-adjust 插件（用户手动安装的单文件插件）", () =
       "same-process",
     );
     expect(registry.getLifecycleState(ADDRESS_ADJUST_PLUGIN_ID)).toBe("active");
-    expect(transformRegistry.get("builtin.address-adjust")).toBeDefined();
-    expect(registry.getContributions("addressTransform")).toHaveLength(1);
+    expect(transformRegistry.get("address-adjust:subtract-one")).toBeDefined();
+    expect(registry.getContributions("addressTransforms")).toHaveLength(1);
   });
 
-  it("保留现名：插件 id 与 transformId 不变（工作区数据零迁移，用户决策 2026-09-02）", () => {
-    expect(ADDRESS_ADJUST_PLUGIN_ID).toBe("builtin-address-adjust");
-    expect(ADDRESS_ADJUST_TRANSFORM.id).toBe("builtin.address-adjust");
+  it("宿主地址变换 ID 使用所属插件命名空间", () => {
+    expect(ADDRESS_ADJUST_PLUGIN_ID).toBe("address-adjust");
+    expect(ADDRESS_ADJUST_TRANSFORM.id).toBe("address-adjust:subtract-one");
   });
 
   it("变换语义：发送 = 用户地址 − 1；0 下溢 ADDRESS_ADJUST_UNDERFLOW", () => {
@@ -123,7 +128,7 @@ describe("address-adjust 插件（用户手动安装的单文件插件）", () =
 
   it("resolveAddressAdjustTransform：仅解析内建 id；未知返回 null", () => {
     expect(
-      resolveAddressAdjustTransform("builtin.address-adjust"),
+      resolveAddressAdjustTransform("address-adjust:subtract-one"),
     ).not.toBeNull();
     expect(resolveAddressAdjustTransform("unknown.transform")).toBeNull();
   });

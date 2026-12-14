@@ -8,7 +8,7 @@ import {
   type PermissionId,
   type PluginCommunicationApi,
   type PluginRemoteRuntime,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   FakeTransport,
   ScriptedModbusRtuDevice,
@@ -56,12 +56,12 @@ async function setup(
         platform: { web: true, node: false },
         permissions,
         contributes: {
-          toolbarAction: [
+          commands: [
             {
               id: "write",
               titleKey: "Write",
-              confirmKey: "confirmWrite",
-              requiresConfirm: true,
+              scope: "device",
+              operation: "write",
             },
           ],
         },
@@ -73,7 +73,7 @@ async function setup(
           activate(ctx) {
             captured.api = ctx.communication;
           },
-          async handleToolbarAction(_action, ctx) {
+          async executeCommand(_action, ctx) {
             captured.command = ctx.communication;
             return ctx.communication.writeRegisters({
               address: 0,
@@ -252,10 +252,10 @@ describe("plugin communication authorization at the device boundary", () => {
         expect(result?.ok).toBe(read);
         if (result && !result.ok)
           expect(result.error.code).toBe("PLUGIN_PERMISSION_DENIED");
-        const written = await fixture.registry.invokeToolbarAction(
+        const written = await fixture.registry.executeCommand(
           "authorized",
           "write",
-          { confirmed: true },
+          {},
         );
         expect(written.ok).toBe(write);
         if (!written.ok)
@@ -293,22 +293,12 @@ describe("plugin communication authorization at the device boundary", () => {
   it("allows command writes but rejects activation and retained command writes", async () => {
     const fixture = await setup(["communication", "device-write"]);
     const request = { address: 0, values: [1] };
-    const unconfirmed = await fixture.registry.invokeToolbarAction(
-      "authorized",
-      "write",
-      { confirmed: false },
-    );
-    expect(unconfirmed.ok).toBe(false);
     expect(fixture.logs).toHaveLength(0);
     expect((await fixture.captured.api?.writeRegisters(request))?.ok).toBe(
       false,
     );
     expect(
-      (
-        await fixture.registry.invokeToolbarAction("authorized", "write", {
-          confirmed: true,
-        })
-      ).ok,
+      (await fixture.registry.executeCommand("authorized", "write", {})).ok,
     ).toBe(true);
     expect((await fixture.captured.command?.writeRegisters(request))?.ok).toBe(
       false,
@@ -368,10 +358,10 @@ describe("plugin communication authorization at the device boundary", () => {
       address: 20,
       quantity: 1,
     });
-    const queuedWrite = fixture.registry.invokeToolbarAction(
+    const queuedWrite = fixture.registry.executeCommand(
       "authorized",
       "write",
-      { confirmed: true },
+      {},
     );
     fixture.registry.setEnabled("authorized", false);
     expect(await queuedRead).toMatchObject({

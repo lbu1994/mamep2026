@@ -12,13 +12,13 @@ import type {
   PluginStoreData,
   PluginStorePort,
   UnsupportedStoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
   pluginStoreDataSchema,
   salvagePluginStoreData,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { KeyValueStore } from "@mamep2026/platform-web";
 
 const PLUGINS_KEY = "plugins-v0";

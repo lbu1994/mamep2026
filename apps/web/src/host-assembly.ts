@@ -208,11 +208,11 @@ function activeDataTypeResolver(host: AppHost, context: PlatformHostContext) {
   const registry = host.pluginRegistry;
   return restrictDataTypeResolver(context.dataTypeResolver, [
     ...registry
-      .getContributions<{ id: string }>("dataType")
+      .getContributions<{ id: string }>("dataTypes")
       .map(({ payload }) => payload.id),
     ...registry
       .getContributions<{ addressLayout?: { scalarTypes?: { type: string }[] } }>(
-        "tableType",
+        "tableTypes",
       )
       .flatMap(({ payload }) =>
         (payload.addressLayout?.scalarTypes ?? []).map(({ type }) => type),

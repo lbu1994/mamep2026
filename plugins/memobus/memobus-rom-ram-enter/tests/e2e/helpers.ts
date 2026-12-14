@@ -6,7 +6,7 @@ const pluginRoot = path.resolve(import.meta.dirname, "../..");
 export const enterPluginArtifact = path.join(
   pluginRoot,
   "release",
-  "memobus_rom_ram_enter.json",
+  "memobus-rom-ram-enter.json",
 );
 
 /** 真实协议插件产物：提供插件表类型，用于验证 Enter 动作适用于插件表。 */

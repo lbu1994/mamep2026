@@ -1,9 +1,9 @@
-import { pluginPermissionDenied } from "@mamep2026/plugin-api";
+import { pluginPermissionDenied } from "@mamep2026/plugin-api/host";
 import {
   deviceTransferRequestSchema,
   type DeviceTransferRequest,
   type DeviceTransferReply,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 /**
  * Android WebView Host（§4）。
  *
@@ -63,7 +63,7 @@ import type {
   PluginRuntime,
   PluginStorePort,
   PluginHostSyncRegistries,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type { SaveStatus, WorkspaceRepositoryPort } from "@mamep2026/workspace";
 import type {
   ClipboardHost,
@@ -198,6 +198,7 @@ export class AndroidAppHost
     this.baseCapabilities = options.capabilities ?? androidCapabilities;
 
     this.inner = new BrowserAppHost({
+      pluginSession: () => this.activeProtocol === "tcp" ? this.tcp.getSession() : this.inner.getSession(),
       // 能力矩阵如实传递给 inner（UI 依据 `host.capabilities` 门控 RTU/TCP 入口/插件安装）。
       capabilities: this.baseCapabilities,
       // Android 无 Web Serial：inner 的兼容性检测结果不使用（本类 browserCompatibility 恒 null）。

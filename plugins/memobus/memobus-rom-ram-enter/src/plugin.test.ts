@@ -8,7 +8,7 @@ import {
   runtimeFromLocalEntry,
   type PermissionId,
   type PluginCommunicationApi,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import * as pluginEntry from "./plugin";
 import { MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID } from "./plugin";
 
@@ -60,38 +60,30 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     ]);
   });
 
-  it("声明式贡献被聚合：toolbarAction / command 使用新动作 ID", () => {
+  it("声明式贡献被聚合：menus / commands 使用新动作 ID", () => {
     const { contributionRegistry } = makeHarness();
 
-    const toolbarActions =
-      contributionRegistry.getContributions<
-        Array<{
-          id: string;
-          targetTableType?: string;
-          targetTableTypes?: string[];
-        }>
-      >("toolbarAction");
-    expect(toolbarActions).toHaveLength(1);
-    expect(toolbarActions[0]?.payload.map((action) => action.id)).toEqual([
-      "memobus.enter-rom",
-      "memobus.enter-ram",
+    const menus =
+      contributionRegistry.getContributions<Array<{ command: string }>>(
+        "menus",
+      );
+    expect(menus[0]?.payload.map((item) => item.command)).toEqual([
+      "enter-rom",
+      "enter-ram",
     ]);
-    for (const action of toolbarActions[0]?.payload ?? []) {
-      expect(action.targetTableType).toBeUndefined();
-      expect(action.targetTableTypes).toBeUndefined();
-    }
-
     const commands =
-      contributionRegistry.getContributions<Array<{ id: string }>>("command");
+      contributionRegistry.getContributions<Array<{ id: string }>>("commands");
     expect(commands).toHaveLength(1);
     expect(commands[0]?.payload.map((command) => command.id)).toEqual([
-      "memobus.enter-rom",
-      "memobus.enter-ram",
+      "enter-rom",
+      "enter-ram",
     ]);
   });
 
   it("对所有表类型可用", () => {
-    const { registry } = makeHarness();
+    const { registry } = makeHarness({
+      approvedPermissions: ["communication", "device-write"],
+    });
     for (const sheetType of [
       "holding-register",
       "coil",
@@ -101,9 +93,9 @@ describe("Memobus ROM/RAM Enter 插件", () => {
       "memobus-new-reg-non-contiguous-rw:parameter-register",
       "some-future-plugin:some-table",
     ]) {
-      for (const actionId of ["memobus.enter-rom", "memobus.enter-ram"]) {
+      for (const actionId of ["enter-rom", "enter-ram"]) {
         expect(
-          registry.canHandleToolbarAction(
+          registry.canExecuteCommand(
             MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
             actionId,
             sheetType,
@@ -113,7 +105,7 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     }
   });
 
-  it("handleToolbarAction：enter-rom/enter-ram 经通信面写 0 到 0900H/0910H", async () => {
+  it("executeCommand：enter-rom/enter-ram 经通信面写 0 到 0900H/0910H", async () => {
     const writes: Array<{ address: number; values: number[] }> = [];
     const communicationApiFactory = vi.fn(
       (_pluginId: string): PluginCommunicationApi => ({
@@ -131,18 +123,18 @@ describe("Memobus ROM/RAM Enter 插件", () => {
       approvedPermissions: ["communication", "device-write"],
     });
 
-    const rom = await registry.invokeToolbarAction(
+    const rom = await registry.executeCommand(
       MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-      "memobus.enter-rom",
-      { confirmed: false, sheetType: "coil" },
+      "enter-rom",
+      { sheetType: "coil" },
     );
     expect(rom.ok).toBe(true);
     expect(writes).toEqual([{ address: 0x0900, values: [0] }]);
 
-    const ram = await registry.invokeToolbarAction(
+    const ram = await registry.executeCommand(
       MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-      "memobus.enter-ram",
-      { confirmed: false, sheetType: "input-register" },
+      "enter-ram",
+      { sheetType: "input-register" },
     );
     expect(ram.ok).toBe(true);
     expect(writes[1]).toEqual({ address: 0x0910, values: [0] });
@@ -150,10 +142,10 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     registry.setEnabled(MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID, false);
     expect(
       (
-        await registry.invokeToolbarAction(
+        await registry.executeCommand(
           MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-          "memobus.enter-rom",
-          { confirmed: false },
+          "enter-rom",
+          {},
         )
       ).ok,
     ).toBe(false);
@@ -161,10 +153,10 @@ describe("Memobus ROM/RAM Enter 插件", () => {
     registry.unregister(MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID);
     expect(
       (
-        await registry.invokeToolbarAction(
+        await registry.executeCommand(
           MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
-          "memobus.enter-ram",
-          { confirmed: false },
+          "enter-ram",
+          {},
         )
       ).ok,
     ).toBe(false);
@@ -189,12 +181,15 @@ describe("Memobus ROM/RAM Enter 插件", () => {
           writeRegisters,
         }),
       });
-      for (const action of ["memobus.enter-rom", "memobus.enter-ram"]) {
+      for (const action of ["enter-rom", "enter-ram"]) {
         expect(
-          await registry.invokeToolbarAction(
+          registry.canExecuteCommand(MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID, action),
+        ).toBe(false);
+        expect(
+          await registry.executeCommand(
             MEMOBUS_ROM_RAM_ENTER_PLUGIN_ID,
             action,
-            { confirmed: false },
+            {},
           ),
         ).toMatchObject({
           ok: false,

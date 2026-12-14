@@ -1,4 +1,4 @@
-import { PROTOCOL_EXTENSION_CONTRIBUTION_SCHEMA } from "./builtin-contribution-points";
+import { BUILTIN_CONTRIBUTION_POINTS } from "./builtin-contribution-points";
 import { z } from "zod";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import { PLUGIN_API_VERSION, pluginManifestSchema } from "./manifest";
@@ -15,22 +15,37 @@ export const pluginIntegritySchema = z
   .strict();
 export type PluginIntegrity = z.infer<typeof pluginIntegritySchema>;
 
+/** 安装和恢复都只接受当前的贡献点名称与结构。运行时缺少依赖由注册表逐项隔离。 */
+export const packagedManifestSchema = pluginManifestSchema
+  .extend({
+    apiVersion: z.literal(PLUGIN_API_VERSION),
+  })
+  .superRefine((manifest, ctx) => {
+    for (const [id, payload] of Object.entries(manifest.contributes)) {
+      const point = BUILTIN_CONTRIBUTION_POINTS.find(
+        (point) => point.id === id,
+      );
+      const parsed = point?.schema.safeParse(payload);
+      if (!parsed?.success)
+        ctx.addIssue({
+          code: "custom",
+          path: ["contributes", id],
+          message: parsed?.error.message ?? "Unknown contribution point",
+        });
+    }
+  });
+
 /** Distribution version is independent of the manifest API and store versions. */
 export const pluginPackageSchema = z
   .object({
     format: z.literal("mamep-plugin"),
     schemaVersion: z.literal(0),
-    manifest: pluginManifestSchema.extend({
-      apiVersion: z.literal(PLUGIN_API_VERSION),
-    }),
+    manifest: packagedManifestSchema,
     entrySource: z.string().optional(),
     integrity: pluginIntegritySchema.optional(),
   })
   .strict()
   .superRefine((value, context) => {
-    const extension = value.manifest.contributes.protocolExtension;
-    if (extension !== undefined && !PROTOCOL_EXTENSION_CONTRIBUTION_SCHEMA.safeParse(extension).success)
-      context.addIssue({ code: "custom", message: "Invalid protocol extension framing" });
     if ((value.entrySource === undefined) !== (value.integrity === undefined)) {
       context.addIssue({
         // Avoid loading Zod's compatibility constants in the startup path.

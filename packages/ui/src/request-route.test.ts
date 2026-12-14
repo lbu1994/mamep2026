@@ -145,7 +145,7 @@ describe("sheetWriteDisabled", () => {
 });
 
 describe("requestRouteForToolbarAction", () => {
-  it("未声明目标表：按当前连接的标准 Modbus 路由执行并丢弃表级变换", () => {
+  it("设备级命令：按当前连接的标准 Modbus 路由执行并丢弃表级变换", () => {
     const { host } = makeHost({
       protocolExtensions: ["modbus-basic-tables:coil"],
     });
@@ -157,12 +157,12 @@ describe("requestRouteForToolbarAction", () => {
           slaveAddress: 7,
           addressTransform: { transformId: "offset", enabled: true },
         },
-        {},
+        {scope:"device"},
       ),
     ).toEqual({ unitAddress: 7, protocol: "rtu", addressTransform: null });
   });
 
-  it("未声明目标表：使用当前 TCP 连接协议", () => {
+  it("设备级命令：使用当前 TCP 连接协议", () => {
     const { host } = makeHost();
     vi.mocked(host.getCommProperties).mockReturnValue(TCP_PROPERTIES);
 
@@ -170,7 +170,7 @@ describe("requestRouteForToolbarAction", () => {
       requestRouteForToolbarAction(
         host,
         { type: "input-register", slaveAddress: 3, addressTransform: null },
-        {},
+        {scope:"device"},
       ),
     ).toEqual({ unitAddress: 3, protocol: "tcp", addressTransform: null });
   });
@@ -183,7 +183,7 @@ describe("requestRouteForToolbarAction", () => {
       requestRouteForToolbarAction(
         host,
         { type: "coil", slaveAddress: 4, addressTransform: null },
-        { targetTableTypes: ["coil"] },
+        {scope:"table"},
       ),
     ).toEqual({
       unitAddress: 4,
@@ -198,7 +198,7 @@ describe("requestRouteForToolbarAction", () => {
       requestRouteForToolbarAction(
         host,
         { type: "holding-register", slaveAddress: 5, addressTransform: null },
-        { targetTableType: "holding-register" },
+        {scope:"table"},
       ),
     ).toEqual({ unitAddress: 5, protocol: "rtu", addressTransform: null });
   });

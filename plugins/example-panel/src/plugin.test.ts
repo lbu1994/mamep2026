@@ -1,28 +1,15 @@
 import { describe, expect, it } from "vitest";
-import {
-  BUILTIN_CONTRIBUTION_POINTS,
-  ContributionPointRegistry,
-  PANELS_CONTRIBUTION_SCHEMA,
-  PluginRegistry,
-} from "@mamep2026/plugin-api";
-import {
-  EXAMPLE_PANEL_PLUGIN_ID,
-  examplePanelManifest,
-  registerExamplePanelPlugin,
-} from "./plugin";
+import { PANELS_CONTRIBUTION_SCHEMA } from "@mamep2026/plugin-api/host";
+import { EXAMPLE_PANEL_PLUGIN_ID, examplePanelManifest } from "./plugin";
 
-function makeRegistry() {
-  const contributionRegistry = new ContributionPointRegistry();
-  for (const point of BUILTIN_CONTRIBUTION_POINTS) {
-    contributionRegistry.registerPoint(point);
-  }
-  return new PluginRegistry({ contributionRegistry });
-}
+import { createTestRegistry as makeRegistry } from "@mamep2026/plugin-api/testing";
 
 describe("example-panel 插件（panels 贡献示例，2026-09-12）", () => {
   it("注册成功：installed 来源、无 runtime、panels 贡献（含插件自带 title 多语言）", () => {
     const registry = makeRegistry();
-    const result = registerExamplePanelPlugin(registry);
+    const result = registry.register(examplePanelManifest, {
+      source: "installed",
+    });
     expect(result.ok).toBe(true);
     expect(registry.getSource(EXAMPLE_PANEL_PLUGIN_ID)).toBe("installed");
     expect(registry.getRuntime(EXAMPLE_PANEL_PLUGIN_ID)).toBeUndefined();

@@ -31,7 +31,7 @@ function customError(code: string, technicalMessage: string): MamepError {
 
 export class CustomFunctionCodec implements ModbusPduCodec {
   readonly transport = "modbus";
-  readonly protocolId = "custom-function-code";
+  readonly protocolId = "standard";
   readonly maxRead = CUSTOM_MAX_READ;
   readonly maxWrite = CUSTOM_MAX_WRITE;
 

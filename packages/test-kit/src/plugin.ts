@@ -12,7 +12,7 @@ import {
   createUnavailableSyncRegistries,
   type PluginStoreData,
   type PluginStorePort,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 
 /** Copy snapshots at the storage boundary so live mutations cannot change saved data. */
 export class MemoryPluginStore implements PluginStorePort {

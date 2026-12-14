@@ -5,7 +5,7 @@
 import { TraceBuffer } from "@mamep2026/application";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import { requestRouteForSheet, sheetRouteError } from "./request-route";
-import { declaresScalarType, discardLegacyStorage } from "@mamep2026/domain";
+import { declaresScalarType } from "@mamep2026/domain";
 import { traceUnavailableReason } from "./trace-availability";
 import { combineRadixScale } from "./type-split";
 import type {
@@ -51,7 +51,7 @@ import {
   isUnixTimestampType,
   parseTimestampWords,
 } from "@mamep2026/data-conversion";
-import type { AddressAliasHandlers } from "@mamep2026/plugin-api";
+import type { AddressAliasHandlers } from "@mamep2026/plugin-api/host";
 import {
   addRowAfter,
   commitAddress,
@@ -902,12 +902,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const registry = state.host?.pluginRegistry;
     if (!registry || !state.pluginsReady || !state.loaded) return;
     const transforms = registry.getContributions<{ id: string }>(
-      "addressTransform",
+      "addressTransforms",
     );
-    const tables = registry.getContributions<{id: string; addressLayout?: RegisterAddressLayout}>("tableType");
+    const tables = registry.getContributions<{id: string; addressLayout?: RegisterAddressLayout}>("tableTypes");
     const stopped = new Set<RowId>();
     const unavailable = new Set<SheetId>();
-    const discardIncompatible = discardLegacyStorage(state.host?.appVersion);
     let changed = false;
     const sheets = state.workspace.sheets.flatMap((sheet) => {
       const status = registry.storedSheetStatus(sheet, (value) =>
@@ -928,17 +927,15 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         return [{ ...sheet, addressLayout: layout, registerRadix: "hex" as const, rows: sheet.rows.map(row => {
           const untouched = !row.addressDraft && !row.addressValue && !row.name && !row.comment &&
             !row.cellText && !row.registerValues && !row.registers && !row.bitNames && !row.bitComments &&
-            row.createdAt === row.updatedAt && row.dataType === previousDefault;
+            row.createdAt === row.updatedAt && row.dataType === previousDefault &&
+            (!previousDefault.includes(":") || layout.scalarTypes?.some(item=>item.type===previousDefault));
           return untouched ? { ...row, dataType: firstType,
             registerCount: state.dataTypeResolver.unitCount(firstType) ?? 1 } : row;
         }) }];
       }
       for (const row of sheet.rows) stopped.add(row.rowId);
-      if (status === "incompatible" && discardIncompatible) {
-        changed = true;
-        return [];
-      }
-      if (status !== "available") unavailable.add(sheet.sheetId);
+      // 插件引用失效时保留原表，等待用户重新安装或手动处理。
+      unavailable.add(sheet.sheetId);
       if (!sheet.rows.some((row) => row.pollingEnabled)) return [sheet];
       changed = true;
       return [

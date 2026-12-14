@@ -32,7 +32,7 @@ import type {
   PluginExecutionMode,
   PluginManifest,
   PluginRegistry,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import type {
   PluginContributionQueryResponse,
   PluginRpcPayload,

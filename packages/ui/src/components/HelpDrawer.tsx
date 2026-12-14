@@ -11,7 +11,7 @@
 import { useTranslation } from "react-i18next";
 import Tabs, { type TabsProps } from "antd/es/tabs";
 import type { ReactNode } from "react";
-import type { Contribution } from "@mamep2026/plugin-api";
+import type { Contribution } from "@mamep2026/plugin-api/host";
 import { KeyboardShortcutsTable } from "./KeyboardShortcutsTable";
 import { DocumentationPanel } from "./DocumentationPanel";
 import {

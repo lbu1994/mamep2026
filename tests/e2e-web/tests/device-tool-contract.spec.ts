@@ -39,12 +39,6 @@ test("device-only installation keeps its exchange across an unrelated install, c
         persist: false,
       },
     ],
-    input: {
-      title: { "en-US": "Input" },
-      formatField: "resource",
-      fileValue: "unused",
-    },
-    outputs: [],
   };
   const manifest = {
     id: "neutral-inspector",
@@ -67,9 +61,6 @@ test("device-only installation keeps its exchange across an unrelated install, c
     const exchange = {pdu:[3,0,1,0,1],response:[{size:4}]};
     export function activate() {}
     export function handleToolRequest(req) {
-      if (req.event === "change" && req.sessionId !== "configuration" && starts === 0) {
-        return {confirmation:{title:{"en-US":"Read test data?"},message:{"en-US":"Read the selected test resource."}}};
-      }
       if (req.event === "start") { starts++; return {exchange}; }
       if (req.event === "cancel") { cancelled = true; return {}; }
       if (req.event === "receive") { received = req.response[0] === 3; return starts === 2 && ++steps < 800 ? {exchange} : {complete:true}; }
@@ -113,12 +104,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
   const readSelected = page.getByRole("button", { name: "Read selected" });
   await readSelected.focus();
   await page.keyboard.press("Enter");
-  const confirmation = page.getByRole("dialog").filter({ hasText: "Read test data?" });
-  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(readSelected).toBeFocused();
-  await page.keyboard.press("Enter");
-  await confirmation.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByText("Received response", { exact: true }),
   ).toBeVisible();

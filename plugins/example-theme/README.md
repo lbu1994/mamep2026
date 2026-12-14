@@ -2,12 +2,12 @@
 
 > 安装时选择 `pnpm build:plugins` 生成的 `plugins/example-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
 
-本插件是「通过插件注册可选主题色」的**最小示例**。它向 `theme` 贡献点注册一个可选主题色
+本插件是「通过插件注册可选主题色」的**最小示例**。它向 `themes` 贡献点注册一个可选主题色
 「靛蓝」（Indigo），用户在 **Settings → 主题色** 下拉框中选用后，软件主色/链接色随之切换。
 
 - 包名：`@mamep2026/example-theme`
 - 插件 ID：`example-theme`
-- 贡献点：`theme`（唯一）
+- 贡献点：`themes`（唯一）
 - 性质：纯清单、**无 runtime**、`source:"installed"`
 - 安装方式：**手动安装**（Settings → Plugins → Install Plugin）
 
@@ -26,7 +26,7 @@
 | 文件                 | 运行时      | 用途                                                                                                        |
 | -------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
 | `release/manifest.json` | ✅ 唯一需要 | 插件「名片」：安装时被读取、校验、注册。交付所用。                                                          |
-| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`exampleThemeManifest`）+ `registerExampleThemePlugin`（供单测）；`tsc` 能查错。 |
+| `src/plugin.ts`      | ❌          | 用 TS 写带类型的 manifest（`exampleThemeManifest`）；`tsc` 能查错。 |
 | `src/index.ts`       | ❌          | 包出口（`exports` 指向），`export * from "./plugin"`。                                                      |
 | `src/plugin.test.ts` | ❌          | 单元测试：模拟注册表验证 manifest 合法、可注册。                                                            |
 | `package.json`       | ❌          | 声明为 pnpm workspace 包（`@mamep2026/example-theme`），提供 `typecheck/test/lint` 脚本。                   |
@@ -59,7 +59,7 @@
 - **不提供运行时 / 不执行脚本**：本示例无 `runtime`、无 `entry`，仅声明式贡献。
 - **不做对比度校验**：插件色按注册值直接应用，不提供运行时 AA 白字守卫。
 - **不做颜色残留缓存**：插件被禁用/卸载后，已持久化选中的该色回退默认蓝。
-- **不修改核心 / 不使用 `any`**：只经 `theme` 贡献点提交声明式数据。
+- **不修改核心 / 不使用 `any`**：只经 `themes` 贡献点提交声明式数据。
 
 ### 支持的多语言
 
@@ -94,50 +94,39 @@ plugins/example-theme/
 - 依赖 `@mamep2026/plugin-api: workspace:*`；devDeps `@mamep2026/test-kit`、
   `@mamep2026/typescript-config`、`typescript: catalog:`、`vitest: catalog:`。
 
-### 步骤 2：编写 manifest（提交 theme 贡献）
-
-在 `src/plugin.ts` 定义 `exampleThemeManifest`：
+### 步骤 2：用 SDK 编写清单
 
 ```ts
-import type { PluginManifest, PluginRegistry } from "@mamep2026/plugin-api";
+import { definePlugin } from "@mamep2026/plugin-api/sdk";
 
-export const EXAMPLE_THEME_PLUGIN_ID = "example-theme";
-
-export const exampleThemeManifest: PluginManifest = {
-  id: EXAMPLE_THEME_PLUGIN_ID,
+export const exampleThemeManifest = definePlugin({
+  id: "example-theme",
   name: "Example Theme",
   version: "0.0.0",
   apiVersion: "0.0",
-  description:
-    "An example plugin that demonstrates contributing an optional theme color preset.",
-  author: "Mamep2026 Team",
+  description: "主题色示例",
   platform: { web: true, node: false },
   requiredCapabilities: [],
   permissions: ["theme"],
   contributes: {
-    theme: {
-      colors: [
-        {
-          id: "indigo",
-          titleKey: "plugins.exampleThemeColor", // 作为回退标识（应用 i18n）
-          title: { "en-US": "Indigo", "zh-CN": "靛蓝" }, // 插件自带翻译
-          colorPrimary: "#4f46e5", // 仅需单一明亮主色；暗色/链接色由 antd 算法派生
-        },
-      ],
-    },
+    themes: [{
+      id: "indigo",
+      titleKey: "plugins.exampleThemeColor",
+      title: { "en-US": "Indigo", "zh-CN": "靛蓝" },
+      colorPrimary: "#4f46e5",
+    }],
   },
-};
+});
 ```
 
-> 提醒：`platform.web` 必须为 `true`（Settings → Plugins 安装时会做平台预检）；`permissions`
-> 需含 `"theme"`。
-
-### 步骤 3：导出注册函数（供测试/示例）
+### 步骤 3：在测试里注册
 
 ```ts
-export function registerExampleThemePlugin(registry: PluginRegistry) {
-  return registry.register(exampleThemeManifest, { source: "installed" });
-}
+import { createTestRegistry } from "@mamep2026/plugin-api/testing";
+import { exampleThemeManifest } from "./plugin";
+
+const registry = createTestRegistry();
+const result = registry.register(exampleThemeManifest, { source: "installed" });
 ```
 
 ### 步骤 4：生成插件清单，构建时打包到 release/manifest.json
@@ -146,7 +135,7 @@ export function registerExampleThemePlugin(registry: PluginRegistry) {
 
 ### 步骤 5：编写单元测试
 
-`src/plugin.test.ts` 校验：注册成功（`installed`、无 runtime）、`theme` 贡献经
+`src/plugin.test.ts` 校验：注册成功（`installed`、无 runtime）、`themes` 贡献经
 `THEME_CONTRIBUTION_SCHEMA` 解析、`title` 多语言值、`permissions` 为 `["theme"]`。
 
 ### 步骤 6：手动安装（本示例不随包，需手动装）
@@ -164,13 +153,12 @@ export function registerExampleThemePlugin(registry: PluginRegistry) {
 
 ### 贡献点 ID
 
-`theme` — 插件经 `manifest.contributes.theme` 提交可选主题色。
+`themes` — 插件经 `manifest.contributes.themes` 提交可选主题色。
 
 ### 贡献点 payload
 
 ```ts
-theme: {
-  colors: Array<{
+type Themes = Array<{
     id: string; // 色板内唯一（同一插件内不重复）
     titleKey: string; // 显示名 i18n 键（应用回退用）
     title?: {
@@ -179,13 +167,12 @@ theme: {
     };
     colorPrimary: string; // 单一明亮模式主色（种子）；链接色默认跟随主色，暗色/hover/active 由 antd 算法派生
   }>;
-}
 ```
 
 ### 校验（Zod）
 
 - `THEME_COLOR_PRESET_SCHEMA`：单条预设（`packages/plugin-api/src/builtin-contribution-points.ts`）。
-- `THEME_CONTRIBUTION_SCHEMA`：`theme` 贡献整体（`{ colors?: THEME_COLOR_PRESET_SCHEMA[] }`）。
+- `THEME_CONTRIBUTION_SCHEMA`：`themes` 贡献整体（`THEME_COLOR_PRESET_SCHEMA[]`）。
 
 ### 本体侧装配链（消费方）
 

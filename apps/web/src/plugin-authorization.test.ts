@@ -9,7 +9,7 @@ import {
   type PluginRemoteRuntime,
   type StoredPlugin,
   type PluginStoreData,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import {
   createWebPluginRemoteRuntime,
   loadWebPluginEntry,

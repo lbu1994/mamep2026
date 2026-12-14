@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createRegisterSheet, ok } from "@mamep2026/domain";
-import type { StoredSheetCheckRequest } from "@mamep2026/plugin-api";
+import type { StoredSheetCheckRequest } from "@mamep2026/plugin-api/host";
 import { parseWorkspace } from "@mamep2026/workspace";
 import { hostStoredSheetCheck } from "./host-stored-sheet";
 

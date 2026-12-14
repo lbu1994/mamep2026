@@ -22,12 +22,13 @@ import {
   type PluginStoreData,
   type PluginStorePort,
   type StoredPlugin,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/host";
 import { createHostPluginRuntime } from "@mamep2026/platform-node/plugin";
 import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
 import { activate, yaskawaMemobusManifest } from "./plugin";
 
-const protocol = yaskawaMemobusManifest.id;
+const owner = yaskawaMemobusManifest.id;
+const protocol = `${owner}:standard`;
 const request = [1, 0x67, 1, 0x0d, 0, 2, 0, 0x24, 0, 0x28, 0x8b, 0x29];
 const response = [1, 0x67, 1, 0x0d, 0, 4, 0x17, 0x70, 3, 0xe8, 0x47, 0xed];
 let source = "";
@@ -145,20 +146,20 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       ).toBe(true);
     };
     const tableIds = () =>
-      renderer.getContributions("tableType").map((item) => item.pluginId);
+      renderer.getContributions("tableTypes").map((item) => item.pluginId);
     try {
       register(record);
-      expect(tableIds()).toEqual([protocol]);
+      expect(tableIds()).toEqual([owner]);
       renderer.configureHostContributions(true);
       expect(tableIds()).toEqual([]);
       await fixture.runtime.sync();
       const first = fixture.runtime.getSnapshot();
       renderer.applyHostSnapshot(first);
-      expect(tableIds()).toEqual([protocol]);
-      renderer.markHostPluginPending(protocol);
+      expect(tableIds()).toEqual([owner]);
+      renderer.markHostPluginPending(owner);
       expect(tableIds()).toEqual([]);
       renderer.completeHostPluginSync();
-      expect(tableIds()).toEqual([protocol]);
+      expect(tableIds()).toEqual([owner]);
 
       await fixture.store.save({
         schemaVersion: 0,
@@ -171,18 +172,18 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
       expect(tableIds()).toEqual([]);
       // Electron's local RTU path uses renderer contributions even when the host is disabled.
       renderer.configureHostContributions(false);
-      expect(tableIds()).toEqual([protocol]);
+      expect(tableIds()).toEqual([owner]);
       renderer.configureHostContributions(true);
 
       const replacement = approved(source + "\n// New approved source\n");
-      expect(renderer.unregister(protocol).ok).toBe(true);
+      expect(renderer.unregister(owner).ok).toBe(true);
       register(replacement);
       expect(tableIds()).toEqual([]);
       await fixture.store.save({ schemaVersion: 0, plugins: [replacement] });
       await fixture.runtime.sync();
       renderer.applyHostSnapshot(fixture.runtime.getSnapshot());
-      expect(tableIds()).toEqual([protocol]);
-      expect(renderer.getHostState(protocol)?.contentDigest).toBe(
+      expect(tableIds()).toEqual([owner]);
+      expect(renderer.getHostState(owner)?.contentDigest).toBe(
         replacement.approval?.contentDigest,
       );
     } finally {

@@ -4,11 +4,11 @@ import {
   decodeToolBytes,
   encodeToolBytes,
   toolRequestSchema,
-  type PluginManifest,
+  definePlugin,
   type ToolValues,
   type ToolReply,
   type ToolRequest,
-} from "@mamep2026/plugin-api";
+} from "@mamep2026/plugin-api/sdk";
 import { Crc, polynomialFormula, type CrcParameters } from "./crc";
 import { PRESETS } from "./presets";
 import { parseInput } from "./input";
@@ -16,7 +16,7 @@ import { CalculatorError } from "./i18n";
 import { calculator } from "./view";
 export { calculator };
 
-export const manifest: PluginManifest = {
+export const manifest = definePlugin({
   id: "crc-calculator",
   name: "CRC Calculator",
   version: "0.0.0",
@@ -30,7 +30,7 @@ export const manifest: PluginManifest = {
   requiredCapabilities: [],
   permissions: ["ui-contribution", "file-read"],
   contributes: { tools: [calculator] },
-};
+});
 
 /** Activation does not read files, calculate or contact a device. */
 export function activate(): void {

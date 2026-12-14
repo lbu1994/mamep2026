@@ -380,24 +380,35 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
     ).toBe(true);
   });
 
-  it("canHandleToolbarAction：runtime 声明 handler 且启用 → true；禁用/无 handler → false", () => {
+  it("canExecuteCommand：runtime 声明 handler 且启用 → true；禁用/无 handler → false", () => {
     const registry = new PluginRegistry();
     const handle = vi.fn();
     registry.register(
       manifest({
         id: "acts",
-        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        permissions: ["communication", "device-write"],
+        contributes: {
+          commands: [
+            {
+              id: "a-b",
+              titleKey: "action",
+              scope: "device",
+              operation: "write",
+            },
+          ],
+        },
         platform: { web: true, node: true },
       }),
       {
+        approvedPermissions: ["communication", "device-write"],
         source: "installed",
-        runtime: { activate() {}, handleToolbarAction: handle },
+        runtime: { activate() {}, executeCommand: handle },
       },
     );
-    expect(registry.canHandleToolbarAction("acts", "a.b")).toBe(true);
+    expect(registry.canExecuteCommand("acts", "a-b")).toBe(true);
     registry.setEnabled("acts", false);
-    expect(registry.canHandleToolbarAction("acts", "a.b")).toBe(false);
-    expect(registry.canHandleToolbarAction("unknown", "a.b")).toBe(false);
+    expect(registry.canExecuteCommand("acts", "a-b")).toBe(false);
+    expect(registry.canExecuteCommand("unknown", "a-b")).toBe(false);
   });
 
   it("dispatches identically named actions by owner, target and current handler", async () => {
@@ -411,33 +422,47 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
       registry.register(
         manifest({
           id: owner,
+          permissions: ["communication"],
           contributes: {
-            toolbarAction: [
-              { id: "run", titleKey: "Run", targetTableType: "words" },
+            commands: [
+              {
+                id: "run",
+                titleKey: "Run",
+                targetTableTypes: [owner + ":words"],
+                scope: "table",
+                operation: "read",
+              },
             ],
           },
         }),
-        { runtime: { activate() {}, handleToolbarAction: handle } },
+        {
+          approvedPermissions: ["communication"],
+          runtime: { activate() {}, executeCommand: handle },
+        },
       );
     }
-    expect(
-      registry.canHandleToolbarAction("first", "run", "second:words"),
-    ).toBe(false);
-    expect(registry.canHandleToolbarAction("first", "run", "first:words")).toBe(
+    expect(registry.canExecuteCommand("first", "run", "second:words")).toBe(
+      false,
+    );
+    expect(registry.canExecuteCommand("first", "run", "first:words")).toBe(
       true,
     );
-    expect(registry.canHandleToolbarAction("first", "undeclared")).toBe(false);
-    expect((await registry.invokeToolbarAction("first", "run")).ok).toBe(true);
+    expect(registry.canExecuteCommand("first", "undeclared")).toBe(false);
+    expect(
+      (
+        await registry.executeCommand("first", "run", {
+          sheetType: "first:words",
+        })
+      ).ok,
+    ).toBe(true);
     expect(a).toHaveBeenCalledOnce();
     expect(b).not.toHaveBeenCalled();
     await registry.setEnabled("second", false);
-    expect((await registry.invokeToolbarAction("second", "run")).ok).toBe(
-      false,
-    );
+    expect((await registry.executeCommand("second", "run")).ok).toBe(false);
     expect(b).not.toHaveBeenCalled();
   });
 
-  it("invokeToolbarAction：委托 runtime handler，ctx.communication 按 pluginId 经工厂绑定", async () => {
+  it("executeCommand：委托 runtime handler，ctx.communication 按 pluginId 经工厂绑定", async () => {
     const communicationApiFactory = vi.fn(() => ({
       readRegisters: vi.fn(async () => ({ ok: true as const, value: [1] })),
       writeRegisters: vi.fn(async () => ({
@@ -457,15 +482,26 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
     registry.register(
       manifest({
         id: "acts",
-        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        permissions: ["communication", "device-write"],
+        contributes: {
+          commands: [
+            {
+              id: "a-b",
+              titleKey: "action",
+              scope: "device",
+              operation: "write",
+            },
+          ],
+        },
         platform: { web: true, node: true },
       }),
       {
+        approvedPermissions: ["communication", "device-write"],
         source: "installed",
-        runtime: { activate() {}, handleToolbarAction: handle },
+        runtime: { activate() {}, executeCommand: handle },
       },
     );
-    const result = await registry.invokeToolbarAction("acts", "a.b");
+    const result = await registry.executeCommand("acts", "a-b");
     expect(result.ok).toBe(true);
     expect(handle).toHaveBeenCalledTimes(1);
     expect(communicationApiFactory).toHaveBeenCalledWith(
@@ -477,17 +513,27 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
     );
   });
 
-  it("invokeToolbarAction：无 handler → PLUGIN_ACTION_NOT_HANDLED；handler 抛错 → PLUGIN_HOOK_FAILED", async () => {
+  it("executeCommand：无 handler → PLUGIN_ACTION_NOT_HANDLED；handler 抛错 → PLUGIN_HOOK_FAILED", async () => {
     const registry = new PluginRegistry();
     registry.register(
       manifest({
         id: "acts",
-        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        permissions: ["communication", "device-write"],
+        contributes: {
+          commands: [
+            {
+              id: "a-b",
+              titleKey: "action",
+              scope: "device",
+              operation: "write",
+            },
+          ],
+        },
         platform: { web: true, node: true },
       }),
       { source: "installed", runtime: { activate() {} } },
     );
-    const missing = await registry.invokeToolbarAction("acts", "a.b");
+    const missing = await registry.executeCommand("acts", "a-b");
     expect(missing.ok).toBe(false);
     if (!missing.ok)
       expect(missing.error.code).toBe("PLUGIN_ACTION_NOT_HANDLED");
@@ -495,20 +541,31 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
     registry.register(
       manifest({
         id: "throws",
-        contributes: { toolbarAction: [{ id: "a.b", titleKey: "action" }] },
+        permissions: ["communication", "device-write"],
+        contributes: {
+          commands: [
+            {
+              id: "a-b",
+              titleKey: "action",
+              scope: "device",
+              operation: "write",
+            },
+          ],
+        },
         platform: { web: true, node: true },
       }),
       {
+        approvedPermissions: ["communication", "device-write"],
         source: "installed",
         runtime: {
           activate() {},
-          handleToolbarAction() {
+          executeCommand() {
             throw new Error("boom");
           },
         },
       },
     );
-    const failed = await registry.invokeToolbarAction("throws", "a.b");
+    const failed = await registry.executeCommand("throws", "a-b");
     expect(failed.ok).toBe(false);
     if (!failed.ok) expect(failed.error.code).toBe("PLUGIN_HOOK_FAILED");
   });
@@ -569,7 +626,28 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
       },
     });
     registry.register(
-      manifest({ id: "sync-x", platform: { web: true, node: true } }),
+      manifest({
+        id: "sync-x",
+        platform: { web: true, node: true },
+        contributes: {
+          protocols: [
+            {
+              protocolId: "custom",
+              framing: "custom-frame",
+              titleKey: "custom",
+            },
+          ],
+          addressTransforms: [{ id: "t1", protocol: "rtu" }],
+          tableTypes: [
+            {
+              id: "words",
+              protocolId: "custom",
+              titleKey: "words",
+              addressAlias: { id: "a1", titleKey: "alias" },
+            },
+          ],
+        },
+      }),
       {
         source: "installed",
         runtime: {
@@ -600,7 +678,10 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
         },
       },
     );
-    expect(captured).toEqual({ pluginId: "sync-x", codecList: ["custom"] });
+    expect(captured).toEqual({
+      pluginId: "sync-x",
+      codecList: ["sync-x:custom"],
+    });
     expect(codecRegister).toHaveBeenCalledTimes(1);
     expect(transformRegister).toHaveBeenCalledTimes(1);
     expect(aliasRegister).toHaveBeenCalledTimes(1);

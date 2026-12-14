@@ -5,7 +5,12 @@
  * （web Worker / Node worker_threads）执行，经 PluginCommunicationApi 代理桥与主线程通信。
  * activate 抛错 → PLUGIN_HOOK_FAILED → 禁用故障贡献点 → 核心保持可用。
  */
-import type { MamepError, RegisterSheet, RegisterAddressLayout, Result } from "@mamep2026/domain";
+import type {
+  MamepError,
+  RegisterSheet,
+  RegisterAddressLayout,
+  Result,
+} from "@mamep2026/domain";
 import type { PluginCommunicationApi } from "./plugin-communication-api";
 import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
@@ -24,18 +29,18 @@ export interface PluginRuntime {
   acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Process bounded, user-driven tool events without access to UI state. */
   handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
-  activate(ctx: PluginContext): void | Promise<void>;
+  activate(ctx: SyncContributionContext): void | Promise<void>;
   deactivate?(): void | Promise<void>;
   /** 释放运行时资源（可选；远程运行时关闭隔离线程用）。 */
   dispose?(): void | Promise<void>;
   /**
-   * 工具栏动作处理器（插件外部化）：插件声明式 toolbarAction 贡献的执行面——
+   * 工具栏动作处理器（插件外部化）：插件 commands 贡献的执行面——
    * 经 ctx.communication（PluginCommunicationApi，走统一调度器）完成设备操作
    * （如厂商 ROM/RAM 确定指令写入固定寄存器）。未声明 = 动作不可用（UI 置灰）。
    */
-  handleToolbarAction?(
+  executeCommand?(
     actionId: string,
-    ctx: PluginContext,
+    ctx: CommandContext,
   ): Result<void> | Promise<Result<void>> | void;
 }
 
@@ -71,12 +76,12 @@ export interface PluginLocalEntry {
   handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   /** 插件清单（未校验；由 PluginRegistry.register 走 pluginManifestSchema）。 */
   manifest: unknown;
-  activate(ctx: PluginContext): void | Promise<void>;
+  activate(ctx: SyncContributionContext): void | Promise<void>;
   deactivate?(): void | Promise<void>;
-  /** 工具栏动作处理面（可选；实现同 PluginRuntime.handleToolbarAction）。 */
-  handleToolbarAction?(
+  /** 工具栏动作处理面（可选；实现同 PluginRuntime.executeCommand）。 */
+  executeCommand?(
     actionId: string,
-    ctx: PluginContext,
+    ctx: CommandContext,
   ): Result<void> | Promise<Result<void>> | void;
 }
 
@@ -128,13 +133,20 @@ export interface PluginFrameParser {
  * 于 `pnpm typecheck` 阶段暴露。
  */
 /** 标准 Modbus 功能码扩展。宿主处理串口与 TCP 封装。 */
-export interface PluginModbusPduCodec extends Pick<PluginFullFrameCodec,
-  "protocolId" | "addressLayout" | "maxRead" | "maxWrite" | "mapException"> {
+export interface PluginModbusPduCodec extends Pick<
+  PluginFullFrameCodec,
+  "protocolId" | "addressLayout" | "maxRead" | "maxWrite" | "mapException"
+> {
   readonly transport: "modbus";
   encodeRead(request: PluginCodecReadRequest): Uint8Array;
   encodeWrite(request: PluginCodecWriteRequest): Uint8Array;
-  responseLength(expect: PluginCodecExpect): import("@mamep2026/domain").PduLengthRule[];
-  decodeResponse(pdu: Uint8Array, expect: PluginCodecExpect): Result<PluginCodecDecodedResponse>;
+  responseLength(
+    expect: PluginCodecExpect,
+  ): import("@mamep2026/domain").PduLengthRule[];
+  decodeResponse(
+    pdu: Uint8Array,
+    expect: PluginCodecExpect,
+  ): Result<PluginCodecDecodedResponse>;
 }
 
 export type PluginRegisteredCodec = PluginFullFrameCodec | PluginModbusPduCodec;
@@ -182,8 +194,14 @@ export interface PluginSyncRegistries {
 }
 
 /** Host-only factory. Each activation receives a fresh, revocable codec scope. */
-export interface PluginHostSyncRegistries extends Omit<PluginSyncRegistries, "protocol"> {
-  readonly codec: { register(codec: PluginRegisteredCodec): Result<void>; list(): string[] };
+export interface PluginHostSyncRegistries extends Omit<
+  PluginSyncRegistries,
+  "protocol"
+> {
+  readonly codec: {
+    register(codec: PluginRegisteredCodec): Result<void>;
+    list(): string[];
+  };
   readonly dataType: DataTypeRegistry & { remove(id: string): void };
   readonly addressTransform: AddressTransformRegistry & {
     remove(id: string): void;
@@ -196,10 +214,17 @@ export interface PluginHostSyncRegistries extends Omit<PluginSyncRegistries, "pr
   };
 }
 
-/** 传给 activate/deactivate 的插件上下文。 */ export interface PluginContext {
+/** 命令能力由宿主按调用单独授予和回收。 */
+export interface CommandContext {
+  readonly pluginId: string;
+  readonly communication: PluginCommunicationApi;
+}
+export interface PluginContext {
   pluginId: string;
   /** 唯一通信面（不暴露 Transport / socket 句柄，经统一调度器）。 */
   communication: PluginCommunicationApi;
+}
+export interface SyncContributionContext extends PluginContext {
   /** 同步贡献注册面：activate 时注册 codec/dataType/addressTransform。 */
   registries: PluginSyncRegistries;
 }
@@ -210,7 +235,7 @@ export const PLUGIN_HOOK_FAILED = "PLUGIN_HOOK_FAILED";
 /**
  * 把同进程 entry 模块装配为注册表可用的运行时：
  * 同进程加载器（`loadWebPluginEntry` / `loadNodePluginEntry`）与装配层共用的胶水，
- * 把 `PluginLocalEntry` 的 `activate`/`deactivate`/`handleToolbarAction` 映射为 `PluginRuntime`。
+ * 把 `PluginLocalEntry` 的 `activate`/`deactivate`/`executeCommand` 映射为 `PluginRuntime`。
  */
 export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
   return {
@@ -227,10 +252,10 @@ export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
     ...(entry.deactivate !== undefined
       ? { deactivate: () => entry.deactivate?.() }
       : {}),
-    ...(entry.handleToolbarAction !== undefined
+    ...(entry.executeCommand !== undefined
       ? {
-          handleToolbarAction: (actionId: string, ctx: PluginContext) =>
-            entry.handleToolbarAction?.(actionId, ctx),
+          executeCommand: (actionId: string, ctx: CommandContext) =>
+            entry.executeCommand?.(actionId, ctx),
         }
       : {}),
   };

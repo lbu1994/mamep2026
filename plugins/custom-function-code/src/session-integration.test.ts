@@ -4,7 +4,7 @@ import {
   createCancellationToken,
 } from "@mamep2026/communication";
 import { createDefaultRtuProfile, ok } from "@mamep2026/domain";
-import { runtimeFromLocalEntry } from "@mamep2026/plugin-api";
+import { runtimeFromLocalEntry } from "@mamep2026/plugin-api/host";
 import { appendCrc } from "@mamep2026/protocol-modbus";
 import { FakeTransport, VirtualClock } from "@mamep2026/test-kit";
 import { createPluginTestHarness } from "@mamep2026/test-kit/plugin";
