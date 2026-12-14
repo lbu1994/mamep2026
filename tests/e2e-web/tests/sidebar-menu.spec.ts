@@ -1,7 +1,7 @@
 import { addHoldingTable, groupTablesByType } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Page } from "@playwright/test";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(BASE_URL);
@@ -35,6 +35,36 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
   await settings.getByRole("tab", { name: "About", exact: true }).click();
   await expect(settings).toContainText(/Version.*\d+\.\d+\.\d+/i);
 
+});
+
+test("table list options menu stays inside a short window and keeps every item clickable", async ({
+  page,
+}) => {
+  // 回归：菜单比触发点下方空间高时，角位弹层只翻转不位移，曾直接越出窗口底部，
+  // 末尾条目（新建表类型）点不到。
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await openApp(page);
+  await page.getByRole("button", { name: "Table list options" }).click();
+
+  const menu = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
+  await expect(menu).toBeVisible();
+  const lastItem = menu.getByRole("menuitem", {
+    name: "Input registers · R",
+    exact: true,
+  });
+  await expect(lastItem).toBeVisible();
+  const box = await lastItem.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  // 允许 1px 取整误差；修复前该项会落到窗口底部之外（约 345px > 300px）。
+  expect(box.y + box.height).toBeLessThanOrEqual(301);
+
+  await lastItem.click();
+  // 初始活动表是 HOLDING REGISTERS，切到新建的 INPUT REGISTERS 表即证明末尾项真的生效。
+  await expect(
+    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+  ).toContainText("INPUT REGISTERS");
 });
 
 test("top bar shows connection status and opens Help through Settings", async ({ page }) => {
