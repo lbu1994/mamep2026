@@ -284,8 +284,9 @@ test("RTU 自动选择 COM4（来自 config/connections.json）+ 连接 Online",
 
   // 端口标签出现在弹窗（已选中）。
   await expect(modal).toContainText(rtu.port, { timeout: 8000 });
-  // 真实端口稳定连接：RTU 超时手动输入设 Select 上限 100ms。
-  await setRtuTimeoutSelect(page, modal, 100);
+  // 真实端口稳定连接：RTU 超时手动输入设 500ms。100ms 在 Electron 负载高时
+  // 会把正常往返（从站 20ms 组帧 + 响应）误判为超时，导致偶发失败。
+  await setRtuTimeoutSelect(page, modal, 500);
 
   // Connect → Online，弹窗关闭。
   await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();

@@ -76,7 +76,7 @@ export async function addHoldingTable(scope: Page | Frame) {
  * 断言随之失效）。这里先读取当前状态，只在不满足时才切换。
  */
 export async function groupTablesByType(scope: Page | Frame) {
-  await scope.getByRole("button", { name: "Table list options" }).click();
+  const trigger = scope.getByRole("button", { name: "Table list options" });
   const group = scope.getByRole("menuitem", {
     name: "Group by Table Type",
     exact: true,
@@ -85,13 +85,23 @@ export async function groupTablesByType(scope: Page | Frame) {
     name: "Show Flat List",
     exact: true,
   });
-  await expect(group.or(flat)).toBeVisible();
-  if (await group.isVisible()) {
-    await group.click();
+  const groupHead = scope.locator("[data-sheet-group]").first();
+  // 菜单开合动画期间菜单项可能短暂脱离文档：isVisible() 这类瞬时采样会误判
+  // “已分组”而只关闭菜单，分组实际未生效。这里改用可重试的完整流程，并以
+  // 侧栏分组头作为分组已生效的直接证据，失败时重新执行（幂等）。
+  await expect(async () => {
+    // 关闭可能残留的菜单，保证下一次触发器点击是“打开”。
+    await scope.locator("body").press("Escape");
+    await trigger.click();
+    await expect(group.or(flat)).toBeVisible({ timeout: 2000 });
+    if ((await group.count()) > 0) {
+      await group.click();
+    } else {
+      // 已分组：再次点击触发器收起菜单（Frame 上无法直接发按键，点击两处通用）。
+      await trigger.click();
+    }
     await expect(group).toHaveCount(0);
-    return;
-  }
-  // 已分组：再次点击触发器收起菜单（Frame 上无法直接发按键，点击两处通用）。
-  await scope.getByRole("button", { name: "Table list options" }).click();
-  await expect(flat).toHaveCount(0);
+    await expect(flat).toHaveCount(0);
+    await expect(groupHead).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 15_000 });
 }

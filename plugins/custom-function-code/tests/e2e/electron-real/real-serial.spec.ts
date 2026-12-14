@@ -194,7 +194,8 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
       .filter({ hasText: rtu.port });
     await portOption.waitFor({ state: "visible", timeout: 15_000 });
     await portOption.click();
-    await setRtuTimeoutSelect(page, modal, 100);
+    // 500ms：100ms 在 Electron 负载高时会把正常往返误判为超时。
+    await setRtuTimeoutSelect(page, modal, 500);
     await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
     await expect(page.locator(".ant-layout-header")).toContainText("Online", {
       timeout: CONNECTED_TIMEOUT,
