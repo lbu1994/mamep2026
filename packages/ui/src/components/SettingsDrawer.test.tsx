@@ -308,7 +308,9 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
       platform: { web: true, node: false },
       permissions: ["ui-contribution"],
       contributes: {
-        settings: { id: "with-settings.section", titleKey: "plugins.author" },
+        settings: [
+          { id: "settings-section", titleKey: "plugins.author" },
+        ],
       },
     });
     renderDrawer(registry);
