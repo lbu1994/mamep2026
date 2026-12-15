@@ -2,14 +2,14 @@
  * panels 贡献示例插件 e2e（mockTransport=1，浏览器端）。
  *
  * 覆盖：
- * - 安装 `example-panel`（纯清单 manifest，`ui-contribution` 权限）→ 底部面板出现「Plugins」页签，
- *   页签内渲染面板区块（标题 + 占位内容）；
+ * - 安装 `example-panel`（页面插件，`ui-contribution` 权限）→ 底部面板出现「Plugins」页签，
+ *   页签内渲染面板区块（点击计数与独立设置页）；
  * - 卸载后贡献回收 → 底部面板的「Plugins」页签消失；
  * - 全程无 console 错误。
  *
  * Run `pnpm build:plugins` first (`plugins/example-panel/release/manifest.json`).
  * `pnpm --filter @mamep2026/example-panel test:e2e:web` 已自动先构建。
- * 标题解析优先级（插件自带 `title` → 英文 → 应用 i18n `titleKey`）由单测覆盖
+ * 标题解析优先级（插件自带 `title` → 英文）由单测覆盖
  * （`packages/ui/src/plugin/plugin-title.test.ts`、`plugin-contributions.test.tsx`），
  * 本 spec 负责「贡献 → 界面接线」的端到端验证。
  */
@@ -21,7 +21,10 @@ import {
   pluginArtifact,
 } from "@mamep2026/e2e-web/helpers/manual-plugins";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL =
+  "http://localhost:" +
+  (process.env.MAMEP_E2E_PORT ?? 5173) +
+  "/?mockTransport=1";
 const PLUGIN_NAME = "Example Panel";
 
 async function openApp(page: Page): Promise<string[]> {
@@ -43,7 +46,7 @@ function bottomPluginsTab(page: Page) {
   return page.locator(".bottom-panel").getByRole("tab", { name: "Plugins" });
 }
 
-/** 安装示例插件（纯清单 manifest 产物）。 */
+/** 安装示例插件（页面插件 产物）。 */
 async function installExamplePanel(page: Page): Promise<void> {
   await installPluginFile(page, {
     filePath: pluginArtifact("example-panel", "manifest.json"),
@@ -68,11 +71,22 @@ test("panel contribution renders after installation and disappears after uninsta
   const panels = page.locator('.bottom-panel [data-testid="plugin-panels"]');
   await expect(panels).toBeVisible();
   await expect(panels).toContainText(PLUGIN_NAME);
-  // 占位内容（交互式面板组件机制属）。
-  await expect(panels).toContainText(
-    "Plugin panel content will be provided by the plugin runtime.",
-  );
-
+  await expect(panels.locator("iframe")).toHaveCount(0);
+  await panels.getByRole("button", { name: PLUGIN_NAME }).click();
+  const counter = panels.frameLocator("iframe").getByRole("button");
+  await expect(counter).toHaveText("Clicks 0");
+  await counter.click();
+  await expect(counter).toHaveText("Clicks 1");
+  await openPluginsSection(page);
+  const settings = page.getByTestId("plugin-settings");
+  await settings.getByRole("button", { name: "Panel preferences" }).click();
+  const preference = settings.frameLocator("iframe").getByRole("button");
+  await expect(preference).toHaveText("Increment by 1");
+  await preference.click();
+  await expect(preference).toHaveText("Increment by 2");
+  await closeSettings(page);
+  await counter.click();
+  await expect(counter).toHaveText("Clicks 3");
   // 卸载（Settings → Plugins → Uninstall → 确认）。
   const section = await openPluginsSection(page);
   const row = section

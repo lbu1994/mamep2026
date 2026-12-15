@@ -159,6 +159,9 @@ export class VscodeAppHost
   /** 桌面端不走浏览器兼容性提示（串口能力经能力矩阵声明）。 */
   readonly browserCompatibility: BrowserCompatibility | null = null;
   readonly pluginRegistry: PluginRegistry;
+  loadPageRuntime() {
+    return import("@mamep2026/platform-web/page-runtime");
+  }
   readonly appVersion = __APP_VERSION__;
   readonly platform = "vscode" as const;
 

@@ -1,0 +1,20 @@
+{
+  "name": "@mamep2026/plugin-sdk",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "@mamep2026/typescript-config": "workspace:*"
+  },
+  "dependencies": {
+    "@mamep2026/plugin-api": "workspace:*"
+  }
+}

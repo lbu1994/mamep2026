@@ -1,11 +1,22 @@
 import { BUILTIN_CONTRIBUTION_POINTS } from "./builtin-contribution-points";
 import { z } from "zod";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
-import { PLUGIN_API_VERSION, pluginManifestSchema } from "./manifest";
+import {
+  type PluginManifest,
+  PLUGIN_API_VERSION,
+  pluginManifestSchema,
+} from "./manifest";
 import type { PluginContentHasher } from "./plugin-approval";
-import { assertPluginSourceBudget } from "./runtime-limits";
+import {
+  resourcesSchema,
+  checkEntries,
+  packageContent,
+  type PluginResource,
+  resourceSize,
+  RESOURCE_LIMITS,
+} from "./resources";
 
-/** Hash the UTF-8 bytes of entrySource without trimming or newline conversion. */
+/** Hash the canonical manifest and resource list. */
 export const pluginIntegritySchema = z
   .object({
     algorithm: z.literal("SHA-256"),
@@ -41,16 +52,21 @@ export const pluginPackageSchema = z
     format: z.literal("mamep-plugin"),
     schemaVersion: z.literal(0),
     manifest: packagedManifestSchema,
-    entrySource: z.string().optional(),
+    resources: resourcesSchema.optional(),
     integrity: pluginIntegritySchema.optional(),
   })
   .strict()
   .superRefine((value, context) => {
-    if ((value.entrySource === undefined) !== (value.integrity === undefined)) {
+    if (!checkEntries(value.manifest, value.resources))
+      context.addIssue({
+        code: "custom",
+        message: "Invalid page, worker or extension entry",
+      });
+    if ((value.resources === undefined) !== (value.integrity === undefined)) {
       context.addIssue({
         // Avoid loading Zod's compatibility constants in the startup path.
         code: "custom",
-        message: "entrySource and integrity must appear together",
+        message: "resources and integrity must appear together",
       });
     }
   });
@@ -65,6 +81,12 @@ export const pluginBundleSchema = z
   })
   .strict()
   .superRefine((value, context) => {
+    if (
+      value.plugins
+        .flatMap((p) => p.resources ?? [])
+        .reduce((n, r) => n + resourceSize(r), 0) > RESOURCE_LIMITS.bundle
+    )
+      context.addIssue({ code: "custom", message: "Plugin bundle too large" });
     const ids = value.plugins.map((plugin) => plugin.manifest.id);
     if (new Set(ids).size !== ids.length) {
       context.addIssue({
@@ -80,8 +102,6 @@ export type PluginDistribution = PluginPackage | PluginBundle;
 function parsePackageValue(data: unknown): Result<PluginPackage> {
   const parsed = pluginPackageSchema.safeParse(data);
   if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
-  if (parsed.data.entrySource !== undefined)
-    assertPluginSourceBudget(parsed.data.entrySource);
   return ok(parsed.data);
 }
 
@@ -89,10 +109,6 @@ function parsePackageValue(data: unknown): Result<PluginPackage> {
 function parseBundleValue(data: unknown): Result<PluginBundle> {
   const parsed = pluginBundleSchema.safeParse(data);
   if (!parsed.success) return fail(pluginPackageError(parsed.error.message));
-  for (const plugin of parsed.data.plugins) {
-    if (plugin.entrySource !== undefined)
-      assertPluginSourceBudget(plugin.entrySource);
-  }
   return ok(parsed.data);
 }
 
@@ -134,12 +150,11 @@ export function parsePluginDistributionJson(
   }
 }
 
-/** Create metadata only for the UTF-8 source embedded in a distribution package. */
+/** Create metadata only for the UTF-8 source of a canonical distribution package. */
 export async function createPluginIntegrity(
   source: string,
   hash: PluginContentHasher,
 ): Promise<PluginIntegrity> {
-  assertPluginSourceBudget(source);
   return {
     algorithm: "SHA-256",
     encoding: "utf-8",
@@ -150,22 +165,26 @@ export async function createPluginIntegrity(
 /** Reject missing, unsupported or mismatched metadata before creating an executable runtime. */
 export async function verifyPluginIntegrity(
   plugin: {
-    entrySource?: string | undefined;
+    manifest: PluginManifest;
+    resources?: PluginResource[] | undefined;
     integrity?: PluginIntegrity | undefined;
   },
   hash: PluginContentHasher,
 ): Promise<Result<void>> {
-  if (plugin.entrySource === undefined) {
+  if (!checkEntries(plugin.manifest, plugin.resources))
+    return fail(pluginPackageError("Invalid resource entry"));
+  if (plugin.resources === undefined) {
     return plugin.integrity === undefined
       ? ok(undefined)
       : fail(pluginPackageError("manifest-only plugin contains integrity"));
   }
   try {
-    assertPluginSourceBudget(plugin.entrySource);
+    resourcesSchema.parse(plugin.resources);
     const parsed = pluginIntegritySchema.safeParse(plugin.integrity);
     if (
       !parsed.success ||
-      (await hash(plugin.entrySource)) !== parsed.data.digest
+      (await hash(packageContent(plugin.manifest, plugin.resources))) !==
+        parsed.data.digest
     ) {
       return fail(pluginPackageError("plugin source integrity check failed"));
     }

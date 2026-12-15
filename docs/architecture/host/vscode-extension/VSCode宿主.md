@@ -94,20 +94,20 @@ Promise，等待会话释放；宿主插件在扩展停用时注销。完整规�
 
 Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记录，通过 Node 宿主插件运行时装配宿主侧 codec 与地址变换。基础表 codec 仍由核心注册；插件 codec 覆盖在宿主插件注册表上。
 
-宿主只加载已启用、`executionMode: "same-process"` 且带 `entrySource` 的插件。RTU 会话在 Extension Host 中承载，因此插件 codec 和表级地址变换可沿真实 RPC 路径生效。插件集合变化只撤销发生变化的插件本次激活的贡献。其他插件的传输继续运行，卸载或禁用的插件立即失效。
+宿主只加载已启用、`executionMode: "same-process"` 且在 `resources` 中提供扩展入口的插件。RTU 会话在 Extension Host 中承载，因此插件 codec 和表级地址变换可沿真实 RPC 路径生效。插件集合变化只撤销发生变化的插件本次激活的贡献。其他插件的传输继续运行，卸载或禁用的插件立即失效。
 
 插件 Webview 保存成功后触发宿主同步；保存失败不得同步。扩展停用时注销宿主插件并释放可重建注册表。Webview 不直接加载或执行 Node Host 插件，也不取得插件 entry 或注册表对象。
 
-### 插件源码文件存储
+### 插件资源文件存储
 
 **Base behavior**：`entrySource` 随完整插件记录写入 `globalState`，大型插件增加扩展状态体积。
 
 **Current behavior**：[GlobalStatePluginStore](../../../../apps/vscode-extension/src/plugin-store.ts)
 在 `globalState` 的 `mamep2026.plugins.v0` 键保存 `storageVersion: 0` 文件索引。
 索引保留 `schemaVersion: 0`、Manifest、启用状态、执行模式、完整性摘要和批准记录；
-可执行插件以 `entryFile` 替代 `entrySource`。源码写入
-`globalStorageUri/plugin-sources-v0/<SHA-256>.mjs`，摘要取原始源码的 UTF-8 字节。
-纯清单插件没有源码文件。共享 `PluginStorePort` 和 IPC 仍传递完整 v0 数据，不暴露文件路径操作。
+索引使用 `entryFile` 引用资源文件。存储层将 `JSON.stringify(resources)` 的 UTF-8 字节写入
+`globalStorageUri/plugin-sources-v0/<SHA-256>.resources.json`，文件名摘要取自这些字节。
+纯清单插件没有资源文件。共享 `PluginStorePort` 和 IPC 传递完整 v0 数据。旧 `.mjs` 文件只供清理，不能作为新版入口。
 
 保存依次执行：
 
@@ -122,7 +122,7 @@ Extension Host 从 `GlobalStatePluginStore` 读取与 Webview 共用的插件记
 
 加载与保存共用实例内队列。无索引时返回空存储。低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。未知索引版本、内联源码混入文件索引、
 非法文件引用或非法清理引用返回 `PLUGIN_STORE_SCHEMA_INVALID`。文件名只接受 64 位小写
-十六进制摘要和 `.mjs` 后缀，拒绝绝对路径、URL 和目录跳转。加载校验文件内容与文件名摘要，
+十六进制摘要和 `.resources.json` 后缀，拒绝绝对路径、URL 和目录跳转。加载校验文件内容与文件名摘要，
 缺失、不可读或摘要不符返回 `PLUGIN_STORE_READ_FAILED`，不改为空插件列表。
 
 源码发布、索引提交或卸载索引更新失败返回 `PLUGIN_STORE_WRITE_FAILED`，宿主不执行保存成功同步。

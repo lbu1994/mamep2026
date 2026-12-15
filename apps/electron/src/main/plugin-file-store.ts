@@ -18,6 +18,7 @@ import type {
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
+  separateRetired,
   pluginStoreDataSchema,
   salvagePluginStoreData,
 } from "@mamep2026/plugin-api/host";
@@ -109,6 +110,8 @@ export class PluginFileStore implements PluginStorePort {
       if (!primary) return ok(createEmptyPluginStoreData());
       const parsed = primary.result;
       if (parsed.ok) return parsed;
+      const split = splitRaw(primary.raw);
+      if (split.retired.length) return parsePluginStoreData(split.active);
       if (backup?.result.ok) {
         await this.writeAtomic(backup.raw).catch(() => undefined);
         return backup.result;
@@ -183,8 +186,11 @@ export class PluginFileStore implements PluginStorePort {
           }),
         );
       }
+      let retired: unknown[] = [];
       for (const name of [MAIN_FILE, BACKUP_FILE]) {
         const previous = await this.readStored(name);
+        if (name === MAIN_FILE && previous && !previous.result.ok)
+          retired = splitRaw(previous.raw).retired;
         if (
           previous &&
           !previous.result.ok &&
@@ -192,7 +198,12 @@ export class PluginFileStore implements PluginStorePort {
         )
           return previous.result;
       }
-      await this.writeAtomic(JSON.stringify(validated.data));
+      await this.writeAtomic(
+        JSON.stringify({
+          ...validated.data,
+          plugins: [...validated.data.plugins, ...retired],
+        }),
+      );
       return ok(undefined);
     } catch (cause) {
       return fail(
@@ -307,4 +318,12 @@ function isNodeError(cause: unknown): cause is NodeJS.ErrnoException {
     "code" in cause &&
     typeof (cause as { code?: unknown }).code === "string"
   );
+}
+
+function splitRaw(raw: string) {
+  try {
+    return separateRetired(JSON.parse(raw));
+  } catch {
+    return { active: null, retired: [] };
+  }
 }

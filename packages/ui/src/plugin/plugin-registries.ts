@@ -13,7 +13,7 @@ type Item<K extends keyof PluginContributions> = NonNullable<
   PluginContributions[K]
 >[number];
 export type DataTypeContribution = Item<"dataTypes">;
-export type SettingsContribution = Item<"settings">;
+export type SettingsContribution = Item<"settingsPages">;
 export type TableTypeContribution = Item<"tableTypes">;
 export type AddressTransformContribution = Item<"addressTransforms">;
 export type MenuCommand = PluginCommand & {

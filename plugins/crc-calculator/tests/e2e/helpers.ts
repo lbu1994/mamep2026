@@ -1,6 +1,11 @@
 import { expect, type Frame, type Page } from "@playwright/test";
 import path from "node:path";
 export type ToolPage = Page | Frame;
+export function calculatorView(page: ToolPage) {
+  return page.frameLocator(
+    'iframe[title="CRC Calculator"],iframe[title="CRC 计算器"]',
+  );
+}
 export const artifact = path.resolve(
   import.meta.dirname,
   "../../release/crc-calculator.json",
@@ -72,7 +77,7 @@ export async function install(page: ToolPage, native = false): Promise<void> {
     .filter({ hasText: "Install this plugin?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
-  // 可执行包确认后需启动隔离 Worker 并完成激活。
+  // The host stores the package and starts the page only after an explicit open.
   await expect(confirm).toBeHidden({ timeout: 20_000 });
   await closeSettings(page);
 }
@@ -88,20 +93,29 @@ export async function openCalculator(page: ToolPage): Promise<void> {
     1,
   );
   await expect(
-    page.getByRole("region", { name: "CRC Calculator", exact: true }),
+    calculatorView(page).getByRole("region", {
+      name: "CRC Calculator",
+      exact: true,
+    }),
   ).toBeVisible();
 }
 export async function checkCalculation(page: ToolPage): Promise<void> {
   await openCalculator(page);
-  await page
+  await calculatorView(page)
     .getByLabel("Input data", { exact: true })
     .fill("31 32 33 34 35 36 37 38 39");
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("4B37");
-  await expect(page.getByLabel("BIN", { exact: true })).toHaveValue(
-    "0100101100110111",
-  );
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
   await expect(
-    page.getByLabel("Base64 (big-endian bytes)", { exact: true }),
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("4B37");
+  await expect(
+    calculatorView(page).getByLabel("BIN", { exact: true }),
+  ).toHaveValue("0100101100110111");
+  await expect(
+    calculatorView(page).getByLabel("Base64 (big-endian bytes)", {
+      exact: true,
+    }),
   ).toHaveValue("Szc=");
 }

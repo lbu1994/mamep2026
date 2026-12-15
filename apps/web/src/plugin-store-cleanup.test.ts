@@ -82,7 +82,7 @@ describe("插件存储恢复（清理不受支持的插件）", () => {
         loadFails ? fail(storeError()) : ok(data),
       ),
       save: vi.fn(async () => ok(undefined)),
-      inspectUnsupported: vi.fn(async () => ok(unsupported)),
+      inspectUnsupported: vi.fn(async () => ok(loadFails ? unsupported : [])),
       cleanupUnsupported: vi.fn(async () => {
         loadFails = false;
         return ok({ removed: 1 });

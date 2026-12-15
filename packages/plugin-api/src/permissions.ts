@@ -15,6 +15,7 @@ export const PERMISSION_IDS = [
   "file-read",
   "file-write",
   "network",
+  "storage",
   "ui-contribution",
   "theme",
 ] as const;
@@ -32,6 +33,7 @@ export const PERMISSION_LABEL_KEYS: Record<PermissionId, string> = {
   "file-read": "plugins.permission.fileRead",
   "file-write": "plugins.permission.fileWrite",
   network: "plugins.permission.network",
+  storage: "plugins.permission.storage",
   "ui-contribution": "plugins.permission.uiContribution",
   theme: "plugins.permission.theme",
 };

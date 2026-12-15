@@ -23,7 +23,7 @@ describe("example-panel contribution and persistence integration", () => {
       expect(payload).toMatchObject([
         {
           id: "overview",
-          titleKey: "plugins.examplePanelTitle",
+          entry: "page.js",
           title: { "en-US": "Example Panel" },
         },
       ]);

@@ -15,7 +15,10 @@ import {
   PLUGIN_API_VERSION,
   PLUGIN_STORE_SCHEMA_VERSION,
   pluginStoreDataSchema,
-  storedPluginSchema,
+  resourcePath,
+  resourcesSchema,
+  storedPluginMetadataSchema,
+  separateRetired,
   type PluginStoreData,
   type PluginStorePort,
   type StoredPlugin,
@@ -50,20 +53,16 @@ const sourceFiles: PluginSourceFiles = {
 const STORE_KEY = "mamep2026.plugins.v0";
 const STORAGE_VERSION = 0;
 const MAX_PENDING_PLUGIN_SAVES = 32;
-const SOURCE_FILE = /^[a-f0-9]{64}\.mjs$/;
-const filePluginSchema = storedPluginSchema
-  .omit({ entrySource: true })
+const SOURCE_FILE = /^[a-f0-9]{64}\.(?:mjs|resources\.json)$/;
+const filePluginSchema = storedPluginMetadataSchema
   .extend({
-    entryFile: storedPluginSchema.shape.entrySource
-      .unwrap()
-      .regex(SOURCE_FILE)
-      .optional(),
+    entryFile: resourcePath.regex(/^[a-f0-9]{64}\.resources\.json$/).optional(),
   })
   .strict();
 const fileDataSchema = pluginStoreDataSchema.extend({
   plugins: filePluginSchema.array(),
 });
-type FilePlugin = Omit<StoredPlugin, "entrySource"> & {
+type FilePlugin = Omit<StoredPlugin, "resources"> & {
   entryFile?: string | undefined;
 };
 interface FileIndex {
@@ -90,8 +89,15 @@ function isMissing(cause: unknown): boolean {
   return cause instanceof Error && "code" in cause && cause.code === "ENOENT";
 }
 
+function validResources(content: string) {
+  try {
+    return resourcesSchema.safeParse(JSON.parse(content)).success;
+  } catch {
+    return false;
+  }
+}
 function sourceName(source: string): string {
-  return `${createHash("sha256").update(source, "utf8").digest("hex")}.mjs`;
+  return `${createHash("sha256").update(source, "utf8").digest("hex")}.resources.json`;
 }
 
 function isFileIndex(raw: unknown): raw is Record<string, unknown> {
@@ -192,7 +198,15 @@ export class GlobalStatePluginStore implements PluginStorePort {
                 "Expected a versioned plugin file index",
               ),
             );
-          const parsed = parseIndex(raw);
+          const { active, retired } = separateRetired(raw, true);
+          if (!isFileIndex(active))
+            return fail(
+              storeError(
+                "PLUGIN_STORE_SCHEMA_INVALID",
+                "Invalid plugin file index",
+              ),
+            );
+          const parsed = parseIndex(active);
           if (!parsed.ok) return parsed;
           const plugins: StoredPlugin[] = [];
           for (const { entryFile, ...metadata } of parsed.value.plugins) {
@@ -203,10 +217,13 @@ export class GlobalStatePluginStore implements PluginStorePort {
               );
               if (sourceName(entrySource) !== entryFile)
                 throw new Error("Plugin source file digest mismatch");
-              plugins.push({ ...metadata, entrySource });
+              plugins.push({
+                ...metadata,
+                resources: resourcesSchema.parse(JSON.parse(entrySource)),
+              });
             }
           }
-          await this.cleanup(parsed.value);
+          if (!retired.length) await this.cleanup(parsed.value);
           return ok({ schemaVersion: parsed.value.schemaVersion, plugins });
         } catch (cause) {
           return fail(storeError("PLUGIN_STORE_READ_FAILED", cause));
@@ -337,7 +354,10 @@ export class GlobalStatePluginStore implements PluginStorePort {
           const entrySource = await this.files.read(
             join(this.directory, metadata.entryFile),
           );
-          if (sourceName(entrySource) !== metadata.entryFile)
+          if (
+            sourceName(entrySource) !== metadata.entryFile ||
+            !validResources(entrySource)
+          )
             throw new Error("Plugin source file digest mismatch");
         } catch (cause) {
           const digestMismatch =
@@ -403,8 +423,9 @@ export class GlobalStatePluginStore implements PluginStorePort {
     try {
       const previous = this.memento.get<unknown>(STORE_KEY);
       let obsoleteFiles: string[] = [];
-      if (isFileIndex(previous)) {
-        const parsed = parseIndex(previous);
+      const { active, retired } = separateRetired(previous, true);
+      if (isFileIndex(active)) {
+        const parsed = parseIndex(active);
         if (!parsed.ok) return parsed;
         obsoleteFiles = [
           ...parsed.value.obsoleteFiles,
@@ -421,8 +442,9 @@ export class GlobalStatePluginStore implements PluginStorePort {
         );
       }
       const plugins: FilePlugin[] = [];
-      for (const { entrySource, ...metadata } of data.plugins) {
-        if (entrySource === undefined) plugins.push(metadata);
+      for (const { resources, ...metadata } of data.plugins) {
+        const entrySource = JSON.stringify(resources);
+        if (resources === undefined) plugins.push(metadata);
         else {
           const entryFile = sourceName(entrySource);
           await this.publishSource(entryFile, entrySource);
@@ -439,7 +461,10 @@ export class GlobalStatePluginStore implements PluginStorePort {
         ),
       };
       try {
-        await this.memento.update(STORE_KEY, index);
+        await this.memento.update(STORE_KEY, {
+          ...index,
+          plugins: [...index.plugins, ...retired],
+        });
       } catch (cause) {
         // VSCode may change its cached value before rejecting the disk update.
         // Restore the old value before a later load can clean its source files.
@@ -459,7 +484,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
         throw cause;
       }
       this.recoveryRequired = false;
-      await this.cleanup(index);
+      if (!retired.length) await this.cleanup(index);
       return ok(undefined);
     } catch (cause) {
       // A rejected Memento update can still change its cache. Retain all published

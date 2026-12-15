@@ -267,7 +267,10 @@ export class WinFormAppHost extends BrowserAppHost {
   ): Promise<Result<DeviceTransferReply>> {
     if (this.activeProtocol !== "tcp") return super.deviceTransfer(input);
     const request = deviceTransferRequestSchema.parse(input);
-    if (!this.pluginRegistry.canUseDeviceTool(request.pluginId))
+    if (
+      request.action !== "close" &&
+      !this.pluginRegistry.canUseDeviceTool(request.pluginId)
+    )
       return fail(
         pluginPermissionDenied("Device tool access is not authorized."),
       );

@@ -1,6 +1,7 @@
 /**
  * 跨边界消息协议 v1 校验测试（docs/AGENTS.md §23）。
  */
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it } from "vitest";
 import {
   HOST_MESSAGE_PROTOCOL_VERSION,
@@ -890,7 +891,7 @@ describe("host-message plugin-store kinds（插件安装入口）", () => {
             {
               manifest: manifestPayload,
               enabled: true,
-              entrySource: "export const manifest = {};",
+              resources: extensionResources("export const manifest = {};"),
               executionMode: "same-process",
             },
           ],
@@ -915,7 +916,7 @@ describe("host-message plugin-store kinds（插件安装入口）", () => {
             },
           },
           enabled: true,
-          entrySource: "source",
+          resources: extensionResources("source"),
           integrity: {
             algorithm: "SHA-256",
             encoding: "utf-8",

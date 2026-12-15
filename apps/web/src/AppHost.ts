@@ -76,6 +76,8 @@ import {
   PluginRegistry,
   pluginManifestSchema,
   parsePluginJson,
+  extensionSource,
+  type PluginResource,
   verifyPluginIntegrity,
   pluginPackageError,
   getRequiredPluginExecution,
@@ -245,6 +247,9 @@ export class BrowserAppHost
   readonly appVersion = __APP_VERSION__;
   readonly platform: "browser" | "winform";
   readonly pluginRegistry: PluginRegistry;
+  loadPageRuntime() {
+    return import("@mamep2026/platform-web/page-runtime");
+  }
   /** 贡献点注册表：注册内置贡献点并注入 PluginRegistry 校验插件 contributes。 */
   private readonly contributionRegistry: ContributionPointRegistry;
   readonly isMockMode: boolean;
@@ -298,7 +303,7 @@ export class BrowserAppHost
 
   private pluginPreview: {
     source: string;
-    entrySource: string;
+    resources: PluginResource[];
     integrity: PluginIntegrity;
     manifest: PluginManifest;
     signal?: AbortSignal;
@@ -497,7 +502,11 @@ export class BrowserAppHost
       this.appendPluginMessage("errors.pluginStoreError", loaded.error.code);
       return;
     }
-    this.pluginRegistry.setUnsupportedStoredPlugins([]);
+    const inspection = await this.pluginStore.inspectUnsupported?.();
+    if (this.hostDisposed) return;
+    this.pluginRegistry.setUnsupportedStoredPlugins(
+      inspection?.ok ? inspection.value : [],
+    );
     for (const stored of loaded.value.plugins) {
       // 单个 Worker/线程启动仍可能占用主线程；插件之间主动让出宏任务，
       // 避免多个插件恢复被 React 合并为一帧长任务。
@@ -552,7 +561,7 @@ export class BrowserAppHost
     this.pluginStoreLoadError = null;
     this.pluginRegistry.setUnsupportedStoredPlugins([]);
     // 正常加载路径已注册插件，只有加载失败或确实删除了记录时才重新加载。
-    if (hadLoadError || result.value.removed > 0) await this.startPlugins();
+    if (hadLoadError) await this.startPlugins();
     return result;
   }
 
@@ -578,11 +587,11 @@ export class BrowserAppHost
       );
       if (!support.ok) return support;
       if (
-        parsed.value.entrySource === undefined ||
+        parsed.value.resources === undefined ||
         parsed.value.integrity === undefined
       )
         return fail(
-          pluginPackageError("executable package requires entrySource"),
+          pluginPackageError("executable package requires resources"),
         );
       const verified = await verifyPluginIntegrity(
         parsed.value,
@@ -593,7 +602,7 @@ export class BrowserAppHost
         return fail(pluginPermissionDenied("preview cancelled"));
       this.pluginPreview = {
         source: entrySource,
-        entrySource: parsed.value.entrySource,
+        resources: parsed.value.resources,
         integrity: parsed.value.integrity,
         manifest: parsed.value.manifest,
         ...(signal !== undefined ? { signal } : {}),
@@ -629,20 +638,20 @@ export class BrowserAppHost
         ),
       );
     }
-    const { entrySource, integrity } = preview;
+    const { resources, integrity } = preview;
     const verified = await verifyPluginIntegrity(
-      { entrySource, integrity },
+      { manifest: preview.manifest, resources, integrity },
       hashPluginContent,
     );
     if (!verified.ok) return verified;
     const approval = await createPluginApproval(
-      { manifest: preview.manifest, entrySource, executionMode, integrity },
+      { manifest: preview.manifest, resources, executionMode, integrity },
       hashPluginContent,
     );
     if (this.hostDisposed || preview.signal?.aborted)
       return fail(pluginPermissionDenied("installation cancelled"));
     const loaded = await this.loadEntryExecutable(
-      entrySource,
+      resources,
       executionMode,
       preview.manifest,
     );
@@ -651,8 +660,8 @@ export class BrowserAppHost
     if (
       this.hostDisposed ||
       preview.signal?.aborted ||
-      pluginApprovalContent(manifest, entrySource, executionMode) !==
-        pluginApprovalContent(preview.manifest, entrySource, executionMode)
+      pluginApprovalContent(manifest, resources, executionMode) !==
+        pluginApprovalContent(preview.manifest, resources, executionMode)
     ) {
       await this.releasePluginRuntime(remoteRuntime);
       return fail(
@@ -667,7 +676,7 @@ export class BrowserAppHost
     }
     const result = this.pluginRegistry.register(manifest, {
       source: "installed",
-      entrySource,
+      resources,
       integrity,
       executionMode,
       approval,
@@ -709,7 +718,7 @@ export class BrowserAppHost
       .plugins.find((plugin) => plugin.manifest.id === pluginId);
     const isRegistrationCurrent =
       this.pluginRegistry.captureRegistration(pluginId);
-    if (stored?.entrySource === undefined) {
+    if (stored?.resources === undefined) {
       this.pluginRegistry.setEnabled(pluginId, true);
       return ok(undefined);
     }
@@ -738,7 +747,7 @@ export class BrowserAppHost
 
   /** 加载 entry 并装配执行面（不注册）；同进程 / 隔离按 executionMode 分支。 */
   private async loadEntryExecutable(
-    entrySource: string,
+    resources: PluginResource[],
     executionMode: PluginExecutionMode,
     expectedManifest: PluginManifest,
   ): Promise<
@@ -749,6 +758,10 @@ export class BrowserAppHost
     }>
   > {
     const pluginId = expectedManifest.id;
+    const source = extensionSource(expectedManifest, resources, "web");
+    if (!source && !expectedManifest.entry?.web)
+      return ok({ manifest: expectedManifest });
+    if (!source) return fail(pluginPackageError("Missing web extension"));
     if (!expectedManifest.platform.web && this.baseCapabilities.hostPlugins) {
       if (executionMode !== "same-process")
         return fail(
@@ -760,7 +773,7 @@ export class BrowserAppHost
       return ok({ manifest: expectedManifest });
     }
     if (executionMode === "same-process") {
-      const entryResult = await loadWebPluginEntry(entrySource);
+      const entryResult = await loadWebPluginEntry(source);
       if (!entryResult.ok) return entryResult;
       const parsed = pluginManifestSchema.safeParse(entryResult.value.manifest);
       if (!parsed.success) {
@@ -768,7 +781,7 @@ export class BrowserAppHost
       }
       return ok({ manifest: parsed.data, localEntry: entryResult.value });
     }
-    const remoteRuntime = this.createRemoteRuntime(entrySource);
+    const remoteRuntime = this.createRemoteRuntime(source);
     this.loadingPluginRuntimes.set(remoteRuntime, pluginId);
     let loadResult: Awaited<ReturnType<PluginRemoteRuntime["load"]>>;
     try {
@@ -826,8 +839,8 @@ export class BrowserAppHost
       );
       return false;
     }
-    const { entrySource, executionMode } = stored;
-    if (entrySource === undefined) {
+    const { resources, executionMode } = stored;
+    if (resources === undefined) {
       this.registerStoredManifest(stored.manifest, stored.enabled);
       return this.pluginRegistry.isEnabled(stored.manifest.id);
     }
@@ -844,7 +857,7 @@ export class BrowserAppHost
         return;
       this.pluginRegistry.register(stored.manifest, {
         source: "installed",
-        entrySource,
+        resources,
         ...(stored.integrity !== undefined
           ? { integrity: stored.integrity }
           : {}),
@@ -870,7 +883,7 @@ export class BrowserAppHost
       return false;
     }
     const loaded = await this.loadEntryExecutable(
-      entrySource,
+      resources,
       executionMode,
       stored.manifest,
     );
@@ -883,8 +896,8 @@ export class BrowserAppHost
     if (
       this.hostDisposed ||
       !isCurrent() ||
-      pluginApprovalContent(manifest, entrySource, executionMode) !==
-        pluginApprovalContent(stored.manifest, entrySource, executionMode)
+      pluginApprovalContent(manifest, resources, executionMode) !==
+        pluginApprovalContent(stored.manifest, resources, executionMode)
     ) {
       await this.releasePluginRuntime(remoteRuntime);
       retainDisabled(false);
@@ -897,7 +910,7 @@ export class BrowserAppHost
     if (replace) this.pluginRegistry.unregister(stored.manifest.id);
     const result = this.pluginRegistry.register(manifest, {
       source: "installed",
-      entrySource,
+      resources,
       executionMode,
       ...(stored.integrity !== undefined
         ? { integrity: stored.integrity }
@@ -1382,7 +1395,10 @@ export class BrowserAppHost
     input: DeviceTransferRequest,
   ): Promise<Result<DeviceTransferReply>> {
     const request = deviceTransferRequestSchema.parse(input);
-    if (!this.pluginRegistry.canUseDeviceTool(request.pluginId))
+    if (
+      request.action !== "close" &&
+      !this.pluginRegistry.canUseDeviceTool(request.pluginId)
+    )
       return fail(
         pluginPermissionDenied("Device tool access is not authorized."),
       );

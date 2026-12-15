@@ -39,7 +39,7 @@ function setup(web = true) {
         ],
         addressTransforms: [{ id: "vendor-address", protocol: "rtu" }],
         dataTypes: [{ id: "local-type", titleKey: "Local" }],
-        panels: [{ id: "info", titleKey: "Info" }],
+        panels: [{ id: "info", title: { "en-US": "Info" }, entry: "info.js" }],
       },
     },
     { source: "installed" },

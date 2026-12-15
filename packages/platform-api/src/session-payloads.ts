@@ -9,7 +9,11 @@
  * 不反向依赖 host-message.ts，避免循环导入。
  */
 import { z } from "zod";
-import { PLUGIN_API_VERSION, pluginManifestSchema } from "@mamep2026/plugin-api/host";
+import {
+  resourcesSchema,
+  PLUGIN_API_VERSION,
+  pluginManifestSchema,
+} from "@mamep2026/plugin-api/host";
 import {
   RawRegisterValue,
   RegisterAddress,
@@ -465,8 +469,8 @@ export const storedPluginPayloadSchema = z.object({
     .optional(),
   manifest: pluginManifestPayloadSchema,
   enabled: z.boolean(),
-  // 单文件 JS 插件源码：跨边界往返必须无损，否则重启无法重建执行面。
-  entrySource: z.string().optional(),
+  // 插件资源：跨边界往返必须无损，否则重启无法重建执行面。
+  resources: resourcesSchema.optional(),
   integrity: z
     .object({
       algorithm: z.literal("SHA-256"),

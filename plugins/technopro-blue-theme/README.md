@@ -1,6 +1,6 @@
 # technopro-blue-theme 插件：善诚蓝主题色
 
-> 安装时选择 `pnpm build:plugins` 生成的 `plugins/technopro-blue-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
+> 安装时选择 `pnpm build:plugins` 生成的 `plugins/technopro-blue-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `resources` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
 
 本插件把**善诚品牌蓝（`#007F9F`）**注册为一个可选主题色预设，用户在 **Settings → 主题色** 下拉框中选择后，软件主色/链接色随之切换。
 

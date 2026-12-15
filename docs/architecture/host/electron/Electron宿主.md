@@ -50,7 +50,7 @@ Main、Preload、Renderer 都不得把当前协议判断散落到业务组件。
 
 装配与同步规则：
 
-- 只加载已启用、`executionMode: "same-process"` 且带 `entrySource` 的插件；
+- 只加载已启用、`executionMode: "same-process"` 且在 `resources` 中提供扩展入口的插件；
 - 启动时同步一次，插件存储保存成功后再次同步；
 - 宿主按插件 ID、批准内容与入口摘要增量同步，撤销受影响插件本次激活的 codec、数据类型和地址变换；
 - 保存失败不触发同步；

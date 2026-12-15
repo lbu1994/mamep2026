@@ -1,3 +1,4 @@
+import { extensionResources } from "./resources";
 import { describe, expect, it } from "vitest";
 import {
   createEmptyPluginStoreData,
@@ -54,14 +55,14 @@ describe("plugin store v4（删除随包插件机制）", () => {
             platform: { web: true, node: true },
           },
           enabled: true,
-          entrySource: "export const manifest = {};",
+          resources: extensionResources("export const manifest = {};"),
           executionMode: "same-process",
         },
       ],
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.plugins[0]?.entrySource).toBe(
+    expect(result.value.plugins[0]?.resources?.[0]?.content).toBe(
       "export const manifest = {};",
     );
     expect(result.value.plugins[0]?.executionMode).toBe("same-process");

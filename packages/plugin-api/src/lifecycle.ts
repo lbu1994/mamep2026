@@ -16,7 +16,6 @@ import type { PluginManifest } from "./manifest";
 import type { AddressTransformRegistry } from "./address-transform";
 import type { AddressAliasRegistry } from "./address-alias";
 import type { DataTypeRegistry } from "./data-type";
-import type { ToolRequest, ToolReply } from "./tools";
 
 export type PluginLifecycleState =
   | "registered" // 已注册、无 runtime（纯清单贡献）
@@ -28,7 +27,6 @@ export type PluginLifecycleState =
 export interface PluginRuntime {
   acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Process bounded, user-driven tool events without access to UI state. */
-  handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   activate(ctx: SyncContributionContext): void | Promise<void>;
   deactivate?(): void | Promise<void>;
   /** 释放运行时资源（可选；远程运行时关闭隔离线程用）。 */
@@ -52,7 +50,6 @@ export interface PluginRuntime {
  */
 export interface PluginRemoteRuntime {
   /** Dispatch one validated tool request to the active isolated runtime. */
-  handleToolRequest?(request: ToolRequest): Promise<ToolReply>;
   /** Notify the host before a crashed or disposed runtime can leave queued work behind. */
   setInvalidationHandler?(handler: (error?: Error) => void): void;
   /** 在隔离线程加载 entry 并提取 manifest（单文件 JS 的 manifest 在 entry 内）。 */
@@ -73,7 +70,6 @@ export interface PluginRemoteRuntime {
 export interface PluginLocalEntry {
   acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Optional tool controller; the host owns form rendering and file selection. */
-  handleToolRequest?(request: ToolRequest): ToolReply | Promise<ToolReply>;
   /** 插件清单（未校验；由 PluginRegistry.register 走 pluginManifestSchema）。 */
   manifest: unknown;
   activate(ctx: SyncContributionContext): void | Promise<void>;
@@ -242,12 +238,6 @@ export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
     activate: (ctx) => entry.activate(ctx),
     ...(entry.acceptsStoredSheet
       ? { acceptsStoredSheet: entry.acceptsStoredSheet }
-      : {}),
-    ...(entry.handleToolRequest !== undefined
-      ? {
-          handleToolRequest: (request: ToolRequest) =>
-            entry.handleToolRequest?.(request) ?? {},
-        }
       : {}),
     ...(entry.deactivate !== undefined
       ? { deactivate: () => entry.deactivate?.() }

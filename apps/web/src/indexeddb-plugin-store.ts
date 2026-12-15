@@ -16,6 +16,7 @@ import type {
 import {
   createEmptyPluginStoreData,
   parsePluginStoreData,
+  separateRetired,
   pluginStoreDataSchema,
   salvagePluginStoreData,
 } from "@mamep2026/plugin-api/host";
@@ -65,7 +66,7 @@ export class IndexedDBPluginStore implements PluginStorePort {
       if (this.discardLegacy) await this.store.delete("plugins");
       const raw = await this.store.get(PLUGINS_KEY);
       if (raw === undefined) return ok(createEmptyPluginStoreData());
-      return parsePluginStoreData(raw);
+      return parsePluginStoreData(separateRetired(raw).active);
     } catch (cause) {
       return fail(
         pluginStoreError(
@@ -93,11 +94,15 @@ export class IndexedDBPluginStore implements PluginStorePort {
         );
       }
       const previous = await this.store.get(PLUGINS_KEY);
+      const { active, retired } = separateRetired(previous);
       if (previous !== undefined) {
-        const checked = parsePluginStoreData(previous);
+        const checked = parsePluginStoreData(active);
         if (!checked.ok) return checked;
       }
-      await this.store.put(PLUGINS_KEY, validated.data);
+      await this.store.put(PLUGINS_KEY, {
+        ...validated.data,
+        plugins: [...validated.data.plugins, ...retired],
+      });
       return ok(undefined);
     } catch (cause) {
       return fail(

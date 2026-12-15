@@ -1,3 +1,4 @@
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it } from "vitest";
 import { createCodecRegistry } from "@mamep2026/communication";
 import {
@@ -42,7 +43,7 @@ function makeHarness() {
   const result = registry.register(pluginEntry.manifest, {
     source: "installed",
     runtime: runtimeFromLocalEntry(pluginEntry),
-    entrySource: "export const manifest = {};",
+    resources: extensionResources("export const manifest = {};"),
     executionMode: "same-process",
     // Simulate host consent explicitly; manifest declarations alone grant no access.
     approvedPermissions: [],

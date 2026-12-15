@@ -37,7 +37,8 @@ import {
   themeColorTitle,
   type ThemeContribution,
 } from "../plugin/theme-contributions";
-import type { SettingsContribution } from "../plugin/plugin-registries";
+import { PageLauncher } from "./plugin-contributions";
+import type { PageContribution } from "@mamep2026/plugin-api/host";
 import { WorkspaceFileActions } from "./WorkspaceFileActions";
 
 let pluginManagerModule:
@@ -140,10 +141,10 @@ export function SettingsDrawer({
     () => buildThemeColorOptions(themeContributions),
     [themeContributions],
   );
-  // settings 贡献消费方：设置分区（声明式标题占位）。
-  const settingsContributions = usePluginContributions<SettingsContribution>(
+  // Plugin settings pages load only after an explicit open.
+  const settingsContributions = usePluginContributions<PageContribution>(
     host,
-    "settings",
+    "settingsPages",
   );
 
   const handleResetWorkspace = (): void => {
@@ -399,14 +400,18 @@ export function SettingsDrawer({
       </Suspense>
       {settingsContributions.length > 0 && (
         <div className="plugin-settings" data-testid="plugin-settings">
-          {settingsContributions.map((contribution) => (
-            <div key={contribution.payload.id}>
-              <h3>{t(contribution.payload.titleKey)}</h3>
-              <Typography.Text type="secondary">
-                {t("plugins.settingsPlaceholder")}
-              </Typography.Text>
-            </div>
-          ))}
+          {host &&
+            open &&
+            settingsContributions.map(({ payload, pluginId }) => (
+              <PageLauncher
+                key={pluginId + ":" + payload.id}
+                settings
+                active={!helpOpen && settingsPage === "plugins"}
+                host={host}
+                page={payload}
+                pluginId={pluginId}
+              />
+            ))}
         </div>
       )}
     </div>

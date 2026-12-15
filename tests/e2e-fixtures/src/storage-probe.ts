@@ -39,16 +39,36 @@ export function activate() {
   });
 }`;
 
-export function executableFixture(manifest: object, entrySource: string) {
+export function executableFixture(
+  input: object,
+  content: string,
+  path = "extension.js",
+) {
+  const manifest = {
+    requiredCapabilities: [],
+    permissions: [],
+    contributes: {},
+    ...input,
+  };
+  const resources = [{ path, type: "javascript", encoding: "utf-8", content }];
+  const canonical = JSON.stringify({ manifest, resources }, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, value[key]]),
+        )
+      : value,
+  );
   return {
     format: "mamep-plugin",
     schemaVersion: 0,
     manifest,
-    entrySource,
+    resources,
     integrity: {
       algorithm: "SHA-256" as const,
       encoding: "utf-8" as const,
-      digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
+      digest: createHash("sha256").update(canonical, "utf8").digest("hex"),
     },
   };
 }

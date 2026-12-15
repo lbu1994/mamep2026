@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { readFile } from "node:fs/promises";
 import { test, expect } from "./helpers/test";
 import { closeSettings, openPluginsSection } from "./helpers/manual-plugins";
@@ -13,33 +13,6 @@ test("device-only installation keeps its exchange across an unrelated install, c
   );
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   const section = await openPluginsSection(page);
-  const tool = {
-    version: 0,
-    mode: "device",
-    id: "inspect",
-    title: { "en-US": "Neutral device" },
-    device: {
-      resourceField: "resource",
-      addressField: "address",
-      fileResources: ["data"],
-    },
-    fields: [
-      {
-        id: "resource",
-        type: "select",
-        title: { "en-US": "Source" },
-        initial: "data",
-        options: [{ value: "data", title: { "en-US": "Data" } }],
-      },
-      {
-        id: "address",
-        type: "text",
-        title: { "en-US": "Unit" },
-        initial: "1",
-        persist: false,
-      },
-    ],
-  };
   const manifest = {
     id: "neutral-inspector",
     name: "Neutral inspector",
@@ -53,40 +26,50 @@ test("device-only installation keeps its exchange across an unrelated install, c
       "device-write",
       "file-write",
     ],
-    contributes: { tools: [tool] },
+    contributes: {
+      pages: [
+        {
+          id: "inspect",
+          title: { "en-US": "Neutral device" },
+          entry: "view.js",
+        },
+      ],
+    },
   };
-  const entrySource = `export const manifest = ${JSON.stringify(manifest)};
-    let received = false;
-    let starts = 0, steps = 0, cancelled = false;
-    const exchange = {pdu:[3,0,1,0,1],response:[{size:4}]};
-    export function activate() {}
-    export function handleToolRequest(req) {
-      if (req.event === "start") { starts++; return {exchange}; }
-      if (req.event === "cancel") { cancelled = true; return {}; }
-      if (req.event === "receive") { received = req.response[0] === 3; return starts === 2 && ++steps < 800 ? {exchange} : {complete:true}; }
-      if (req.event === "export") return { artifact:{name:"received.bin",mimeType:"application/octet-stream",size:3,data:cancelled ? "AQID" : "AP+A"} };
-      if (req.event === "query" && received) return {result:{columns:[{id:"value",title:{"en-US":"Value"}}],
-        rows:[{id:"0",value:cancelled ? "Cancelled" : "Received response"}],total:1,
-        hex:"00 FF 80",files:[{id:"sample",name:"sample.txt",size:3}],
-        ...(req.selection === "sample" ? {text:"File preview"} : {})}};
-      return {};
-    }`;
+  const entrySource = `export function start(root,port){
+    const pending=new Map();let next=0,stopped=false,runs=0;
+    function call(method,payload){return new Promise((resolve,reject)=>{const requestId=++next;pending.set(requestId,{resolve,reject});port.postMessage({version:0,requestId,method,payload})})}
+    port.onmessage=({data})=>{
+      if(data.type==="ping")port.postMessage({version:0,type:"pong"});
+      const job=pending.get(data.requestId);if(job){pending.delete(data.requestId);if(data.error)job.reject(new Error(data.error));else job.resolve(data.value)}
+    };
+    root.innerHTML='<button>Read selected</button><button>Cancel</button><output></output><button role="tab">HEX</button><button role="tab">Files</button><button role="tab">Decoded data</button><div class="device-tool__code"></div><div class="device-tool__files"></div><button>Export BIN</button>';
+    const [read,cancel,hex,files,decoded,save]=root.querySelectorAll("button");
+    const result=root.querySelector("output");
+    cancel.onclick=()=>{stopped=true};
+    read.onclick=async()=>{
+      read.disabled=true;stopped=false;runs++;
+      const id=await call("open",{unitAddress:1,access:"exclusive"});
+      try{
+        for(let i=0;i<(runs===1?1:800)&&!stopped;i++){
+          const bytes=await call("exchange",{id,request:{pdu:[3,0,1,0,1],response:[{size:4}]}});
+          if(bytes[0]!==3)throw new Error("Missing FC03 response");
+        }
+        result.textContent=stopped?"Cancelled":"Received response";
+      }finally{await call("close",{id});read.disabled=false}
+    };
+    hex.onclick=()=>root.querySelector(".device-tool__code").textContent="00 FF 80";
+    files.onclick=()=>{const list=root.querySelector(".device-tool__files");list.innerHTML="<button>sample.txt</button><pre></pre>";list.firstChild.onclick=()=>list.lastChild.textContent="File preview"};
+    decoded.onclick=()=>root.querySelector(".device-tool__files").replaceChildren();
+    save.onclick=async()=>{const id=await call("saveStart",{suggestedName:"received.bin",encoding:"base64",mimeType:"application/octet-stream"});await call("saveChunk",{id,data:stopped?"AQID":"AP+A"});await call("saveEnd",id)};
+    port.postMessage({version:0,type:"ready"});
+  }`;
   await section.getByRole("button", { name: "Install Plugin" }).click();
   await page.getByTestId("plugin-manifest-file-input").setInputFiles({
     name: "unrelated-directory-name.json",
     mimeType: "application/json",
     buffer: Buffer.from(
-      JSON.stringify({
-        format: "mamep-plugin",
-        schemaVersion: 0,
-        manifest,
-        entrySource,
-        integrity: {
-          algorithm: "SHA-256",
-          encoding: "utf-8",
-          digest: createHash("sha256").update(entrySource).digest("hex"),
-        },
-      }),
+      JSON.stringify(executableFixture(manifest, entrySource, "view.js")),
     ),
   });
   const dialog = page
@@ -101,21 +84,24 @@ test("device-only installation keeps its exchange across an unrelated install, c
   await expect(page.getByRole("tab", { name: "Neutral device" })).toHaveCount(
     1,
   );
-  const readSelected = page.getByRole("button", { name: "Read selected" });
+  const view = page.frameLocator('iframe[title="Neutral device"]');
+  const readSelected = view.getByRole("button", { name: "Read selected" });
   await readSelected.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByText("Received response", { exact: true }),
+    view.getByText("Received response", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "HEX", exact: true }).click();
-  await expect(page.locator(".device-tool__code")).toHaveText("00 FF 80");
-  await page.getByRole("tab", { name: "Files", exact: true }).click();
-  await page.getByRole("button", { name: "sample.txt" }).click();
-  await expect(page.locator(".device-tool__files pre")).toHaveText("File preview");
-  await page.getByRole("tab", { name: "Decoded data" }).click();
+  await view.getByRole("tab", { name: "HEX", exact: true }).click();
+  await expect(view.locator(".device-tool__code")).toHaveText("00 FF 80");
+  await view.getByRole("tab", { name: "Files", exact: true }).click();
+  await view.getByRole("button", { name: "sample.txt" }).click();
+  await expect(view.locator(".device-tool__files pre")).toHaveText(
+    "File preview",
+  );
+  await view.getByRole("tab", { name: "Decoded data" }).click();
   const downloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export BIN" }).click();
+  await view.getByRole("button", { name: "Export BIN" }).click();
   const download = await downloadEvent;
   const file = await download.path();
   expect(file && [...(await readFile(file))]).toEqual([0, 255, 128]);
@@ -128,7 +114,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
       window as unknown as { __mamepMock: DeviceMock }
     ).__mamepMock.setResponseDelayMs(10),
   );
-  await page.getByRole("button", { name: "Read selected" }).click();
+  await view.getByRole("button", { name: "Read selected" }).click();
   const otherManager = await openPluginsSection(page);
   await otherManager.getByRole("button", { name: "Install Plugin" }).click();
   await page.getByTestId("plugin-manifest-file-input").setInputFiles({
@@ -165,12 +151,12 @@ test("device-only installation keeps its exchange across an unrelated install, c
     const request = events.findIndex(event => event.timestamp > after && event.direction === "request");
     return request >= 0 && events.slice(request + 1).some(event => event.direction === "response");
   }, installedAt)).toBe(true);
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await view.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Read selected" }),
+    view.getByRole("button", { name: "Read selected" }),
   ).toBeEnabled();
   const afterCancel = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export BIN" }).click();
+  await view.getByRole("button", { name: "Export BIN" }).click();
   const cancelledFile = await (await afterCancel).path();
   expect(cancelledFile && [...(await readFile(cancelledFile))]).toEqual([
     1, 2, 3,

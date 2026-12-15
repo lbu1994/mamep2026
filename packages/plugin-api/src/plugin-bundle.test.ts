@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "./resources";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { pluginManifestSchema } from "./manifest";
@@ -17,11 +18,13 @@ const manifest = (id: string) =>
   });
 
 const source = "export function activate() {}";
-const integrity = {
+const integrity = (id: string) => ({
   algorithm: "SHA-256" as const,
   encoding: "utf-8" as const,
-  digest: createHash("sha256").update(source, "utf8").digest("hex"),
-};
+  digest: createHash("sha256")
+    .update(packageContent(manifest(id), extensionResources(source)), "utf8")
+    .digest("hex"),
+});
 
 const manifestOnlyPackage = (id: string) => ({
   format: "mamep-plugin" as const,
@@ -31,8 +34,8 @@ const manifestOnlyPackage = (id: string) => ({
 
 const executablePackage = (id: string) => ({
   ...manifestOnlyPackage(id),
-  entrySource: source,
-  integrity,
+  resources: extensionResources(source),
+  integrity: integrity(id),
 });
 
 const bundle = (plugins: unknown[]) => ({
@@ -52,8 +55,8 @@ describe("plugin bundle distribution", () => {
       "one",
       "two",
     ]);
-    expect(parsed.value.plugins[1]?.entrySource).toBe(source);
-    expect(parsed.value.plugins[1]?.integrity).toEqual(integrity);
+    expect(parsed.value.plugins[1]?.resources?.[0]?.content).toBe(source);
+    expect(parsed.value.plugins[1]?.integrity).toEqual(integrity("two"));
   });
 
   it("rejects empty, duplicate and malformed entries", () => {
@@ -74,7 +77,7 @@ describe("plugin bundle distribution", () => {
   it("enforces the per-package source budget", () => {
     const oversized = {
       ...executablePackage("oversized"),
-      entrySource: "x".repeat(2 * 1024 * 1024 + 1),
+      resources: extensionResources("x".repeat(2 * 1024 * 1024 + 1)),
     };
     expect(
       parsePluginBundleJson(JSON.stringify(bundle([oversized]))).ok,

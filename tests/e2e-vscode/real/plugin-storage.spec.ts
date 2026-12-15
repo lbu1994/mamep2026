@@ -53,7 +53,7 @@ storageTest(
     record.manifest = entry.manifest;
     record.integrity = executableFixture(
       record.manifest,
-      record.entrySource,
+      record.resources[0].content,
     ).integrity;
     record.executionMode = "same-process";
     const received: number[][] = [];
@@ -386,7 +386,7 @@ storageTest(
         requiredExecution: change === "mode" ? "isolated" : "same-process",
       };
       // Top-level markers detect imports even when activate later fails or is never called.
-      record.entrySource = `
+      record.resources[0].content = `
 if (typeof document !== "undefined") document.documentElement.setAttribute("data-${id}", "imported");
 if (typeof process !== "undefined" && process.versions?.node) {
   const fs = await import("node:fs"); fs.appendFileSync(${JSON.stringify(path.join(run.directory, `${id}.txt`))}, "imported\\n");
@@ -396,7 +396,7 @@ export function activate() {}
 `;
       record.integrity = executableFixture(
         record.manifest,
-        record.entrySource,
+        record.resources[0].content,
       ).integrity;
       return record;
     });
@@ -460,7 +460,7 @@ export function activate() {}
     const changed = await loadStore(frame);
     for (const record of changed.plugins) {
       if (record.manifest.id === "consent-source")
-        record.entrySource += "\n// Changed source bytes.\n";
+        record.resources[0].content += "\n// Changed source bytes.\n";
       if (record.manifest.id === "consent-mode")
         record.executionMode = "same-process";
       if (record.manifest.id === "consent-approval") delete record.approval;
@@ -513,7 +513,7 @@ export function activate() {}
       const actual = restored.plugins.find(
         (entry) => entry.manifest.id === record.manifest.id,
       );
-      expect(actual?.entrySource).toBe(record.entrySource);
+      expect(actual?.resources[0].content).toBe(record.resources[0].content);
       expect(actual?.executionMode).toBe(record.executionMode);
     }
     await info.attach("consent-snapshots", {

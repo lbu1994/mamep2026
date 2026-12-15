@@ -17,10 +17,13 @@ export function buildWebviewCsp(cspSource: string, bundledCsp = ""): string {
       .split(";")
       .find((entry) => entry.trim().startsWith("script-src ")) ?? "";
   const hashes = scriptDirective.match(/'sha256-[A-Za-z0-9+/]{43}='/g) ?? [];
+  const wasm = scriptDirective.split(/\s+/).includes("\x27wasm-unsafe-eval\x27")
+    ? ["\x27wasm-unsafe-eval\x27"]
+    : [];
   return [
     `default-src ${cspSource} 'self'`,
     // 插件 entry 经 blob: URL 动态 import（同进程加载 / Worker 内加载）。
-    [`script-src ${cspSource} 'self' blob:`, ...hashes].join(" "),
+    [`script-src ${cspSource} 'self' blob:`, ...hashes, ...wasm].join(" "),
     // 插件 Blob Worker（无此指令则回退到 script-src，blob: 被拦截）。
     `worker-src ${cspSource} 'self' blob:`,
     // antd CSS-in-JS 依赖内联 <style>，必须放行 unsafe-inline。

@@ -41,7 +41,9 @@ export interface Plugin {
     contributes: Record<string, unknown>;
   };
   enabled: boolean;
-  entrySource: string;
+  resources: [
+    { path: string; type: string; encoding: string; content: string },
+  ];
   integrity?: { algorithm: "SHA-256"; encoding: "utf-8"; digest: string };
   executionMode: Mode;
   approval?: { version: 0; contentDigest: string; permissions: string[] };
@@ -150,7 +152,7 @@ export function expectApproval(plugin: Plugin): void {
     approvalVersion: 0,
     integrity: plugin.integrity,
     manifest: plugin.manifest,
-    entrySource: plugin.entrySource,
+    resources: plugin.resources,
     executionMode: plugin.executionMode,
   };
   const sortKeys = (value: unknown): unknown => {
@@ -387,14 +389,14 @@ export class VSCodeStorageRun {
       const index = state[STORAGE_KEY] as {
         storageVersion: number;
         schemaVersion: 0;
-        plugins: Array<Omit<Plugin, "entrySource"> & { entryFile?: string }>;
+        plugins: Array<Omit<Plugin, "resources"> & { entryFile?: string }>;
       };
       expect(index.storageVersion).toBe(0);
-      expect(JSON.stringify(index)).not.toContain('"entrySource"');
+      expect(JSON.stringify(index)).not.toContain('"resources"');
       return {
         schemaVersion: index.schemaVersion,
         plugins: index.plugins.map(({ entryFile, ...metadata }) => {
-          expect(entryFile).toMatch(/^[a-f0-9]{64}\.mjs$/);
+          expect(entryFile).toMatch(/^[a-f0-9]{64}\.resources\.json$/);
           if (entryFile === undefined)
             throw new Error("Executable source reference missing");
           const entrySource = readFileSync(
@@ -408,9 +410,9 @@ export class VSCodeStorageRun {
             "utf8",
           );
           expect(
-            `${createHash("sha256").update(entrySource).digest("hex")}.mjs`,
+            `${createHash("sha256").update(entrySource).digest("hex")}.resources.json`,
           ).toBe(entryFile);
-          return { ...metadata, entrySource };
+          return { ...metadata, resources: JSON.parse(entrySource) };
         }),
       };
     } finally {
@@ -617,7 +619,14 @@ export function unapproved(id: string, name: string, source: string): Plugin {
       contributes: {},
     },
     enabled: false,
-    entrySource: source,
+    resources: [
+      {
+        path: "extension.js",
+        type: "javascript",
+        encoding: "utf-8",
+        content: source,
+      },
+    ],
     executionMode: "isolated",
   };
 }

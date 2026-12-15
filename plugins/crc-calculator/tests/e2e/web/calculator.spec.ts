@@ -1,6 +1,7 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { expect, test, type Locator } from "@playwright/test";
 import {
+  calculatorView,
   install,
   openCalculator,
   checkCalculation,
@@ -30,11 +31,17 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await expect(page.getByRole("tab", { name: "CRC Calculator" })).toHaveCount(
     1,
   );
-  await page.getByLabel("Input data", { exact: true }).fill("0");
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calculatorView(page)
+    .getByLabel("Input data", { exact: true })
+    .fill("0");
   await expect(
-    page
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("");
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
+  await expect(
+    calculatorView(page)
       .getByRole("region", { name: "CRC Calculator", exact: true })
       .getByRole("alert"),
   ).toContainText("complete byte pairs");
@@ -42,10 +49,12 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await waitForBrowserSave(page);
   await page.reload();
   await openCalculator(page);
-  await expect(page.getByLabel("Input data", { exact: true })).toHaveValue(
-    "31 32 33 34 35 36 37 38 39",
-  );
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
+  await expect(
+    calculatorView(page).getByLabel("Input data", { exact: true }),
+  ).toHaveValue("31 32 33 34 35 36 37 38 39");
+  await expect(
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("");
   await openSettings(page);
   await page
     .locator(".settings-modal")
@@ -78,10 +87,14 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await openCalculator(page);
-  await page.getByLabel("Input format", { exact: true }).click();
-  await page.getByTitle("File", { exact: true }).click();
+  await calculatorView(page)
+    .getByLabel("Input format", { exact: true })
+    .click();
+  await calculatorView(page).getByTitle("File", { exact: true }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose file" }).click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Choose file" })
+    .click();
   await (
     await chooser
   ).setFiles({
@@ -89,11 +102,17 @@ test("binary file input preserves bytes and supports cancellation", async ({
     mimeType: "application/octet-stream",
     buffer: Buffer.from([0, 255, 128, 1]),
   });
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
   // Independent Modbus CRC reference for 00 FF 80 01.
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("1490");
+  await expect(
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("1490");
   const largeChooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose file" }).click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Choose file" })
+    .click();
   await (
     await largeChooser
   ).setFiles({
@@ -101,12 +120,18 @@ test("binary file input preserves bytes and supports cancellation", async ({
     mimeType: "application/octet-stream",
     buffer: Buffer.alloc(4 * 1024 * 1024, 0x55),
   });
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Cancel", exact: true }),
+    calculatorView(page).getByRole("button", { name: "Cancel", exact: true }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("");
+  await expect(
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("");
 });
 
 test("custom parameters and theme tokens work in a narrow layout", async ({
@@ -119,7 +144,7 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await checkCalculation(page);
-  const parameters = page.getByRole("region", {
+  const parameters = calculatorView(page).getByRole("region", {
     name: "Parameters",
     exact: true,
   });
@@ -130,15 +155,29 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
       .getByRole("definition"),
   ).toHaveText("FFFF");
   await page.screenshot({ path: testInfo.outputPath("calculator-preset.png") });
-  await page.getByLabel("Algorithm", { exact: true }).click();
-  await page.getByLabel("Algorithm", { exact: true }).fill("Custom");
-  await page.getByTitle("Custom", { exact: true }).click();
-  await page.getByLabel("INIT (HEX)", { exact: true }).fill("0000");
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calculatorView(page).getByLabel("Algorithm", { exact: true }).click();
+  await calculatorView(page)
+    .getByLabel("Algorithm", { exact: true })
+    .fill("Custom");
+  await calculatorView(page).getByTitle("Custom", { exact: true }).click();
+  await calculatorView(page)
+    .getByLabel("INIT (HEX)", { exact: true })
+    .fill("0000");
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
   // MODBUS with zero INIT is CRC-16/ARC.
-  await expect(page.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
-  const inputPanel = page.getByRole("region", { name: "Input", exact: true });
-  const results = page.getByRole("region", { name: "Results", exact: true });
+  await expect(
+    calculatorView(page).getByLabel("HEX", { exact: true }),
+  ).toHaveValue("BB3D");
+  const inputPanel = calculatorView(page).getByRole("region", {
+    name: "Input",
+    exact: true,
+  });
+  const results = calculatorView(page).getByRole("region", {
+    name: "Results",
+    exact: true,
+  });
   const inputBounds = await inputPanel.boundingBox();
   const parameterBounds = await parameters.boundingBox();
   const resultBounds = await results.boundingBox();
@@ -162,7 +201,7 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
     "BB3D",
   );
   await page.screenshot({ path: testInfo.outputPath("calculator-light.png") });
-  const region = page.getByRole("region", {
+  const region = calculatorView(page).getByRole("region", {
     name: "CRC Calculator",
     exact: true,
   });
@@ -212,23 +251,31 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
     })
     .toBe(true);
   // The shared shell remounts the tool at its mobile breakpoint.
-  await expect(page.getByLabel("INIT (HEX)", { exact: true })).toHaveValue(
-    "0000",
-  );
-  await expect(page.getByLabel("Input data", { exact: true })).toHaveValue(
-    "31 32 33 34 35 36 37 38 39",
-  );
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(
+    calculatorView(page).getByLabel("INIT (HEX)", { exact: true }),
+  ).toHaveValue("0000");
+  await expect(
+    calculatorView(page).getByLabel("Input data", { exact: true }),
+  ).toHaveValue("31 32 33 34 35 36 37 38 39");
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
   await results.scrollIntoViewIfNeeded();
   await expect(results.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
   await page.screenshot({
     path: testInfo.outputPath("calculator-dark-mobile.png"),
   });
-  const algorithm = page.getByLabel("Algorithm", { exact: true });
+  const algorithm = calculatorView(page).getByLabel("Algorithm", {
+    exact: true,
+  });
   await algorithm.click();
   await algorithm.fill("CRC-64/ECMA-182");
-  await page.getByTitle("CRC-64/ECMA-182", { exact: true }).click();
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calculatorView(page)
+    .getByTitle("CRC-64/ECMA-182", { exact: true })
+    .click();
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
   await expect(results.getByLabel("HEX", { exact: true })).toHaveValue(
     "6C40DF5F0B497347",
   );
@@ -259,12 +306,17 @@ test("switching to Chinese localizes the active calculator and its validation er
   ).toBeVisible({ timeout: 30_000 });
   await install(page);
   await openCalculator(page);
-  const input = page.getByRole("textbox", { name: "Input data", exact: true });
+  const input = calculatorView(page).getByRole("textbox", {
+    name: "Input data",
+    exact: true,
+  });
   await input.fill("F");
-  await page.getByRole("button", { name: "Calculate", exact: true }).click();
-  await expect(page.locator(".plugin-tool").getByRole("alert")).toContainText(
-    "complete byte pairs",
-  );
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
+  await expect(
+    calculatorView(page).locator(".plugin-tool").getByRole("alert"),
+  ).toContainText("complete byte pairs");
   await openSettings(page);
   await page
     .locator(".settings-modal")
@@ -276,7 +328,10 @@ test("switching to Chinese localizes the active calculator and its validation er
     .getByText("中文", { exact: true })
     .click();
   await closeSettings(page);
-  const tool = page.getByRole("region", { name: "CRC 计算器", exact: true });
+  const tool = calculatorView(page).getByRole("region", {
+    name: "CRC 计算器",
+    exact: true,
+  });
   await expect(tool.getByRole("alert")).toContainText(
     "HEX 输入须每两位组成一个字节，请去掉 0x 前缀。",
   );

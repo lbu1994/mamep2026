@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -38,8 +39,11 @@ async function approved(): Promise<StoredPlugin> {
   const record: StoredPlugin = {
     manifest,
     enabled: true,
-    entrySource: source,
-    integrity: await createPluginIntegrity(source, hash),
+    resources: extensionResources(source),
+    integrity: await createPluginIntegrity(
+      packageContent(manifest, extensionResources(source)),
+      hash,
+    ),
     executionMode: "same-process",
   };
   return { ...record, approval: await createPluginApproval(record, hash) };
@@ -77,8 +81,11 @@ describe("custom-function-code installation and lifecycle integration", () => {
         fixture.registry.register(manifest, {
           source: "installed",
           runtime: entry,
-          entrySource: source,
-          integrity: await createPluginIntegrity(source, hash),
+          resources: extensionResources(source),
+          integrity: await createPluginIntegrity(
+            packageContent(manifest, extensionResources(source)),
+            hash,
+          ),
           executionMode: "same-process",
           ...(record.approval === undefined
             ? {}
@@ -118,7 +125,10 @@ describe("custom-function-code installation and lifecycle integration", () => {
       const changed: StoredPlugin = { ...record };
       if (change === "unapproved") delete changed.approval;
       if (change === "mode") changed.executionMode = "isolated";
-      if (change === "source") changed.entrySource += "\n// Changed source\n";
+      if (change === "source")
+        changed.resources = extensionResources(
+          source + "\n// Changed source\n",
+        );
       if (change === "disabled") changed.enabled = false;
       const store = new MemoryPluginStore({
         schemaVersion: 0,

@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GlobalStatePluginStore,
@@ -149,13 +150,16 @@ describe("GlobalStatePluginStore", () => {
     const data = storeData();
     const plugin = data.plugins[0];
     if (plugin === undefined) throw new Error("Plugin fixture missing");
-    plugin.entrySource = "export function activate() {}";
+    plugin.resources = extensionResources("export function activate() {}");
     plugin.executionMode = "same-process";
     plugin.manifest = {
       ...plugin.manifest,
       executionRequirements: { version: 0, requiredExecution: "same-process" },
     };
-    plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
+    plugin.integrity = await createPluginIntegrity(
+      packageContent(plugin.manifest, plugin.resources),
+      hash,
+    );
     plugin.approval = await createPluginApproval(plugin, hash);
     const values = new Map<string, unknown>();
     const memento: KeyValueMemento = {
@@ -185,12 +189,12 @@ describe("GlobalStatePluginStore", () => {
     ).toBe(false);
     expect(
       await matchesPluginApproval(
-        { ...restored, entrySource: "changed" },
+        { ...restored, resources: extensionResources("changed") },
         hash,
       ),
     ).toBe(false);
     const persisted = values.get("mamep2026.plugins.v0");
-    expect(JSON.stringify(persisted)).not.toContain("entrySource");
+    expect(JSON.stringify(persisted)).not.toContain('"resources":');
     expect(persisted).toMatchObject({ storageVersion: 0, schemaVersion: 0 });
   });
 
@@ -305,7 +309,7 @@ function executableData(
         manifest,
         enabled: false,
         executionMode: "isolated",
-        entrySource: source,
+        resources: extensionResources(source),
       },
     ],
   };
@@ -328,12 +332,12 @@ function filesWith(
 }
 
 function sourcePath(data: PluginStoreData): string {
-  const source = data.plugins[0]?.entrySource;
+  const source = JSON.stringify(data.plugins[0]?.resources);
   if (source === undefined) throw new Error("Source fixture missing");
   return join(
     storageRoot,
     "plugin-sources-v0",
-    `${createHash("sha256").update(source).digest("hex")}.mjs`,
+    `${createHash("sha256").update(source).digest("hex")}.resources.json`,
   );
 }
 
@@ -348,7 +352,7 @@ describe("VSCode plugin source files", () => {
     expect(
       (await new GlobalStatePluginStore(memento, storageRoot).save(data)).ok,
     ).toBe(true);
-    expect(JSON.stringify(stored.value)).not.toContain("entrySource");
+    expect(JSON.stringify(stored.value)).not.toContain('"resources":');
     expect(
       await new GlobalStatePluginStore(memento, storageRoot).load(),
     ).toEqual({ ok: true, value: data });
@@ -402,10 +406,10 @@ describe("VSCode plugin source files", () => {
     };
     expect((await store.save(next)).ok).toBe(false);
     expect(await fs.readFile(sourcePath(old), "utf8")).toBe(
-      old.plugins[0]?.entrySource,
+      JSON.stringify(old.plugins[0]?.resources),
     );
     expect(await fs.readFile(sourcePath(next), "utf8")).toBe(
-      next.plugins[0]?.entrySource,
+      JSON.stringify(next.plugins[0]?.resources),
     );
   });
 
@@ -495,7 +499,7 @@ describe("VSCode plugin source files", () => {
     });
     expect(stored.value).toMatchObject({
       plugins: [],
-      obsoleteFiles: [expect.stringMatching(/\.mjs$/)],
+      obsoleteFiles: [expect.stringMatching(/\.resources\.json$/)],
     });
     expect(onIssue).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -505,7 +509,7 @@ describe("VSCode plugin source files", () => {
       }),
     );
     expect(await fs.readFile(sourcePath(data), "utf8")).toBe(
-      data.plugins[0]?.entrySource,
+      JSON.stringify(data.plugins[0]?.resources),
     );
     expect(
       await new GlobalStatePluginStore(memento, storageRoot).load(),
@@ -524,7 +528,7 @@ describe("VSCode plugin source files", () => {
     expect((await store.save(next)).ok).toBe(true);
     expect(await directoryFiles()).toHaveLength(1);
     expect(await fs.readFile(sourcePath(next), "utf8")).toBe(
-      next.plugins[0]?.entrySource,
+      JSON.stringify(next.plugins[0]?.resources),
     );
   });
 
@@ -563,10 +567,10 @@ it("blocks reads after failed index restoration and recovers after a successful 
     error: { code: "PLUGIN_STORE_READ_FAILED" },
   });
   expect(await fs.readFile(sourcePath(old), "utf8")).toBe(
-    old.plugins[0]?.entrySource,
+    JSON.stringify(old.plugins[0]?.resources),
   );
   expect(await fs.readFile(sourcePath(next), "utf8")).toBe(
-    next.plugins[0]?.entrySource,
+    JSON.stringify(next.plugins[0]?.resources),
   );
   memento.update = update;
   expect((await store.save(next)).ok).toBe(true);
@@ -666,7 +670,7 @@ describe("GlobalStatePluginStore 恢复（清理不受支持的插件）", () =>
   });
 
   it("源文件缺失的记录按不可用项清理并移除孤儿文件", async () => {
-    const missingFile = "a".repeat(64) + ".mjs";
+    const missingFile = "a".repeat(64) + ".resources.json";
     const index = {
       storageVersion: 0,
       schemaVersion: 0,

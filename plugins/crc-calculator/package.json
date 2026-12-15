@@ -19,7 +19,14 @@
     "pretest:e2e:android": "pnpm -w build:plugins"
   },
   "dependencies": {
-    "@mamep2026/plugin-api": "workspace:*"
+    "@mamep2026/plugin-api": "workspace:*",
+    "@mamep2026/plugin-sdk": "workspace:*",
+    "@mamep2026/plugin-ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "antd": "catalog:",
+    "@ant-design/icons": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@mamep2026/typescript-config": "workspace:*",

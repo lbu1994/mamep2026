@@ -1,3 +1,4 @@
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   act,
@@ -224,7 +225,7 @@ describe("PluginManagerSection", () => {
         format: "mamep-plugin",
         schemaVersion: 0,
         manifest: manifestJson,
-        entrySource: "export function activate() {}",
+        resources: extensionResources("export function activate() {}"),
         integrity: {
           algorithm: "SHA-256",
           encoding: "utf-8",
@@ -292,7 +293,7 @@ describe("PluginManagerSection", () => {
     clickConfirmOk();
     await waitFor(() => expect(registry.list()).toHaveLength(1));
     expect(previewPluginEntry).not.toHaveBeenCalled();
-    expect(registry.getEntrySource(manifestJson.id)).toBeNull();
+    expect(registry.getResources(manifestJson.id)).toBeNull();
   });
 
   it("installs a bundle once, skipping already-installed plugins", async () => {
@@ -319,7 +320,7 @@ describe("PluginManagerSection", () => {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest: executableManifest,
-      entrySource: "export function activate() {}",
+      resources: extensionResources("export function activate() {}"),
       integrity: {
         algorithm: "SHA-256",
         encoding: "utf-8",
@@ -437,7 +438,9 @@ describe("PluginManagerSection", () => {
                     format: "mamep-plugin",
                     schemaVersion: 0,
                     manifest: executableManifest,
-                    entrySource: "export function activate() {}",
+                    resources: extensionResources(
+                      "export function activate() {}",
+                    ),
                     integrity: {
                       algorithm: "SHA-256",
                       encoding: "utf-8",
@@ -963,7 +966,7 @@ describe("PluginManagerSection", () => {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest: manifestJson,
-      entrySource: "export {};",
+      resources: extensionResources("export {};"),
       integrity: {
         algorithm: "SHA-256",
         encoding: "utf-8",

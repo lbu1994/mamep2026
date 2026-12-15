@@ -1,4 +1,4 @@
-import type { ToolControl, ToolDefinition } from "@mamep2026/plugin-api/sdk";
+import type { FormControl, ViewDefinition } from "./model";
 import { PRESETS } from "./presets";
 import { messages, title } from "./i18n";
 
@@ -15,7 +15,7 @@ function output(
   id: string,
   name: ReturnType<typeof title>,
   prominent = false,
-): ToolControl {
+): FormControl {
   return {
     type: "output",
     id,
@@ -33,7 +33,7 @@ function output(
     },
   };
 }
-export const calculator: ToolDefinition = {
+export const calculator: ViewDefinition = {
   mode:"form",
   version: 0,
   id: "calculator",

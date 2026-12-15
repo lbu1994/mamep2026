@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultRtuProfile } from "@mamep2026/domain";
 import type { CommunicationLogEvent } from "@mamep2026/communication";
@@ -104,7 +105,7 @@ const pluginPackage = JSON.stringify({
   format: "mamep-plugin",
   schemaVersion: 0,
   manifest,
-  entrySource: "export {};",
+  resources: extensionResources("export {};"),
   integrity: {
     algorithm: "SHA-256",
     encoding: "utf-8",

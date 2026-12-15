@@ -1,7 +1,7 @@
 # Mamep2026 开发环境与测试指南
 
 插件专属的安装、定向测试与四端运行入口见各插件目录内的 `README.md`；主程序只提供通用
-`tools` 贡献、主题控件、二进制文件适配和隔离消息。
+`pages`、`panels`、`settingsPages` 的隔离容器、主题信息和受控能力。
 
 > 本文件收录常用命令、环境排障与测试基础设施说明。
 > 开发流程、强制约束与代理完成标准以根 `AGENTS.md` 为准。
@@ -14,7 +14,7 @@
 - `pnpm dist:portable` — 免安装绿色版打包（build:electron → staging 组装 → electron-builder `--dir`，产出 `release/win-unpacked/` 整个文件夹，拷贝即用；配置 `electron-builder.yml` + `scripts/package-electron.mjs`）
 - `pnpm dist:vscode` — VSCode 扩展 VSIX 打包（build:vscode → staging 组装 release/vscode-extension/ → npm 装 serialport 生产依赖 → vsce package，产出 `release/mamep2026-<version>.vsix`，仅打包不发布；staging 原因与流程见 `scripts/package-vscode.mjs` 头注释）
 - `pnpm build:vscode` — VSCode 端构建（`node scripts/build-vscode.mjs`：`vite --mode vscode` 构建共享 UI → 拷贝到 `apps/vscode-extension/dist/media/` → esbuild 打包扩展宿主 `dist/extension.js` 与 webview bridge `dist/media/vscode-bridge.js`）
-- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录和一层分组子目录（如 `plugins/memobus/<plugin>`），不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、完整源码与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`；分组目录额外生成 `plugins/<group>/release/<group>-plugins.json` 合并包（`format: "mamep-plugin-bundle"`），用于一次安装同组插件。生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
+- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录和一层分组子目录（如 `plugins/memobus/<plugin>`），不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、`resources` 资源列表与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`；分组目录额外生成 `plugins/<group>/release/<group>-plugins.json` 合并包（`format: "mamep-plugin-bundle"`），用于一次安装同组插件。生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
 - `pnpm build:android` — Android 构建（`node scripts/build-android.mjs`：web `--mode android` 产物 `apps/web/dist-android/` → `cap sync` → `gradlew assembleDebug`；产出 `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`）。**需 JDK ≤24**（脚本自动探测，见 `apps/android/README.md`）
 - `pnpm build:winform` — WinForm（WebView2）构建：`pnpm build:winform-web`（web `--mode winform` → `apps/web/dist-winform/`）+ `dotnet build apps/winform/WinFormHost.csproj`。使用 .NET SDK 8，通过 NuGet 获取 `net481` 参考库，无需 Visual Studio 或单独安装 Developer Pack；产物 `apps/winform/bin/Release/net481/Mamep2026.exe`。运行需 .NET Framework 4.8.1 和 WebView2 Runtime，不需要 .NET 8 Desktop Runtime；分发须保留整个输出目录，详见 `apps/winform/README.md`。
 - `pnpm build:android:release` — Android 发布打包：`assembleRelease` + `bundleRelease` → `app-release.apk`（有签名材料）/ `app-release-unsigned.apk`（无）+ `app-release.aab`。签名材料不入库：`apps/android/android/app/keystore.properties`（已 gitignore）或 `MAMEP_ANDROID_KEYSTORE_{PATH,STORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}`；`--aab-only` 仅产 AAB（见 `apps/android/README.md`「发布打包与签名」）
@@ -318,7 +318,7 @@ VSCode，再以同一用户目录启动新进程。源码先由可信测试驱�
 覆盖不透明来源 Worker 的只读探针。它在安装和重启时验证无法打开用于测试的 IndexedDB 数据库、宿主桥不可见；模拟仓储单测验证被拒绝的消息不会触发插件保存、工作区保存或备份。此组合不执行嵌套 Worker 的主动改写尝试。真实宿主仍覆盖工作区与备份内容、
 真实 `globalState` 索引和 `globalStorageUri` 源码落盘、正常批准恢复、禁用后重启及重新启用。
 大型插件用例在独立测试进程退出后向测试数据库写入旧格式的 2 MiB 内联源码，启动后检查旧索引清除，再次退出并启动确认旧插件不会恢复，也不会在 v0 目录生成源码。磁盘检查同时确认索引不包含
-`entrySource`、文件引用受限且文件摘要一致。可仅运行该例：
+`resources`、文件引用受限且文件摘要一致。可仅运行该例：
 
 ```powershell
 pnpm build:vscode

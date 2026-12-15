@@ -23,7 +23,7 @@ function fingerprint(record: StoredPlugin, verifiedDigest?: string): string {
       .update(
         pluginApprovalContent(
           record.manifest,
-          record.entrySource,
+          record.resources,
           record.executionMode,
           record.integrity,
         ),
@@ -88,7 +88,7 @@ export async function captureStoredDeviceToolAccess(
     : undefined;
   if (
     plugin?.enabled &&
-    plugin.entrySource !== undefined &&
+    plugin.resources !== undefined &&
     ["ui-contribution", "communication", "device-write"].every((permission) =>
       plugin.manifest.permissions.some((item) => item === permission),
     ) &&

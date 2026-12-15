@@ -4,6 +4,14 @@ export const PLUGIN_SANDBOX_LOADER_SOURCE = `addEventListener("message", functio
   removeEventListener("message", initialize);
   const port = event.ports[0];
   try {
+    if (event.data.kind === "page" && event.data.version === 0) {
+      const url = URL.createObjectURL(new Blob([event.data.source],{type:"text/javascript"}));
+      const fail = error => port.postMessage({version:0,type:"failed",message:String(error.message || error).slice(0,512)});
+      addEventListener("error", fail);
+      addEventListener("unhandledrejection", e=>fail(e.reason));
+      import(url).then(module=>module.start(document.getElementById("root"),port,event.data.initial)).catch(fail).finally(()=>URL.revokeObjectURL(url));
+      return;
+    }
     const url = URL.createObjectURL(
       new Blob([event.data.bootstrap], { type: "text/javascript" }),
     );
@@ -29,4 +37,4 @@ export const PLUGIN_SANDBOX_LOADER_SOURCE = `addEventListener("message", functio
 
 /** Exact CSP authorization for the fixed inline bootstrap. */
 export const PLUGIN_SANDBOX_LOADER_HASH =
-  "sha256-khKkhR8HXjqpbZNUDh1KsIeLUpF8XdjYSRClGSTbaWA=";
+  "sha256-cAs6Zd5Y8Kc1HChBt6KT/oAfYSAfXPBQgAD/ZNQR0zk=";

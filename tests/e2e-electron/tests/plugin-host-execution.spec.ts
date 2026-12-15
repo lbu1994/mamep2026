@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 /**
  * Electron 宿主侧插件执行面 e2e。
  *
@@ -71,17 +70,7 @@ export function activate(ctx) {
     apply(value) { return { ok: true, value: value - 1 }; },
   });
 }`;
-  return JSON.stringify({
-    format: "mamep-plugin",
-    schemaVersion: 0,
-    manifest,
-    entrySource,
-    integrity: {
-      algorithm: "SHA-256",
-      encoding: "utf-8",
-      digest: createHash("sha256").update(entrySource).digest("hex"),
-    },
-  });
+  return JSON.stringify(executableFixture(manifest, entrySource));
 }
 
 let userDataDir = "";
@@ -117,17 +106,7 @@ export async function activate() {
 `;
   await writeFile(
     entryPath,
-    JSON.stringify({
-      format: "mamep-plugin",
-      schemaVersion: 0,
-      manifest,
-      entrySource,
-      integrity: {
-        algorithm: "SHA-256",
-        encoding: "utf-8",
-        digest: createHash("sha256").update(entrySource).digest("hex"),
-      },
-    }),
+    JSON.stringify(executableFixture(manifest, entrySource)),
     "utf8",
   );
   await app.evaluate(async ({ dialog }, sourcePath) => {
@@ -316,14 +295,16 @@ test("安装同进程可执行插件 → 主进程 plugins-v0.json 落盘（含 
     plugins: Array<{
       enabled: boolean;
       executionMode?: string;
-      entrySource?: string;
+      resources?: Array<{ content: string }>;
     }>;
   };
   expect(stored.schemaVersion).toBe(0);
   expect(stored.plugins).toHaveLength(1);
   expect(stored.plugins[0]?.executionMode).toBe("same-process");
   expect(stored.plugins[0]?.enabled).toBe(true);
-  expect(stored.plugins[0]?.entrySource ?? "").toContain("activate");
+  expect(stored.plugins[0]?.resources?.[0]?.content ?? "").toContain(
+    "activate",
+  );
 });
 
 test("重启（同 userData）→ 插件仍在（主进程按 plugins-v0.json 重建宿主执行面）", async () => {
@@ -434,14 +415,14 @@ test("isolated plugin cannot access storage or the preload bridge; file tamperin
 
   await app.close();
   const tampered = JSON.parse(installed) as {
-    plugins: Array<{ executionMode: string; entrySource: string }>;
+    plugins: Array<{ executionMode: string; resources: [{ content: string }] }>;
   };
   const record = tampered.plugins[0];
   if (record === undefined) throw new Error("Installed plugin missing");
   record.executionMode = "same-process";
-  record.entrySource =
+  record.resources[0].content =
     'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
-    record.entrySource;
+    record.resources[0].content;
   await writeFile(pluginsPath, JSON.stringify(tampered), "utf8");
   await launch(userDataDir);
   const restoredSection = await openPluginsSection();

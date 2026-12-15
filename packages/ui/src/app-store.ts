@@ -1,3 +1,4 @@
+import { useToolWindows } from "./plugin/tool-windows";
 /**
  * UI Store（zustand）：领域持久状态、运行时连接状态、通信任务投影与纯界面状态
  * 的分类视图（docs/TECH_DESIGN.md §4.4）。
@@ -868,6 +869,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
   setWorkspace: (workspace) => {
+    useToolWindows.getState().resetWorkspace();
     workspace = initializeSheetNameCounters(workspace);
     // 加载/重置工作区时恢复持久化的语言偏好（刷新后保持上次选择）。
     applyLanguage(workspace.preferences.language);

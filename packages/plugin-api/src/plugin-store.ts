@@ -7,6 +7,11 @@
  * - VSCode: Extension Host globalState metadata and globalStorageUri source files.
  * 存储 schema 版本独立于工作区 schemaVersion / 消息协议版本。
  */
+import {
+  checkEntries,
+  resourcesSchema,
+  type PluginResource,
+} from "./resources";
 import { z } from "zod";
 import {
   packagedManifestSchema,
@@ -32,10 +37,10 @@ export interface StoredPlugin {
   approval?: PluginApproval | undefined;
   manifest: PluginManifest;
   enabled: boolean;
-  /** 单文件 JS 插件源码：可执行插件持久化用；纯清单插件无此字段。 */
-  entrySource?: string | undefined;
+  /** 插件资源集合：可执行插件持久化用；纯清单插件无此字段。 */
+  resources?: PluginResource[] | undefined;
   integrity?: PluginIntegrity | undefined;
-  /** 执行模式：无 entrySource（纯清单）时缺省；有执行面时必填。 */
+  /** 执行模式：无 resources（纯清单）时缺省；有执行面时必填。 */
   executionMode?: PluginExecutionMode | undefined;
 }
 
@@ -51,14 +56,23 @@ export type PluginStoreSnapshot = Pick<
 >;
 
 /** 存储数据 Zod 校验（主进程/扩展宿主/测试在落盘前校验，与 manifest 校验一致）。 */
-export const storedPluginSchema = z.object({
-  approval: pluginApprovalSchema.optional(),
-  manifest: packagedManifestSchema,
-  enabled: z.boolean(),
-  entrySource: z.string().optional(),
-  integrity: pluginIntegritySchema.optional(),
-  executionMode: z.enum(["isolated", "same-process"]).optional(),
+const storedPluginRecord = z
+  .object({
+    approval: pluginApprovalSchema.optional(),
+    manifest: packagedManifestSchema,
+    enabled: z.boolean(),
+    resources: resourcesSchema.optional(),
+    integrity: pluginIntegritySchema.optional(),
+    executionMode: z.enum(["isolated", "same-process"]).optional(),
+  })
+  .strict();
+export const storedPluginMetadataSchema = storedPluginRecord.omit({
+  resources: true,
 });
+export const storedPluginSchema = storedPluginRecord.refine(
+  (item) => checkEntries(item.manifest, item.resources),
+  "Missing or invalid plugin resource",
+);
 export const pluginStoreDataSchema = z.object({
   schemaVersion: z.literal(PLUGIN_STORE_SCHEMA_VERSION),
   plugins: z.array(storedPluginSchema),
@@ -167,4 +181,51 @@ export interface PluginStorePort {
   inspectUnsupported?(): Promise<Result<readonly UnsupportedStoredPlugin[]>>;
   /** 删除无法解析的记录并保留其余记录；未实现表示该存储不支持清理。 */
   cleanupUnsupported?(): Promise<Result<{ removed: number }>>;
+}
+
+/** Keep retired version-zero records verbatim until the user removes them. */
+export function separateRetired(input: unknown, fileIndex = false) {
+  const retired: unknown[] = [];
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !("schemaVersion" in input) ||
+    input.schemaVersion !== 0 ||
+    !("plugins" in input) ||
+    !Array.isArray(input.plugins)
+  )
+    return { active: input, retired };
+  const plugins = input.plugins.filter((record: unknown) => {
+    if (!record || typeof record !== "object" || !("manifest" in record))
+      return true;
+    const manifest = record.manifest;
+    if (
+      !manifest ||
+      typeof manifest !== "object" ||
+      !("apiVersion" in manifest) ||
+      manifest.apiVersion !== "0.0"
+    )
+      return true;
+    const contributions =
+      "contributes" in manifest ? manifest.contributes : null;
+    const retiredView =
+      !!contributions &&
+      typeof contributions === "object" &&
+      ("tools" in contributions ||
+        "settings" in contributions ||
+        ("panels" in contributions &&
+          Array.isArray(contributions.panels) &&
+          contributions.panels.some(
+            (item) => item && typeof item === "object" && "titleKey" in item,
+          )));
+    const oldFile =
+      fileIndex &&
+      "entryFile" in record &&
+      typeof record.entryFile === "string" &&
+      /^[a-f0-9]{64}\.mjs$/.test(record.entryFile);
+    if (!retiredView && !("entrySource" in record) && !oldFile) return true;
+    retired.push(record);
+    return false;
+  });
+  return { active: { ...input, plugins }, retired };
 }

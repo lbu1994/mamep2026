@@ -1,0 +1,27 @@
+{
+  "name": "@mamep2026/plugin-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "@mamep2026/typescript-config": "workspace:*"
+  },
+  "dependencies": {
+    "@mamep2026/plugin-api": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "antd": "catalog:",
+    "@ant-design/icons": "catalog:",
+    "@mamep2026/plugin-sdk": "workspace:*",
+    "zod": "catalog:"
+  }
+}

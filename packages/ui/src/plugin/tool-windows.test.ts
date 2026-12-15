@@ -1,54 +1,11 @@
 import { beforeEach, expect, it } from "vitest";
 import { createEmptyWorkspace } from "@mamep2026/domain";
-import type { ToolDefinition } from "@mamep2026/plugin-api/host";
+
 import { useAppStore } from "../app-store";
 import { useToolWindows, toolWindowKey } from "./tool-windows";
-import { readToolState, saveToolState } from "./tool-state";
-const tool: ToolDefinition = {
-  mode:"form",
-  version: 0,
-  id: "echo",
-  title: { "en-US": "Echo" },
-  fields: [
-    {
-      id: "format",
-      title: { "en-US": "Format" },
-      type: "text",
-      initial: "text",
-    },
-  ],
-  sections: [
-    {
-      id: "main",
-      title: { "en-US": "Echo controls" },
-      controls: [
-        {
-          type: "textInput",
-          title: { "en-US": "Input" },
-          tooLarge: { "en-US": "Input too long" },
-        },
-        {
-          type: "actions",
-          buttons: [
-            {
-              title: { "en-US": "Run echo" },
-              action: {
-                type: "run",
-                id: "echo",
-                input: {
-                  type: "text",
-                  tooLarge: { "en-US": "Input too long" },
-                },
-              },
-            },
-          ],
-        },
-        { type: "output", id: "result", title: { "en-US": "Result" } },
-      ],
-    },
-  ],
-};
+import { initI18n } from "../i18n";
 beforeEach(() => {
+  initI18n();
   useToolWindows.setState({ active: null, open: [] });
   useAppStore.setState({ workspace: createEmptyWorkspace() });
 });
@@ -63,21 +20,9 @@ it("keeps one tool window and removes withdrawn contributions", () => {
   expect(useToolWindows.getState().open).toEqual([]);
   expect(useToolWindows.getState().active).toBeNull();
 });
-it("round-trips only the namespaced form state through a workspace reload", () => {
-  saveToolState("example", tool, { format: "file" }, "saved text");
-  const workspace = JSON.parse(
-    JSON.stringify(useAppStore.getState().workspace),
-  );
-  useAppStore.setState({ workspace });
-  expect(readToolState("example", tool)).toEqual({
-    values: { format: "file" },
-    text: "saved text",
-  });
-  useToolWindows.getState().retain([]);
-  expect(readToolState("example", tool).text).toBe("saved text");
-  useAppStore.setState({workspace: createEmptyWorkspace()});
-  expect(readToolState("example", tool)).toEqual({
-    values: { format: "text" },
-    text: "",
-  });
+it("closes every instance on workspace replacement even when the workspace ID is unchanged", () => {
+  const state = useAppStore.getState();
+  useToolWindows.getState().activate(toolWindowKey("example", "echo"));
+  state.setWorkspace(structuredClone(state.workspace));
+  expect(useToolWindows.getState().open).toEqual([]);
 });

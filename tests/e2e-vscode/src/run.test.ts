@@ -844,11 +844,14 @@ export function activate(ctx) {
     apply(value) { return { ok: true, value: value - 1 }; },
   });
 }`;
-  const integrity = {
-    algorithm: "SHA-256",
-    encoding: "utf-8",
-    digest: createHash("sha256").update(entrySource).digest("hex"),
-  };
+  const resources = [
+    {
+      path: "extension.js",
+      type: "javascript",
+      encoding: "utf-8",
+      content: entrySource,
+    },
+  ];
   const normalizedManifest = manifest;
   const canonical = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(canonical);
@@ -861,6 +864,13 @@ export function activate(ctx) {
     }
     return value;
   };
+  const integrity = {
+    algorithm: "SHA-256",
+    encoding: "utf-8",
+    digest: createHash("sha256")
+      .update(JSON.stringify(canonical({ manifest, resources })))
+      .digest("hex"),
+  };
   // The fixture models consent produced by the renderer confirmation step.
   const approval = {
     version: 0,
@@ -871,7 +881,7 @@ export function activate(ctx) {
             approvalVersion: 0,
             integrity,
             manifest: normalizedManifest,
-            entrySource,
+            resources,
             executionMode: "same-process",
           }),
         ),
@@ -916,7 +926,7 @@ export function activate(ctx) {
           manifest: normalizedManifest,
           approval,
           enabled: true,
-          entrySource,
+          resources,
           integrity,
           executionMode: "same-process",
         },

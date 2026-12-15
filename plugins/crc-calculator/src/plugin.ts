@@ -3,12 +3,12 @@ import {
   TOOL_LIMITS,
   decodeToolBytes,
   encodeToolBytes,
-  toolRequestSchema,
+  actionSchema,
   definePlugin,
-  type ToolValues,
-  type ToolReply,
-  type ToolRequest,
-} from "@mamep2026/plugin-api/sdk";
+  type Fields,
+  type ViewUpdate,
+  type Action,
+} from "./model";
 import { Crc, polynomialFormula, type CrcParameters } from "./crc";
 import { PRESETS } from "./presets";
 import { parseInput } from "./input";
@@ -25,11 +25,20 @@ export const manifest = definePlugin({
     "Calculate CRC checksums locally from text, HEX, Base64 or files.",
   author: "Mamep2026 Team",
   platform: { web: true, node: false },
-  entry: { web: "plugin.js" },
+  workers: [{ id: "runtime", entry: "worker.js" }],
   executionRequirements: { version: 0, requiredExecution: "isolated" },
   requiredCapabilities: [],
-  permissions: ["ui-contribution", "file-read"],
-  contributes: { tools: [calculator] },
+  permissions: ["storage", "ui-contribution", "file-read"],
+  contributes: {
+    pages: [
+      {
+        id: calculator.id,
+        title: calculator.title,
+        entry: "page.js",
+        requiredCapabilities: ["isolated-worker"],
+      },
+    ],
+  },
 });
 
 /** Activation does not read files, calculate or contact a device. */
@@ -42,7 +51,7 @@ export function deactivate(): void {
 type Session = {
   id: string;
   source: "text" | "file";
-  values: ToolValues;
+  values: Fields;
   crc: Crc;
   width: number;
   bytes: number;
@@ -50,7 +59,7 @@ type Session = {
 };
 let session: Session | null = null;
 
-function parameters(values: ToolValues): CrcParameters {
+function parameters(values: Fields): CrcParameters {
   if (values.algorithm !== "custom") {
     const preset = PRESETS.find(
       (candidate) => candidate.id === values.algorithm,
@@ -92,7 +101,7 @@ function parameters(values: ToolValues): CrcParameters {
   new Crc(result);
   return result;
 }
-function configured(values: ToolValues): ToolReply {
+function configured(values: Fields): ViewUpdate {
   const parameter = parameters(values);
   if (values.algorithm === "custom")
     return { values, details: polynomialFormula(parameter) };
@@ -116,8 +125,8 @@ function configured(values: ToolValues): ToolReply {
 }
 
 /** The host serializes chunks; a new session revokes the previous accumulator. */
-export function handleToolRequest(input: ToolRequest): ToolReply {
-  const request = toolRequestSchema.parse(input);
+export function processAction(input: Action): ViewUpdate {
+  const request = actionSchema.parse(input);
   try {
     return processRequest(request);
   } catch (error) {
@@ -126,8 +135,8 @@ export function handleToolRequest(input: ToolRequest): ToolReply {
   }
 }
 
-function processRequest(request: ToolRequest): ToolReply {
-  if (request.toolId !== calculator.id)
+function processRequest(request: Action): ViewUpdate {
+  if (request.viewId !== calculator.id)
     throw new CalculatorError("Unknown tool.", "工具不存在。");
   if (request.event === "change") return configured(request.values ?? {});
   if (request.event === "cancel") {

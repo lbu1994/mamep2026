@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 /**
  * HostPluginRuntime 单测。
@@ -149,24 +150,27 @@ function storedPlugin(opts: {
       contributes: {},
     } as StoredPlugin["manifest"],
     enabled: opts.enabled ?? true,
-    entrySource:
+    resources: extensionResources(
       opts.source ??
-      entrySource({
-        pluginId: opts.pluginId,
-        transformId: "t",
-      }),
+        entrySource({
+          pluginId: opts.pluginId,
+          transformId: "t",
+        }),
+    ),
     ...(opts.executionMode !== undefined
       ? { executionMode: opts.executionMode }
       : { executionMode: "same-process" as const }),
   };
-  const declaration = record.entrySource?.match(/contributes: (\{.*\}),/);
+  const declaration = record.resources?.[0]?.content?.match(
+    /contributes: (\{.*\}),/,
+  );
   if (declaration?.[1])
     record.manifest.contributes = JSON.parse(declaration[1]);
   record.integrity = {
     algorithm: "SHA-256",
     encoding: "utf-8",
     digest: createHash("sha256")
-      .update(record.entrySource ?? "", "utf8")
+      .update(packageContent(record.manifest, record.resources), "utf8")
       .digest("hex"),
   };
   record.approval = {
@@ -175,7 +179,7 @@ function storedPlugin(opts: {
       .update(
         pluginApprovalContent(
           record.manifest,
-          record.entrySource,
+          record.resources,
           record.executionMode,
           record.integrity,
         ),
@@ -474,12 +478,14 @@ it("rejects same-process source whose approved manifest requires isolation befor
     version: 0,
     requiredExecution: "isolated",
   };
-  record.entrySource = "globalThis.__unexpectedExecution = true;";
+  record.resources = extensionResources(
+    "globalThis.__unexpectedExecution = true;",
+  );
   record.integrity = {
     algorithm: "SHA-256",
     encoding: "utf-8",
     digest: createHash("sha256")
-      .update(record.entrySource ?? "", "utf8")
+      .update(packageContent(record.manifest, record.resources), "utf8")
       .digest("hex"),
   };
   record.approval = {
@@ -488,7 +494,7 @@ it("rejects same-process source whose approved manifest requires isolation befor
       .update(
         pluginApprovalContent(
           record.manifest,
-          record.entrySource,
+          record.resources,
           record.executionMode,
           record.integrity,
         ),
@@ -525,8 +531,10 @@ describe("HostPluginRuntime", () => {
 
       const tampered = { ...record };
       if (change === "source")
-        tampered.entrySource +=
-          '\nthrow new Error("Unapproved source executed");';
+        tampered.resources = extensionResources(
+          tampered.resources?.[0]?.content +
+            '\nthrow new Error("Unapproved source executed");',
+        );
       if (change === "mode") {
         // An isolated approval must never authorize execution in the Node host.
         tampered.approval = storedPlugin({
@@ -551,7 +559,7 @@ describe("HostPluginRuntime", () => {
           expect.objectContaining({
             pluginId: "approved",
             code:
-              change === "source"
+              change === "source" || change === "manifest"
                 ? "PLUGIN_PACKAGE_INVALID"
                 : "PLUGIN_PERMISSION_DENIED",
           }),
@@ -757,7 +765,9 @@ describe("HostPluginRuntime", () => {
           id: "broken-manifest",
         } as unknown as StoredPlugin["manifest"],
         enabled: true,
-        entrySource: entrySource({ pluginId: "broken-manifest" }),
+        resources: extensionResources(
+          entrySource({ pluginId: "broken-manifest" }),
+        ),
         executionMode: "same-process",
       },
     ]);
@@ -889,7 +899,8 @@ describe("host codec generations", () => {
                   ? { ...record, enabled: false }
                   : storedPlugin({
                       pluginId: "vendor",
-                      source: record.entrySource + "\n// Updated source",
+                      source:
+                        record.resources?.[0]?.content + "\n// Updated source",
                     }),
               ],
         );

@@ -25,13 +25,16 @@ describe("example-panel 插件（panels 贡献示例，2026-09-12）", () => {
     );
     expect(panels).toHaveLength(1);
     expect(panels[0]?.id).toBe("overview");
-    expect(panels[0]?.titleKey).toBe("plugins.examplePanelTitle");
+    expect(panels[0]?.entry).toBe("page.js");
     // 方案 A：插件自带 i18n title；缺失语言回退英文。
     expect(panels[0]?.title?.["en-US"]).toBe("Example Panel");
     expect(panels[0]?.title?.["zh-CN"]).toBe("示例面板");
   });
 
   it("permissions 声明 ui-contribution（面板/UI 贡献权限）", () => {
-    expect(examplePanelManifest.permissions).toEqual(["ui-contribution"]);
+    expect(examplePanelManifest.permissions).toEqual([
+      "ui-contribution",
+      "storage",
+    ]);
   });
 });

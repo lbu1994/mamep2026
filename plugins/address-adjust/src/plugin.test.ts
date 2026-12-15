@@ -1,3 +1,4 @@
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it } from "vitest";
 import { ok } from "@mamep2026/domain";
 import {
@@ -92,7 +93,7 @@ describe("address-adjust 插件（用户手动安装的单文件插件）", () =
     const result = registry.register(pluginEntry.manifest, {
       source: "installed",
       runtime: runtimeFromLocalEntry(pluginEntry),
-      entrySource: "export const manifest = {};",
+      resources: extensionResources("export const manifest = {};"),
       executionMode: "same-process",
     });
     expect(result.ok).toBe(true);

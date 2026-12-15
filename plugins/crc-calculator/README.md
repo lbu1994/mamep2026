@@ -127,8 +127,8 @@ Custom 后允许编辑。POLY 采用正常形式并省略最高位，REFIN 和 R
 `plugins/crc-calculator/release/crc-calculator.json`。包使用现有版本化 JSON 格式及
 源码 SHA-256，不修改主程序启动代码来自动安装插件。
 
-插件使用 `tools` 贡献点和 `handleToolRequest`。界面只描述字段和输出，不导入 React，
-不直接调用 DOM、文件、网络或设备 API。公共依赖必须通过包的公开导出访问。
+插件通过 `pages` 贡献独立标签页。[页面入口](src/page.tsx) 挂载 React 界面，表单布局、结果和复制交互由插件实现。
+[专用 Worker](src/runtime.ts) 处理计算。文件、剪贴板、主题和偏好经页面 SDK 访问。
 
 ## 测试
 
@@ -139,7 +139,7 @@ Custom 后允许编辑。POLY 采用正常形式并省略最高位，REFIN 和 R
 - `tests/e2e/{web,electron,vscode,android}/`：插件在四个平台的实际界面流程。
 - 插件专属辅助代码位于 `tests/e2e/helpers.ts`；平台通用启动夹具通过公开包导出复用。
 
-主程序的通用工具渲染、文件边界、消息及生命周期测试放在 `plugins` 外对应包中。
+主程序的通用页面容器、文件边界、消息及生命周期测试放在 `plugins` 外对应包中。
 Vitest 只收集 unit/integration，Playwright 只收集 e2e，避免重复执行。
 
 本插件 `vitest.config.ts` 只收集 `tests/unit/**` 和 `tests/integration/**`。
@@ -147,7 +147,7 @@ Vitest 只收集 unit/integration，Playwright 只收集 e2e，避免重复执�
 `plugins/<目录>/tests/e2e/<平台>` 发现。通用桌面启动夹具位于
 `tests/e2e-fixtures/src/desktop-app.ts`，通过 `@mamep2026/e2e-fixtures` 公开导出复用。
 
-主程序的通用工具 Schema、权限、Worker 消息、二进制文件和标签页测试保留在
+主程序的页面 Schema、权限、消息、二进制文件和标签页测试保留在
 `packages/plugin-api`、`packages/platform-web`、`packages/ui`，不包含 CRC 业务断言。
 `scripts/lib/test-plan-audit.test.mjs` 检查插件包入口、集成文件和编排归属。
 

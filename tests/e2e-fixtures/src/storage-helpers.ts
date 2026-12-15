@@ -193,7 +193,7 @@ export async function tamperStoredPlugin(
             const data = read.result as {
               plugins: Array<{
                 manifest: { id: string };
-                entrySource?: string;
+                resources: [{ content: string }];
                 executionMode?: string;
                 approval?: unknown;
               }>;
@@ -205,9 +205,9 @@ export async function tamperStoredPlugin(
             }
             if (field === "mode") plugin.executionMode = "same-process";
             else if (field === "source")
-              plugin.entrySource =
+              plugin.resources[0].content =
                 'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
-                plugin.entrySource;
+                plugin.resources[0].content;
             else delete plugin.approval;
             store.put(data, "plugins-v0");
           };

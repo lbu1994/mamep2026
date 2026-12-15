@@ -1,5 +1,9 @@
-import type { ToolDefinition } from "@mamep2026/plugin-api/host";
-import { useToolWindows, toolWindowKey } from "./plugin/tool-windows";
+import type { PageContribution } from "@mamep2026/plugin-api/host";
+import {
+  useToolWindows,
+  toolWindowKey,
+  openPluginPage,
+} from "./plugin/tool-windows";
 import { ToolOutlined } from "@ant-design/icons";
 import {
   lazy,
@@ -109,9 +113,9 @@ import {
  * `ConnectionSettingsModal` 在宿主与工作区就绪后自动打开；插件恢复尚未完成时，
  * 连接动作会被门控。它为首次打开单独懒加载，且不能与其它懒组件共用 Suspense。
  */
-const PluginTool = lazy(() =>
-  import("./components/PluginTool").then((module) => ({
-    default: module.PluginTool,
+const PluginPageHost = lazy(() =>
+  import("./components/PluginPageHost").then((module) => ({
+    default: module.PluginPageHost,
   })),
 );
 const ConnectionSettingsModal = lazy(() =>
@@ -224,9 +228,9 @@ function MamepAppContent({
   const host = useAppStore((s) => s.host);
   // Host 装配状态（启动骨架）：宿主实现按运行时平台动态加载期间显示占位。
   const hostStatus = useAppStore((s) => s.hostStatus);
-  const toolContributions = usePluginContributions<ToolDefinition[]>(
+  const toolContributions = usePluginContributions<PageContribution[]>(
     host,
-    "tools",
+    "pages",
   );
   const toolWindows = useToolWindows();
   const toolWorkspaceId = useAppStore((state) => state.workspace.workspaceId);
@@ -237,7 +241,16 @@ function MamepAppContent({
       key: toolWindowKey(pluginId, tool.id),
     })),
   );
-  const toolKeys = JSON.stringify(availableTools.map((item) => item.key));
+  const sidebarPages = availableTools.filter(
+    (item) => item.tool.placement === "sidebar",
+  );
+  const instances = toolWindows.open.flatMap((key) => {
+    const page = availableTools.find(
+      (item) => item.key === key || key.startsWith(item.key + "#"),
+    );
+    return page ? [{ ...page, key }] : [];
+  });
+  const toolKeys = JSON.stringify(instances.map((item) => item.key));
   useEffect(() => {
     useToolWindows.getState().retain(JSON.parse(toolKeys) as string[]);
   }, [toolKeys]);
@@ -260,31 +273,53 @@ function MamepAppContent({
   );
   const activeTool =
     toolWindows.active !== null &&
-    availableTools.some((item) => item.key === toolWindows.active)
+    instances.some((item) => item.key === toolWindows.active)
       ? toolWindows.active
       : null;
-  const toolTitle = (tool: ToolDefinition) =>
+  const toolTitle = (tool: PageContribution) =>
     i18n.language.startsWith("zh")
       ? (tool.title["zh-CN"] ?? tool.title["en-US"])
       : tool.title["en-US"];
-  const toolItems = availableTools
+  function pageIcon({
+    pluginId,
+    tool,
+  }: {
+    pluginId: string;
+    tool: PageContribution;
+  }) {
+    const icon =
+      tool.icon &&
+      host?.pluginRegistry
+        .pageAccess(pluginId)
+        ?.resources.find((item) => item.path === tool.icon);
+    if (!icon) return <ToolOutlined aria-hidden />;
+    const source =
+      icon.type === "svg"
+        ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(icon.content)
+        : "data:image/png;base64," + icon.content;
+    return <img alt="" width={16} height={16} src={source} />;
+  }
+  const toolItems = instances
     .filter((item) => toolWindows.open.includes(item.key))
     .map((item) => ({
       key: item.key,
       label: (
         <span className="sheet-tab__label" title={toolTitle(item.tool)}>
-          <ToolOutlined aria-hidden />
+          {pageIcon(item)}
           <TabName name={toolTitle(item.tool)} />
         </span>
       ),
       children:
-        host === null ? null : (
+        host === null ||
+        (item.key !== activeTool &&
+          item.tool.retention === "dispose-on-hide") ? null : (
           <Suspense fallback={null}>
-            <PluginTool
+            <PluginPageHost
               key={`${toolWorkspaceId}:${item.key}`}
               host={host}
               pluginId={item.pluginId}
-              tool={item.tool}
+              page={item.tool}
+              windowKey={item.key}
               isActive={item.key === activeTool}
             />
           </Suspense>
@@ -1215,55 +1250,61 @@ function MamepAppContent({
     );
   };
 
-  const toolsSection = sidebarMounted && (pluginGroups.length > 0 ||
-    availableTools.length > 0) && (
-    <div className="sheet-sidebar__tool-section">
-      <div className="sheet-sidebar__section">
-        <span className="sheet-sidebar__section-title">
-          {t("sidebar.pluginFeatures")}
-        </span>
-        {pluginGroups.length > 0 && (
-          <Dropdown
-            trigger={["click"]}
-            align={SIDEBAR_MENU_ALIGN}
-            menu={{
-              items: [
-                groupingItem(groupPluginTables, setPluginGroupingOverride),
-                { type: "divider" },
-                createMenu(pluginGroups),
-              ],
+  const toolsSection = sidebarMounted &&
+    (pluginGroups.length > 0 || sidebarPages.length > 0) && (
+      <div className="sheet-sidebar__tool-section">
+        <div className="sheet-sidebar__section">
+          <span className="sheet-sidebar__section-title">
+            {t("sidebar.pluginFeatures")}
+          </span>
+          {pluginGroups.length > 0 && (
+            <Dropdown
+              trigger={["click"]}
+              align={SIDEBAR_MENU_ALIGN}
+              menu={{
+                items: [
+                  groupingItem(groupPluginTables, setPluginGroupingOverride),
+                  { type: "divider" },
+                  createMenu(pluginGroups),
+                ],
+              }}
+            >
+              <Button
+                type="text"
+                size="small"
+                className="sheet-sidebar__options"
+                aria-label={t("sidebar.pluginTableOptions")}
+                icon={<MoreOutlined />}
+              />
+            </Dropdown>
+          )}
+        </div>
+        {pluginGroups.length > 0 &&
+          renderSheetMenu(pluginGroups, groupPluginTables)}
+        {sidebarPages.length > 0 && (
+          <Menu
+            mode="inline"
+            className="sheet-sidebar__tools sheet-sidebar__menu"
+            selectedKeys={
+              activeTool === null
+                ? []
+                : [activeTool.split("#")[0] ?? activeTool]
+            }
+            items={sidebarPages.map((item) => ({
+              key: item.key,
+              icon: pageIcon(item),
+              label: toolTitle(item.tool),
+              title: toolTitle(item.tool),
+            }))}
+            onClick={({ key }) => {
+              setMobileSidebarOpen(false);
+              const item = sidebarPages.find((item) => item.key === key);
+              if (item) openPluginPage(item.pluginId, item.tool);
             }}
-          >
-            <Button
-              type="text"
-              size="small"
-              className="sheet-sidebar__options"
-              aria-label={t("sidebar.pluginTableOptions")}
-              icon={<MoreOutlined />}
-            />
-          </Dropdown>
+          />
         )}
       </div>
-      {pluginGroups.length > 0 && renderSheetMenu(pluginGroups, groupPluginTables)}
-      {availableTools.length > 0 && (
-        <Menu
-          mode="inline"
-          className="sheet-sidebar__tools sheet-sidebar__menu"
-          selectedKeys={activeTool === null ? [] : [activeTool]}
-          items={availableTools.map((item) => ({
-            key: item.key,
-            icon: <ToolOutlined />,
-            label: toolTitle(item.tool),
-            title: toolTitle(item.tool),
-          }))}
-          onClick={({ key }) => {
-            setMobileSidebarOpen(false);
-            toolWindows.activate(key);
-          }}
-        />
-      )}
-    </div>
-  );
+    );
 
   const sidebarBrand = (
     <div className="sheet-sidebar__head">

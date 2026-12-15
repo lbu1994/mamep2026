@@ -632,7 +632,12 @@ export function BottomPanel({
                   key: "plugins",
                   icon: <AppstoreOutlined aria-hidden />,
                   label: t("panel.plugins"),
-                  children: <PluginPanels host={host} />,
+                  children: (
+                    <PluginPanels
+                      host={host}
+                      active={!collapsed && activeTab === "plugins"}
+                    />
+                  ),
                 },
               ]
             : []),

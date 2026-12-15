@@ -10,11 +10,14 @@
  * 插件管理并入 Settings（删除顶栏 Plugin Manager 入口），助手按 Settings → Plugins 导航。
  * 注意：隐藏文件输入框随插件管理区块挂载（在 Settings 的 Plugins 页签内），安装前必须先打开该页签。
  */
-import { createHash } from "node:crypto";
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { expect, test, type Page } from "./helpers/test";
 import { waitForAutosave } from "./helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL =
+  "http://localhost:" +
+  (process.env.MAMEP_E2E_PORT ?? 5173) +
+  "/?mockTransport=1";
 
 const manifest = {
   id: "e2e-installed",
@@ -141,17 +144,7 @@ test("合并包：一次确认安装全部插件", async ({ page }) => {
           name: "E2E Bundle Manifest",
         },
       },
-      {
-        format: "mamep-plugin",
-        schemaVersion: 0,
-        manifest: executableManifest,
-        entrySource,
-        integrity: {
-          algorithm: "SHA-256",
-          encoding: "utf-8",
-          digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
-        },
-      },
+      executableFixture(executableManifest, entrySource),
     ],
   };
 
@@ -310,4 +303,3 @@ test("卸载：确认后从列表移除并提示成功", async ({ page }) => {
   await expect(reopened).not.toContainText("E2E Installed");
   expect(errors).toEqual([]);
 });
-

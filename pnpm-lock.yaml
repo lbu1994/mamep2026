@@ -632,6 +632,50 @@ importers:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
 
+  packages/plugin-sdk:
+    dependencies:
+      '@mamep2026/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+    devDependencies:
+      '@mamep2026/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/plugin-ui:
+    dependencies:
+      '@ant-design/icons':
+        specifier: 'catalog:'
+        version: 6.3.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@mamep2026/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@mamep2026/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
+      antd:
+        specifier: 'catalog:'
+        version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
+    devDependencies:
+      '@mamep2026/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/protocol-modbus:
     dependencies:
       '@mamep2026/domain':
@@ -884,9 +928,30 @@ importers:
 
   plugins/crc-calculator:
     dependencies:
+      '@ant-design/icons':
+        specifier: 'catalog:'
+        version: 6.3.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@mamep2026/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
+      '@mamep2026/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@mamep2026/plugin-ui':
+        specifier: workspace:*
+        version: link:../../packages/plugin-ui
+      antd:
+        specifier: 'catalog:'
+        version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
     devDependencies:
       '@mamep2026/e2e-android':
         specifier: workspace:*
@@ -970,6 +1035,9 @@ importers:
       '@mamep2026/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
+      '@mamep2026/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
     devDependencies:
       '@mamep2026/e2e-web':
         specifier: workspace:*
@@ -1094,6 +1162,40 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0))
+
+  plugins/ocu2-web:
+    dependencies:
+      '@ant-design/icons':
+        specifier: 'catalog:'
+        version: 6.3.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@mamep2026/plugin-api':
+        specifier: workspace:*
+        version: link:../../packages/plugin-api
+      '@mamep2026/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@mamep2026/plugin-ui':
+        specifier: workspace:*
+        version: link:../../packages/plugin-ui
+      antd:
+        specifier: 'catalog:'
+        version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.8
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
 
   plugins/schneider-green-theme:
     dependencies:

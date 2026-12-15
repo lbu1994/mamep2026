@@ -38,6 +38,7 @@ import {
   PluginRegistry,
   createUnavailableSyncRegistries,
   matchesPluginApproval,
+  extensionSource,
   verifyPluginIntegrity,
   pluginApprovalContent,
   type PluginApproval,
@@ -262,7 +263,7 @@ export class HostPluginRuntime {
       if (
         !entry.enabled ||
         entry.executionMode !== "same-process" ||
-        entry.entrySource === undefined
+        entry.resources === undefined
       ) {
         state.stage = !entry.enabled ? "disabled" : "unsupported";
         state.contributions = {
@@ -316,10 +317,12 @@ export class HostPluginRuntime {
         continue;
       }
       if (this.disposed) return;
+      const source = extensionSource(entry.manifest, entry.resources, "node");
+      if (!source) continue;
       desired.set(entry.manifest.id, {
         approval: entry.approval,
         manifest: parsed.data,
-        entrySource: entry.entrySource,
+        entrySource: source,
       });
     }
 
@@ -387,8 +390,8 @@ export class HostPluginRuntime {
     const parsed = pluginManifestSchema.safeParse(entryResult.value.manifest);
     if (
       !parsed.success ||
-      pluginApprovalContent(parsed.data, next.entrySource, "same-process") !==
-        pluginApprovalContent(next.manifest, next.entrySource, "same-process")
+      pluginApprovalContent(parsed.data, undefined, "same-process") !==
+        pluginApprovalContent(next.manifest, undefined, "same-process")
     ) {
       this.report(
         pluginId,
@@ -406,7 +409,6 @@ export class HostPluginRuntime {
       approvedPermissions: next.approval.permissions,
       source: "installed",
       runtime: runtimeFromLocalEntry(entryResult.value),
-      entrySource: next.entrySource,
       executionMode: "same-process",
     });
     if (!registered.ok) {

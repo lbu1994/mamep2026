@@ -1,51 +1,79 @@
-/**
- * panels 贡献点消费方（docs/architecture/ports/plugin-api/插件契约.md §3）。
- * 在底部面板渲染已注册插件面板区块。贡献 payload 为声明式描述（id + titleKey + 可选自带翻译
- * title）；交互式面板组件由插件 runtime 提供，当前渲染标题 + 占位内容。
- */
-import Divider from "antd/es/divider";
-import Empty from "antd/es/empty";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { PageContribution } from "@mamep2026/plugin-api/host";
 import type { AppHost } from "../host";
+import { useToolWindows } from "../plugin/tool-windows";
 import { usePluginContributions } from "../plugin/use-contributions";
-import { pluginLocalizedTitle } from "../plugin/plugin-title";
-
-export type PanelContribution = NonNullable<
-  import("@mamep2026/plugin-api/host").PluginContributions["panels"]
->[number];
-
-/** panels 贡献点消费方：host 为空或无可渲染面板时返回 null。 */
+export type PanelContribution = PageContribution;
+const Page = lazy(() =>
+  import("./PluginPageHost").then((m) => ({ default: m.PluginPageHost })),
+);
+export function PageLauncher({
+  host,
+  page,
+  pluginId,
+  settings = false,
+  active,
+}: {
+  host: AppHost;
+  page: PageContribution;
+  pluginId: string;
+  settings?: boolean;
+  active: boolean;
+}) {
+  const generation = useToolWindows((state) => state.generation);
+  const [opened, setOpened] = useState<number | null>(null);
+  const open = opened === generation;
+  const { i18n } = useTranslation();
+  const title =
+    (i18n.language.startsWith("zh") && page.title["zh-CN"]) ||
+    page.title["en-US"];
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpened(open ? null : generation)}
+      >
+        {title}
+      </button>
+      {open && (active || page.retention === "keep-alive") && (
+        <div style={{ height: settings ? 360 : 240 }}>
+          <Suspense fallback={null}>
+            <Page
+              host={host}
+              pluginId={pluginId}
+              page={page}
+              settings={settings}
+              isActive={active}
+            />
+          </Suspense>
+        </div>
+      )}
+    </section>
+  );
+}
 export function PluginPanels({
   host,
+  active,
 }: {
   host: AppHost | null;
-}): React.ReactNode {
-  const { t, i18n } = useTranslation();
-  const panels = usePluginContributions<PanelContribution[]>(host, "panels");
-  if (panels.length === 0) return null;
-  return (
+  active: boolean;
+}) {
+  const panels = usePluginContributions<PageContribution[]>(host, "panels");
+  return host && panels.length ? (
     <div className="plugin-panels" data-testid="plugin-panels">
-      {panels.flatMap((contribution) =>
-        contribution.payload.map((panel) => (
-          <section
-            key={`${contribution.pluginId}-${panel.id}`}
-            className="plugin-panel"
-          >
-            <Divider titlePlacement="left" plain>
-              {pluginLocalizedTitle(
-                panel.title,
-                panel.titleKey,
-                i18n.language,
-                t,
-              )}
-            </Divider>
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t("plugins.panelPlaceholder")}
-            />
-          </section>
+      {panels.flatMap(({ pluginId, payload }) =>
+        payload.map((page) => (
+          <PageLauncher
+            key={pluginId + ":" + page.id}
+            host={host}
+            page={page}
+            pluginId={pluginId}
+            active={active}
+          />
         )),
       )}
     </div>
-  );
+  ) : null;
 }

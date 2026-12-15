@@ -12,6 +12,7 @@ import {
   type PlatformCapabilities,
 } from "@mamep2026/domain";
 import { z } from "zod";
+import { workersSchema } from "./pages";
 import { PERMISSION_IDS } from "./permissions";
 
 /**
@@ -63,6 +64,7 @@ export const pluginManifestSchema = z.object({
   author: z.string().optional(),
   license: z.string().optional(),
   executionRequirements: pluginExecutionRequirementsSchema.optional(),
+  workers: workersSchema.optional(),
   entry: z
     .object({
       web: z.string().min(1).optional(),

@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -53,11 +54,13 @@ function approved(entrySource = source): StoredPlugin {
   const integrity = {
     algorithm: "SHA-256" as const,
     encoding: "utf-8" as const,
-    digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
+    digest: createHash("sha256")
+      .update(packageContent(manifest, extensionResources(entrySource)), "utf8")
+      .digest("hex"),
   };
   return {
     manifest,
-    entrySource,
+    resources: extensionResources(entrySource),
     integrity,
     enabled: true,
     executionMode: "same-process",
@@ -67,7 +70,7 @@ function approved(entrySource = source): StoredPlugin {
         .update(
           pluginApprovalContent(
             manifest,
-            entrySource,
+            extensionResources(entrySource),
             "same-process",
             integrity,
           ),
@@ -133,13 +136,13 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
     const record = approved();
     const fixture = setup(record);
     const register = (entry: StoredPlugin) => {
-      if (entry.entrySource === undefined || entry.approval === undefined)
+      if (entry.resources === undefined || entry.approval === undefined)
         throw new Error("Approved vendor source missing");
       expect(
         renderer.register(entry.manifest, {
           runtime: { activate },
           source: "installed",
-          entrySource: entry.entrySource,
+          resources: entry.resources,
           executionMode: "same-process",
           approval: entry.approval,
         }).ok,
@@ -293,7 +296,9 @@ describe("MEMOBUS distributable in the Electron/VSCode host runtime", () => {
         source + '\nthrow new Error("Vendor module unavailable");';
       await store.save({
         schemaVersion: 0,
-        plugins: [{ ...approved(), entrySource: brokenSource }],
+        plugins: [
+          { ...approved(), resources: extensionResources(brokenSource) },
+        ],
       });
       await runtime.sync();
       expect(runtime.getSnapshot().plugins[0]?.stage).toBe("failed");

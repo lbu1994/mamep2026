@@ -1,6 +1,6 @@
 import { openCommandMenu, addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 import { writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
 import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 import {
@@ -99,17 +99,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   const filePath = info.outputPath("unrelated-fixture.json");
   await writeFile(
     filePath,
-    JSON.stringify({
-      format: "mamep-plugin",
-      schemaVersion: 0,
-      manifest: fixtureManifest,
-      entrySource,
-      integrity: {
-        algorithm: "SHA-256",
-        encoding: "utf-8",
-        digest: createHash("sha256").update(entrySource).digest("hex"),
-      },
-    }),
+    JSON.stringify(executableFixture(fixtureManifest, entrySource)),
   );
   await installPluginFile(page, {
     filePath,

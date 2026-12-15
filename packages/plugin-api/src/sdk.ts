@@ -45,23 +45,6 @@ export type {
 } from "./data-type";
 export type { PluginCommunicationApi } from "./plugin-communication-api";
 export type { PermissionId } from "./permissions";
-export type {
-  ToolDefinition,
-  ToolControl,
-  ToolValues,
-  ToolRequest,
-  ToolReply,
-  ToolPanel,
-  ToolPixelFrame,
-  ToolButton,
-  ToolContext,
-  ToolEvent,
-  ToolVisibility,
-} from "./tools";
-export {
-  TOOL_LIMITS,
-  decodeToolBytes,
-  encodeToolBytes,
-  toolRequestSchema,
-  toolReplySchema,
-} from "./tools";
+export * from "./binary";
+export type { PageContribution, PageKeyBinding } from "./pages";
+export { devicePduSchema, type DevicePdu } from "./device-transfer";

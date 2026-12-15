@@ -1,31 +1,27 @@
 import { z } from "zod";
 import {
   TOOL_LIMITS,
-  toolValuesSchema,
-  type ToolDefinition,
-  type ToolValues,
-} from "@mamep2026/plugin-api/host";
-import type { PluginId } from "@mamep2026/domain";
-import { useAppStore } from "../app-store";
+  fieldsSchema,
+  type ViewDefinition,
+  type Fields,
+} from "./model";
+import type { Services } from "./services";
 
 const stateSchema = z
   .object({
     version: z.literal(0),
-    values: toolValuesSchema,
+    values: fieldsSchema,
     text: z.string().max(TOOL_LIMITS.textBytes),
   })
   .strict();
-export function readToolState(
-  pluginId: string,
-  tool: ToolDefinition,
-): { values: ToolValues; text: string } {
+export function readPreferences(
+  services: Services,
+  tool: ViewDefinition,
+): { values: Fields; text: string } {
   const defaults = Object.fromEntries(
     tool.fields.map((field) => [field.id, field.initial]),
   );
-  const record = useAppStore
-    .getState()
-    .workspace.pluginStates.find((item) => item.pluginId === pluginId);
-  const saved = stateSchema.safeParse(record?.settings[`tool:${tool.id}`]);
+  const saved = stateSchema.safeParse(services.initial);
   if (
     !saved.success ||
     new TextEncoder().encode(saved.data.text).length > TOOL_LIMITS.textBytes
@@ -46,10 +42,10 @@ export function readToolState(
   return { values, text: saved.data.text };
 }
 /** Only this tool's declared fields are saved; plugin code never receives the workspace. */
-export function saveToolState(
-  pluginId: string,
-  tool: ToolDefinition,
-  values: ToolValues,
+export function savePreferences(
+  services: Services,
+  tool: ViewDefinition,
+  values: Fields,
   text: string,
 ): void {
   const declared = Object.fromEntries(
@@ -63,31 +59,7 @@ export function saveToolState(
     new TextEncoder().encode(text).length > TOOL_LIMITS.textBytes
   )
     return;
-  useAppStore.setState((state) => {
-    const existing = state.workspace.pluginStates.find(
-      (item) => item.pluginId === pluginId,
-    );
-    const record = existing ?? {
-      pluginId: pluginId as PluginId,
-      enabled: true,
-      settings: {},
-      lastKnownVersion: null,
-      permissions: [],
-    };
-    return {
-      workspace: {
-        ...state.workspace,
-        updatedAt: Date.now(),
-        pluginStates: [
-          ...state.workspace.pluginStates.filter(
-            (item) => item.pluginId !== pluginId,
-          ),
-          {
-            ...record,
-            settings: { ...record.settings, [`tool:${tool.id}`]: checked.data },
-          },
-        ],
-      },
-    };
-  });
+  void services.context.storage.workspace
+    .set("preferences", checked.data)
+    .catch((cause: unknown) => services.notify(String(cause)));
 }

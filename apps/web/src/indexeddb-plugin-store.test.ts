@@ -3,6 +3,7 @@
  * 注入 fake KeyValueStore，覆盖：首次 load（无 key）空存储、roundtrip、损坏数据错误、
  * 非法数据拒绝写入、存储异常错误映射（category plugin）。
  */
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it } from "vitest";
 import type { KeyValueStore } from "@mamep2026/platform-web";
 import { IndexedDBPluginStore } from "./indexeddb-plugin-store";
@@ -173,7 +174,7 @@ describe("IndexedDBPluginStore", () => {
           manifest,
           enabled: true,
           approval: undefined,
-          entrySource: "export const manifest = {};",
+          resources: extensionResources("export const manifest = {};"),
           executionMode: "same-process",
         },
         { manifest: { id: "broken" }, enabled: true },
@@ -188,7 +189,7 @@ describe("IndexedDBPluginStore", () => {
         {
           manifest,
           enabled: true,
-          entrySource: "export const manifest = {};",
+          resources: extensionResources("export const manifest = {};"),
           executionMode: "same-process",
         },
       ],
@@ -242,3 +243,31 @@ describe("IndexedDBPluginStore", () => {
 function validPluginRecord() {
   return { manifest, enabled: true };
 }
+
+it("keeps retired v0 tools out of the active set and preserves their bytes until cleanup", async () => {
+  const old = {
+    manifest: {
+      ...manifest,
+      id: "retired",
+      contributes: { tools: [{ id: "old" }] },
+    },
+    enabled: true,
+    entrySource: "untrusted",
+  };
+  const current = storeData();
+  const mixed = { schemaVersion: 0, plugins: [...current.plugins, old] };
+  const { kv, stored } = makeKv(mixed);
+  const store = new IndexedDBPluginStore(kv);
+  expect(await store.load()).toEqual({ ok: true, value: current });
+  expect(await store.inspectUnsupported()).toMatchObject({
+    ok: true,
+    value: [{ pluginId: "retired", index: 1 }],
+  });
+  expect((await store.save(current)).ok).toBe(true);
+  expect(stored.value).toEqual(mixed);
+  expect(await store.cleanupUnsupported()).toEqual({
+    ok: true,
+    value: { removed: 1 },
+  });
+  expect(stored.value).toEqual(current);
+});

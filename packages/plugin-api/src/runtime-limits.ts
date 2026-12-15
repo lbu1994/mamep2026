@@ -81,23 +81,30 @@ export function withPluginDeadline<T>(
 export function assertPluginSourceBudget(source: string): void {
   if (
     source.length > PLUGIN_RUNTIME_LIMITS.maxSourceBytes ||
-    utf8Bytes(source) > PLUGIN_RUNTIME_LIMITS.maxSourceBytes
+    utf8Bytes(source, PLUGIN_RUNTIME_LIMITS.maxSourceBytes) >
+      PLUGIN_RUNTIME_LIMITS.maxSourceBytes
   )
     throw new Error("plugin source exceeds the byte limit");
 }
 
-function utf8Bytes(source: string): number {
+export function utf8Bytes(
+  source: string,
+  limit: number = Number.MAX_SAFE_INTEGER,
+): number {
   let bytes = 0;
   for (const character of source) {
     const code = character.codePointAt(0) ?? 0;
     bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
-    if (bytes > PLUGIN_RUNTIME_LIMITS.maxSourceBytes) break;
+    if (bytes > limit) break;
   }
   return bytes;
 }
 
 /** Bound validation work on cloned messages; reject cycles and non-JSON objects. */
-export function isPluginMessageWithinBudget(input: unknown): boolean {
+export function isPluginMessageWithinBudget(
+  input: unknown,
+  byteLimit: number = PLUGIN_RUNTIME_LIMITS.maxMessageBytes,
+): boolean {
   let bytes = 0;
   let nodes = 0;
   const seen = new Set<object>();
@@ -137,7 +144,7 @@ export function isPluginMessageWithinBudget(input: unknown): boolean {
       }
       seen.delete(value);
     } else return false;
-    return bytes <= PLUGIN_RUNTIME_LIMITS.maxMessageBytes;
+    return bytes <= byteLimit;
   };
   return visit(input, 0);
 }

@@ -1,3 +1,4 @@
+import { extensionResources } from "./resources";
 import { describe, expect, it, vi } from "vitest";
 import { fail, ok } from "@mamep2026/domain";
 import { createEmptyPluginStoreData } from "./plugin-store";
@@ -146,14 +147,14 @@ describe("PluginPersistenceCoordinator", () => {
     registry.register(manifest(), {
       source: "installed",
       runtime: { activate() {} },
-      entrySource: "export const manifest = {};",
+      resources: extensionResources("export const manifest = {};"),
       executionMode: "same-process",
     });
     await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(2));
     expect(saves[1]?.plugins.map((p) => p.manifest.id)).toEqual([
       "installed-a",
     ]);
-    expect(saves[1]?.plugins[0]?.entrySource).toBe(
+    expect(saves[1]?.plugins[0]?.resources?.[0]?.content).toBe(
       "export const manifest = {};",
     );
   });

@@ -1,7 +1,7 @@
 import { groupTablesByType, openCommandMenu } from "@mamep2026/e2e-fixtures/register-menus";
 import { connectDesktopTcp } from "@mamep2026/e2e-fixtures/desktop-app";
 import { readFile, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { createServer, type Socket } from "node:net";
@@ -96,17 +96,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
     const packagePath = path.join(userDataDir, "tcp-routing-fixture.json");
     await writeFile(
       packagePath,
-      JSON.stringify({
-        format: "mamep-plugin",
-        schemaVersion: 0,
-        manifest,
-        entrySource,
-        integrity: {
-          algorithm: "SHA-256",
-          encoding: "utf-8",
-          digest: createHash("sha256").update(entrySource).digest("hex"),
-        },
-      }),
+      JSON.stringify(executableFixture(manifest, entrySource)),
     );
     await app.evaluate(({ dialog }, fixture) => {
       dialog.showOpenDialog = async () => ({

@@ -5,7 +5,7 @@ import {
   pluginNamePattern,
 } from "@mamep2026/domain";
 import { z } from "zod";
-import { toolsContributionSchema } from "./tools";
+import { pageListSchema, keybindingsSchema } from "./pages";
 import type { ContributionPointId } from "./contributions";
 
 /** 插件自带翻译的显示名（方案 A）：`en-US` 必填 / `zh-CN` 可选。
@@ -17,25 +17,7 @@ const LOCALIZED_TITLE_SCHEMA = z
   })
   .strict();
 
-/** panels：面板贡献（消费方 = 底部面板渲染，payload 为声明式描述）。
- * 可选 `title` 为插件自带翻译；缺失则回退 `titleKey`。
- * 当前消费方渲染标题 + 占位内容，交互组件由插件 runtime 提供。 */
-export const PANELS_CONTRIBUTION_SCHEMA = z
-  .array(
-    z
-      .object({
-        id: z.string().regex(pluginNamePattern),
-        titleKey: z.string().min(1),
-        title: LOCALIZED_TITLE_SCHEMA.optional(),
-      })
-      .strict(),
-  )
-  .max(128)
-  .refine(
-    (items) => new Set(items.map((item) => item.id)).size === items.length,
-    "Duplicate panel ID",
-  );
-
+export const PANELS_CONTRIBUTION_SCHEMA = pageListSchema;
 const command = z
   .object({
     id: z.string().regex(pluginNamePattern),
@@ -255,14 +237,6 @@ export const ADDRESS_TRANSFORMS_SCHEMA = collection(
   (item) => item.id,
 );
 
-/** settings：Settings 弹窗分区（消费方渲染分区标题，交互组件由插件 runtime 提供）。 */
-export const SETTINGS_CONTRIBUTION_SCHEMA = z
-  .object({
-    id: z.string().regex(pluginNamePattern),
-    titleKey: z.string().min(1),
-  })
-  .strict();
-
 /** dataTypes：数据类型注册（消费方查询类型注册表，解析由插件 resolver 提供）。 */
 export const DATA_TYPE_CONTRIBUTION_SCHEMA = z
   .object({
@@ -285,10 +259,10 @@ export const DATA_TYPES_SCHEMA = collection(
   DATA_TYPE_CONTRIBUTION_SCHEMA,
   (item) => item.id,
 );
-/** 仅提供占位或标题，不承诺稳定的交互接口。 */
-export const EXPERIMENTAL_CONTRIBUTION_POINTS = ["panels", "settings"] as const;
+export const EXPERIMENTAL_CONTRIBUTION_POINTS = [] as const;
 export const contributionSchemas = {
-  tools: toolsContributionSchema,
+  pages: pageListSchema,
+  keybindings: keybindingsSchema,
   panels: PANELS_CONTRIBUTION_SCHEMA,
   commands: COMMAND_CONTRIBUTION_SCHEMA,
   menus: MENU_CONTRIBUTION_SCHEMA,
@@ -297,7 +271,7 @@ export const contributionSchemas = {
   dataTypes: DATA_TYPES_SCHEMA,
   addressTransforms: ADDRESS_TRANSFORMS_SCHEMA,
   themes: THEME_CONTRIBUTION_SCHEMA,
-  settings: collection(SETTINGS_CONTRIBUTION_SCHEMA, (item) => item.id),
+  settingsPages: pageListSchema,
   documentation: collection(
     DOCUMENTATION_CONTRIBUTION_SCHEMA,
     (item) => item.id,
@@ -319,7 +293,7 @@ export const BUILTIN_CONTRIBUTION_POINTS: readonly BuiltinContributionPoint[] =
       "tableTypes",
       "dataTypes",
       "addressTransforms",
-      "settings",
+      "settingsPages",
       "documentation",
     ].includes(id),
   }));

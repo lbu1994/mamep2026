@@ -3,17 +3,36 @@
   "name": "Example Panel",
   "version": "0.0.0",
   "apiVersion": "0.0",
-  "description": "An example plugin that demonstrates contributing a declarative panel via the panels contribution point.",
+  "description": "An isolated panel and a settings page.",
   "author": "Mamep2026 Team",
-  "platform": { "web": true, "node": false },
+  "platform": {
+    "web": true,
+    "node": false
+  },
   "requiredCapabilities": [],
-  "permissions": ["ui-contribution"],
+  "permissions": [
+    "ui-contribution",
+    "storage"
+  ],
   "contributes": {
     "panels": [
       {
         "id": "overview",
-        "titleKey": "plugins.examplePanelTitle",
-        "title": { "en-US": "Example Panel", "zh-CN": "示例面板" }
+        "title": {
+          "en-US": "Example Panel",
+          "zh-CN": "示例面板"
+        },
+        "entry": "page.js"
+      }
+    ],
+    "settingsPages": [
+      {
+        "id": "options",
+        "title": {
+          "en-US": "Panel preferences",
+          "zh-CN": "面板偏好"
+        },
+        "entry": "page.js"
       }
     ]
   }

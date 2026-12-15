@@ -2,21 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import {
   TOOL_LIMITS,
   encodeToolBytes,
-  type ToolDefinition,
-  type ToolValues,
-  type ToolEvent,
-  type ToolVisibility,
-  type ToolButton,
-  type ToolControl,
-  type ToolPixelFrame,
-} from "@mamep2026/plugin-api/host";
-import type { BinaryFileSource } from "@mamep2026/platform-api";
-import type { AppHost } from "../host";
-import { readToolState, saveToolState } from "../plugin/tool-state";
+  type ViewDefinition,
+  type Fields,
+  type ActionData,
+  type Visibility,
+  type FormButton,
+  type FormControl,
+} from "./model";
+import type { FileSource as BinaryFileSource } from "@mamep2026/plugin-sdk";
+import type { Services } from "./services";
+import { readPreferences, savePreferences } from "./preferences";
 
-type ToolErrorText = string | ToolDefinition["title"];
+type ToolErrorText = string | ViewDefinition["title"];
 
-class ToolReplyError extends Error {
+class ViewUpdateError extends Error {
   readonly text: ToolErrorText;
 
   constructor(text: ToolErrorText) {
@@ -26,17 +25,17 @@ class ToolReplyError extends Error {
 }
 
 function errorText(cause: unknown): ToolErrorText {
-  if (cause instanceof ToolReplyError) return cause.text;
+  if (cause instanceof ViewUpdateError) return cause.text;
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-type FormTool = Extract<ToolDefinition, { mode: "form" }>;
-export function useToolSession(
-  host: AppHost,
+type FormTool = Extract<ViewDefinition, { mode: "form" }>;
+export function useCalculator(
+  services: Services,
   pluginId: string,
   tool: FormTool,
 ) {
-  const [initial] = useState(() => readToolState(pluginId, tool));
+  const [initial] = useState(() => readPreferences(services, tool));
   const [values, setValues] = useState(initial.values);
   const [text, setText] = useState(initial.text);
   const [copied, setCopied] = useState<{ id: string; value: string } | null>(
@@ -44,7 +43,6 @@ export function useToolSession(
   );
   const [outputs, setOutputs] = useState<Record<string, string>>({});
   const [details, setDetails] = useState("");
-  const [pixelFrame, setPixelFrame] = useState<ToolPixelFrame>();
   const [error, setError] = useState<ToolErrorText>("");
   const [busy, setBusy] = useState(false);
   const [configuring, setConfiguring] = useState(tool.fields.length > 0);
@@ -59,7 +57,7 @@ export function useToolSession(
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [complete, setComplete] = useState(false);
   const phase = busy ? "running" : complete ? "complete" : "idle";
-  const visible = (when?: ToolVisibility) =>
+  const visible = (when?: Visibility) =>
     !when ||
     ("phase" in when
       ? phase === when.phase
@@ -69,18 +67,18 @@ export function useToolSession(
     setOutputs({});
     setCopied(null);
   };
-  const invoke = async (request: ToolEvent) => {
-    const reply = await host.pluginRegistry.invokeTool(pluginId, {
+  const invoke = async (request: ActionData) => {
+    const reply = await services.invoke({
       ...request,
       version: 0,
-      toolId: tool.id,
+      viewId: tool.id,
     });
-    if (reply.error !== undefined) throw new ToolReplyError(reply.error);
+    if (reply.error !== undefined) throw new ViewUpdateError(reply.error);
     return reply;
   };
-  const persist = (nextValues: ToolValues, nextText: string) => {
+  const persist = (nextValues: Fields, nextText: string) => {
     current.current = { values: nextValues, text: nextText };
-    saveToolState(pluginId, tool, nextValues, nextText);
+    savePreferences(services, tool, nextValues, nextText);
   };
   const cancel = () => {
     const id = job.current;
@@ -89,7 +87,7 @@ export function useToolSession(
       void invoke({ event: "cancel", sessionId: id }).catch(() => {});
     setBusy(false);
   };
-  const configure = async (next: ToolValues, changedField?: string) => {
+  const configure = async (next: Fields, changedField?: string) => {
     const revision = ++sequence.current;
     setConfiguring(true);
     try {
@@ -124,10 +122,10 @@ export function useToolSession(
       const id = job.current;
       job.current = null;
       if (id !== null)
-        void host.pluginRegistry
-          .invokeTool(pluginId, {
+        void services
+          .invoke({
             version: 0,
-            toolId: tool.id,
+            viewId: tool.id,
             event: "cancel",
             sessionId: id,
           })
@@ -137,27 +135,27 @@ export function useToolSession(
     };
     // This component is keyed by the contribution identity; fields never capture a different tool.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, pluginId, tool.id]);
+  }, [services, pluginId, tool.id]);
   const chooseFile = async (
-    control: Extract<ToolControl, { type: "fileInput" }>,
+    control: Extract<FormControl, { type: "fileInput" }>,
     dropped?: File,
   ) => {
     if (
-      !host.pluginRegistry.canUseToolFiles(pluginId) ||
-      host.openBinaryFile === undefined
+      !services.context.env.hasPermission("file-read") ||
+      services.openBinaryFile === undefined
     ) {
       setError(control.unavailable);
       return;
     }
     try {
-      const selected = await host.openBinaryFile(
+      const selected = await services.openBinaryFile(
         fileAbort.current.signal,
         dropped,
       );
       if (
         !mounted.current ||
         job.current !== null ||
-        !host.pluginRegistry.canUseToolFiles(pluginId)
+        !services.context.env.hasPermission("file-read")
       ) {
         selected?.close();
         return;
@@ -174,7 +172,7 @@ export function useToolSession(
     }
   };
   const run = async (
-    action: Extract<ToolButton["action"], { type: "run" }>,
+    action: Extract<FormButton["action"], { type: "run" }>,
   ) => {
     if (job.current !== null || configuring) return;
     if (action.input?.type === "file" && file === null) {
@@ -232,7 +230,6 @@ export function useToolSession(
       if (job.current === id) {
         setComplete(true);
         setOutputs(reply.outputs ?? {});
-        if (reply.pixelFrame !== undefined) setPixelFrame(reply.pixelFrame);
         if (reply.details !== undefined) setDetails(reply.details);
         if (reply.values) {
           const patched = { ...values, ...reply.values };
@@ -244,7 +241,7 @@ export function useToolSession(
     } catch (cause) {
       if (job.current === id) {
         setError(errorText(cause));
-        // Release the accumulator after a host read failure; revoked runtimes may reject cleanup.
+        // Release the accumulator after a services read failure; revoked runtimes may reject cleanup.
         void invoke({ event: "cancel", sessionId: id }).catch(() => {});
       }
     } finally {
@@ -261,7 +258,7 @@ export function useToolSession(
     persist(next, text);
     void configure(next, id);
   };
-  const onText = (next: string, tooLarge: ToolDefinition["title"]) => {
+  const onText = (next: string, tooLarge: ViewDefinition["title"]) => {
     if (new TextEncoder().encode(next).length > TOOL_LIMITS.textBytes) {
       setError(tooLarge);
       return;
@@ -271,7 +268,7 @@ export function useToolSession(
     setError("");
     persist(values, next);
   };
-  const onAction = (action: ToolButton["action"]) => {
+  const onAction = (action: FormButton["action"]) => {
     switch (action.type) {
       case "run":
         void run(action);
@@ -291,12 +288,12 @@ export function useToolSession(
     }
   };
   const onCopy = async (
-    control: Extract<ToolControl, { type: "output" }>,
+    control: Extract<FormControl, { type: "output" }>,
     value: string,
   ) => {
     if (!control.copy) return;
     try {
-      const result = await host.copyTextToClipboard(value);
+      const result = await services.copyTextToClipboard(value);
       if (!mounted.current) return;
       if (result.ok) setCopied({ id: control.id, value });
       else setError(control.copy.failed);
@@ -310,7 +307,6 @@ export function useToolSession(
     file: file && { name: file.name, size: file.size },
     outputs,
     details,
-    pixelFrame,
     error,
     progress,
     busy,
@@ -324,8 +320,8 @@ export function useToolSession(
     onAction,
     onCopy,
     fileEnabled:
-      host.openBinaryFile !== undefined &&
-      host.pluginRegistry.canUseToolFiles(pluginId),
+      services.openBinaryFile !== undefined &&
+      services.context.env.hasPermission("file-read"),
   };
 }
-export type ToolSession = ReturnType<typeof useToolSession>;
+export type CalculatorState = ReturnType<typeof useCalculator>;

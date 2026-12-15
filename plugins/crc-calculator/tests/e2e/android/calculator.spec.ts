@@ -4,6 +4,7 @@ import {
   dismissConnectionSettings,
 } from "@mamep2026/e2e-android/app";
 import {
+  calculatorView,
   install,
   checkCalculation,
   openCalculator,
@@ -21,7 +22,7 @@ test("Android installs the calculator and restores input in the real Webview", a
     await dismissConnectionSettings(session.page);
     await openCalculator(session.page);
     await expect(
-      session.page.getByLabel("Input data", { exact: true }),
+      calculatorView(session.page).getByLabel("Input data", { exact: true }),
     ).toHaveValue("31 32 33 34 35 36 37 38 39");
     expect(session.consoleErrors).toEqual([]);
   } finally {

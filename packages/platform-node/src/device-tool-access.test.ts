@@ -1,3 +1,4 @@
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { ok } from "@mamep2026/domain";
@@ -25,7 +26,7 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
       permissions: ["ui-contribution", "communication", "device-write"],
     }),
     enabled: true,
-    entrySource: "export function activate() {}",
+    resources: extensionResources("export function activate() {}"),
     executionMode: "isolated",
   };
   const store: PluginStorePort = {
@@ -57,7 +58,9 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
   expect(opened.value()).toEqual(ok(undefined));
   const replacement = {
     ...record,
-    entrySource: record.entrySource + "\n// replaced",
+    resources: extensionResources(
+      record.resources?.[0]?.content + "\n// replaced",
+    ),
   };
   replacement.approval = await createPluginApproval(
     replacement,
@@ -73,7 +76,7 @@ it("requires saved approval and rejects disabled, modified or unapproved device 
     await authorizeStoredDeviceTool(store, "device-fixture"),
   ).toMatchObject({ ok: false });
   record.enabled = true;
-  record.entrySource += "\n";
+  record.resources = extensionResources(record.resources?.[0]?.content + "\n");
   expect(
     await authorizeStoredDeviceTool(store, "device-fixture"),
   ).toMatchObject({ ok: false });

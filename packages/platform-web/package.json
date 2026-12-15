@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin-sandbox-loader": "./src/plugin-sandbox-loader.ts"
+    "./plugin-sandbox-loader": "./src/plugin-sandbox-loader.ts",
+    "./page-runtime": "./src/page-runtime.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

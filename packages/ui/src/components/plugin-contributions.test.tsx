@@ -53,19 +53,19 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
     initI18n();
   });
 
-  it("渲染插件自带翻译的标题 + 占位内容", () => {
+  it("点击前只显示插件提供的入口", () => {
     const registry = makeRegistry();
     registerExamplePanel(registry, [
       {
         id: "overview",
-        titleKey: "plugins.examplePanelTitle",
+        entry: "main.js",
         title: { "en-US": "From plugin", "zh-CN": "来自插件" },
       },
     ]);
 
     render(
       <AntApp>
-        <PluginPanels host={makeHost(registry)} />
+        <PluginPanels active host={makeHost(registry)} />
       </AntApp>,
     );
 
@@ -74,13 +74,13 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
     expect(screen.getByText("From plugin")).toBeTruthy();
     expect(screen.queryByText("Fixture Panel")).toBeNull();
     expect(
-      screen.getByText(
+      screen.queryByText(
         "Plugin panel content will be provided by the plugin runtime.",
       ),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
-  it("无 title 时回退应用 i18n 的 titleKey", () => {
+  it("拒绝没有页面入口的旧面板", () => {
     const registry = makeRegistry();
     registerExamplePanel(registry, [
       { id: "no-title", titleKey: "table.addressAdjust" },
@@ -88,18 +88,18 @@ describe("PluginPanels（panels 贡献点消费方，2026-09-12）", () => {
 
     render(
       <AntApp>
-        <PluginPanels host={makeHost(registry)} />
+        <PluginPanels active host={makeHost(registry)} />
       </AntApp>,
     );
 
     // titleKey 命中应用 i18n（en-US 兜底文案）。
-    expect(screen.getByText("Address Adjust")).toBeTruthy();
+    expect(screen.queryByText("Address Adjust")).toBeNull();
   });
 
   it("host 为空时返回 null（不渲染面板容器）", () => {
     const { container } = render(
       <AntApp>
-        <PluginPanels host={null} />
+        <PluginPanels active host={null} />
       </AntApp>,
     );
     expect(container.querySelector('[data-testid="plugin-panels"]')).toBeNull();

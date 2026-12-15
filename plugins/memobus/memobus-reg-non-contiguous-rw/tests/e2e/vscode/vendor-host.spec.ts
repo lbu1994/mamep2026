@@ -9,7 +9,7 @@ import {
   type StorageBridge,
 } from "@mamep2026/e2e-vscode/storage-harness";
 import { expect, type Frame } from "@playwright/test";
-import { createHash } from "node:crypto";
+import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -51,19 +51,16 @@ storageTest(
     const distribution = JSON.parse(await readFile(artifact, "utf8"));
     record.manifest = distribution.manifest;
     record.executionMode = "same-process";
-    record.entrySource = distribution.entrySource;
+    record.resources = distribution.resources;
     // Only the Extension Host fails. Preview and Webview activation still execute the vendor entry.
-    record.entrySource += `\nif (globalThis.process?.versions?.node) {
+    record.resources[0].content += `\nif (globalThis.process?.versions?.node) {
     const fs = await import("node:fs");
     if (!fs.existsSync(${JSON.stringify(marker)})) throw new Error("Vendor dependency unavailable");
   }`;
-    record.integrity = {
-      algorithm: "SHA-256",
-      encoding: "utf-8",
-      digest: createHash("sha256")
-        .update(record.entrySource, "utf8")
-        .digest("hex"),
-    };
+    record.integrity = executableFixture(
+      record.manifest,
+      record.resources[0].content,
+    ).integrity;
     let frame = await run.launch();
     await saveStore(frame, { schemaVersion: 0, plugins: [record] });
     await run.close();

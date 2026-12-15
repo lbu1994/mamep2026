@@ -1,6 +1,6 @@
 # example-theme 插件：如何通过插件添加主题色
 
-> 安装时选择 `pnpm build:plugins` 生成的 `plugins/example-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `entrySource` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
+> 安装时选择 `pnpm build:plugins` 生成的 `plugins/example-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `resources` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
 
 本插件是「通过插件注册可选主题色」的**最小示例**。它向 `themes` 贡献点注册一个可选主题色
 「靛蓝」（Indigo），用户在 **Settings → 主题色** 下拉框中选用后，软件主色/链接色随之切换。

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { toolReplySchema } from "./tools";
 
 const address = z.number().int().min(0).max(65535);
 const read = z
@@ -11,14 +10,6 @@ const write = z
 
 /** Validate untrusted runtime messages before dispatch. Unknown operations never write. */
 export const pluginWorkerEventSchema = z.union([
-  z
-    .object({
-      version: z.literal(0),
-      type: z.literal("tool-response"),
-      id: z.number().int().nonnegative(),
-      reply: toolReplySchema,
-    })
-    .strict(),
   z
     .object({
       version: z.literal(0),

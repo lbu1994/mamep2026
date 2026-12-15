@@ -19,24 +19,13 @@ import {
   type RequestRoute,
   type Result,
 } from "@mamep2026/domain";
-import {
-  toolRequestSchema,
-  toolReplySchema,
-  toolsContributionSchema,
-  type ToolDefinition,
-  type ToolRequest,
-  type ToolReply,
-} from "./tools";
+import type { PluginResource } from "./resources";
 import {
   hasCommunicationPermission,
   pluginPermissionDenied,
   type PluginAuthorization,
 } from "./authorization";
-import {
-  PLUGIN_RUNTIME_LIMITS,
-  withPluginDeadline,
-  isPluginMessageWithinBudget,
-} from "./runtime-limits";
+import { PLUGIN_RUNTIME_LIMITS, withPluginDeadline } from "./runtime-limits";
 import {
   declarations,
   resolvePayload,
@@ -230,7 +219,7 @@ export function createUnavailableSyncRegistries(): PluginHostSyncRegistries &
 interface RegisteredPlugin {
   /** 随注册实例失效，避免每个工具事件和表格渲染重复解析清单。 */
   commands: readonly PluginCommand[];
-  tools: readonly ToolDefinition[];
+
   declared: ReturnType<typeof declarations>;
   manifest: PluginManifest;
   enabled: boolean;
@@ -238,8 +227,8 @@ interface RegisteredPlugin {
   runtime: PluginRuntime | undefined;
   /** 隔离线程运行时：installed 第三方插件 entry 在此执行。 */
   remoteRuntime: PluginRemoteRuntime | undefined;
-  /** 单文件 JS 插件源码（installed 可执行插件持久化用；纯清单插件为 null）。 */
-  entrySource: string | null;
+  /** 插件资源（installed 可执行插件持久化用；纯清单插件为 null）。 */
+  resources: PluginResource[] | null;
   integrity: PluginIntegrity | undefined;
   /** 执行模式：随快照持久化，重启后据此重建执行面；无执行面时为 undefined。 */
   executionMode: PluginExecutionMode | undefined;
@@ -336,8 +325,8 @@ export class PluginRegistry {
       runtime?: PluginRuntime;
       /** 隔离线程运行时：installed 插件 entry 在 Worker/worker_threads 执行。 */
       remoteRuntime?: PluginRemoteRuntime;
-      /** 单文件 JS 插件源码（随快照持久化，重启后重新创建运行时）。 */
-      entrySource?: string;
+      /** 插件资源（随快照持久化，重启后重新创建运行时）。 */
+      resources?: PluginResource[];
       integrity?: PluginIntegrity;
       /** 执行模式：缺省按提供的运行时推断（runtime → same-process / remoteRuntime → isolated）。 */
       executionMode?: PluginExecutionMode;
@@ -349,7 +338,7 @@ export class PluginRegistry {
     const source = options?.source ?? "installed";
     const runtime = options?.runtime;
     const remoteRuntime = options?.remoteRuntime;
-    const entrySource = options?.entrySource ?? null;
+    const resources = options?.resources ?? null;
     const executionMode: PluginExecutionMode | undefined =
       options?.executionMode ??
       (runtime !== undefined
@@ -503,11 +492,6 @@ export class PluginRegistry {
       manifest,
       commands,
       declared,
-      tools:
-        manifest.contributes.tools === undefined
-          ? []
-          : (toolsContributionSchema.safeParse(manifest.contributes.tools)
-              .data ?? []),
       enabled,
       approval: options?.approval,
       integrity: options?.integrity,
@@ -519,10 +503,12 @@ export class PluginRegistry {
       source,
       runtime,
       remoteRuntime,
-      entrySource,
+      resources,
       executionMode,
       lifecycleState:
-        runtime !== undefined || remoteRuntime !== undefined
+        runtime !== undefined ||
+        remoteRuntime !== undefined ||
+        (resources && options?.approval && enabled)
           ? "active"
           : "registered",
     });
@@ -610,16 +596,6 @@ export class PluginRegistry {
   getRuntime(pluginId: string): PluginRuntime | undefined {
     return this.plugins.get(pluginId)?.runtime;
   }
-  /** Check current approval rather than trusting a manifest permission string. */
-  canUseToolFiles(pluginId: string): boolean {
-    const plugin = this.plugins.get(pluginId);
-    return (
-      plugin?.enabled === true &&
-      plugin.lifecycleState === "active" &&
-      plugin.grantedPermissions.includes("file-read")
-    );
-  }
-
   /** Device tools may submit opaque commands only after explicit installation consent. */
   canUseDeviceTool(pluginId: string): boolean {
     const plugin = this.plugins.get(pluginId);
@@ -632,158 +608,26 @@ export class PluginRegistry {
     );
   }
 
-  /** Saving is a user action and requires a separate approved file permission. */
-  canExportToolFiles(pluginId: string): boolean {
+  pageAccess(pluginId: string) {
     const plugin = this.plugins.get(pluginId);
-    return (
-      plugin?.enabled === true &&
-      plugin.lifecycleState === "active" &&
-      plugin.grantedPermissions.includes("file-write")
-    );
+    if (
+      !plugin?.enabled ||
+      !plugin.approval ||
+      !plugin.resources ||
+      plugin.lifecycleState !== "active" ||
+      !plugin.grantedPermissions.includes("ui-contribution")
+    )
+      return null;
+    return {
+      manifest: plugin.manifest,
+      resources: plugin.resources,
+      permissions: plugin.grantedPermissions,
+      current: this.captureRegistration(pluginId),
+      communication: (route?: RequestRoute) =>
+        this.createAccess(pluginId, true, route),
+    };
   }
 
-  /** A request belongs to one active registration; replaced instances cannot return values. */
-  async invokeTool(pluginId: string, request: ToolRequest): Promise<ToolReply> {
-    const plugin = this.plugins.get(pluginId);
-    const generation = plugin?.generation;
-    await plugin?.activation;
-    const runtime = plugin?.remoteRuntime ?? plugin?.runtime;
-    if (!isPluginMessageWithinBudget(request))
-      throw new Error("Tool request exceeds the message budget.");
-    const parsed = toolRequestSchema.safeParse(request);
-    if (
-      !parsed.success ||
-      !plugin?.enabled ||
-      plugin.lifecycleState !== "active" ||
-      !plugin.grantedPermissions.includes("ui-contribution") ||
-      runtime?.handleToolRequest === undefined
-    )
-      throw new Error("Tool is unavailable or not authorized.");
-    if (
-      "source" in request &&
-      request.source === "file" &&
-      !this.canUseToolFiles(pluginId)
-    )
-      throw new Error("File access is not authorized.");
-    const tool = plugin.tools.find((item) => item.id === request.toolId);
-    if (!tool) throw new Error("Unknown tool.");
-    const panel = tool.mode === "interactive" ? tool.panel : undefined;
-    if (
-      (tool.mode === "form" && request.event === "receive") ||
-      (tool.mode !== "form" &&
-        (request.event === "chunk" ||
-          (request.event === "start" &&
-            (request.actionId !== undefined ||
-              request.source !== undefined)))) ||
-      (tool.mode !== "device" && ["query", "export"].includes(request.event))
-    )
-      throw new Error("Unsupported tool event.");
-    if (request.event === "export" && !this.canExportToolFiles(pluginId))
-      throw new Error("File export is not authorized.");
-    const controls =
-      tool.mode === "device"
-        ? []
-        : tool.sections.flatMap((section) => section.controls);
-    if (
-      request.event === "start" &&
-      request.actionId !== undefined &&
-      !controls.some(
-        (c) =>
-          c.type === "actions" &&
-          c.buttons.some(
-            (b) =>
-              b.action.type === "run" &&
-              b.action.id === request.actionId &&
-              b.action.input?.type === request.source,
-          ),
-      )
-    )
-      throw new Error("Unknown tool action.");
-    const validFields = (values?: Record<string, string | boolean>) =>
-      Object.entries(values ?? {}).every(([id, value]) =>
-        tool.fields.some(
-          (field) =>
-            field.id === id &&
-            typeof field.initial === typeof value &&
-            (field.type !== "select" ||
-              field.options?.some((option) => option.value === value)),
-        ),
-      );
-    if (
-      ("values" in request && !validFields(request.values)) ||
-      (request.event === "change" &&
-        request.changedField !== undefined &&
-        !tool.fields.some((f) => f.id === request.changedField))
-    )
-      throw new Error("Invalid tool fields.");
-    if ((request.event === "tick" || request.event === "input") && !panel)
-      throw new Error("Interactive input requires a declared panel.");
-    if (tool.mode !== "form" && !this.canUseDeviceTool(pluginId))
-      throw new Error("Device panel access is not authorized.");
-    if (
-      request.event === "input" &&
-      request.keys.some(
-        (key) => !panel?.buttons.some((button) => button.id === key),
-      )
-    )
-      throw new Error("Unknown panel key.");
-    if (
-      this.plugins.get(pluginId) !== plugin ||
-      plugin.generation !== generation
-    )
-      throw new Error("Tool request was revoked.");
-    const reply = await withPluginDeadline(
-      () => runtime.handleToolRequest?.(parsed.data),
-      PLUGIN_RUNTIME_LIMITS.requestTimeoutMs,
-      "tool request",
-    );
-    if (
-      this.plugins.get(pluginId) !== plugin ||
-      plugin.generation !== generation ||
-      !plugin.enabled
-    )
-      throw new Error("Tool request was revoked.");
-    if (!isPluginMessageWithinBudget(reply))
-      throw new Error("Tool response exceeds the message budget.");
-    const checked = toolReplySchema.safeParse(reply);
-    if (!checked.success) throw new Error("Invalid tool response.");
-    const result = checked.data;
-    if (
-      !validFields(result.values) ||
-      Object.keys(result.outputs ?? {}).some(
-        (id) => !controls.some((c) => c.type === "output" && c.id === id),
-      ) ||
-      (result.exchange !== undefined &&
-        (tool.mode === "form" ||
-          result.complete === true ||
-          !["start", "receive", "tick", "cancel"].includes(request.event))) ||
-      (result.result !== undefined && request.event !== "query") ||
-      (result.artifact !== undefined && request.event !== "export") ||
-      (result.inputReady !== undefined && !panel) ||
-      (result.error !== undefined && Object.keys(result).length > 1)
-    )
-      throw new Error("Invalid tool response for event.");
-    if (
-      checked.data.indicators &&
-      (!panel ||
-        Object.keys(checked.data.indicators).some(
-          (id) => !panel.indicators.some((indicator) => indicator.id === id),
-        ))
-    )
-      throw new Error("Indicator state does not match the panel declaration.");
-    if (checked.data.pixelFrame !== undefined) {
-      const display = controls.find(
-        (control) => control.type === "pixelDisplay",
-      );
-      if (
-        display?.type !== "pixelDisplay" ||
-        display.width !== checked.data.pixelFrame.width ||
-        display.height !== checked.data.pixelFrame.height
-      )
-        throw new Error("Pixel frame does not match the declared display.");
-    }
-    return checked.data;
-  }
   private command(pluginId: string, id: string, sheetType?: string) {
     const plugin = this.plugins.get(pluginId);
     if (
@@ -1244,7 +1088,7 @@ export class PluginRegistry {
           enabled: p.enabled,
           ...(p.integrity !== undefined ? { integrity: p.integrity } : {}),
           ...(p.approval !== undefined ? { approval: p.approval } : {}),
-          ...(p.entrySource !== null ? { entrySource: p.entrySource } : {}),
+          ...(p.resources !== null ? { resources: p.resources } : {}),
           ...(p.executionMode !== undefined
             ? { executionMode: p.executionMode }
             : {}),
@@ -1254,7 +1098,7 @@ export class PluginRegistry {
 
   /**
    * 从持久化数据恢复：注册 stored 插件（source=installed）并应用启用状态。
-   * 执行面（同进程 / 隔离）由装配方按 executionMode + entrySource 重新加载。
+   * 执行面（同进程 / 隔离）由装配方按 executionMode + resources 重新加载。
    */
   hydrate(data: PluginStoreData): void {
     for (const stored of data.plugins) {
@@ -1266,8 +1110,8 @@ export class PluginRegistry {
           ? { integrity: stored.integrity }
           : {}),
         ...(stored.approval !== undefined ? { approval: stored.approval } : {}),
-        ...(stored.entrySource !== undefined && stored.entrySource !== null
-          ? { entrySource: stored.entrySource }
+        ...(stored.resources !== undefined && stored.resources !== null
+          ? { resources: stored.resources }
           : {}),
         ...(stored.executionMode !== undefined
           ? { executionMode: stored.executionMode }
@@ -1284,9 +1128,9 @@ export class PluginRegistry {
     return this.plugins.get(pluginId)?.executionMode ?? null;
   }
 
-  /** 单文件 JS 插件源码：未注册/纯清单插件返回 null。 */
-  getEntrySource(pluginId: string): string | null {
-    return this.plugins.get(pluginId)?.entrySource ?? null;
+  /** 插件资源：未注册/纯清单插件返回 null。 */
+  getResources(pluginId: string): PluginResource[] | null {
+    return this.plugins.get(pluginId)?.resources ?? null;
   }
 
   getLoadErrors(): readonly PluginLoadError[] {

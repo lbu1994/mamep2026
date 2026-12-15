@@ -3,7 +3,7 @@
  * 插件管理统一从 Settings 进入。
  *
  * 功能与行为（安装卸载与隔离手动安装 + 同进程授权）：安装
- * （JSON 插件包或兼容的单文件 JS）、启用/禁用、卸载（仅 installed）、加载错误展示；
+ * （版本化 JSON 插件包）、启用/禁用、卸载（仅 installed）、加载错误展示；
  * 安装/卸载确认继续用 `App.useApp().modal.confirm`（渲染到 body portal，显示在设置模态框上方）。
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -19,6 +19,7 @@ import Tooltip from "antd/es/tooltip";
 import Typography from "antd/es/typography";
 import { CheckOutlined, ClearOutlined, DeleteOutlined, MinusOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import {
+  pageListSchema,
   PERMISSION_LABEL_KEYS,
   getRequiredPluginExecution,
   parsePluginDistributionJson,
@@ -27,6 +28,7 @@ import {
   type PluginManifest,
   type PluginPackage,
 } from "@mamep2026/plugin-api/host";
+import { openPluginPage } from "../plugin/tool-windows";
 import { useAppStore } from "../app-store";
 
 /** 权限 → i18n 标签键映射：共享自 plugin-api，未登记权限回退显示原始字符串。 */
@@ -87,12 +89,13 @@ export function PluginManagerSection({
 
   const plugins = registry?.list() ?? [];
   const loadErrors = registry?.getLoadErrors() ?? [];
+  const { i18n } = useTranslation();
   const unsupported = registry?.getUnsupportedStoredPlugins() ?? [];
   const hostError = registry?.getHostError();
 
   /**
-   * Executable installation accepts versioned JSON or legacy self-contained ESM.
-   * 1) Verify package integrity, or preview legacy source in isolation.
+   * Executable installation accepts versioned resource packages.
+   * 1) Verify the manifest and all resource digests without executing code.
    * 2) Show the declared requirements and request consent before execution.
    * 3) Install using the declared mode only after the user confirms.
    */
@@ -212,7 +215,7 @@ export function PluginManagerSection({
       return;
     }
     const executable = pending.filter(
-      (plugin) => plugin.entrySource !== undefined,
+      (plugin) => plugin.resources !== undefined,
     );
     if (executable.length > 0 && !host.capabilities.executablePlugins) {
       message.error(t("plugins.executableUnsupported"));
@@ -340,7 +343,7 @@ export function PluginManagerSection({
         let installedCount = 0;
         for (const plugin of pending) {
           if (signal.aborted || activeHostRef.current !== host) return;
-          if (plugin.entrySource !== undefined) {
+          if (plugin.resources !== undefined) {
             const text = JSON.stringify(plugin);
             const mode = getRequiredPluginExecution(plugin.manifest);
             const preview = await host.previewPluginEntry(text, mode, signal);
@@ -414,7 +417,7 @@ export function PluginManagerSection({
       void handlePluginBundle(parsed.value);
       return;
     }
-    if (parsed.value.entrySource !== undefined) {
+    if (parsed.value.resources !== undefined) {
       void handlePluginSourceText(text);
       return;
     }
@@ -734,6 +737,23 @@ export function PluginManagerSection({
                   </div>
                 </div>
                 <div className="plugin-manager__actions">
+                  {registry?.isEnabled(plugin.id) &&
+                    pageListSchema
+                      .safeParse(plugin.contributes.pages)
+                      .data?.filter((page) => page.placement === "command")
+                      .map((page) => (
+                        <Button
+                          key={page.id}
+                          onClick={() => {
+                            useAppStore.getState().setSettingsModalOpen(false);
+                            openPluginPage(plugin.id, page);
+                          }}
+                        >
+                          {(i18n.language.startsWith("zh") &&
+                            page.title["zh-CN"]) ||
+                            page.title["en-US"]}
+                        </Button>
+                      ))}
                   <label className="plugin-manager__toggle">
                     <span>{t("plugins.enabled")}</span>
                     <Switch
@@ -776,7 +796,7 @@ export function PluginManagerSection({
                       {t("plugins.reloadHost")}
                     </Button>
                   ) : null}
-                  {registry?.getEntrySource(plugin.id) !== null &&
+                  {registry?.getResources(plugin.id) !== null &&
                   !registry?.isEnabled(plugin.id) ? (
                     <Button
                       onClick={() => {
@@ -786,7 +806,7 @@ export function PluginManagerSection({
                             (entry) => entry.manifest.id === plugin.id,
                           );
                         if (
-                          stored?.entrySource === undefined ||
+                          stored?.resources === undefined ||
                           stored.integrity === undefined
                         ) {
                           message.error(t("errors.pluginPackageInvalid"));
@@ -797,7 +817,7 @@ export function PluginManagerSection({
                             format: "mamep-plugin",
                             schemaVersion: 0,
                             manifest: stored.manifest,
-                            entrySource: stored.entrySource,
+                            resources: stored.resources,
                             integrity: stored.integrity,
                           }),
                         );

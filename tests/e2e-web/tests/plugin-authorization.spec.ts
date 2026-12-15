@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Worker } from "@playwright/test";
-import { createHash } from "node:crypto";
+
 import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import {
@@ -26,18 +26,8 @@ for (const mode of ["isolated", "same-process"] as const) {
       executionRequirements: { version: 0, requiredExecution: mode },
     };
     const entrySource = `export const manifest = ${JSON.stringify(manifest)};\r\nexport function activate() { ${mode === "same-process" ? 'document.documentElement.dataset.jsonPlugin = "active";' : ""} }\r\n`;
-    const integrity = {
-      algorithm: "SHA-256",
-      encoding: "utf-8",
-      digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
-    };
-    const pack = {
-      format: "mamep-plugin",
-      schemaVersion: 0,
-      manifest,
-      entrySource,
-      integrity,
-    };
+    const pack = executableFixture(manifest, entrySource);
+    const { resources, integrity } = pack;
     const upload = async (data: unknown) =>
       page.getByTestId("plugin-manifest-file-input").setInputFiles({
         name: "plugin.json",
@@ -47,7 +37,10 @@ for (const mode of ["isolated", "same-process"] as const) {
     const dialog = page
       .locator(".ant-modal-container")
       .filter({ hasText: "Install this plugin?" });
-    await upload({ ...pack, entrySource: entrySource + " " });
+    await upload({
+      ...pack,
+      resources: executableFixture(manifest, entrySource + " ").resources,
+    });
     await expect(
       page
         .getByRole("alert")
@@ -79,7 +72,7 @@ for (const mode of ["isolated", "same-process"] as const) {
       .toMatchObject({
         schemaVersion: 0,
         plugins: [
-          { entrySource, integrity, enabled: true, approval: { version: 0 } },
+          { resources, integrity, enabled: true, approval: { version: 0 } },
         ],
       });
     await openPlugins(page, baseURL);
@@ -348,7 +341,13 @@ export function deactivate() { console.log("SEC-04:deactivate"); }
     await expect.poll(() => calls.at(-1)).toBe("SEC-04:deactivate");
     const disabledRecord = await savedPlugins();
     expect(disabledRecord).toMatchObject({
-      plugins: [{ entrySource: source, executionMode: mode, enabled: false }],
+      plugins: [
+        {
+          resources: [expect.objectContaining({ content: source })],
+          executionMode: mode,
+          enabled: false,
+        },
+      ],
     });
 
     calls.length = 0;

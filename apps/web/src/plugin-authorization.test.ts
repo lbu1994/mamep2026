@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ok } from "@mamep2026/domain";
 import { InMemoryWorkspaceRepository } from "@mamep2026/test-kit";
@@ -76,8 +77,11 @@ async function packageText(entrySource: string) {
     format: "mamep-plugin",
     schemaVersion: 0,
     manifest,
-    entrySource,
-    integrity: await createPluginIntegrity(entrySource, hash),
+    resources: extensionResources(entrySource),
+    integrity: await createPluginIntegrity(
+      packageContent(manifest, extensionResources(entrySource)),
+      hash,
+    ),
   });
 }
 
@@ -102,8 +106,11 @@ describe("host consent and runtime lifecycle", () => {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest,
-      entrySource: "original",
-      integrity: await createPluginIntegrity("original", hash),
+      resources: extensionResources("original"),
+      integrity: await createPluginIntegrity(
+        packageContent(manifest, extensionResources("original")),
+        hash,
+      ),
     });
     const { host } = fixture();
     try {
@@ -124,7 +131,7 @@ describe("host consent and runtime lifecycle", () => {
       expect((await host.installPluginEntry(replacement, "isolated")).ok).toBe(
         true,
       );
-      expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe(
+      expect(host.pluginRegistry.getResources(manifest.id)?.[0]?.content).toBe(
         "replacement",
       );
     } finally {
@@ -137,8 +144,11 @@ describe("host consent and runtime lifecycle", () => {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest,
-      entrySource: "source",
-      integrity: await createPluginIntegrity("source", hash),
+      resources: extensionResources("source"),
+      integrity: await createPluginIntegrity(
+        packageContent(manifest, extensionResources("source")),
+        hash,
+      ),
     });
     const activate = vi.fn(async () => {});
     const dispose = vi.fn(async () => {});
@@ -161,12 +171,15 @@ describe("host consent and runtime lifecycle", () => {
 
   it("previews JSON without importing source and persists integrity after confirmation", async () => {
     const entrySource = "// package source\r\n";
-    const integrity = await createPluginIntegrity(entrySource, hash);
+    const integrity = await createPluginIntegrity(
+      packageContent(manifest, extensionResources(entrySource)),
+      hash,
+    );
     const text = JSON.stringify({
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest,
-      entrySource,
+      resources: extensionResources(entrySource),
       integrity,
     });
     const { host } = fixture();
@@ -178,7 +191,7 @@ describe("host consent and runtime lifecycle", () => {
         entrySource,
       );
       expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
-        entrySource,
+        resources: extensionResources(entrySource),
         integrity,
       });
     } finally {
@@ -188,7 +201,10 @@ describe("host consent and runtime lifecycle", () => {
 
   it("rejects corrupted JSON before preview or execution and preserves installed plugins", async () => {
     const entrySource = "original";
-    const integrity = await createPluginIntegrity(entrySource, hash);
+    const integrity = await createPluginIntegrity(
+      packageContent(manifest, extensionResources(entrySource)),
+      hash,
+    );
     const { host } = fixture();
     try {
       await host.previewPluginEntry(await packageText(entrySource), "isolated");
@@ -206,7 +222,7 @@ describe("host consent and runtime lifecycle", () => {
         format: "mamep-plugin",
         schemaVersion: 0,
         manifest,
-        entrySource: "changed",
+        resources: extensionResources("changed"),
         integrity,
       });
       const result = await host.previewPluginEntry(text, "isolated");
@@ -232,8 +248,11 @@ describe("host consent and runtime lifecycle", () => {
         manifest,
         enabled: true,
         executionMode,
-        entrySource: "changed",
-        integrity: await createPluginIntegrity("original", hash),
+        resources: extensionResources("changed"),
+        integrity: await createPluginIntegrity(
+          packageContent(manifest, extensionResources("original")),
+          hash,
+        ),
       };
       // Even a matching approval cannot bypass an invalid source digest.
       record.approval = await createPluginApproval(record, hash);
@@ -241,7 +260,7 @@ describe("host consent and runtime lifecycle", () => {
       try {
         await host.startPlugins();
         expect(host.pluginRegistry.snapshot().plugins[0]).toMatchObject({
-          entrySource: "changed",
+          resources: extensionResources("changed"),
           enabled: false,
           integrity: record.integrity,
         });
@@ -321,11 +340,11 @@ describe("host consent and runtime lifecycle", () => {
       const record: StoredPlugin = {
         manifest,
         enabled: false,
-        entrySource: "disabled source",
+        resources: extensionResources("disabled source"),
         executionMode,
       };
       record.integrity = await createPluginIntegrity(
-        record.entrySource ?? "",
+        packageContent(record.manifest, record.resources),
         hash,
       );
       record.approval = await createPluginApproval(record, hash);
@@ -351,7 +370,7 @@ describe("host consent and runtime lifecycle", () => {
         expect(host.pluginRegistry.isEnabled(manifest.id)).toBe(true);
         if (executionMode === "same-process") {
           expect(loadWebPluginEntry).toHaveBeenCalledExactlyOnceWith(
-            record.entrySource,
+            record.resources?.[0]?.content,
           );
           expect(activate).toHaveBeenCalledOnce();
           expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
@@ -443,7 +462,7 @@ describe("host consent and runtime lifecycle", () => {
       const record: StoredPlugin = {
         manifest,
         enabled: true,
-        entrySource: "approved source",
+        resources: extensionResources("approved source"),
         executionMode: change === "mode" ? "isolated" : "same-process",
       };
       const approval = await createPluginApproval(record, hash);
@@ -460,7 +479,7 @@ describe("host consent and runtime lifecycle", () => {
       expect((await host.setPluginEnabled(manifest.id, true)).ok).toBe(false);
       expect(loadWebPluginEntry).not.toHaveBeenCalled();
       expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
-      expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe(
+      expect(host.pluginRegistry.getResources(manifest.id)?.[0]?.content).toBe(
         "approved source",
       );
       await host.dispose();
@@ -475,11 +494,11 @@ describe("host consent and runtime lifecycle", () => {
     const record: StoredPlugin = {
       manifest,
       enabled: false,
-      entrySource: "source",
+      resources: extensionResources("source"),
       executionMode: "same-process",
     };
     record.integrity = await createPluginIntegrity(
-      record.entrySource ?? "",
+      packageContent(record.manifest, record.resources),
       hash,
     );
     const { host } = fixture([
@@ -543,11 +562,11 @@ describe("host consent and runtime lifecycle", () => {
     const record: StoredPlugin = {
       manifest,
       enabled: false,
-      entrySource: "source",
+      resources: extensionResources("source"),
       executionMode: "isolated",
     };
     record.integrity = await createPluginIntegrity(
-      record.entrySource ?? "",
+      packageContent(record.manifest, record.resources),
       hash,
     );
     const { host } = fixture([
@@ -577,7 +596,9 @@ describe("host consent and runtime lifecycle", () => {
     completeLoad?.(ok(manifest));
     expect((await enable).ok).toBe(false);
     expect(host.pluginRegistry.isEnabled(manifest.id)).toBe(false);
-    expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe("source");
+    expect(host.pluginRegistry.getResources(manifest.id)?.[0]?.content).toBe(
+      "source",
+    );
     expect(dispose).toHaveBeenCalledOnce();
     await host.dispose();
   });
@@ -621,19 +642,21 @@ describe("host consent and runtime lifecycle", () => {
     const record: StoredPlugin = {
       manifest,
       enabled: true,
-      entrySource: "source",
+      resources: extensionResources("source"),
       executionMode: "same-process",
     };
     const { host } = fixture([record]);
     await host.startPlugins();
     expect(loadWebPluginEntry).not.toHaveBeenCalled();
     expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
-    expect(host.pluginRegistry.getEntrySource(manifest.id)).toBe("source");
+    expect(host.pluginRegistry.getResources(manifest.id)?.[0]?.content).toBe(
+      "source",
+    );
     expect(host.pluginRegistry.isEnabled(manifest.id)).toBe(false);
     expect((await host.setPluginEnabled(manifest.id, true)).ok).toBe(false);
     await host.dispose();
     record.integrity = await createPluginIntegrity(
-      record.entrySource ?? "",
+      packageContent(record.manifest, record.resources),
       hash,
     );
     const approved = {
@@ -659,13 +682,13 @@ describe("host consent and runtime lifecycle", () => {
     const record: StoredPlugin = {
       manifest,
       enabled: true,
-      entrySource: "original",
+      resources: extensionResources("original"),
       executionMode: "same-process",
     };
     const { host } = fixture([
       {
         ...record,
-        entrySource: "changed",
+        resources: extensionResources("changed"),
         approval: await createPluginApproval(record, hash),
       },
     ]);

@@ -199,7 +199,7 @@ async function storedPlugin(pluginId: string): Promise<
   | {
       enabled?: boolean;
       executionMode?: string;
-      entrySource?: string;
+      resources?: Array<{ content: string }>;
     }
   | undefined
 > {
@@ -207,7 +207,11 @@ async function storedPlugin(pluginId: string): Promise<
     plugins?: Array<{ manifest?: { id?: string } }>;
   } | null;
   return stored?.plugins?.find((plugin) => plugin.manifest?.id === pluginId) as
-    | { enabled?: boolean; executionMode?: string; entrySource?: string }
+    | {
+        enabled?: boolean;
+        executionMode?: string;
+        resources?: Array<{ content: string }>;
+      }
     | undefined;
 }
 
@@ -298,7 +302,7 @@ test("纯清单插件安装闭环（.json）：安全确认 → Installed → �
   const stored = await storedPlugin(THEME_PLUGIN);
   expect(stored).toBeDefined();
   expect(stored?.enabled).toBe(true);
-  expect(stored?.entrySource).toBeUndefined();
+  expect(stored?.resources?.[0]?.content).toBeUndefined();
 
   await closeSettings();
 });
@@ -320,7 +324,7 @@ test("可执行插件安装闭环（JSON 包，隔离执行）：安全确认 �
   // 持久化：entrySource + executionMode 落盘（重启后据此重建执行面）。
   const stored = await storedPlugin("isolated-reload-regression");
   expect(stored?.executionMode).toBe("isolated");
-  expect((stored?.entrySource ?? "").length).toBeGreaterThan(0);
+  expect((stored?.resources?.[0]?.content ?? "").length).toBeGreaterThan(0);
 
   await closeSettings();
 });
@@ -491,11 +495,11 @@ for (const change of ["source", "approval"] as const) {
         );
       }
       // Rejected restoration keeps the source available for explicit review.
-      expect((await storedPlugin(id))?.entrySource).toBe(
+      expect((await storedPlugin(id))?.resources?.[0]?.content).toBe(
         change === "source"
           ? 'document.documentElement.dataset.unapprovedPlugin = "executed";\n' +
-              JSON.parse(ISOLATED_PLUGIN_ENTRY).entrySource
-          : JSON.parse(ISOLATED_PLUGIN_ENTRY).entrySource,
+              JSON.parse(ISOLATED_PLUGIN_ENTRY).resources[0].content
+          : JSON.parse(ISOLATED_PLUGIN_ENTRY).resources[0].content,
       );
       await info.attach("restore-evidence", {
         body: Buffer.from(JSON.stringify({ change, before, after }, null, 2)),

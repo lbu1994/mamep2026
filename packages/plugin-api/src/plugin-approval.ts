@@ -1,3 +1,4 @@
+import type { PluginResource } from "./resources";
 import { z } from "zod";
 import type { PluginIntegrity } from "./plugin-package";
 import { getRequiredPluginExecution, type PluginManifest } from "./manifest";
@@ -30,7 +31,7 @@ function canonical(value: unknown): unknown {
 /** Bind consent to the complete manifest, source bytes and execution mode. */
 export function pluginApprovalContent(
   manifest: PluginManifest,
-  entrySource?: string,
+  resources?: PluginResource[],
   executionMode?: PluginExecutionMode,
   integrity?: PluginIntegrity,
 ): string {
@@ -39,7 +40,7 @@ export function pluginApprovalContent(
       ...(integrity !== undefined ? { integrity } : {}),
       approvalVersion: 0,
       manifest,
-      entrySource: entrySource ?? null,
+      resources: resources ?? null,
       executionMode: executionMode ?? null,
     }),
   );
@@ -49,7 +50,7 @@ export function pluginApprovalContent(
 export async function createPluginApproval(
   plugin: Pick<
     StoredPlugin,
-    "manifest" | "entrySource" | "executionMode" | "integrity"
+    "manifest" | "resources" | "executionMode" | "integrity"
   >,
   hash: PluginContentHasher,
 ): Promise<PluginApproval> {
@@ -58,7 +59,7 @@ export async function createPluginApproval(
     contentDigest: await hash(
       pluginApprovalContent(
         plugin.manifest,
-        plugin.entrySource,
+        plugin.resources,
         plugin.executionMode,
         plugin.integrity,
       ),
@@ -73,7 +74,7 @@ export async function matchesPluginApproval(
   hash: PluginContentHasher,
 ): Promise<boolean> {
   if (
-    plugin.entrySource !== undefined &&
+    plugin.resources !== undefined &&
     plugin.executionMode !== getRequiredPluginExecution(plugin.manifest)
   )
     return false;

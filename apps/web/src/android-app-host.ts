@@ -147,6 +147,9 @@ export class AndroidAppHost
   /** Android 不走浏览器 Web Serial 兼容性提示（串口能力由能力矩阵如实声明）。 */
   readonly browserCompatibility = null;
   readonly pluginRegistry: PluginRegistry;
+  loadPageRuntime() {
+    return import("@mamep2026/platform-web/page-runtime");
+  }
   readonly appVersion = __APP_VERSION__;
   readonly platform = "android" as const;
 
@@ -546,7 +549,10 @@ export class AndroidAppHost
     input: DeviceTransferRequest,
   ): Promise<Result<DeviceTransferReply>> {
     const request = deviceTransferRequestSchema.parse(input);
-    if (!this.pluginRegistry.canUseDeviceTool(request.pluginId))
+    if (
+      request.action !== "close" &&
+      !this.pluginRegistry.canUseDeviceTool(request.pluginId)
+    )
       return fail(
         pluginPermissionDenied("Device tool access is not authorized."),
       );

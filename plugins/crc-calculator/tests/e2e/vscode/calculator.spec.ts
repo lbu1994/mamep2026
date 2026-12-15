@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createDesktopHarness } from "@mamep2026/e2e-fixtures/desktop-app";
 import {
+  calculatorView,
   artifact,
   checkCalculation,
   openCalculator,
@@ -26,7 +27,7 @@ test("production VSCode reviews the package, calculates and restores after resta
         plugins: [
           {
             manifest: data.manifest,
-            entrySource: data.entrySource,
+            resources: data.resources,
             integrity: data.integrity,
             enabled: false,
             executionMode: "isolated",
@@ -87,7 +88,7 @@ test("production VSCode reviews the package, calculates and restores after resta
     const third = await harness.launch();
     await openCalculator(third.ui);
     await expect(
-      third.ui.getByLabel("Input data", { exact: true }),
+      calculatorView(third.ui).getByLabel("Input data", { exact: true }),
     ).toHaveValue("31 32 33 34 35 36 37 38 39");
   } finally {
     await harness.dispose();

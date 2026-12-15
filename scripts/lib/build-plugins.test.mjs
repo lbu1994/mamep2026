@@ -65,7 +65,7 @@ describe("plugin distribution build", () => {
       assert.ok(packages.length > 0);
       for (const { file, distribution } of packages) {
         const id = distribution.manifest.id;
-        const executable = distribution.entrySource !== undefined;
+        const executable = distribution.resources !== undefined;
         if (build.kind !== "custom") {
           assert.equal(executable, build.kind === "executable");
           assert.equal(file, executable ? `${id}.json` : "manifest.json");
@@ -78,13 +78,14 @@ describe("plugin distribution build", () => {
         assert.equal(distribution.manifest.id, id);
         assert.equal(distribution.manifest.apiVersion, "0.0");
         if (executable) {
-          assert.equal(typeof distribution.entrySource, "string");
-          assert.ok(distribution.entrySource.length > 0);
+          assert.ok(Array.isArray(distribution.resources));
+          assert.ok(distribution.resources.length > 0);
+          assert.equal(Object.hasOwn(distribution, "entrySource"), false);
           assert.deepEqual(distribution.integrity, {
             algorithm: "SHA-256",
             encoding: "utf-8",
             digest: createHash("sha256")
-              .update(distribution.entrySource, "utf8")
+              .update(canonicalContent(distribution), "utf8")
               .digest("hex"),
           });
         } else {
@@ -146,7 +147,7 @@ describe("dynamic plugin discovery", () => {
     assert.equal(
       distribution.integrity.digest,
       createHash("sha256")
-        .update(distribution.entrySource, "utf8")
+        .update(canonicalContent(distribution), "utf8")
         .digest("hex"),
     );
   });
@@ -261,3 +262,15 @@ describe("dynamic plugin discovery", () => {
     assert.equal(existsSync(path.join(root, "plugins/bad/escape.json")), false);
   });
 });
+
+function canonicalContent({ manifest, resources }) {
+  return JSON.stringify({ manifest, resources }, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, value[key]]),
+        )
+      : value,
+  );
+}

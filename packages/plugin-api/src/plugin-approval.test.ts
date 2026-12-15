@@ -1,3 +1,4 @@
+import { extensionResources } from "./resources";
 import { describe, expect, it } from "vitest";
 import { createPluginApproval, matchesPluginApproval } from "./plugin-approval";
 import { pluginManifestSchema } from "./manifest";
@@ -23,7 +24,7 @@ const manifest = pluginManifestSchema.parse({
 const record: StoredPlugin = {
   manifest,
   enabled: true,
-  entrySource: "export const manifest = {};",
+  resources: extensionResources("export const manifest = {};"),
   executionMode: "isolated",
 };
 
@@ -35,7 +36,10 @@ describe("content-bound plugin consent", () => {
     };
     expect(await matchesPluginApproval(approved, hash)).toBe(true);
     for (const changed of [
-      { ...approved, entrySource: record.entrySource + "\n" },
+      {
+        ...approved,
+        resources: extensionResources(record.resources?.[0]?.content + "\n"),
+      },
       { ...approved, executionMode: "same-process" as const },
       { ...approved, manifest: { ...manifest, version: "1.0.1" } },
       {

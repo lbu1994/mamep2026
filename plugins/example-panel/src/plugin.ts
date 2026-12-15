@@ -1,33 +1,39 @@
-/**
- * panels 贡献示例插件。
- * 演示 `panels` 贡献点：注册一个声明式面板，显示在**底部面板的「Plugins」页签**内。
- * 仅声明式贡献，**无代码执行**（无 runtime / 无 entry，不需要「同进程执行」授权）；
- * **不随包分发**——需在 Settings → Plugins 手动安装本包内的 `manifest.json`（source:"installed"）。
- * i18n（方案 A）：插件经 `title` 字段自带翻译（en-US 必填 / zh-CN 可选），
- * 缺失语言由消费方回退英文，再回退应用 i18n 的 `titleKey`。
- */
-import { PLUGIN_API_VERSION, definePlugin } from "@mamep2026/plugin-api/sdk";
-
+import { definePlugin } from "@mamep2026/plugin-api/sdk";
 export const EXAMPLE_PANEL_PLUGIN_ID = "example-panel";
-
 export const examplePanelManifest = definePlugin({
-  id: EXAMPLE_PANEL_PLUGIN_ID,
+  id: "example-panel",
   name: "Example Panel",
   version: "0.0.0",
-  apiVersion: PLUGIN_API_VERSION,
-  description:
-    "An example plugin that demonstrates contributing a declarative panel via the panels contribution point.",
+  apiVersion: "0.0",
+  description: "An isolated panel and a settings page.",
   author: "Mamep2026 Team",
-  platform: { web: true, node: false },
+  platform: {
+    web: true,
+    node: false,
+  },
   requiredCapabilities: [],
-  permissions: ["ui-contribution"],
+  permissions: ["ui-contribution", "storage"],
   contributes: {
     panels: [
       {
         id: "overview",
-        titleKey: "plugins.examplePanelTitle",
-        title: { "en-US": "Example Panel", "zh-CN": "示例面板" },
+        title: {
+          "en-US": "Example Panel",
+          "zh-CN": "示例面板",
+        },
+        entry: "page.js",
+      },
+    ],
+    settingsPages: [
+      {
+        id: "options",
+        title: {
+          "en-US": "Panel preferences",
+          "zh-CN": "面板偏好",
+        },
+        entry: "page.js",
       },
     ],
   },
 });
+export const manifest = examplePanelManifest;

@@ -256,6 +256,20 @@ export interface PluginHost {
   /** Retry failed host execution using the saved, approved plugin content. */
   reloadHostPlugin?(pluginId: string): Promise<Result<void>>;
   readonly pluginRegistry: PluginRegistry;
+  loadPageRuntime?(): Promise<{
+    preferences: {
+      get(key: string): Promise<unknown>;
+      put(key: string, value: unknown): Promise<void>;
+    };
+    attach(
+      container: HTMLElement,
+      title: string,
+      source: string,
+      initial: unknown,
+      port: MessagePort,
+      onFault: (message: string) => void,
+    ): () => void;
+  }>;
   /**
    * 启动插件系统：加载已安装插件、装配执行面并启动持久化订阅。
    * 无插件存储端口的宿主为 no-op（无手动安装能力）。

@@ -1,3 +1,4 @@
+import { extensionResources } from "./resources";
 import { describe, expect, it, vi } from "vitest";
 import { ok } from "@mamep2026/domain";
 import { PluginRegistry } from "./registry";
@@ -20,7 +21,9 @@ function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
     platform: { web: true, node: false },
     permissions: ["ui-contribution"],
     contributes: {
-      panels: [{ id: "example-info", titleKey: "plugins.example.title" }],
+      panels: [
+        { id: "example-info", title: { "en-US": "Example" }, entry: "view.js" },
+      ],
     },
     ...overrides,
   };
@@ -244,7 +247,7 @@ describe("PluginRegistry 隔离线程运行时", () => {
     const result = registry.register(manifest({ id: "installed-exec" }), {
       source: "installed",
       remoteRuntime: remote,
-      entrySource: "export const manifest = {}",
+      resources: extensionResources("export const manifest = {}"),
     });
     expect(result.ok).toBe(true);
     await registry.waitForActivation("installed-exec");
@@ -303,17 +306,17 @@ describe("PluginRegistry 隔离线程运行时", () => {
     registry.register(manifest({ id: "installed-exec" }), {
       source: "installed",
       remoteRuntime: fakeRemoteRuntime(),
-      entrySource: "export const manifest = { id: 'x' }",
+      resources: extensionResources("export const manifest = { id: 'x' }"),
     });
     const data = registry.snapshot();
-    expect(data.plugins[0]?.entrySource).toBe(
+    expect(data.plugins[0]?.resources?.[0]?.content).toBe(
       "export const manifest = { id: 'x' }",
     );
 
     const restored = new PluginRegistry();
     restored.hydrate(data);
     expect(restored.getSource("installed-exec")).toBe("installed");
-    expect(restored.getEntrySource("installed-exec")).toBe(
+    expect(restored.getResources("installed-exec")?.[0]?.content).toBe(
       "export const manifest = { id: 'x' }",
     );
     // 执行模式随快照持久化：重启后装配方据此重建隔离运行时。
@@ -328,7 +331,7 @@ describe("PluginRegistry 隔离线程运行时", () => {
     const result = registry.register(manifest({ id: "installed-exec" }), {
       source: "installed",
       remoteRuntime: remote,
-      entrySource: "export const manifest = {}",
+      resources: extensionResources("export const manifest = {}"),
     });
     expect(result.ok).toBe(true);
     await vi.waitFor(() => {
@@ -338,7 +341,7 @@ describe("PluginRegistry 隔离线程运行时", () => {
     expect(registry.getLifecycleState("installed-exec")).toBe("active");
     expect(registry.getExecutionMode("installed-exec")).toBe("isolated");
     const stored = registry.snapshot().plugins[0];
-    expect(stored?.entrySource).toBe("export const manifest = {}");
+    expect(stored?.resources?.[0]?.content).toBe("export const manifest = {}");
     expect(stored?.executionMode).toBe("isolated");
   });
 });

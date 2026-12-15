@@ -3,6 +3,7 @@
  * 注入临时目录（os.tmpdir + mkdtemp），覆盖：roundtrip、原子替换与 .bak 轮转、损坏恢复
  * （自愈写回）、双坏错误、无文件空存储、非法数据拒绝落盘、错误映射（category plugin）。
  */
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createEmptyPluginStoreData,
@@ -70,13 +71,16 @@ describe("PluginFileStore", () => {
     const data = storeData("installed-a");
     const plugin = data.plugins[0];
     if (plugin === undefined) throw new Error("Plugin fixture missing");
-    plugin.entrySource = "export function activate() {}";
+    plugin.resources = extensionResources("export function activate() {}");
     plugin.executionMode = "same-process";
     plugin.manifest = {
       ...plugin.manifest,
       executionRequirements: { version: 0, requiredExecution: "same-process" },
     };
-    plugin.integrity = await createPluginIntegrity(plugin.entrySource, hash);
+    plugin.integrity = await createPluginIntegrity(
+      packageContent(plugin.manifest, plugin.resources),
+      hash,
+    );
     plugin.approval = await createPluginApproval(plugin, hash);
     expect((await repo.save(data)).ok).toBe(true);
     expect((await repo.save(data)).ok).toBe(true);
@@ -93,7 +97,7 @@ describe("PluginFileStore", () => {
     expect(await matchesPluginApproval(restored, hash)).toBe(true);
     expect(
       await matchesPluginApproval(
-        { ...restored, entrySource: "changed" },
+        { ...restored, resources: extensionResources("changed") },
         hash,
       ),
     ).toBe(false);

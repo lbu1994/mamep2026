@@ -216,7 +216,7 @@ async function storedPlugin(pluginId: string): Promise<
   | {
       enabled?: boolean;
       executionMode?: string;
-      entrySource?: string;
+      resources?: Array<{ content: string }>;
     }
   | undefined
 > {
@@ -224,7 +224,11 @@ async function storedPlugin(pluginId: string): Promise<
     plugins?: Array<{ manifest?: { id?: string } }>;
   } | null;
   return stored?.plugins?.find((plugin) => plugin.manifest?.id === pluginId) as
-    | { enabled?: boolean; executionMode?: string; entrySource?: string }
+    | {
+        enabled?: boolean;
+        executionMode?: string;
+        resources?: Array<{ content: string }>;
+      }
     | undefined;
 }
 
@@ -244,7 +248,7 @@ function vendorRevision(
       "utf8",
     ),
   );
-  const source: string = originalPackage.entrySource;
+  const source: string = originalPackage.resources[0].content;
   const entrySource = `
 const url = URL.createObjectURL(new Blob([${JSON.stringify(source)}], { type: "text/javascript" }));
 let original;
@@ -333,7 +337,9 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
       },
     });
     await expect
-      .poll(async () => (await storedPlugin(PLUGIN_ID))?.entrySource)
+      .poll(
+        async () => (await storedPlugin(PLUGIN_ID))?.resources?.[0]?.content,
+      )
       .toBe(vendorRevision(revision, fail));
   };
   const disableVendor = async () => {

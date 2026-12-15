@@ -63,7 +63,6 @@ export async function loadWebPluginEntry(
     const deactivate = module.deactivate;
     const acceptsStoredSheet = module.acceptsStoredSheet;
     const executeCommand = module.executeCommand;
-    const handleToolRequest = module.handleToolRequest;
     // 结构化收窄：只保留已知的执行面（避免把任意导出带出加载边界）。
     return ok({
       manifest: module.manifest,
@@ -72,15 +71,6 @@ export async function loadWebPluginEntry(
         ? {
             deactivate: (
               deactivate as NonNullable<PluginLocalEntry["deactivate"]>
-            ).bind(module),
-          }
-        : {}),
-      ...(typeof handleToolRequest === "function"
-        ? {
-            handleToolRequest: (
-              handleToolRequest as NonNullable<
-                PluginLocalEntry["handleToolRequest"]
-              >
             ).bind(module),
           }
         : {}),

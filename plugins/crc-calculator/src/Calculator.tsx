@@ -1,26 +1,23 @@
-import { useTranslation } from "react-i18next";
 import Form from "antd/es/form";
 import ToolOutlined from "@ant-design/icons/es/icons/ToolOutlined";
-import type { ToolDefinition } from "@mamep2026/plugin-api/host";
-import type { AppHost } from "../host";
-import { DevicePluginTool } from "./DevicePluginTool";
-import { InteractivePluginTool } from "./InteractivePluginTool";
-import { ToolControlView } from "./ToolControlView";
-import { useToolSession } from "./useToolSession";
+import type { ViewDefinition } from "./model";
+import type { Services } from "./services";
+import { FormControlView } from "./FormControlView";
+import { useCalculator } from "./useCalculator";
 import "./plugin-tool.css";
 
-function DeclaredPluginTool({
-  host,
+export function Calculator({
+  services,
   pluginId,
   tool,
 }: {
-  host: AppHost;
+  services: Services;
   pluginId: string;
-  tool: Extract<ToolDefinition, { mode: "form" }>;
+  tool: Extract<ViewDefinition, { mode: "form" }>;
 }): React.ReactNode {
-  const { i18n } = useTranslation();
-  const session = useToolSession(host, pluginId, tool);
-  const label = (value: ToolDefinition["title"]) =>
+  const i18n = services.context.env;
+  const session = useCalculator(services, pluginId, tool);
+  const label = (value: ViewDefinition["title"]) =>
     i18n.language.startsWith("zh")
       ? (value["zh-CN"] ?? value["en-US"])
       : value["en-US"];
@@ -56,7 +53,7 @@ function DeclaredPluginTool({
                 )}
               </div>
               {section.controls.map((control, index) => (
-                <ToolControlView
+                <FormControlView
                   key={index}
                   control={control}
                   fields={tool.fields}
@@ -70,25 +67,5 @@ function DeclaredPluginTool({
         </Form>
       </div>
     </section>
-  );
-}
-
-/** Dispatch each validated tool declaration to its renderer. */
-export function PluginTool(props: {
-  host: AppHost;
-  pluginId: string;
-  tool: ToolDefinition;
-  isActive: boolean;
-}): React.ReactNode {
-  return props.tool.mode === "device" ? (
-    <DevicePluginTool {...props} tool={props.tool} />
-  ) : props.tool.mode === "interactive" ? (
-    <InteractivePluginTool
-      {...props}
-      tool={props.tool}
-      panel={props.tool.panel}
-    />
-  ) : (
-    <DeclaredPluginTool {...props} tool={props.tool} />
   );
 }

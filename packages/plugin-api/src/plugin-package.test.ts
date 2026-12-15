@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { extensionResources, packageContent } from "./resources";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createPluginApproval, matchesPluginApproval } from "./plugin-approval";
@@ -23,19 +24,22 @@ const source = '\uFEFF// 中文 😀\r\nexport const value = "\\n";\r\n';
 
 describe("plugin JSON distribution", () => {
   it("preserves UTF-8 bytes, BOM, CRLF and escapes through JSON serialization", async () => {
-    const integrity = await createPluginIntegrity(source, hash);
+    const integrity = await createPluginIntegrity(
+      packageContent(manifest, extensionResources(source)),
+      hash,
+    );
     const parsed = parsePluginJson(
       JSON.stringify({
         format: "mamep-plugin",
         schemaVersion: 0,
         manifest,
-        entrySource: source,
+        resources: extensionResources(source),
         integrity,
       }),
     );
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.entrySource).toBe(source);
+    expect(parsed.value.resources?.[0]?.content).toBe(source);
     expect(await verifyPluginIntegrity(parsed.value, hash)).toEqual({
       ok: true,
       value: undefined,
@@ -46,8 +50,12 @@ describe("plugin JSON distribution", () => {
       source + " ",
     ]) {
       expect(
-        (await verifyPluginIntegrity({ ...parsed.value, entrySource }, hash))
-          .ok,
+        (
+          await verifyPluginIntegrity(
+            { ...parsed.value, resources: extensionResources(entrySource) },
+            hash,
+          )
+        ).ok,
       ).toBe(false);
     }
   });
@@ -67,17 +75,20 @@ describe("plugin JSON distribution", () => {
     ]) {
       const parsed = parsePluginJson(JSON.stringify(data));
       expect(parsed.ok && parsed.value.manifest).toEqual(manifest);
-      expect(parsed.ok && parsed.value.entrySource).toBeUndefined();
+      expect(parsed.ok && parsed.value.resources?.[0]?.content).toBeUndefined();
     }
   });
 
   it("rejects malformed, unsupported and incomplete package fields", async () => {
-    const integrity = await createPluginIntegrity(source, hash);
+    const integrity = await createPluginIntegrity(
+      packageContent(manifest, extensionResources(source)),
+      hash,
+    );
     const pack = {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest,
-      entrySource: source,
+      resources: extensionResources(source),
       integrity,
     };
     for (const data of [
@@ -96,18 +107,23 @@ describe("plugin JSON distribution", () => {
       { ...pack, manifest: { ...manifest, apiVersion: "0.1" } },
       { ...pack, schemaVersion: 2 },
       { ...pack, format: "other" },
-      { ...pack, entrySource: undefined },
+      { ...pack, resources: undefined },
       { ...pack, integrity: undefined },
       { ...pack, integrity: { ...integrity, algorithm: "MD5" } },
       { ...pack, integrity: { ...integrity, encoding: "base64" } },
       { ...pack, integrity: { ...integrity, digest: "broken" } },
       { ...pack, extra: true },
-      { ...manifest, entrySource: source },
+      { ...manifest, resources: extensionResources(source) },
     ])
       expect(parsePluginJson(JSON.stringify(data)).ok).toBe(false);
     expect(parsePluginJson("{broken").ok).toBe(false);
     expect(
-      (await verifyPluginIntegrity({ entrySource: source }, hash)).ok,
+      (
+        await verifyPluginIntegrity(
+          { manifest, resources: extensionResources(source) },
+          hash,
+        )
+      ).ok,
     ).toBe(false);
     expect(
       (
@@ -122,9 +138,12 @@ describe("plugin JSON distribution", () => {
     const record = {
       manifest,
       enabled: true,
-      entrySource: source,
+      resources: extensionResources(source),
       executionMode: "isolated" as const,
-      integrity: await createPluginIntegrity(source, hash),
+      integrity: await createPluginIntegrity(
+        packageContent(manifest, extensionResources(source)),
+        hash,
+      ),
     };
     const approval = await createPluginApproval(record, hash);
     expect(await matchesPluginApproval({ ...record, approval }, hash)).toBe(
@@ -133,8 +152,11 @@ describe("plugin JSON distribution", () => {
     const changed = {
       ...record,
       approval,
-      entrySource: source + " ",
-      integrity: await createPluginIntegrity(source + " ", hash),
+      resources: extensionResources(source + " "),
+      integrity: await createPluginIntegrity(
+        packageContent(manifest, extensionResources(source + " ")),
+        hash,
+      ),
     };
     expect((await verifyPluginIntegrity(changed, hash)).ok).toBe(true);
     expect(await matchesPluginApproval(changed, hash)).toBe(false);

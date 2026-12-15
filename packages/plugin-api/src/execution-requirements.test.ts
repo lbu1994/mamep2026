@@ -1,3 +1,4 @@
+import { extensionResources } from "./resources";
 import { describe, expect, it } from "vitest";
 import { browserCapabilities } from "@mamep2026/domain";
 import {
@@ -56,7 +57,7 @@ describe("declared plugin execution requirements", () => {
     const record: StoredPlugin = {
       manifest,
       enabled: true,
-      entrySource: "source",
+      resources: extensionResources("source"),
       executionMode: "same-process",
     };
     const approval = await createPluginApproval(record, hash);
@@ -87,7 +88,7 @@ describe("declared plugin execution requirements", () => {
       const executable: StoredPlugin = {
         manifest,
         enabled: true,
-        entrySource: "source",
+        resources: extensionResources("source"),
         executionMode: "isolated",
       };
       executable.approval = await createPluginApproval(executable, hash);

@@ -1,3 +1,4 @@
+import { extensionResources } from "@mamep2026/plugin-api/host";
 import { describe, expect, it, vi } from "vitest";
 import {
   BUILTIN_CONTRIBUTION_POINTS,
@@ -36,7 +37,7 @@ function makeHarness(
   const result = registry.register(pluginEntry.manifest, {
     source: "installed",
     runtime: runtimeFromLocalEntry(pluginEntry),
-    entrySource: "export const manifest = {};",
+    resources: extensionResources("export const manifest = {};"),
     executionMode: "same-process",
     // 模拟宿主明确批准；manifest 声明本身不授予权限。
     approvedPermissions: options.approvedPermissions ?? [],

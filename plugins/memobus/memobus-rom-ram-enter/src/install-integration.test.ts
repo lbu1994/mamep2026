@@ -1,3 +1,4 @@
+import { extensionResources, packageContent } from "@mamep2026/plugin-api/host";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -69,8 +70,11 @@ async function installRecord(): Promise<StoredPlugin> {
   const record: StoredPlugin = {
     manifest: manifestForStore,
     enabled: true,
-    entrySource: source,
-    integrity: await createPluginIntegrity(source, hash),
+    resources: extensionResources(source),
+    integrity: await createPluginIntegrity(
+      packageContent(manifestForStore, extensionResources(source)),
+      hash,
+    ),
     executionMode: "same-process",
   };
   return { ...record, approval: await createPluginApproval(record, hash) };
@@ -91,7 +95,7 @@ describe("memobus-rom-ram-enter 安装与运行集成", () => {
       format: "mamep-plugin",
       schemaVersion: 0,
       manifest: record.manifest,
-      entrySource: record.entrySource,
+      resources: record.resources,
       integrity: record.integrity,
     };
 
@@ -138,7 +142,7 @@ describe("memobus-rom-ram-enter 安装与运行集成", () => {
       expect(
         fixture.registry.register(record.manifest, {
           source: "installed",
-          entrySource: source,
+          resources: extensionResources(source),
           ...(record.integrity !== undefined
             ? { integrity: record.integrity }
             : {}),
@@ -170,9 +174,9 @@ describe("memobus-rom-ram-enter 安装与运行集成", () => {
 
       // 模拟应用重启：从同一份存储记录重新加载分发入口。
       const saved = (await stored())[0];
-      if (saved?.entrySource === undefined)
+      if (saved?.resources?.[0]?.content === undefined)
         throw new Error("missing plugin entry source");
-      const loadedEntry = await loadNodePluginEntry(saved.entrySource);
+      const loadedEntry = await loadNodePluginEntry(saved.resources[0].content);
       expect(loadedEntry.ok).toBe(true);
       if (!loadedEntry.ok) throw new Error(loadedEntry.error.technicalMessage);
       const restarted = createPluginTestHarness(store);
@@ -180,7 +184,7 @@ describe("memobus-rom-ram-enter 安装与运行集成", () => {
         restarted.registry.register(saved.manifest, {
           source: "installed",
           enabled: saved.enabled,
-          entrySource: saved.entrySource,
+          resources: saved.resources,
           ...(saved.integrity !== undefined
             ? { integrity: saved.integrity }
             : {}),
@@ -232,7 +236,7 @@ describe("memobus-rom-ram-enter 安装与运行集成", () => {
       registry.register(loadedEntry.value.manifest, {
         source: "installed",
         runtime: runtimeFromLocalEntry(loadedEntry.value),
-        entrySource: source,
+        resources: extensionResources(source),
         ...(record.integrity !== undefined
           ? { integrity: record.integrity }
           : {}),

@@ -30,13 +30,14 @@ const names = [
   "commands",
   "dataTypes",
   "documentation",
+  "keybindings",
   "menus",
+  "pages",
   "panels",
   "protocols",
-  "settings",
+  "settingsPages",
   "tableTypes",
   "themes",
-  "tools",
 ] as const;
 
 describe("公开插件契约", () => {
@@ -47,9 +48,8 @@ describe("公开插件契约", () => {
       "TOOL_LIMITS",
       "decodeToolBytes",
       "definePlugin",
+      "devicePduSchema",
       "encodeToolBytes",
-      "toolReplySchema",
-      "toolRequestSchema",
     ]);
     expectTypeOf<keyof sdk.PluginContributions>().toEqualTypeOf<
       (typeof names)[number]
@@ -63,11 +63,8 @@ describe("公开插件契约", () => {
     expectTypeOf<keyof sdk.CommandContext>().toEqualTypeOf<
       "pluginId" | "communication"
     >();
-    expectTypeOf<keyof sdk.ToolContext>().toEqualTypeOf<
-      "version" | "toolId" | "sessionId"
-    >();
-    expectTypeOf<sdk.ToolDefinition["mode"]>().toEqualTypeOf<
-      "form" | "interactive" | "device"
+    expectTypeOf<sdk.PageContribution["retention"]>().toEqualTypeOf<
+      "keep-alive" | "dispose-on-hide"
     >();
     expectTypeOf<sdk.PluginManifest["apiVersion"]>().toEqualTypeOf<"0.0">();
     for (const schema of Object.values(contributionSchemas)) {

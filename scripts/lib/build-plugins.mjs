@@ -13,6 +13,28 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, canonical(value[key])]),
+    );
+  return value;
+}
+export function packageResources(manifest, resources) {
+  const digest = createHash("sha256")
+    .update(JSON.stringify(canonical({ manifest, resources })))
+    .digest("hex");
+  return {
+    format: "mamep-plugin",
+    schemaVersion: 0,
+    manifest,
+    resources,
+    integrity: { algorithm: "SHA-256", encoding: "utf-8", digest },
+  };
+}
 const BUILD_ENTRIES = [
   ["custom", "src/build.mjs"],
   ["manifest", "manifest.json"],
@@ -227,17 +249,16 @@ export async function buildPlugins(root, validateManifest) {
     if (typeof module.activate !== "function") {
       throw new Error(`[build:plugins] ${directory}: missing activate export`);
     }
-    const distribution = {
-      format: "mamep-plugin",
-      schemaVersion: 0,
-      manifest: module.manifest,
-      entrySource,
-      integrity: {
-        algorithm: "SHA-256",
+    const paths = [...new Set(Object.values(module.manifest.entry ?? {}))];
+    const distribution = packageResources(
+      module.manifest,
+      (paths.length ? paths : ["extension.js"]).map((path) => ({
+        path,
+        type: "javascript",
         encoding: "utf-8",
-        digest: createHash("sha256").update(entrySource, "utf8").digest("hex"),
-      },
-    };
+        content: entrySource,
+      })),
+    );
     writePackage(root, directory, `${pluginId}.json`, distribution);
     distributions.push({ group, distribution });
   }

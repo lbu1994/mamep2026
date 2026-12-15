@@ -62,3 +62,12 @@ describe("buildWebviewCsp (docs/TECH_DESIGN.md §22.2)", () => {
     expect(csp).not.toContain("script-src 'unsafe-inline'");
   });
 });
+
+it("preserves the renderer's WASM policy without enabling string evaluation", () => {
+  const csp = buildWebviewCsp(
+    "https://example.test",
+    "script-src 'self' blob: 'wasm-unsafe-eval'",
+  );
+  expect(csp).toContain("'wasm-unsafe-eval'");
+  expect(csp).not.toContain("'unsafe-eval'");
+});

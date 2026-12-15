@@ -158,7 +158,7 @@ async function storedPlugin(pluginId: string): Promise<
   | {
       enabled?: boolean;
       executionMode?: string;
-      entrySource?: string;
+      resources?: Array<{ content: string }>;
     }
   | undefined
 > {
@@ -176,7 +176,11 @@ async function storedPlugin(pluginId: string): Promise<
     });
   })) as { plugins?: Array<{ manifest?: { id?: string } }> } | null;
   return stored?.plugins?.find((plugin) => plugin.manifest?.id === pluginId) as
-    | { enabled?: boolean; executionMode?: string; entrySource?: string }
+    | {
+        enabled?: boolean;
+        executionMode?: string;
+        resources?: Array<{ content: string }>;
+      }
     | undefined;
 }
 

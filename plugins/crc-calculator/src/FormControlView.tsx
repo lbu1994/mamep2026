@@ -9,22 +9,21 @@ import Progress from "antd/es/progress";
 import CopyOutlined from "@ant-design/icons/es/icons/CopyOutlined";
 import CheckOutlined from "@ant-design/icons/es/icons/CheckOutlined";
 import UploadOutlined from "@ant-design/icons/es/icons/UploadOutlined";
-import type { ToolDefinition, ToolControl } from "@mamep2026/plugin-api/host";
-import type { ToolSession } from "./useToolSession";
-import { ToolPixelDisplay } from "./ToolPixelDisplay";
+import type { ViewDefinition, FormControl } from "./model";
+import type { CalculatorState } from "./useCalculator";
 
-export function ToolControlView({
+export function FormControlView({
   control,
   fields,
   session,
   language,
   label,
 }: {
-  control: ToolControl;
-  fields: ToolDefinition["fields"];
-  session: ToolSession;
+  control: FormControl;
+  fields: ViewDefinition["fields"];
+  session: CalculatorState;
   language: string;
-  label: (title: ToolDefinition["title"]) => string;
+  label: (title: ViewDefinition["title"]) => string;
 }) {
   const {
     values,
@@ -47,11 +46,11 @@ export function ToolControlView({
     onCopy,
   } = session;
   const prefix = useId();
-  const isLocked = (field: ToolDefinition["fields"][number]) =>
+  const isLocked = (field: ViewDefinition["fields"][number]) =>
     field.enabledWhen !== undefined &&
     values[field.enabledWhen.field] !== field.enabledWhen.equals;
   const renderField = (
-    field: ToolDefinition["fields"][number],
+    field: ViewDefinition["fields"][number],
     wide = false,
   ) => {
     const disabled = busy || isLocked(field);
@@ -100,15 +99,6 @@ export function ToolControlView({
   };
   if (!visible(control.visibleWhen)) return null;
   switch (control.type) {
-    case "pixelDisplay":
-      return (
-        <ToolPixelDisplay
-          width={control.width}
-          height={control.height}
-          title={label(control.title)}
-          frame={session.pixelFrame}
-        />
-      );
     case "fields":
       return (
         <div className="plugin-tool__fields">
