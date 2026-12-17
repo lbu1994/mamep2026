@@ -1,6 +1,5 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -12,29 +11,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { packageResources } from "@mamep2026/plugin-ui/build";
 
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value !== null && typeof value === "object")
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, canonical(value[key])]),
-    );
-  return value;
-}
-export function packageResources(manifest, resources) {
-  const digest = createHash("sha256")
-    .update(JSON.stringify(canonical({ manifest, resources })))
-    .digest("hex");
-  return {
-    format: "mamep-plugin",
-    schemaVersion: 0,
-    manifest,
-    resources,
-    integrity: { algorithm: "SHA-256", encoding: "utf-8", digest },
-  };
-}
+export { packageResources };
 const BUILD_ENTRIES = [
   ["custom", "src/build.mjs"],
   ["manifest", "manifest.json"],

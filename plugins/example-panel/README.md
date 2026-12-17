@@ -14,5 +14,5 @@
 
 - [清单](src/plugin.ts) 在 `panels` 和 `settingsPages` 中分别声明页面 ID、标题和入口 `page.js`。
 - [页面](src/page.ts) 导出 `mount(root, context)`，在自己的容器中创建按钮，订阅语言和主题变化，释放时取消订阅。
-- [构建入口](src/build.mjs) 调用[页面打包器](../../scripts/lib/build-page.mjs)，将页面和 SDK 打入同一个 v0 资源包。此例无需 Worker。
+- [构建入口](src/build.mjs) 调用[页面打包器](../../packages/plugin-ui/src/build-page.mjs)，将页面和 SDK 打入同一个 v0 资源包。此例无需 Worker。
 - [页面契约](../../docs/architecture/ports/plugin-api/插件契约.md#6-页面运行时) 列出可用能力与生命周期。

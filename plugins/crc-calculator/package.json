@@ -23,7 +23,6 @@
     "@mamep2026/plugin-sdk": "workspace:*",
     "@mamep2026/plugin-ui": "workspace:*",
     "react": "catalog:",
-    "react-dom": "catalog:",
     "antd": "catalog:",
     "@ant-design/icons": "catalog:",
     "zod": "catalog:"

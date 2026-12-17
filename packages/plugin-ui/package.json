@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./build": "./src/build-page.mjs"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -20,8 +21,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "antd": "catalog:",
-    "@ant-design/icons": "catalog:",
     "@mamep2026/plugin-sdk": "workspace:*",
-    "zod": "catalog:"
+    "esbuild": "^0.25.0"
   }
 }

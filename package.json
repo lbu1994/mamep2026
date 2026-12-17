@@ -1,7 +1,7 @@
 {
   "name": "mamep2026",
   "private": true,
-  "version": "0.30.3",
+  "version": "0.31.0",
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "main": "dist-electron/main.js",
@@ -54,6 +54,7 @@
     "test:plugins": "node scripts/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" --filter \"./plugins/memobus/*\" test"
   },
   "devDependencies": {
+    "@mamep2026/plugin-ui": "workspace:*",
     "@electron/rebuild": "^4.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.62.1",

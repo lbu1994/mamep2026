@@ -1,6 +1,7 @@
 /**
- * 内置贡献点 schema 单测：`title`（方案 A 插件自带翻译）。
- * theme 与 panels 共用同一个 `LOCALIZED_TITLE_SCHEMA`（`en-US` 必填非空、`zh-CN` 可选）。
+ * 内置贡献点 schema 单测：插件自带翻译 `title`。
+ * pages/panels/settingsPages 使用必填本地化 `title`（`en-US` 必填、`zh-CN` 可选）；
+ * theme 预设使用可选的 `LOCALIZED_TITLE_SCHEMA`（同样 `en-US` 必填、`zh-CN` 可选）。
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -138,26 +139,21 @@ it("checks command identity, scope, targets and menu locations", () => {
 });
 
 describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
-  it("panels：title 可选——含 title / 不含 title 均通过", () => {
-    const withTitle = PANELS_CONTRIBUTION_SCHEMA.safeParse([
+  it("panels：页面 title 必填——中英文 / 仅英文均通过", () => {
+    const bilingual = PANELS_CONTRIBUTION_SCHEMA.safeParse([
       {
         id: "overview",
-        titleKey: "fixture.panelTitle",
         title: { "en-US": "Fixture Panel", "zh-CN": "夹具面板" },
+        entry: "page.js",
       },
     ]);
-    expect(withTitle.success).toBe(true);
-
-    const withoutTitle = PANELS_CONTRIBUTION_SCHEMA.safeParse([
-      { id: "overview", titleKey: "fixture.panelTitle" },
-    ]);
-    expect(withoutTitle.success).toBe(true);
+    expect(bilingual.success).toBe(true);
 
     const englishOnly = PANELS_CONTRIBUTION_SCHEMA.safeParse([
       {
         id: "overview",
-        titleKey: "fixture.panelTitle",
         title: { "en-US": "Fixture Panel" },
+        entry: "page.js",
       },
     ]);
     expect(englishOnly.success).toBe(true);
@@ -168,8 +164,8 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
       PANELS_CONTRIBUTION_SCHEMA.safeParse([
         {
           id: "overview",
-          titleKey: "fixture.panelTitle",
           title: { "zh-CN": "夹具面板" },
+          entry: "page.js",
         },
       ]).success,
     ).toBe(false);
@@ -177,23 +173,44 @@ describe("内置贡献点：插件自带翻译 title（方案 A）", () => {
       PANELS_CONTRIBUTION_SCHEMA.safeParse([
         {
           id: "overview",
-          titleKey: "fixture.panelTitle",
           title: { "en-US": "" },
+          entry: "page.js",
         },
       ]).success,
     ).toBe(false);
   });
 
-  it("panels：id / titleKey 仍为必填非空", () => {
+  it("panels：id / title / entry 为必填，旧 titleKey 字段被拒绝", () => {
     expect(PANELS_CONTRIBUTION_SCHEMA.safeParse([{ id: "x" }]).success).toBe(
       false,
     );
     expect(
-      PANELS_CONTRIBUTION_SCHEMA.safeParse([{ id: "", titleKey: "x" }]).success,
+      PANELS_CONTRIBUTION_SCHEMA.safeParse([
+        {
+          id: "",
+          title: { "en-US": "Fixture Panel" },
+          entry: "page.js",
+        },
+      ]).success,
+    ).toBe(false);
+    expect(
+      PANELS_CONTRIBUTION_SCHEMA.safeParse([
+        { id: "overview", title: { "en-US": "Fixture Panel" } },
+      ]).success,
+    ).toBe(false);
+    expect(
+      PANELS_CONTRIBUTION_SCHEMA.safeParse([
+        {
+          id: "overview",
+          titleKey: "fixture.panelTitle",
+          title: { "en-US": "Fixture Panel" },
+          entry: "page.js",
+        },
+      ]).success,
     ).toBe(false);
   });
 
-  it("theme：预设 title 与 panels 共用同一校验（含 zh-CN 可选）", () => {
+  it("theme：预设 title 要求 en-US（zh-CN 可选）", () => {
     expect(
       THEME_COLOR_PRESET_SCHEMA.safeParse({
         id: "indigo",

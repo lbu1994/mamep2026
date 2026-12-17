@@ -322,8 +322,9 @@ test.beforeAll(async () => {
     JSON.stringify({ portId: label, label, selectedAt: Date.now() }),
   ] as const);
 
-  // 真实端口稳定连接：RTU 超时手动输入设 Select 上限 100ms。
-  await setRtuTimeoutSelect(page, modal, 100);
+  // 真实端口稳定连接：RTU 超时设 250ms（9600 baud 读 16 寄存器需约 47ms 线路时间，
+  // 留出 Windows/从站调度余量；仍远小于延迟响应用例的 2500ms）。
+  await setRtuTimeoutSelect(page, modal, 250);
 
   // Connect → Online。
   await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
@@ -502,12 +503,11 @@ test("扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正常", 
   await expect(
     page.locator(".register-table__status-dot--error").first(),
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
-  // 从站对 0x0700 的延迟响应（2500ms）落在主站超时窗口（requestTimeoutMs 50ms ×
-  // retryCount+1 共 2 次 ≈ 100ms）之后才到达；若此时立即发起新读，RTU 无 Transaction ID
-  // 会把迟到的 0x0700 响应当作新读的响应，污染 0x0000 的新读。两次重试
-  // （attempt1/attempt2）均在 ~100ms 内超时，两帧迟到响应各在其请求
-  // 后 ~2500ms 到达（~2500 / ~2550ms）。等两帧迟到响应都在无活动请求时（pendingExchange
-  // 为空）到达并被丢弃，再读回正常区（本用例超时 100ms，等待 3000ms 覆盖）。
+  // 从站对 0x0700 的延迟响应（2500ms）落在主站超时窗口（250ms）之后才到达；
+  // 若此时立即发起新读，RTU 无 Transaction ID 会把迟到的 0x0700 响应当作新读的响应，
+  // 污染 0x0000 的新读。各次尝试均在 ~250ms 内超时，迟到响应在其请求后 ~2500ms 到达；
+  // 等迟到响应在无活动请求时（pendingExchange 为空）到达并被丢弃，再读回正常区
+  // （本用例超时 250ms，等待 3000ms 覆盖）。
   await setRowAddress(page, "0000");
   await expect
     .poll(

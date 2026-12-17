@@ -92,8 +92,14 @@ for (const entry of ["keyboard", "menu"] as const) {
     await expect(
       sourceRows.locator(".ant-table-selection-column input:checked"),
     ).toHaveCount(3);
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard.split("\n")).toHaveLength(4);
+    await expect
+      .poll(async () => {
+        const clipboard = await page.evaluate(() =>
+          navigator.clipboard.readText(),
+        );
+        return clipboard.split("\n").length;
+      })
+      .toBe(4);
     await page
       .getByRole("tab", { name: "HOLDING REGISTERS Sheet 2", exact: true })
       .click();

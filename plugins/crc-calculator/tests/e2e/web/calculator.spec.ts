@@ -90,7 +90,24 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await calculatorView(page)
     .getByLabel("Input format", { exact: true })
     .click();
-  await calculatorView(page).getByTitle("File", { exact: true }).click();
+  const fileOption = calculatorView(page).getByTitle("File", { exact: true });
+  await expect(fileOption).toBeVisible();
+  // 高负载下展开动画的逐帧检测可能误判静止，先等下拉动画结束再点击选项。
+  await expect
+    .poll(() =>
+      fileOption.evaluate((element) =>
+        (
+          element
+            .closest(".ant-select-dropdown")
+            ?.getAnimations({ subtree: true }) ?? []
+        ).every((animation) => animation.playState === "finished"),
+      ),
+    )
+    .toBe(true);
+  await fileOption.click();
+  await expect(
+    calculatorView(page).getByRole("button", { name: "Choose file" }),
+  ).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await calculatorView(page)
     .getByRole("button", { name: "Choose file" })

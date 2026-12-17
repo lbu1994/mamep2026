@@ -3,7 +3,7 @@
  * 覆盖：
  * - 页签结构与默认外观页；
  * - `Plugins` 页签内渲染插件管理区块（`PluginManagerSection`：插件列表 + Install Plugin）；
- * - 插件 settings 贡献分区归属 `Plugins` 页签，无贡献时不渲染。
+ * - 插件 settingsPages 贡献分区归属 `Plugins` 页签，无贡献时不渲染。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -297,19 +297,23 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     ).toBeTruthy();
   });
 
-  it("插件 settings 贡献分区渲染在 Plugins 页签", async () => {
+  it("插件 settingsPages 贡献分区渲染在 Plugins 页签", async () => {
     const registry = makeRegistry();
     registry.register({
       id: "with-settings",
       name: "With Settings",
       version: "1.0.0",
       apiVersion: "0.0",
-      description: "Contributes a settings section.",
+      description: "Contributes a settings page.",
       platform: { web: true, node: false },
       permissions: ["ui-contribution"],
       contributes: {
-        settings: [
-          { id: "settings-section", titleKey: "plugins.author" },
+        settingsPages: [
+          {
+            id: "settings-section",
+            title: { "en-US": "Author" },
+            entry: "page.js",
+          },
         ],
       },
     });
@@ -317,14 +321,11 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
 
     clickTab("Plugins");
     const section = await screen.findByTestId("plugin-settings");
-    // 贡献标题经 i18n 解析 + 占位说明（声明式标题）。
+    // 设置页标题由插件自带翻译直接渲染为入口按钮。
     expect(section.textContent).toContain("Author");
-    expect(section.textContent).toContain(
-      "Plugin settings will be provided by the plugin runtime.",
-    );
   });
 
-  it("无 settings 贡献时不渲染插件 settings 分区", async () => {
+  it("无 settingsPages 贡献时不渲染插件设置分区", async () => {
     renderDrawer(makeRegistry());
     clickTab("Plugins");
     expect(await screen.findByTestId("plugin-manager")).toBeTruthy();

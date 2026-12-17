@@ -4,9 +4,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { packageResources } from "./build-plugins.mjs";
+import { packageResources } from "./package-resources.mjs";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
+export { packageResources };
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const resolve = createRequire(
   path.join(root, "packages/plugin-ui/package.json"),
 ).resolve;
