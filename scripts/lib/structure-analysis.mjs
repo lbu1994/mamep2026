@@ -2,24 +2,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { cruise } from "dependency-cruiser";
-import {
-  options,
-  resolveOptions,
-} from "../../tooling/architecture/dependencies.mjs";
+import { options, resolveOptions } from "../../tooling/architecture/dependencies.mjs";
 
-export function repositoryFiles() {
-  const output = execFileSync(
-    "git",
-    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    { encoding: "utf8" },
-  );
-  return new Set(
-    output
-      .split("\0")
-      .filter((file) => file && fs.existsSync(file))
-      .sort(),
-  );
-}
+export { repositoryFiles } from "./repository-files.mjs";
 
 // Each strongly connected component represents one group of mutually dependent files.
 export function cycles(graph) {
@@ -50,8 +35,7 @@ export function cycles(graph) {
       active.delete(item);
       group.push(item);
     } while (item !== file);
-    if (group.length > 1 || graph.get(file).includes(file))
-      groups.push(group.sort());
+    if (group.length > 1 || graph.get(file).includes(file)) groups.push(group.sort());
   }
   for (const file of graph.keys()) if (!index.has(file)) visit(file);
   return groups.sort();
@@ -70,14 +54,9 @@ export async function dependencies(sources) {
     const { modules, summary } = JSON.parse(output);
     const graph = modules
       .filter((m) => selected.has(m.source))
-      .map((m) => [
-        m.source,
-        m.dependencies.filter((d) => selected.has(d.resolved)),
-      ]);
+      .map((m) => [m.source, m.dependencies.filter((d) => selected.has(d.resolved))]);
     if (graph.length !== sources.length)
-      throw new Error(
-        `Analyzed ${graph.length} of ${sources.length} source files.`,
-      );
+      throw new Error(`Analyzed ${graph.length} of ${sources.length} source files.`);
     const violations = summary.violations.map(({ rule, from, to }) =>
       [rule.name, from, to].join(" | "),
     );
@@ -98,19 +77,13 @@ export async function dependencies(sources) {
   const staticCycles = groups(runtime.graph, true);
   const runtimeCycles = groups(runtime.graph);
   const allCycles = groups(all.graph);
-  for (const group of staticCycles)
-    violations.push("static-cycle | " + group.join(" | "));
+  for (const group of staticCycles) violations.push("static-cycle | " + group.join(" | "));
   const edges = new Map();
   for (const [source, deps] of all.graph)
-    for (const d of deps)
-      edges.set(source + "|" + d.resolved, [source, d.resolved, "type"]);
+    for (const d of deps) edges.set(source + "|" + d.resolved, [source, d.resolved, "type"]);
   for (const [source, deps] of runtime.graph)
     for (const d of deps)
-      edges.set(source + "|" + d.resolved, [
-        source,
-        d.resolved,
-        d.dynamic ? "dynamic" : "static",
-      ]);
+      edges.set(source + "|" + d.resolved, [source, d.resolved, d.dynamic ? "dynamic" : "static"]);
   return {
     violations,
     staticCycles,
@@ -152,8 +125,7 @@ export function unused(files) {
       "unresolved",
       "binaries",
     ]) {
-      for (const issue of groups[kind] ?? [])
-        result.push([kind, source, issue.name].join(" | "));
+      for (const issue of groups[kind] ?? []) result.push([kind, source, issue.name].join(" | "));
     }
   }
   return [...new Set(result)].sort();
@@ -162,22 +134,16 @@ export function unused(files) {
 export function checkPaths(files, packages, builds) {
   const errors = [];
   const roots = new Set(
-    packages.map((p) =>
-      path.relative(process.cwd(), p.directory).replaceAll("\\", "/"),
-    ),
+    packages.map((p) => path.relative(process.cwd(), p.directory).replaceAll("\\", "/")),
   );
   const pluginBuilds = new Set(
     builds
       .filter(
         (b) =>
           b.kind !== "skip" &&
-          files.has(
-            path.relative(process.cwd(), b.source).replaceAll("\\", "/"),
-          ),
+          files.has(path.relative(process.cwd(), b.source).replaceAll("\\", "/")),
       )
-      .map((b) =>
-        path.relative(process.cwd(), b.directory).replaceAll("\\", "/"),
-      ),
+      .map((b) => path.relative(process.cwd(), b.directory).replaceAll("\\", "/")),
   );
   for (const dir of pluginBuilds)
     if (!roots.has(dir)) errors.push("plugin-outside-workspace | " + dir);
@@ -186,14 +152,10 @@ export function checkPaths(files, packages, builds) {
       errors.push("plugin-without-build | " + dir);
     if (
       dir.startsWith("packages/") &&
-      !/^packages\/(domain|application|platform|plugin|presentation|testing)\/[^/]+$/.test(
-        dir,
-      )
+      !/^packages\/(domain|application|platform|plugin|presentation|testing)\/[^/]+$/.test(dir)
     )
       errors.push("package-location | " + dir);
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(dir, "package.json"), "utf8"),
-    );
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
     if (dir.startsWith("plugins/") && !manifest.scripts?.test)
       errors.push("plugin-without-tests | " + dir);
     if (
@@ -231,11 +193,7 @@ export function checkPaths(files, packages, builds) {
       !pluginBuilds.has(path.posix.dirname(path.posix.dirname(file)))
     )
       errors.push("unreachable-build | " + file);
-    if (
-      /^scripts\/(?!build\/|dev\/|lib\/|package\/|quality\/|test\/)|^build\//.test(
-        file,
-      )
-    )
+    if (/^scripts\/(?!build\/|dev\/|lib\/|package\/|quality\/|test\/)|^build\//.test(file))
       errors.push("root-location | " + file);
     if (/^plugins\/.+\/tests\/e2e\/.+\.spec\.ts$/.test(file)) {
       const [plugin, suite] = file.split("/tests/e2e/");
@@ -243,9 +201,7 @@ export function checkPaths(files, packages, builds) {
         errors.push("plugin-e2e-location | " + file);
     }
     if (
-      /^packages\/presentation\/ui\/src\/components\/|^apps\/web\/src\/host-factories\//.test(
-        file,
-      )
+      /^packages\/presentation\/ui\/src\/components\/|^apps\/web\/src\/host-factories\//.test(file)
     )
       errors.push("legacy-location | " + file);
     if (/^tests\/e2e-web\/tests\/[^/]+\.spec\.ts$/.test(file))

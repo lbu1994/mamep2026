@@ -1,153 +1,42 @@
 /** Persist plugin metadata in globalState and source files in globalStorageUri. */
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
-import {
-  createMamepError,
-  discardLegacyStorage,
-  fail,
-  ok,
-  type MamepError,
-  type Result,
-} from "@mamep2026/domain";
+import { discardLegacyStorage, fail, ok, type MamepError, type Result } from "@mamep2026/domain";
 import {
   createEmptyPluginStoreData,
   PLUGIN_API_VERSION,
   PLUGIN_STORE_SCHEMA_VERSION,
   pluginStoreDataSchema,
-  resourcePath,
   resourcesSchema,
-  storedPluginMetadataSchema,
   separateRetired,
   type PluginStoreData,
   type PluginStorePort,
   type StoredPlugin,
   type UnsupportedStoredPlugin,
 } from "@mamep2026/plugin-api/host";
-
-/** Minimum globalState interface, also used by injected test stores. */
-export interface KeyValueMemento {
-  get<T>(key: string): T | undefined;
-  update(key: string, value: unknown): Thenable<void>;
-}
-
-/** File operations stay in the Extension Host and can fail independently. */
-export interface PluginSourceFiles {
-  mkdir(path: string): Promise<void>;
-  read(path: string): Promise<string>;
-  write(path: string, source: string): Promise<void>;
-  rename(from: string, to: string): Promise<void>;
-  remove(path: string): Promise<void>;
-}
-
-const sourceFiles: PluginSourceFiles = {
-  mkdir: async (path) => {
-    await fs.mkdir(path, { recursive: true });
-  },
-  read: (path) => fs.readFile(path, "utf8"),
-  write: (path, source) =>
-    fs.writeFile(path, source, { encoding: "utf8", flag: "wx" }),
-  rename: (from, to) => fs.rename(from, to),
-  remove: (path) => fs.unlink(path),
-};
-const STORE_KEY = "mamep2026.plugins.v0";
-const STORAGE_VERSION = 0;
-const MAX_PENDING_PLUGIN_SAVES = 32;
-const SOURCE_FILE = /^[a-f0-9]{64}\.(?:mjs|resources\.json)$/;
-const filePluginSchema = storedPluginMetadataSchema
-  .extend({
-    entryFile: resourcePath.regex(/^[a-f0-9]{64}\.resources\.json$/).optional(),
-  })
-  .strict();
-const fileDataSchema = pluginStoreDataSchema.extend({
-  plugins: filePluginSchema.array(),
-});
-type FilePlugin = Omit<StoredPlugin, "resources"> & {
-  entryFile?: string | undefined;
-};
-interface FileIndex {
-  storageVersion: typeof STORAGE_VERSION;
-  schemaVersion: PluginStoreData["schemaVersion"];
-  plugins: FilePlugin[];
-  obsoleteFiles: string[];
-}
-
-function storeError(code: string, cause: unknown): MamepError {
-  return createMamepError({
-    code,
-    category: "plugin",
-    userMessageKey:
-      code === "PLUGIN_STORE_SCHEMA_INVALID"
-        ? "errors.pluginStoreSchemaInvalid"
-        : "errors.pluginStoreError",
-    technicalMessage: cause instanceof Error ? cause.message : String(cause),
-    cause,
-  });
-}
-
-function isMissing(cause: unknown): boolean {
-  return cause instanceof Error && "code" in cause && cause.code === "ENOENT";
-}
-
-function validResources(content: string) {
-  try {
-    return resourcesSchema.safeParse(JSON.parse(content)).success;
-  } catch {
-    return false;
-  }
-}
-function sourceName(source: string): string {
-  return `${createHash("sha256").update(source, "utf8").digest("hex")}.resources.json`;
-}
-
-function isFileIndex(raw: unknown): raw is Record<string, unknown> {
-  return typeof raw === "object" && raw !== null && "storageVersion" in raw;
-}
-
-function parseIndex(raw: Record<string, unknown>): Result<FileIndex> {
-  const parsed = fileDataSchema.safeParse(raw);
-  if (
-    raw.storageVersion !== STORAGE_VERSION ||
-    !parsed.success ||
-    !Array.isArray(raw.obsoleteFiles) ||
-    !raw.obsoleteFiles.every(
-      (name: unknown) => typeof name === "string" && SOURCE_FILE.test(name),
-    )
-  ) {
-    return fail(
-      storeError("PLUGIN_STORE_SCHEMA_INVALID", "Invalid plugin file index"),
-    );
-  }
-  return ok({
-    storageVersion: STORAGE_VERSION,
-    ...parsed.data,
-    obsoleteFiles: raw.obsoleteFiles,
-  });
-}
-
-interface SalvagedIndex {
-  index: FileIndex;
-  unsupported: UnsupportedStoredPlugin[];
-}
-
-/** Best-effort manifest field from an entry that failed schema validation. */
-function readEntryManifestField(
-  entry: unknown,
-  field: "id" | "apiVersion",
-): string | null {
-  if (typeof entry !== "object" || entry === null) return null;
-  const manifest = (entry as { manifest?: unknown }).manifest;
-  if (typeof manifest !== "object" || manifest === null) return null;
-  const value = (manifest as Record<string, unknown>)[field];
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-/** Source file owned by an entry, even when its metadata no longer parses. */
-function readEntryFile(entry: unknown): string | null {
-  if (typeof entry !== "object" || entry === null) return null;
-  const value = (entry as { entryFile?: unknown }).entryFile;
-  return typeof value === "string" && SOURCE_FILE.test(value) ? value : null;
-}
+import {
+  type KeyValueMemento,
+  type PluginSourceFiles,
+  sourceFiles,
+  STORE_KEY,
+  STORAGE_VERSION,
+  MAX_PENDING_PLUGIN_SAVES,
+  SOURCE_FILE,
+  filePluginSchema,
+  type FilePlugin,
+  type FileIndex,
+  storeError,
+  isMissing,
+  validResources,
+  sourceName,
+  isFileIndex,
+  parseIndex,
+  type SalvagedIndex,
+  readEntryManifestField,
+  readEntryFile,
+} from "./plugin-index";
+export { type KeyValueMemento, type PluginSourceFiles } from "./plugin-index";
 
 export class GlobalStatePluginStore implements PluginStorePort {
   private pendingWrite: Promise<void> = Promise.resolve();
@@ -177,59 +66,47 @@ export class GlobalStatePluginStore implements PluginStorePort {
 
   /** Serialize reads and writes to keep the index consistent with its sources. */
   load(): Promise<Result<PluginStoreData>> {
-    const read = this.pendingWrite.then(
-      async (): Promise<Result<PluginStoreData>> => {
-        try {
-          if (this.recoveryRequired)
-            throw new Error(
-              "Plugin index restoration failed; retry save or restart the Extension Host",
-            );
-          if (this.discardLegacy) {
-            await this.removeHistoricalSources();
-            if (this.memento.get("mamep2026.plugins") !== undefined)
-              await this.memento.update("mamep2026.plugins", undefined);
-          }
-          const raw = this.memento.get<unknown>(STORE_KEY);
-          if (raw === undefined) return ok(createEmptyPluginStoreData());
-          if (!isFileIndex(raw))
-            return fail(
-              storeError(
-                "PLUGIN_STORE_SCHEMA_INVALID",
-                "Expected a versioned plugin file index",
-              ),
-            );
-          const { active, retired } = separateRetired(raw, true);
-          if (!isFileIndex(active))
-            return fail(
-              storeError(
-                "PLUGIN_STORE_SCHEMA_INVALID",
-                "Invalid plugin file index",
-              ),
-            );
-          const parsed = parseIndex(active);
-          if (!parsed.ok) return parsed;
-          const plugins: StoredPlugin[] = [];
-          for (const { entryFile, ...metadata } of parsed.value.plugins) {
-            if (entryFile === undefined) plugins.push(metadata);
-            else {
-              const entrySource = await this.files.read(
-                join(this.directory, entryFile),
-              );
-              if (sourceName(entrySource) !== entryFile)
-                throw new Error("Plugin source file digest mismatch");
-              plugins.push({
-                ...metadata,
-                resources: resourcesSchema.parse(JSON.parse(entrySource)),
-              });
-            }
-          }
-          if (!retired.length) await this.cleanup(parsed.value);
-          return ok({ schemaVersion: parsed.value.schemaVersion, plugins });
-        } catch (cause) {
-          return fail(storeError("PLUGIN_STORE_READ_FAILED", cause));
+    const read = this.pendingWrite.then(async (): Promise<Result<PluginStoreData>> => {
+      try {
+        if (this.recoveryRequired)
+          throw new Error(
+            "Plugin index restoration failed; retry save or restart the Extension Host",
+          );
+        if (this.discardLegacy) {
+          await this.removeHistoricalSources();
+          if (this.memento.get("mamep2026.plugins") !== undefined)
+            await this.memento.update("mamep2026.plugins", undefined);
         }
-      },
-    );
+        const raw = this.memento.get<unknown>(STORE_KEY);
+        if (raw === undefined) return ok(createEmptyPluginStoreData());
+        if (!isFileIndex(raw))
+          return fail(
+            storeError("PLUGIN_STORE_SCHEMA_INVALID", "Expected a versioned plugin file index"),
+          );
+        const { active, retired } = separateRetired(raw, true);
+        if (!isFileIndex(active))
+          return fail(storeError("PLUGIN_STORE_SCHEMA_INVALID", "Invalid plugin file index"));
+        const parsed = parseIndex(active);
+        if (!parsed.ok) return parsed;
+        const plugins: StoredPlugin[] = [];
+        for (const { entryFile, ...metadata } of parsed.value.plugins) {
+          if (entryFile === undefined) plugins.push(metadata);
+          else {
+            const entrySource = await this.files.read(join(this.directory, entryFile));
+            if (sourceName(entrySource) !== entryFile)
+              throw new Error("Plugin source file digest mismatch");
+            plugins.push({
+              ...metadata,
+              resources: resourcesSchema.parse(JSON.parse(entrySource)),
+            });
+          }
+        }
+        if (!retired.length) await this.cleanup(parsed.value);
+        return ok({ schemaVersion: parsed.value.schemaVersion, plugins });
+      } catch (cause) {
+        return fail(storeError("PLUGIN_STORE_READ_FAILED", cause));
+      }
+    });
     this.pendingWrite = read.then(() => undefined);
     return read;
   }
@@ -259,48 +136,45 @@ export class GlobalStatePluginStore implements PluginStorePort {
 
   /** 删除不可用记录：先提交干净索引，再复用 cleanup() 删除孤儿源文件。 */
   cleanupUnsupported(): Promise<Result<{ removed: number }>> {
-    const write = this.pendingWrite.then(
-      async (): Promise<Result<{ removed: number }>> => {
+    const write = this.pendingWrite.then(async (): Promise<Result<{ removed: number }>> => {
+      try {
+        if (this.recoveryRequired)
+          throw new Error(
+            "Plugin index restoration failed; retry save or restart the Extension Host",
+          );
+        const previous = this.memento.get<unknown>(STORE_KEY);
+        if (previous === undefined) return ok({ removed: 0 });
+        const salvage = await this.salvageIndex(previous);
+        if (!salvage.ok) return salvage;
+        if (salvage.value.unsupported.length === 0) return ok({ removed: 0 });
+        const next = salvage.value.index;
         try {
-          if (this.recoveryRequired)
-            throw new Error(
-              "Plugin index restoration failed; retry save or restart the Extension Host",
-            );
-          const previous = this.memento.get<unknown>(STORE_KEY);
-          if (previous === undefined) return ok({ removed: 0 });
-          const salvage = await this.salvageIndex(previous);
-          if (!salvage.ok) return salvage;
-          if (salvage.value.unsupported.length === 0)
-            return ok({ removed: 0 });
-          const next = salvage.value.index;
-          try {
-            await this.memento.update(STORE_KEY, next);
-          } catch (cause) {
-            // VSCode may change its cached value before rejecting the disk update.
-            // Restore the old value before a later load can clean its source files.
-            try {
-              await this.memento.update(STORE_KEY, previous);
-            } catch (restoreCause) {
-              this.recoveryRequired = true;
-              return fail(
-                storeError(
-                  "PLUGIN_STORE_WRITE_FAILED",
-                  new Error("Plugin index update and restoration failed", {
-                    cause: { update: cause, restore: restoreCause },
-                  }),
-                ),
-              );
-            }
-            throw cause;
-          }
-          this.recoveryRequired = false;
-          await this.cleanup(next);
-          return ok({ removed: salvage.value.unsupported.length });
+          await this.memento.update(STORE_KEY, next);
         } catch (cause) {
-          return fail(storeError("PLUGIN_STORE_WRITE_FAILED", cause));
+          // VSCode may change its cached value before rejecting the disk update.
+          // Restore the old value before a later load can clean its source files.
+          try {
+            await this.memento.update(STORE_KEY, previous);
+          } catch (restoreCause) {
+            this.recoveryRequired = true;
+            return fail(
+              storeError(
+                "PLUGIN_STORE_WRITE_FAILED",
+                new Error("Plugin index update and restoration failed", {
+                  cause: { update: cause, restore: restoreCause },
+                }),
+              ),
+            );
+          }
+          throw cause;
         }
-      },
-    );
+        this.recoveryRequired = false;
+        await this.cleanup(next);
+        return ok({ removed: salvage.value.unsupported.length });
+      } catch (cause) {
+        return fail(storeError("PLUGIN_STORE_WRITE_FAILED", cause));
+      }
+    });
     this.pendingWrite = write.then(() => undefined);
     return write;
   }
@@ -321,12 +195,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
         (name: unknown) => typeof name === "string" && SOURCE_FILE.test(name),
       )
     )
-      return fail(
-        storeError(
-          "PLUGIN_STORE_SCHEMA_INVALID",
-          "Unsupported plugin file index",
-        ),
-      );
+      return fail(storeError("PLUGIN_STORE_SCHEMA_INVALID", "Unsupported plugin file index"));
     const plugins: FilePlugin[] = [];
     const unsupported: UnsupportedStoredPlugin[] = [];
     const orphaned: string[] = [];
@@ -351,18 +220,12 @@ export class GlobalStatePluginStore implements PluginStorePort {
       const metadata = parsed.data;
       if (metadata.entryFile !== undefined) {
         try {
-          const entrySource = await this.files.read(
-            join(this.directory, metadata.entryFile),
-          );
-          if (
-            sourceName(entrySource) !== metadata.entryFile ||
-            !validResources(entrySource)
-          )
+          const entrySource = await this.files.read(join(this.directory, metadata.entryFile));
+          if (sourceName(entrySource) !== metadata.entryFile || !validResources(entrySource))
             throw new Error("Plugin source file digest mismatch");
         } catch (cause) {
           const digestMismatch =
-            cause instanceof Error &&
-            cause.message === "Plugin source file digest mismatch";
+            cause instanceof Error && cause.message === "Plugin source file digest mismatch";
           if (!isMissing(cause) && !digestMismatch) throw cause;
           unsupported.push({
             pluginId: metadata.manifest.id,
@@ -392,16 +255,11 @@ export class GlobalStatePluginStore implements PluginStorePort {
   save(data: PluginStoreData): Promise<Result<void>> {
     const validated = pluginStoreDataSchema.safeParse(data);
     if (!validated.success)
-      return Promise.resolve(
-        fail(storeError("PLUGIN_STORE_SCHEMA_INVALID", validated.error)),
-      );
+      return Promise.resolve(fail(storeError("PLUGIN_STORE_SCHEMA_INVALID", validated.error)));
     if (this.pendingSaveCount >= MAX_PENDING_PLUGIN_SAVES) {
       return Promise.resolve(
         fail({
-          ...storeError(
-            "PLUGIN_STORE_WRITE_FAILED",
-            "Too many pending plugin saves",
-          ),
+          ...storeError("PLUGIN_STORE_WRITE_FAILED", "Too many pending plugin saves"),
           retryable: true,
         }),
       );
@@ -435,10 +293,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
         ];
       } else if (previous !== undefined) {
         return fail(
-          storeError(
-            "PLUGIN_STORE_SCHEMA_INVALID",
-            "Invalid previous plugin file index",
-          ),
+          storeError("PLUGIN_STORE_SCHEMA_INVALID", "Invalid previous plugin file index"),
         );
       }
       const plugins: FilePlugin[] = [];
@@ -456,9 +311,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
         storageVersion: STORAGE_VERSION,
         schemaVersion: data.schemaVersion,
         plugins,
-        obsoleteFiles: [...new Set(obsoleteFiles)].filter(
-          (name) => !activeFiles.has(name),
-        ),
+        obsoleteFiles: [...new Set(obsoleteFiles)].filter((name) => !activeFiles.has(name)),
       };
       try {
         await this.memento.update(STORE_KEY, {
@@ -499,7 +352,11 @@ export class GlobalStatePluginStore implements PluginStorePort {
       const info = await fs.lstat(this.oldDirectory);
       if (!info.isDirectory() || info.isSymbolicLink()) return;
       for (const file of await fs.readdir(this.oldDirectory, { withFileTypes: true })) {
-        if (file.isFile() && (SOURCE_FILE.test(file.name) || /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$/.test(file.name))) {
+        if (
+          file.isFile() &&
+          (SOURCE_FILE.test(file.name) ||
+            /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$/.test(file.name))
+        ) {
           await fs.rm(join(this.oldDirectory, file.name), { force: true });
         }
       }
@@ -536,9 +393,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
 
   /** Cleanup failures retain the committed index and are retried on load or save. */
   private async cleanup(index: FileIndex): Promise<void> {
-    const activeFiles = new Set(
-      index.plugins.map((plugin) => plugin.entryFile),
-    );
+    const activeFiles = new Set(index.plugins.map((plugin) => plugin.entryFile));
     const remaining: string[] = [];
     for (const name of index.obsoleteFiles) {
       if (activeFiles.has(name)) continue;

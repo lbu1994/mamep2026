@@ -6,6 +6,14 @@
 行为归一化、规则顺序匹配、响应投递（含扩展行为）均在其中。算法与常量以
 `packages/domain/protocol-modbus/src/crc16.ts`、`rtu-frame.ts` 为权威，修改须同步。
 
+[RTU 入口](../modbus-rtu-slave.mjs) 将串口配置交给 [RTU 服务](../src/rtu-server.mjs)。
+服务按帧间隔收集字节，检查长度、CRC 和从站地址，再调用 [RTU 请求处理函数](../src/rtu-requests.mjs)。
+广播只执行允许的写操作，不发送响应。
+
+[TCP 入口](../modbus-tcp-slave.mjs) 将监听参数交给 [TCP 服务](../src/tcp-server.mjs)。
+服务按 MBAP 长度拆分数据，检查协议标识和单元地址，再调用 [TCP 请求处理函数](../src/tcp-requests.mjs)。
+响应使用请求的事务标识和单元地址。
+
 ## 协议行为
 
 - **FC03 读**：`[slave, 0x03, 0x02, valueHi, valueLo] + CRC`（共 7 字节，与 Mock 一致），返回当前寄存器值；

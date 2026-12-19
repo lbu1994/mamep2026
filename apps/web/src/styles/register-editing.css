@@ -1,0 +1,337 @@
+/* 行操作：平时淡出，悬停行 / 行内键盘聚焦时显现，降低视觉噪声 */
+.row-actions {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.ant-table-row:hover .row-actions,
+.row-actions:focus-within {
+  opacity: 1;
+}
+
+/* 行级 READ/WRITE 使用默认描边按钮，主色只留给批量操作与当前键盘焦点。 */
+/* Row buttons share native markup during deferred and active rendering.
+   Theme tokens preserve the compact control geometry without per-cell style hooks. */
+.register-table__row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 9px;
+  gap: 4px;
+  font-family: var(--mamep-font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: normal;
+  white-space: nowrap;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border);
+  border-radius: 4px;
+  box-shadow: var(--ant-button-default-shadow, 0 2px 0 rgb(0 0 0 / 2%));
+  cursor: pointer;
+}
+
+.register-table__row-action:disabled {
+  color: var(--ant-color-text-tertiary);
+  background: transparent;
+  border-color: var(--ant-color-border-secondary);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.register-table__row-action:not(:disabled):hover {
+  color: var(--mamep-accent-ink);
+  background: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary-border-hover);
+}
+
+.register-table__row-action:not(:disabled):active {
+  background: var(--ant-color-primary-bg-hover);
+  border-color: var(--ant-color-primary-active);
+}
+
+.register-table__row-action {
+  height: var(--register-control-height);
+  min-inline-size: min(46px, 100%);
+  padding-inline: 6px;
+  border-radius: 6px;
+  font-weight: 550;
+  box-shadow: none;
+}
+.register-table__row-action--read:enabled {
+  background-color: var(--ant-color-fill-tertiary);
+  border-color: var(--ant-color-border-secondary);
+}
+
+th.ant-table-selection-column:has(.register-table__grip-heading) { position: relative; }
+.register-table__grip-heading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.register-table__grip-heading > * { grid-area: 1 / 1; }
+.register-table__grip-heading .ant-checkbox-wrapper { opacity: 0; }
+.register-table__grip-heading:focus-within { outline: 2px solid var(--mamep-focus-ink); outline-offset: -2px; }
+.register-table__row-grip {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+  border-radius: 4px;
+  cursor: grab;
+}
+.register-table__row-grip:hover { background: var(--ant-color-bg-text-hover); }
+.register-table__row-grip:focus-within,
+.register-table__row-action:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.register-table__row-grip .ant-checkbox-wrapper,
+.register-table__row-grip .ant-checkbox,
+.register-table__row-grip .ant-checkbox-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+@media (forced-colors: active) {
+  .register-table__row-action:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* 数据卡片的下半部约束滚动表体，顶部与标题栏共用分隔线。 */
+.register-table__context {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mamep-border-region);
+  border-top: 0;
+  border-radius: 0 0 13px 13px;
+  background: var(--mamep-table-row-bg);
+  --register-text-inset: clamp(8px, 1.4vw, 22px);
+  --register-control-height: 28px;
+  --register-cell-padding-block: calc((var(--register-row-height) - var(--register-control-height) - 1px) / 2);
+}
+@media (max-width: 1023px) {
+  .register-table__context { --register-control-height: 36px; }
+}
+
+/* 表头拖拽列宽：react-resizable 手柄（antd 官方 Resizable 示例样式，适配 bordered + size=small）。
+   react-resizable 会给被克隆的 <th> 追加 react-resizable 类（position:relative），
+   手柄绝对定位于列右缘、跨越列分隔线，悬停显示竖线提示可拖拽。 */
+.register-table-tabs .ant-table-thead th.react-resizable {
+  position: relative;
+}
+
+.register-table-tabs .ant-table-thead .react-resizable-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  height: 100%;
+  padding: 0;
+  cursor: col-resize;
+  touch-action: none;
+  background-image: none;
+  z-index: 2;
+}
+
+.register-table-tabs .ant-table-thead .react-resizable-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 0.12s ease;
+}
+
+.register-table-tabs .ant-table-thead .react-resizable-handle:hover::after {
+  background: var(--ant-color-primary);
+}
+
+/* 浏览、编辑和滚动占位共享文字起点与高度。 */
+.register-table__editable-cell-value-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--register-control-height);
+  padding: 0 7px;
+  line-height: 22px;
+  cursor: text;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  transition: border-color 0.15s ease-in-out;
+}
+
+/* 虚拟列表高成本单元格占位：控件外观保持相同几何尺寸，降低滚动/替换时的挂载开销。 */
+.register-table__virtual-placeholder {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin-inline: auto;
+  color: var(--ant-color-text-tertiary);
+  pointer-events: none;
+}
+
+.register-table__virtual-placeholder--text {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: var(--register-control-height);
+  align-items: center;
+  gap: 2px;
+  justify-content: flex-start;
+  padding: 0 7px;
+  overflow: hidden;
+  color: var(--ant-color-text);
+  line-height: 22px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.register-table__virtual-placeholder--error {
+  color: var(--ant-color-error);
+}
+
+.register-table__virtual-placeholder--button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+}
+
+.register-table__virtual-placeholder--select {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  justify-content: space-between;
+  padding-inline: 7px;
+  color: var(--ant-color-text);
+  border: 1px solid transparent;
+  border-radius: var(--ant-border-radius-sm);
+  white-space: nowrap;
+}
+
+.register-table__virtual-placeholder-select-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.register-table__virtual-placeholder-select-arrow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ant-color-text-quaternary);
+  /* 与 .ant-select-suffix 一致：不写死盒子尺寸，随图标自然收缩（10px），
+     避免 12px 盒把图标居中后产生 1px 水平/垂直偏移。 */
+  font-size: var(--ant-font-size-icon);
+  line-height: 1;
+}
+
+.register-table__virtual-placeholder--disabled {
+  color: var(--ant-color-text-disabled);
+}
+
+.register-table__virtual-placeholder--disabled
+  .register-table__virtual-placeholder-select-arrow {
+  color: var(--ant-color-text-quaternary);
+}
+
+.register-table__virtual-placeholder--select.register-table__virtual-placeholder--disabled {
+  background: var(--ant-color-bg-container-disabled);
+  opacity: 1;
+}
+
+/* 校验错误态占位与真实 status="error" Select 一致：红字 + 红色边框。 */
+.register-table__virtual-placeholder--select.register-table__virtual-placeholder--error {
+  border-color: var(--ant-color-error);
+}
+
+/* 可编辑单元格值文本：flex 内撑满剩余空间，长文本省略（ellipsis 移到此处，
+   为 Data 列状态点 trailing 让位——状态点固定宽、不被省略）。 */
+.register-table__editable-cell-value-wrap__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.register-table__editable-cell-value-wrap[role="button"]:hover {
+  border-color: var(--ant-color-border);
+  background: var(--ant-color-fill-quaternary);
+}
+
+.register-table__context :is(.ant-input[data-register-cell], .ant-picker) {
+  box-sizing: border-box;
+  height: var(--register-control-height);
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: var(--ant-color-bg-container);
+  font-size: inherit;
+}
+.register-table__context :is(.ant-input[data-register-cell]:focus, .ant-picker:focus-within) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.register-table__context :is(.ant-input[data-register-cell].ant-input-status-error:focus, .ant-picker.ant-picker-status-error:focus-within) {
+  outline-color: var(--ant-color-error);
+}
+/* 浏览文本时焦点属于整格；进入编辑或操作行内控件后，由控件显示焦点。 */
+.register-table__context .ant-table-row > .ant-table-cell:is(
+  :focus-visible, :has(.register-table__editable-cell-value-wrap:focus-visible)
+) {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -4px;
+}
+.register-table__context .ant-table-cell .register-table__editable-cell-value-wrap:focus-visible {
+  outline: none;
+  border-color: transparent;
+}
+
+/* Register 地址校验错误态（addressDraft 非空但未解析成功） */
+.register-table__editable-cell-value-wrap--error {
+  color: var(--ant-color-error);
+}
+
+.register-table__editable-cell-value-wrap--error[role="button"]:hover,
+.register-table__editable-cell-value-wrap--error:focus-visible {
+  border-color: var(--ant-color-error);
+}
+
+/* 只读可编辑单元格（位明细行；只读表）：无 hover 边框与手型，仅展示文本。 */
+.register-table__editable-cell-value-wrap--readonly {
+  cursor: default;
+}
+
+.register-table__editable-cell-value-wrap--readonly:hover {
+  border-color: transparent;
+}

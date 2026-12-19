@@ -1,0 +1,104 @@
+{
+  "apps/web/src/app/App.tsx | App": [
+    204
+  ],
+  "apps/web/src/platform/host-assembly.ts | startDeferredServices": [
+    114
+  ],
+  "apps/web/vite.config.ts | defineConfig.callback": [
+    131
+  ],
+  "packages/application/communication/src/codec/device-pdu.ts | devicePduParser": [
+    126
+  ],
+  "packages/application/communication/src/codec/device-pdu.ts | devicePduParser.push": [
+    102
+  ],
+  "packages/application/register-table/src/operations/table-service.ts | RegisterTableService.writeRow": [
+    101
+  ],
+  "packages/domain/data-conversion/src/data-type-resolver.ts | createDataTypeResolver": [
+    112
+  ],
+  "packages/domain/domain/src/connection/tcp-profile.ts | createTcpConnectionProfile": [
+    108
+  ],
+  "packages/domain/protocol-modbus/src/pdu.ts | decodeResponsePdu": [
+    104
+  ],
+  "packages/platform/platform-android/src/bridge/error-mapping.ts | mapAndroidNativeError": [
+    143
+  ],
+  "packages/platform/platform-api/src/vscode-bridge.ts | createVscodeBridge": [
+    200
+  ],
+  "packages/platform/platform-node/src/host/error-mapping.ts | toMamepError": [
+    121
+  ],
+  "packages/platform/platform-node/src/plugin/host-plugin-runtime.ts | HostPluginRuntime.syncOnce": [
+    125
+  ],
+  "packages/platform/platform-web/src/mock/mock-transport.ts | MockTransport.handleFrame": [
+    226
+  ],
+  "packages/platform/platform-winform/src/bridge/webview2-bridge.ts | createWebView2TransportBridge": [
+    144
+  ],
+  "packages/plugin/plugin-sdk/src/index.ts | createContext": [
+    240
+  ],
+  "packages/plugin/plugin-ui/src/controller.ts | createController": [
+    108
+  ],
+  "packages/presentation/ui-theme/src/map.ts | mapVscodeTheme": [
+    130
+  ],
+  "packages/presentation/ui/src/app/RecoveryBanner.tsx | RecoveryBanner": [
+    164
+  ],
+  "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost": [
+    326
+  ],
+  "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost.useEffect.callback": [
+    239
+  ],
+  "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost.useEffect.callback.start": [
+    222
+  ],
+  "packages/presentation/ui/src/features/plugin/page-session.ts | createPageSession": [
+    377
+  ],
+  "packages/presentation/ui/src/features/plugin/page-session.ts | createPageSession.request": [
+    257
+  ],
+  "packages/presentation/ui/src/features/register-table/columns/fit-register-columns.ts | fitRegisterColumns": [
+    149
+  ],
+  "packages/presentation/ui/src/features/register-table/components/RegisterTypePicker.tsx | RegisterTypePicker": [
+    176
+  ],
+  "packages/presentation/ui/src/features/register-table/rows/row-io.ts | writeRowById": [
+    110
+  ],
+  "packages/presentation/ui/src/features/settings/SettingsDrawer.tsx | SettingsDrawer": [
+    383
+  ],
+  "packages/presentation/ui/src/features/trace/TraceWindow.tsx | TraceWindow": [
+    424
+  ],
+  "packages/presentation/ui/src/features/workspace/workspace-transfer.ts | useWorkspaceTransfer": [
+    224
+  ],
+  "packages/presentation/ui/src/test/make-app-host.ts | makeHost": [
+    133
+  ],
+  "plugins/crc-calculator/src/FormControlView.tsx | FormControlView": [
+    257
+  ],
+  "plugins/crc-calculator/src/useCalculator.ts | useCalculator": [
+    290
+  ],
+  "scripts/quality/check-contrast.mjs | REQUIREMENTS.callback": [
+    107
+  ]
+}

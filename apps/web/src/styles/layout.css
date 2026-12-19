@@ -1,0 +1,88 @@
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* 画布底色：与 body 同源，保证 body 解析前（或模块失败时）也不露出默认白底。
+   前置脚本（boot-theme-script.ts）在首次绘制前设置 data-mamep-theme。 */
+html {
+  --workbench-content-gutter: clamp(20px, 3vw, 52px);
+  background: var(--mamep-bg-app);
+}
+
+body {
+  background: var(--mamep-bg-app);
+  font-family: var(--mamep-font-ui);
+}
+
+/* ---------------- 布局骨架 ---------------- */
+.workbench-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* 启动骨架屏：Host 按运行时平台动态加载期间的占位（见 AppStartupBootstrap）。
+   100dvh 优先（移动端地址栏收起/展开时视口高度稳定），不支持时回退 100vh。 */
+.app-startup {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px
+    calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--mamep-bg-app);
+}
+
+.app-startup__spinner {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid
+    color-mix(in srgb, var(--mamep-brand-primary) 18%, transparent);
+  border-top-color: var(--mamep-brand-primary);
+  border-radius: 50%;
+  animation: app-startup-spin 0.8s linear infinite;
+}
+
+.app-startup__hint {
+  color: var(--mamep-text-tertiary);
+  font: 13px/20px var(--mamep-font-ui);
+}
+
+@keyframes app-startup-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-startup__spinner {
+    animation: none;
+  }
+}
+
+.mamep-main {
+  /* 主区域现为水平 Splitter（侧边栏可拖宽）：作为外层 Layout 列的方向弹性项，
+     Splitter 自身负责 display:flex；flex:1 填满 Header 以下剩余高度。 */
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mamep-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* Splitter 面板并非 flex 容器，height:100% 确保内容被面板高度约束（同 .register-table-wrap 先例） */
+  height: 100%;
+  overflow: hidden;
+}

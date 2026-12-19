@@ -1,0 +1,216 @@
+/* 寄存器行操作结果状态点（Data 列，三态：成功/失败/编辑完成）。
+   纯颜色区分（§25.5 配 Tooltip 文字与 aria-label，非纯颜色状态）；
+   编辑态不显示（由 EditableCellValue 控制 trailing 仅在非编辑态渲染）；
+   灰点（编辑完成）用 text-tertiary，与「无状态（不显示点）」保持可辨识。 */
+.register-table__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.register-table__status-dot--success {
+  background: var(--ant-color-success);
+}
+
+.register-table__status-dot--error {
+  background: var(--ant-color-error);
+}
+
+.register-table__status-dot--dirty {
+  background: var(--mamep-text-tertiary);
+}
+
+/* 寄存器表固定行高与单行不换行（虚拟滚动固定行高前提，表头与正文分别定高）：
+   - 表头 th 全部 nowrap：列窄时标题也不折行成 2 行（含无列级 ellipsis 的 READ/WRITE 等列）。
+   - 表头独立定高，正文与虚拟滚动 listItemHeight 保持一致，
+     防止任何单元格内容把行撑高。
+   - 文本列（Name/Register/Data/Comment）的长文本由列级 ellipsis（框架 ant-table-cell-ellipsis）
+     在单元格层 nowrap + overflow:hidden + text-overflow:ellipsis，并带 title 提示完整内容；
+     其余列内容均为定高控件（按钮/开关/下拉/复选框），行高恒定、不会折行。
+   - 已知取舍：表头 ellipsis 的 overflow:hidden 会裁剪拖拽手柄（react-resizable-handle 右缘 -5px
+     悬出列边界），列宽拖拽仍可用（命中区收窄到列内 ~5px、hover 竖线保留），换取表头标题在
+     窄列下正确省略、绝不折行。 */
+.register-table-tabs .ant-table-wrapper .ant-table-thead .ant-table-cell {
+  white-space: nowrap;
+}
+
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-cell {
+  height: 36px;
+  padding-block: 9px;
+  color: var(--mamep-text-secondary);
+  background: var(--mamep-table-header-bg);
+  border-bottom: 1px solid var(--mamep-table-sticky-divider);
+  font: 550 11px/16px var(--mamep-font-ui);
+}
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-selection-column {
+  padding-block: 5px;
+}
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.register-table__cell--label {
+  padding-inline-start: var(--register-text-inset);
+  text-align: start;
+}
+.register-table__context .ant-table-wrapper .ant-table-row > .register-table__cell--label {
+  /* 编辑器本身已有 8px 内缩，显示、占位和编辑态共享外层留白。 */
+  padding-inline: calc(var(--register-text-inset) - 8px);
+}
+.register-table__context .ant-table-thead th.register-table__cell--reading {
+  text-align: right;
+  padding-inline-end: 14px;
+}
+.register-table__cell--reading .ant-input {
+  text-align: right;
+}
+.register-table__context .ant-table-wrapper .ant-table-container .ant-table-thead > tr:first-child > th {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* 行状态通过行容器上的变量下传，单元格只消费最终变量。这样普通表格、虚拟滚动和
+   sticky 单元格不会各自计算底色，横向滚动时固定列也能与整行状态保持一致。
+   优先级：基础行 < 斑马纹/子行 < hover < 选中。 */
+.register-table-tabs .ant-table-wrapper .ant-table-tbody .ant-table-row {
+  --register-table-row-fill: var(--mamep-table-row-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--striped {
+  --register-table-row-fill: var(--mamep-table-row-striped-bg);
+}
+
+.register-table-tabs .ant-table-wrapper .ant-table-tbody .ant-table-row:hover {
+  --register-table-row-fill: var(--mamep-table-row-hover-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--child:hover,
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--bit:hover {
+  --register-table-row-fill: var(--mamep-table-child-hover-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.ant-table-row-selected {
+  --register-table-row-fill: var(--mamep-table-row-selected-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.ant-table-row-selected:hover {
+  --register-table-row-fill: var(--mamep-table-row-selected-hover-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row
+  .ant-table-cell {
+  background: var(--register-table-row-fill, var(--mamep-table-row-bg));
+  border-color: var(--mamep-table-border);
+}
+
+/* 派生行以窄竖轨标示父子关系；选中行使用唯一品牌标线，避免在每个单元格重复描边。 */
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--child
+  > .ant-table-cell:first-child,
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--bit
+  > .ant-table-cell:first-child {
+  box-shadow: inset 2px 0 0 var(--mamep-table-tree-rail);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.ant-table-row-selected
+  > .ant-table-cell:first-child {
+  box-shadow: inset 3px 0 0 var(--mamep-focus-ink);
+}
+
+@media (forced-colors: active) {
+  .register-table__context .ant-table-row.ant-table-row-selected > .ant-table-cell:first-child {
+    border-inline-start: 3px solid Highlight;
+  }
+  .register-table__context .ant-table-row > .ant-table-cell:focus-within {
+    outline-color: Highlight;
+  }
+}
+
+/* 固定列沿用行级底色，并在冻结边界给出一条低对比阴影；不改变 antd 的 sticky 定位。 */
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-cell.ant-table-cell-fix-left,
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-cell.ant-table-cell-fix-right {
+  background: var(--register-table-row-fill, var(--mamep-table-row-bg));
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-cell.ant-table-cell-fix-left-last {
+  box-shadow: 8px 0 10px -10px var(--mamep-table-sticky-shadow);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-cell.ant-table-cell-fix-right-first {
+  box-shadow: -8px 0 10px -10px var(--mamep-table-sticky-shadow);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-thead
+  .ant-table-cell.ant-table-cell-fix-left,
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-thead
+  .ant-table-cell.ant-table-cell-fix-right {
+  background: var(--mamep-table-header-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-thead
+  .ant-table-cell.ant-table-cell-fix-left-last {
+  box-shadow: 8px 0 10px -10px var(--mamep-table-sticky-shadow);
+}
+
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-tbody > tr.ant-table-row > td.ant-table-cell {
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
+  vertical-align: middle;
+}
+
+/* 虚拟表使用 div/role=gridcell，不会命中上面的 tr/td 规则。
+   rc-table 以当前断点的 listItemHeight 计算滚动范围，因此行/单元格必须锁定为同一
+   内容高度；否则占位/正式控件切换时的 1px 行盒差异会被虚拟列表放大成滚动抖动。 */
+.register-table-tabs .ant-table-tbody-virtual-holder .ant-table-row {
+  height: var(--register-row-height);
+  /* Fixed row geometry isolates control layout from neighboring virtual rows. */
+  contain: layout style;
+}
+
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-tbody-virtual-holder .ant-table-row > .ant-table-cell {
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
+  align-content: center;
+  overflow: hidden;
+}

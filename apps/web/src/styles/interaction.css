@@ -1,0 +1,197 @@
+/* =========================================================
+ 视觉精修（ui-ux-pro-max：Data-Dense 工程工具方向）
+   纯界面打磨：不改变任何行为/契约，取色全部走既有令牌。
+   新增展示钩子：连接按钮 data-conn-state（仅 CSS 消费；状态点颜色内联注入）。
+   ========================================================= */
+
+/* ---------------- 0. 全局：滚动条 / 选区 / 焦点过渡 ---------------- */
+
+/* 统一滚动条（浅/深主题经 --mamep-scrollbar-* 令牌自动适配） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--mamep-scrollbar-thumb) var(--mamep-scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--mamep-scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--mamep-scrollbar-thumb);
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--mamep-scrollbar-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 文本选区：品牌浅底 + 主文字（非 .ant 作用域，用 --mamep-* 令牌） */
+::selection {
+  background: var(--mamep-bg-selected);
+  color: var(--mamep-text-primary);
+}
+
+/* 统一可见焦点环过渡 */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  transition:
+    outline-color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+/* ---------------- 1. Header ---------------- */
+
+.mamep-header .ant-btn {
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* ---------------- 3. 寄存器表 ---------------- */
+
+/* 工具栏：数字信息用 tabular-nums，避免宽度跳动 */
+.table-toolbar__info {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表头：背景分层 + 底部强调线，与正文形成清晰分界 */
+.register-table-tabs .ant-table-wrapper .ant-table-thead > tr > th {
+  border-bottom: 1px solid var(--mamep-table-sticky-divider);
+}
+
+.register-table-tabs .ant-table-wrapper .ant-table-thead > tr > th:hover {
+  background: var(--mamep-table-header-hover-bg);
+}
+
+/* 正文行：hover/选中背景平滑过渡 */
+.register-table-tabs .ant-table-wrapper .ant-table-tbody > tr > td {
+  transition: background-color 0.12s ease;
+}
+
+/* 空态：紧凑、居中、引导清晰 */
+.register-table-tabs .ant-empty {
+  margin-block: 24px;
+}
+
+.register-table-tabs .ant-empty-image {
+  height: 48px;
+  margin-bottom: 8px;
+}
+
+.register-table-tabs .ant-empty-description {
+  color: var(--ant-color-text-secondary);
+}
+
+/* 行操作/选中复选框列：列宽稳定 */
+.register-table-tabs .ant-table-selection-column {
+  width: 44px;
+  min-width: 44px;
+}
+
+/* ---------------- 4. 底部面板 ---------------- */
+
+/* Comm Log / Messages 日志内容精修：
+   方向/级别 Tag 统一为软胶囊（antd 语义态 token，浅/深自适应） */
+.log-row .ant-tag {
+  margin-inline-end: 0;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+  padding-inline: 7px;
+}
+
+/* 方向/级别 Tag：软胶囊（antd 语义态 token）。antd filled 规则为
+   .ant-tag.ant-tag-{c}:not(.ant-tag-disabled).ant-tag-filled（(0,4,0)），
+   用相同 :not 复合把特异性提到 (0,5,0) 覆盖其背景/颜色。 */
+.log-row .ant-tag.ant-tag-filled.ant-tag-blue:not(.ant-tag-disabled) {
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary-border);
+}
+
+.log-row .ant-tag.ant-tag-filled.ant-tag-green:not(.ant-tag-disabled) {
+  color: var(--ant-color-success-text);
+  background: var(--ant-color-success-bg);
+  border-color: var(--ant-color-success-border);
+}
+
+.log-row .ant-tag.ant-tag-filled.ant-tag-orange:not(.ant-tag-disabled) {
+  color: var(--ant-color-warning-text);
+  background: var(--ant-color-warning-bg);
+  border-color: var(--ant-color-warning-border);
+}
+
+.log-row .ant-tag.ant-tag-filled.ant-tag-red:not(.ant-tag-disabled) {
+  color: var(--ant-color-error-text);
+  background: var(--ant-color-error-bg);
+  border-color: var(--ant-color-error-border);
+}
+
+.comm-props {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--ant-color-text);
+  font: 13px/1.65 var(--mamep-font-ui);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.comm-props strong, .comm-props__status {
+  font-family: inherit;
+  font-weight: 650;
+}
+.comm-props__mixed-case-device {
+  /* 小写字母的视觉重心比相邻的大写状态和数字低约 1px。 */
+  position: relative;
+  inset-block-start: -0.075em;
+}
+.comm-props__separator {
+  position: relative;
+  inset-block-start: -0.055em;
+}
+.comm-props__status {
+  color: var(--ant-color-text-secondary);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.comm-props__status[data-conn-state="connected"] { color: var(--ant-color-success-text); }
+.comm-props__status:is([data-conn-state="connecting"], [data-conn-state="selecting-device"],
+  [data-conn-state="disconnecting"], [data-conn-state="reconnecting"]) { color: var(--mamep-accent-ink); }
+.comm-props__status:is([data-conn-state="reconnect-waiting"], [data-conn-state="interrupted"]) {
+  color: var(--ant-color-warning-text);
+}
+.comm-props__status:is([data-conn-state="disconnected"], [data-conn-state="failed"]) { color: var(--ant-color-error-text); }
+
+/* ---------------- 5. 动效与无障碍 ---------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .conn-btn__dot--pulse {
+    animation: none !important;
+  }
+
+  .mamep-header .ant-btn,
+  .sheet-sidebar__menu .ant-menu-item,
+  .register-table-tabs .ant-table-wrapper .ant-table-tbody > tr > td,
+  .bottom-panel .ant-tabs-tab,
+  .log-row {
+    transition: none;
+  }
+}

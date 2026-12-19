@@ -5,6 +5,10 @@
 
 ## 自测
 
+入口收到 `--self-test` 后调用 [RTU 场景](../tests/rtu-self-test.mjs) 或 [TCP 场景](../tests/tcp-self-test.mjs)。
+[RTU 主站](../tests/rtu-master.mjs) 和 [TCP 主站](../tests/tcp-master.mjs) 负责组帧、等待响应和校验结果。
+TCP 自测使用本机临时端口，无法验证串口时序或真实设备行为。
+
 **RTU**（`modbus-rtu-slave.mjs --self-test`，同进程开主站默认 COM4，可用 `--master-port` 覆盖）：
 
 1. FC03 读正常区返回当前值；

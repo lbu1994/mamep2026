@@ -1,0 +1,169 @@
+import { lazy, memo, Suspense } from "react";
+import Drawer from "antd/es/drawer";
+import Modal from "antd/es/modal";
+import Typography from "antd/es/typography";
+import { AppShortcutLayer } from "../shared/keyboard/AppShortcutLayer";
+import {
+  loadConnectionSettingsModalModule,
+  loadSettingsDrawerModule,
+  loadWorkspaceImportModalModule,
+} from "../shared/overlay/overlay-modules";
+import { BottomPanel } from "./AppWorkspace";
+import type { useWorkbench } from "./hooks/useWorkbench";
+
+const ConnectionSettingsModal = lazy(() =>
+  loadConnectionSettingsModalModule().then((m) => ({
+    default: memo(m.ConnectionSettingsModal),
+  })),
+);
+
+const WorkspaceImportModal = lazy(() =>
+  loadWorkspaceImportModalModule().then((m) => ({
+    default: m.WorkspaceImportModal,
+  })),
+);
+
+const TraceWindow = lazy(() =>
+  import("../features/trace/TraceWindow").then((m) => ({ default: m.TraceWindow })),
+);
+
+const SettingsDrawer = lazy(() =>
+  loadSettingsDrawerModule().then((m) => ({
+    default: m.SettingsDrawer,
+  })),
+);
+
+export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> }) {
+  const {
+    connectionModalMounted,
+    workspaceImportMounted,
+    mobileSidebarMounted,
+    isMobileLayout,
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
+    mobilePanelMounted,
+    mobilePanelOpen,
+    setMobilePanelOpen,
+    traceWindowKeys,
+    settingsMounted,
+    deleteConfirmMounted,
+    pendingDeleteSheetId,
+    setPendingDeleteSheetId,
+    bulkCloseMounted,
+    pendingBulkClose,
+    setPendingBulkClose,
+    setHelpOpen,
+  } = model.shellLayoutModel;
+  const { t, host, performanceSettings, showPerformanceSettings } = model.toolPagesModel;
+  const { sidebarBrand } = model.sidebarToolsModel;
+  const { sidebarNav, sidebarFooter } = model.sidebarModel;
+  const { bottomPanelReady } = model.shellStartupModel;
+  const { documentationContributions, sheetMeta } = model.sheetGroupsModel;
+  const { confirmDeleteSheet, closeLabel, confirmBulkClose, bulkCloseCount } =
+    model.sheetNavigationModel;
+  return (
+    <>
+      {connectionModalMounted && (
+        <Suspense fallback={null}>
+          <ConnectionSettingsModal />
+        </Suspense>
+      )}
+      {workspaceImportMounted && (
+        <Suspense fallback={null}>
+          <WorkspaceImportModal />
+        </Suspense>
+      )}
+
+      {/* 移动端抽屉：侧栏表列表 + 底部面板。
+            开合为会话内状态（不入持久化）；返回键优先关它们（overlay-close 栈）。 */}
+      {mobileSidebarMounted && (
+        <Drawer
+          placement="left"
+          aria-label={t("sidebar.workspace")}
+          closable={false}
+          rootClassName="sheet-sidebar-drawer"
+          open={isMobileLayout && mobileSidebarOpen}
+          onClose={() => setMobileSidebarOpen(false)}
+          size={240}
+          className="mamep-mobile-drawer mamep-mobile-drawer--sidebar"
+          styles={{ body: { padding: 0 } }}
+        >
+          <div className="sheet-sidebar sheet-sidebar--drawer">
+            {sidebarBrand}
+            {sidebarNav}
+            {sidebarFooter}
+          </div>
+        </Drawer>
+      )}
+      {mobilePanelMounted && (
+        <Drawer
+          placement="bottom"
+          aria-label={t("mobile.panelTitle")}
+          open={isMobileLayout && mobilePanelOpen}
+          onClose={() => setMobilePanelOpen(false)}
+          size="60vh"
+          className="mamep-mobile-drawer mamep-mobile-drawer--panel"
+          styles={{ body: { padding: 0 } }}
+        >
+          {bottomPanelReady && (
+            <Suspense fallback={null}>
+              <BottomPanel variant="drawer" />
+            </Suspense>
+          )}
+        </Drawer>
+      )}
+      {traceWindowKeys.map((rowId, windowIndex) => (
+        <Suspense key={rowId} fallback={null}>
+          <TraceWindow rowId={rowId} windowIndex={windowIndex} />
+        </Suspense>
+      ))}
+
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <SettingsDrawer
+            documentationContributions={documentationContributions}
+            host={host}
+            performanceSettings={performanceSettings}
+            showPerformanceSettings={showPerformanceSettings}
+          />
+        </Suspense>
+      )}
+
+      {deleteConfirmMounted && (
+        <Modal
+          title={t("table.deleteConfirmTitle")}
+          open={pendingDeleteSheetId !== null}
+          onCancel={() => setPendingDeleteSheetId(null)}
+          onOk={confirmDeleteSheet}
+          cancelText={t("connection.cancel")}
+          okType="default"
+          okText={t("table.deleteOk")}
+          okButtonProps={{ danger: true }}
+        >
+          <Typography.Text>
+            {t("table.deleteConfirmContent", {
+              name: sheetMeta.find((sheet) => sheet.sheetId === pendingDeleteSheetId)?.name ?? "",
+            })}
+          </Typography.Text>
+        </Modal>
+      )}
+
+      {bulkCloseMounted && (
+        <Modal
+          title={t(`table.${closeLabel}ConfirmTitle`)}
+          open={pendingBulkClose !== null}
+          onCancel={() => setPendingBulkClose(null)}
+          onOk={confirmBulkClose}
+          okText={t("table.closeTabs")}
+          cancelText={t("connection.cancel")}
+        >
+          <Typography.Text>
+            {t(`table.${closeLabel}ConfirmContent`, { count: bulkCloseCount })}
+          </Typography.Text>
+        </Modal>
+      )}
+
+      <AppShortcutLayer onOpenHelp={() => setHelpOpen(true)} />
+    </>
+  );
+}

@@ -8,7 +8,7 @@
 
 - [x] [refactor] **项目目录结构整理**：按职责归档共享包、工具和测试，已接入[目录和依赖检查](docs/DEVELOPMENT_GUIDE.md#目录和依赖检查)。
 
-- [ ] [refactor] **大的代码文件很多**：需要拆。
+- [x] [refactor] **大的代码文件很多**：已按职责拆分超限文件和其中的长函数，接入[文件与函数行数检查](docs/DEVELOPMENT_GUIDE.md#文件与函数行数)。
 
 - [ ] [refactor] **设计可组合的表格列实现**：剩余为统一列元数据和消费路径；[tableType 贡献 Schema](packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts) 的 columns 字符串列表尚不能描述渲染、校验与类型约束。建议先写设计及迁移步骤，定义 ColumnDefinition/TableDefinition，包含顺序、可见/可编辑、允许类型、单位/scale、宽度和默认值；再让领域校验、核心 UI 和插件贡献消费同一模型。先迁移四种核心表，保持 BOOL 和范围宽度规则；插件列经受控渲染协议提供，不注入任意 DOM。
 - [ ] [feat] **支持字节序和字序配置**：待确认 P2 范围；[转换设计](docs/architecture/domain/data-conversion/转换设计.md) 仍规定固定大端。建议定义可组合的字节交换与 word 排列，表设默认、行可覆盖，所有解释先从原始 word 数组读取；切换只重新解释，不改原值。同步持久化迁移、撤销、导入导出、宽度校验和日志；用独立向量覆盖 32/64 位整数、float32 与多寄存器字符串，16 位维持默认行为。

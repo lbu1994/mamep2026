@@ -5,7 +5,30 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
+import path from "node:path";
+import { repositoryFiles } from "./scripts/lib/repository-files.mjs";
+import { codePattern, lineOptions, sizeLimits } from "./tooling/architecture/size-limits.mjs";
+
+const sources = repositoryFiles(import.meta.dirname);
+const sizeRules = (limit, functionLimit) => ({
+  files: [
+    (name) => {
+      const file = path.relative(import.meta.dirname, name).replaceAll("\\", "/");
+      if (!sources.has(file) || !codePattern.test(file)) return false;
+      const limits = sizeLimits(file);
+      return limits.file === limit && limits.fn === functionLimit;
+    },
+  ],
+  rules: {
+    "max-lines": ["error", lineOptions(limit)],
+    "max-lines-per-function": ["warn", lineOptions(functionLimit)],
+  },
+});
+
 export default defineConfig([
+  sizeRules(500, 100),
+  sizeRules(500, 150),
+  sizeRules(800, 150),
   globalIgnores([
     "dist",
     "dist-electron",

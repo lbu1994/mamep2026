@@ -1,0 +1,363 @@
+/* ---------------- 位明细行 / 范围子行 ----------------
+   派生行共享同一套从属背景与树状轨道；位行再弱化前景色。
+   Row 高沿用桌面 39/45px、窄屏 44px（与 TS 常量一致，虚拟滚动按行高固定）。 */
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--bit,
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--child {
+  --register-table-row-fill: var(--mamep-table-child-bg);
+}
+
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  .ant-table-row.register-table__row--bit {
+  color: var(--mamep-text-secondary);
+}
+
+/* 派生地址与父行编辑控件使用相同的文字起点。 */
+.register-table__derived-address {
+  display: block;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 为操作状态点预留相同空间，父行有状态点时数字仍与子行对齐。 */
+.register-table__cell--reading :is(.register-table__editable-cell-value-wrap, .register-table__virtual-placeholder--text):not(:has(.register-table__status-dot)),
+.register-table__cell--reading input[data-register-cell="data"] {
+  padding-inline-end: 15px;
+}
+.register-table__bit-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: var(--register-control-height);
+  padding-inline: 8px 16px;
+}
+.register-table__bit-reading {
+  min-width: 1ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.register-table__bit-toggle.ant-switch {
+  min-width: 34px;
+  width: 34px;
+  height: 20px;
+  line-height: 20px;
+  background: var(--ant-color-text-quaternary);
+}
+.register-table__bit-toggle.ant-switch.ant-switch-checked {
+  background: var(--ant-color-success);
+}
+.register-table__bit-toggle.ant-switch .ant-switch-handle {
+  width: 16px;
+  height: 16px;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+}
+.register-table__bit-toggle.ant-switch.ant-switch-checked .ant-switch-handle {
+  inset-inline-start: calc(100% - 18px);
+}
+.register-table__bit-toggle.ant-switch:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .register-table__bit-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -12px -5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .register-table__bit-toggle.ant-switch,
+  .register-table__bit-toggle.ant-switch .ant-switch-handle { transition: none; }
+}
+
+/* 位行固定高度：仅给 td 设置 height 是最小值，开关/伪元素仍可把行撑高。
+   位行内容盒统一固定为 24px，行高与留白和普通行同步。 */
+.register-table-tabs
+  .ant-table-wrapper
+  .ant-table-tbody
+  > tr.register-table__row--bit
+  > td {
+  height: var(--register-row-height);
+  padding-block: var(--register-cell-padding-block);
+  line-height: 24px;
+}
+
+/* 表头单元格水平居中（统一视觉规范：寄存器表 / 追踪窗等全部 antd Table）。
+   antd v6 已移除列级 headerAlign（列 align 会连带正文对齐），故用 CSS。
+   注意：antd 自带 .ant-table-thead > tr > th { text-align: start }（含 :where 前缀，
+   实际优先级 (0,2,2)），此处必须用 .ant-table-wrapper 前缀把优先级提到 (0,3,0) 才能覆盖；
+   规则只命中 .ant-table-thead 内的 th（.ant-table-cell），不影响正文 td；
+   不写死颜色，浅/深主题自动适配。 */
+.ant-table-wrapper .ant-table-thead .ant-table-cell {
+  text-align: center;
+}
+
+/* 类型列里的输入框与下拉选中值沿用该列的居中对齐。 */
+.register-table-tabs .register-table__cell--center .ant-input {
+  text-align: center;
+}
+
+.register-table__type-controls :is(.register-type-select, .register-type-trigger, .register-table__virtual-placeholder--select) {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--register-control-height);
+  padding-inline: 7px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  color: var(--ant-color-text);
+  font: 500 13px/1.4 var(--mamep-font-ui);
+  text-align: start;
+}
+.register-table__virtual-placeholder--select,
+.register-type-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.register-type-trigger { cursor: pointer; }
+.register-type-picker { display: block; width: 100%; }
+.register-type-select.ant-select-single.ant-select-open .ant-select-content-has-value { opacity: 1; }
+.register-type-trigger > span:first-child,
+.register-type-option > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.register-type-trigger > .anticon,
+.register-table__type-controls :is(.ant-select-suffix, .register-table__virtual-placeholder-select-arrow) {
+  color: var(--ant-color-text-secondary);
+  font-size: 10px;
+}
+.register-table__type-controls :is(.register-type-select, .register-type-trigger):is(:hover, :focus-within) {
+  border-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
+}
+.register-table__type-controls .ant-select:has(:focus-visible),
+.register-type-trigger:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: -2px;
+}
+.register-table__type-controls :is(.ant-select-status-error, [aria-invalid="true"], .register-table__virtual-placeholder--error) {
+  border-color: var(--ant-color-error);
+  color: var(--ant-color-error);
+}
+.register-type-menu.ant-cascader-dropdown {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.register-type-menu .ant-cascader-menus { align-items: stretch; }
+.register-type-menu .ant-cascader-menu {
+  box-sizing: border-box;
+  width: min(var(--register-type-width), calc(100dvw - 112px));
+  min-width: 0;
+  height: auto;
+  max-height: min(320px, 48dvh);
+  padding: 4px;
+}
+.register-type-menu .ant-cascader-menu + .ant-cascader-menu {
+  width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+.register-type-menu .ant-cascader-menu-item {
+  min-height: 32px;
+  padding: 4px 8px;
+  font: 400 13px/1.4 var(--mamep-font-ui);
+  border-radius: 6px;
+}
+.register-type-menu .ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled):not([data-current]) {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+}
+.register-type-menu .ant-cascader-menu-item[data-current]:not(.ant-cascader-menu-item-disabled) {
+  background: var(--ant-color-primary-bg);
+  color: var(--mamep-accent-ink);
+  font-weight: 600;
+}
+.register-type-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.register-type-option > .anticon { flex: none; color: var(--ant-color-primary-text); }
+@media (max-width: 1023px) {
+  .register-type-menu .ant-cascader-menu-item { min-height: 44px; }
+}
+
+/* 数据字体角色：Register/Data 列（含表头与编辑态输入）使用等宽字体；
+   Name/Comment/Type 与控件使用 UI 无衬线字体（antd 全局 fontFamily）。 */
+.register-table-tabs .register-table__cell--mono,
+.register-table-tabs .register-table__cell--mono .ant-input {
+  font-family: var(--mamep-font-mono);
+}
+
+/* 表头回退普通字体：antd 列级 className 会同时作用于表头 th 与正文 td，
+   此规则仅把 Register/Data 的表头（th）恢复为 UI 字体，与其余表头一致；
+   优先级 (0,3,1) 高于上方 --mono 规则 (0,2,0)，正文 td 与编辑态 Input 的
+   等宽字体不受影响（正文仍由上方规则匹配）。 */
+.register-table-tabs .ant-table-thead th.register-table__cell--mono {
+  font-family: var(--mamep-font-ui);
+}
+
+/* No 列（行号 + antd 树形展开图标）：列宽按本表最大行号位数自适应
+   （见 packages/presentation/ui/src/features/register-table/columns/no-column-width.ts），此处 nowrap 兜底防换行——
+   换行会让实际行高超过虚拟列表使用的行高。列级 className 同时作用于 th 与 td，
+   表头 nowrap 无副作用。 */
+.register-table-tabs .register-table__cell--no {
+  white-space: nowrap;
+}
+
+/* WP 开关 + 轮询指示：关闭/暂停使用中性轨道；等待、成功、失败分别使用
+   品牌色、成功色、错误色，并配合不同图标与无障碍状态文本，不仅依赖颜色。 */
+.register-table__wp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  --register-table-wp-track: var(--ant-color-text-tertiary);
+}
+
+.register-table__wp-hint {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.register-table__cell-hint {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.register-table__wp-hint-anchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.register-table__wp[data-polling-state="waiting"] {
+  --register-table-wp-track: var(--ant-color-primary);
+}
+
+.register-table__wp[data-polling-state="success"] {
+  --register-table-wp-track: var(--ant-color-success);
+}
+
+.register-table__wp[data-polling-state="failure"] {
+  --register-table-wp-track: var(--ant-color-error);
+}
+
+.register-table__wp-switch {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 44px;
+  height: var(--register-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 100px;
+  background: transparent;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.register-table__wp-switch::after {
+  content: "";
+  position: absolute;
+  inset-inline: 5px;
+  top: calc(50% - 10px);
+  height: 20px;
+  border-radius: inherit;
+  background: var(--register-table-wp-track);
+}
+
+.register-table__wp-thumb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  top: calc(50% - 8px);
+  inset-inline-start: 7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ant-color-white, #fff);
+  box-shadow: 0 2px 4px 0 rgb(0 35 11 / 20%);
+  transition: inset-inline-start var(--ant-motion-duration-mid, 0.2s)
+    ease-in-out;
+}
+
+.register-table__wp-switch[aria-checked="true"] .register-table__wp-thumb {
+  inset-inline-start: 21px;
+}
+
+.register-table__wp-switch:disabled {
+  cursor: not-allowed;
+  opacity: var(--ant-opacity-loading, 0.65);
+}
+
+.register-table__wp-switch:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .register-table__wp-thumb {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .register-table__wp-switch::after {
+    outline: 1px solid ButtonText;
+  }
+
+  .register-table__wp-thumb {
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+  }
+}
+
+.register-table__wp-indicator {
+  color: var(--mamep-switch-thumb-ink);
+  pointer-events: none;
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+
+
+@media (forced-colors: active) {
+  .register-table__wp-indicator {
+    color: CanvasText;
+  }
+}
+
+@keyframes mamep-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}

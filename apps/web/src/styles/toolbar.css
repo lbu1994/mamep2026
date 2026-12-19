@@ -1,0 +1,176 @@
+/* ---------------- 顶部工具栏 ---------------- */
+
+.mamep-header.ant-layout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  height: 58px;
+  padding-inline: clamp(18px, 3vw, 52px);
+  border-bottom: 1px solid var(--mamep-border-region);
+  background: var(--mamep-bg-nav);
+  font: 12px/1.5 var(--mamep-font-ui);
+  color: var(--ant-color-text-secondary);
+}
+
+.mamep-header__location,
+.mamep-header__group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mamep-header__location { flex: 1; }
+.mamep-header__location > .ant-btn { margin-inline: -6px 6px; }
+.mamep-header__separator { width: 11px; flex: none; }
+
+.mamep-header__page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ant-color-text);
+  font-weight: 550;
+}
+
+.mamep-header__connection {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+
+.mamep-header__device {
+  min-width: 0;
+  max-width: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-end: 13px;
+  border-inline-end: 1px solid var(--mamep-border-region);
+  white-space: nowrap;
+}
+
+.mamep-header .ant-btn-icon-only {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  padding: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.mamep-header .ant-btn-icon-only .ant-btn-icon,
+.mamep-header .ant-btn-icon-only .anticon {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* 图标盒直接居中 SVG，无需字体基线占位。 */
+.mamep-header .ant-btn-icon-only .anticon::before {
+  content: none;
+}
+
+.mamep-header .ant-btn-icon-only svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.mamep-header .ant-btn.connection-cluster__button {
+  --status-ink: var(--ant-color-text-secondary);
+  --status-fill: var(--ant-color-fill-tertiary);
+  --status-border: var(--ant-color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  height: 32px;
+  min-width: 72px;
+  padding-inline: 11px;
+  border: 1px solid var(--status-border);
+  border-radius: 16px;
+  background: var(--status-fill);
+  color: var(--status-ink);
+  box-shadow: none;
+  font: 550 12px/1 var(--mamep-font-ui);
+}
+
+.mamep-header .connection-cluster__button[data-conn-state="connected"] {
+  --status-ink: color-mix(in srgb, var(--ant-color-success-text) 55%, var(--ant-color-text));
+  --status-fill: color-mix(in srgb, var(--ant-color-success) 9%, var(--mamep-bg-nav));
+  --status-border: color-mix(in srgb, var(--ant-color-success) 34%, var(--mamep-border-region));
+}
+
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="false"]:hover,
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="false"]:active {
+  color: var(--status-ink);
+  border-color: var(--status-ink);
+  background: color-mix(in srgb, var(--status-ink) 10%, var(--status-fill));
+}
+
+.mamep-header .ant-btn.connection-cluster__button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.mamep-header .ant-btn:focus-visible {
+  outline: 2px solid var(--mamep-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 单行按钮和弹层的第一列共用宽度；窄列允许按钮收缩。 */
+:root { --register-type-width: 160px; }
+.register-table__type-controls {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.register-table__type-control {
+  inline-size: 100%;
+  min-width: 0;
+}
+
+/* 工具栏在移动端仍使用原生选择器。 */
+.register-table__native-select {
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.register-table__native-select:focus-visible {
+  border-radius: var(--mamep-radius-control);
+  outline: 2px solid var(--mamep-focus-ring);
+  outline-offset: 1px;
+}
+
+/* 连接状态点：并入按钮内的彩色圆点（颜色由 connectionButtonSpec.dotColor 内联注入） */
+.conn-btn__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.connection-cluster__button[data-conn-state="disconnected"] .conn-btn__dot {
+  border: 1.5px solid var(--status-ink);
+  background: transparent;
+  box-sizing: border-box;
+}
+
+/* 过渡态（连接中/断开中/重连中/选择设备）呼吸提示（尊重 reduced-motion） */
+.conn-btn__dot--pulse {
+  animation: mamep-pulse 1.6s ease-in-out infinite;
+}

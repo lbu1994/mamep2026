@@ -539,7 +539,7 @@ Main/Preload 桥与隔离 `userData`，检查原文字节、预览、导出、�
 
 | 命令 | 范围 |
 |---|---|
-| `pnpm check:structure` | 目录、脚本入口、公开导出、插件发现、工作区边界、文件依赖和未使用项 |
+| `pnpm check:structure` | 目录、脚本入口、公开导出、插件发现、工作区边界、文件依赖、未使用项和有效行数 |
 | `pnpm check:dependencies` | dependency-cruiser 解析静态、动态和类型引用 |
 | `pnpm check:unused` | Knip 检查文件、导出、类型和依赖 |
 | `pnpm check:boundaries` | 检查本机工作区，包括本地插件包 |
@@ -548,6 +548,31 @@ Main/Preload 桥与隔离 `userData`，检查原文字节、预览、导出、�
 `pnpm lint` 先运行 ESLint，再调用结构检查。结构检查覆盖版本库和未忽略的新文件，跳过本地私有插件。
 运行时依赖和带类型的依赖分别解析。只把静态运行时循环作为错误，动态加载和类型回路列入报告。
 同一目录直接包含超过 25 个 JS/TS 文件时给出提示。
+
+### 文件与函数行数
+
+空行和只有注释的行不计入有效行数。同一行同时有代码和注释时计一行。
+ESLint 使用 `max-lines` 和 `max-lines-per-function`。
+[结构检查](../scripts/lib/size-audit.mjs) 复用 ESLint 计数，并单独统计 CSS。
+[行数配置](../tooling/architecture/size-limits.mjs) 按相对路径选择上限。
+
+| 范围 | 文件上限 | 函数上限 |
+|---|---:|---:|
+| 普通 JS/TS、构建脚本和工具 | 500 | 100 |
+| JSX、TSX 和以 `useName` 或 `use-name` 命名的 Hook | 500 | 150 |
+| `tests/` 下的代码、`*.test.*`、`*.spec.*` 和 `*.test-utils.*` | 800 | 150，仅提示 |
+| CSS | 500 | 不适用 |
+
+文件超限会阻止检查通过。测试函数允许保留完整场景。
+其他函数超过上限时，ESLint 给出提示，结构检查会阻止新增超限函数和已有超限函数继续增长。
+[长函数基线](../tooling/architecture/size-baseline.json) 按文件路径和函数名记录有效行数。
+同名回调按行数从大到小逐个比较，插入空行或移动行号不影响匹配。
+拆分后手动降低对应数值或删除已达标条目。禁止为新增问题扩大基线。
+
+`pnpm report:structure` 在 `test-reports/structure/summary.md` 中列出文件排名和超限函数。
+`summary.json` 的 `sizes.files` 包含每个文件的有效行数、上限及超限函数位置，
+`sizes.warnings` 单列测试函数提示。拆分时保留公开入口、初始化顺序和测试场景，按功能提取内部模块。
+
 
 [存量清单](../tooling/architecture/baseline.json) 按问题类型、相对路径和目标标识已有问题。新增问题或工具执行失败会使命令返回非零。
 移动文件时只转换已有条目的路径。确认问题消除后删除条目。Knip 可能无法识别运行时入口，应先核查宿主启动、Worker、插件和打包配置。

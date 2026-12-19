@@ -1,0 +1,139 @@
+import { lazy, Suspense, type ReactNode } from "react";
+import Dropdown from "antd/es/dropdown";
+import Empty from "antd/es/empty";
+import Tabs from "antd/es/tabs";
+import Typography from "antd/es/typography";
+import { SidebarGlyph } from "../assets/SidebarGlyph";
+import type { SheetId } from "@mamep2026/domain";
+import { SheetNameEditor } from "../features/sheet/SheetNameEditor";
+import type { useWorkbench } from "./hooks/useWorkbench";
+
+// 启动即并行请求表格块，但仅在工作区外壳提交后才挂载。这样避免动态 import
+// 在首屏后才开始形成网络瀑布，也不把表格及其依赖放入入口 modulepreload。
+const registerTableModule = import("../features/register-table/components/RegisterTable");
+
+const RegisterTable = lazy(() => registerTableModule.then((m) => ({ default: m.RegisterTable })));
+
+export function TabName({ name }: { name: string }): ReactNode {
+  // 长表名省略时保留末尾编号，便于区分同名系列。
+  const suffix = name.match(/\s*\d{1,6}$/u)?.[0] ?? "";
+  return (
+    <>
+      <span className="sheet-tab__stem">{name.slice(0, name.length - suffix.length)}</span>
+      {suffix && <span className="sheet-tab__suffix">{suffix}</span>}
+    </>
+  );
+}
+
+export function SheetTabs({ model }: { model: ReturnType<typeof useWorkbench> }) {
+  const { currentSheet, sheetMeta, renameSheet } = model.sheetGroupsModel;
+  const { toolItems, activeTool, toolWindows, t, deferStartupContent } = model.toolPagesModel;
+  const { workspaceContentReady, registerTableContentReady } = model.shellStartupModel;
+  const { setActiveSheetId } = model.workspaceSelectionModel;
+  const { closeSheet, tabRenamingSheetId, setTabRenamingSheetId } = model.shellLayoutModel;
+  const { sheetMenu, startTabRename } = model.sheetNavigationModel;
+  return (
+    <div className="register-table-wrap">
+      {(currentSheet !== undefined || toolItems.length > 0) && workspaceContentReady ? (
+        <Tabs
+          type="editable-card"
+          size="small"
+          className="register-table-tabs"
+          hideAdd
+          activeKey={activeTool ?? currentSheet?.sheetId ?? ""}
+          onChange={(key) => {
+            if (key.startsWith("tool:")) toolWindows.activate(key);
+            else {
+              toolWindows.activate(null);
+              setActiveSheetId(key as SheetId);
+            }
+          }}
+          onEdit={(targetKey) => {
+            // 页签「×」= 非破坏性关闭（表仍保留在侧边栏，可从侧边栏重新打开）。
+            // hideAdd 后不存在 add 动作，此处仅处理 remove。
+            if (typeof targetKey === "string") {
+              if (targetKey.startsWith("tool:")) toolWindows.close(targetKey);
+              else closeSheet(targetKey as SheetId);
+            }
+          }}
+          items={[
+            ...sheetMeta
+              .map((sheet, index) => ({ sheet, index }))
+              .filter(({ sheet }) => sheet.open)
+              .map(({ sheet, index }) => ({
+                key: sheet.sheetId,
+                label: (
+                  <Dropdown
+                    trigger={["contextMenu"]}
+                    menu={{
+                      items: sheetMenu(sheet.sheetId, index, "tab"),
+                    }}
+                  >
+                    {tabRenamingSheetId === sheet.sheetId ? (
+                      <SheetNameEditor
+                        className="sheet-tab__input"
+                        name={sheet.name}
+                        autoFocus
+                        onCommit={(name) => {
+                          renameSheet(sheet.sheetId, name);
+                          setTabRenamingSheetId(null);
+                        }}
+                        onCancel={() => setTabRenamingSheetId(null)}
+                      />
+                    ) : (
+                      <span
+                        className="sheet-tab__label"
+                        title={sheet.name}
+                        onDoubleClick={() => startTabRename(sheet.sheetId)}
+                      >
+                        <SidebarGlyph name="sheet" className="sheet-item__glyph" />
+                        <TabName name={sheet.name} />
+                      </span>
+                    )}
+                  </Dropdown>
+                ),
+                children: (
+                  <>
+                    {registerTableContentReady && activeTool === null ? (
+                      <Suspense
+                        fallback={
+                          <div
+                            className="register-table-startup"
+                            role="status"
+                            aria-label={t("app.loading")}
+                          >
+                            <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
+                          </div>
+                        }
+                      >
+                        <RegisterTable sheetId={sheet.sheetId} deferBody={deferStartupContent} />
+                      </Suspense>
+                    ) : (
+                      <div
+                        className="register-table-startup"
+                        role="status"
+                        aria-label={t("app.loading")}
+                      >
+                        <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
+                      </div>
+                    )}
+                  </>
+                ),
+              })),
+            ...toolItems,
+          ]}
+        />
+      ) : currentSheet === undefined ? (
+        <div className="register-table-empty">
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("table.noOpenSheets")}>
+            <Typography.Text type="secondary">{t("table.noOpenSheetsHint")}</Typography.Text>
+          </Empty>
+        </div>
+      ) : (
+        <div className="register-table-startup" role="status" aria-label={t("app.loading")}>
+          <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
+        </div>
+      )}
+    </div>
+  );
+}

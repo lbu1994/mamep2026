@@ -187,6 +187,9 @@ Windows 下优先用 PowerShell 7（`pwsh`）和 UTF-8。按实际终端选择�
 - 移动文件时同步更新脚本、包导出、动态入口、测试配置和文档。执行 `pnpm check:structure`，该检查也由 `pnpm lint` 调用。
 - 用 `pnpm report:structure` 查看文件密度和依赖图。同一目录直接包含超过 25 个 JS/TS 文件时，按功能评估分组。
 - 只允许在原有问题随文件移动时更新其路径。消除问题后移除对应基线条目，禁止自动扩大基线。
+- [有效行数](docs/DEVELOPMENT_GUIDE.md#文件与函数行数) 不计空行和纯注释。源码、脚本和 CSS 每个文件最多 500 行，测试文件最多 800 行。
+- 普通函数最多 100 行，JSX、TSX 和 Hook 函数最多 150 行。测试函数超过 150 行只提示。
+  其余超限函数不得新增或增长。缩短或拆分后同步收紧 `tooling/architecture/size-baseline.json`。
 
 ### 性能回归的预防与排查
 

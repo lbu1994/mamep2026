@@ -1,0 +1,152 @@
+import Button from "antd/es/button";
+import Dropdown from "antd/es/dropdown";
+import Empty from "antd/es/empty";
+import Table from "antd/es/table";
+import { HolderOutlined, PlusOutlined } from "@ant-design/icons";
+import type { RegisterRow, RowId } from "@mamep2026/domain";
+import { isVirtualBitRow, isVirtualChildRow, isVirtualRow } from "../../rows/tree-rows";
+import { RowGrip } from "../../rows/RowGrip";
+import { HeaderCell } from "./RegisterTableHeader";
+import type { MemoTableRowProps } from "../../rows/row-style";
+import {
+  FALLBACK_VIRTUAL_HEIGHT,
+  GRIP_COLUMN_WIDTH,
+  type RegisterTableVirtualProps,
+} from "../../shared/table-layout";
+import type { useRegisterTable } from "../../hooks/useRegisterTable";
+
+export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegisterTable> }) {
+  const { tableRef, rowHeight, isMobileLayout } = model.tableControlsModel;
+  const { columns, tableScrollWidth } = model.tableColumnsModel;
+  const {
+    visibleRows,
+    searchResult,
+    searchExpandedKeys,
+    expandedKeys,
+    setSearchExpandedKeys,
+    setExpandedKeys,
+    virtualScrollingEnabled,
+    rows,
+    virtualScrollThreshold,
+    query,
+    handleAddRow,
+  } = model.tableSearchModel;
+  const { tableBodyHeight } = model.tableHeightModel;
+  const { selectionMenu } = model.actionMenuModel;
+  const { selectedRowIds, setSelectedRowIds, getCheckboxProps } = model.tableSelectionModel;
+  const { rowHandlersRef } = model.rowActionsModel;
+  const { ColumnDragHeader } = model.tableDragModel;
+  const { MemoRow, columnOrderSignature } = model.tableRowModel;
+  const { t } = model.tableContributionsModel;
+  return (
+    <Table<RegisterRow>
+      ref={tableRef}
+      size="small"
+      rowKey="rowId"
+      columns={columns}
+      dataSource={visibleRows}
+      expandable={{
+        expandedRowKeys: searchResult
+          ? (searchExpandedKeys ?? searchResult.expandedKeys)
+          : expandedKeys,
+        onExpandedRowsChange: searchResult ? setSearchExpandedKeys : setExpandedKeys,
+      }}
+      pagination={false}
+      style={{
+        ...(tableBodyHeight > 0 || virtualScrollingEnabled ? { flex: 1, minHeight: 0 } : {}),
+      }}
+      rowClassName={(_record, index) =>
+        isVirtualBitRow(_record)
+          ? "register-table__row--bit"
+          : isVirtualChildRow(_record)
+            ? "register-table__row--child"
+            : index % 2 === 1
+              ? "register-table__row--striped"
+              : ""
+      }
+      // antd v6 Virtual BodyGrid 支持先扁平化 tree children，再渲染可见行。
+      virtual={virtualScrollingEnabled}
+      {...(tableBodyHeight > 0 || rows.length > virtualScrollThreshold
+        ? ({
+            listItemHeight: rowHeight,
+          } as RegisterTableVirtualProps)
+        : {})}
+      scroll={{
+        x: tableScrollWidth,
+        // 虚拟表 scroll.y 必须为数字：隐藏未测量表（tableBodyHeight=0）用兜底高度，
+        // 显示后由 ResizeObserver 校正。否则 rc-table 虚拟渲染失败（0 行 + 报错复现）。
+        ...(tableBodyHeight > 0 || rows.length > virtualScrollThreshold
+          ? {
+              y: tableBodyHeight > 0 ? tableBodyHeight : FALLBACK_VIRTUAL_HEIGHT,
+            }
+          : {}),
+      }}
+      rowSelection={{
+        columnWidth: GRIP_COLUMN_WIDTH,
+        columnTitle: (selection) => (
+          <Dropdown trigger={["contextMenu"]} menu={selectionMenu}>
+            <span className="register-table__grip-heading">
+              <HolderOutlined aria-hidden />
+              {selection}
+            </span>
+          </Dropdown>
+        ),
+        selectedRowKeys: selectedRowIds,
+        onChange: (keys) => setSelectedRowIds(keys.map((k) => String(k)) as RowId[]),
+        // 虚拟子行/位明细行：不可多选（复选框禁用）。
+        onCell: (row) => ({
+          onContextMenu: isVirtualRow(row)
+            ? undefined
+            : (event) => rowHandlersRef.current.onRowContextMenu(row.rowId, event),
+        }),
+        getCheckboxProps,
+        renderCell: (_checked, row, _index, originNode) =>
+          isVirtualRow(row) ? null : <RowGrip>{originNode}</RowGrip>,
+      }}
+      components={{
+        // 窄屏不支持列拖拽或手动调宽，原生表头仍接收地址排序事件。
+        ...(!isMobileLayout && {
+          header: { wrapper: ColumnDragHeader, cell: HeaderCell },
+        }),
+        body: { row: MemoRow },
+      }}
+      onRow={(record, index = 0): MemoTableRowProps => ({
+        // 行级右键冒泡拦截：非 drag 列 stopPropagation 保留系统右键菜单（见 handleRowContextMenuBubble）。
+        onContextMenu: (event) => rowHandlersRef.current.onRowContextMenuBubble(event),
+        _record: record,
+        _index: index,
+        _selection: selectedRowIds,
+        _colOrder: columnOrderSignature,
+      })}
+      locale={{
+        selectionAll: t("table.selectAllRows"),
+        selectInvert: t("table.invertRows"),
+        selectNone: t("table.clearSelection"),
+        emptyText: query ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("table.noSearchResults")} />
+        ) : (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <>
+                <div>{t("table.emptySheet")}</div>
+                <div
+                  style={{
+                    color: "var(--ant-color-text-tertiary)",
+                    fontSize: 12,
+                  }}
+                >
+                  {t("table.emptySheetHint")}
+                </div>
+              </>
+            }
+          >
+            <Button size="small" type="primary" icon={<PlusOutlined />} onClick={handleAddRow}>
+              {t("table.addRow")}
+            </Button>
+          </Empty>
+        ),
+      }}
+    />
+  );
+}

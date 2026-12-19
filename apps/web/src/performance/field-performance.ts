@@ -19,373 +19,98 @@ import {
   FIELD_PERFORMANCE_STORAGE_KEY,
   FIELD_PERFORMANCE_STORAGE_VERSION,
 } from "./field-performance-config";
+import {
+  FIELD_PERFORMANCE_REPORT_SCHEMA_VERSION,
+  FIELD_PERFORMANCE_MAX_SESSIONS,
+  FIELD_PERFORMANCE_MAX_INTERACTIONS,
+  FIELD_PERFORMANCE_INTERACTIVE_BUDGET_MS,
+  FIELD_PERFORMANCE_INP_BUDGET_MS,
+  type FieldPerformanceSession,
+  type FieldPerformanceReport,
+  type PersistedFieldPerformanceState,
+  type InteractionTimingEntry,
+  type LayoutShiftEntry,
+  type LongTaskEntry,
+  type NavigatorWithDeviceMemory,
+} from "./field-performance-model";
+import {
+  finiteNumber,
+  nonNegativeInteger,
+  currentTheme,
+  resolveStorage,
+  reportNow,
+  appVersion,
+  cloneSession,
+  estimateInteractionToNextPaintMs,
+  validCacheMode,
+  validZoomPercent,
+  validNetworkProfile,
+  readPersistedState,
+} from "./field-performance-storage";
+export {
+  FIELD_PERFORMANCE_REPORT_SCHEMA_VERSION,
+  FIELD_PERFORMANCE_MAX_SESSIONS,
+  FIELD_PERFORMANCE_MAX_INTERACTIONS,
+  FIELD_PERFORMANCE_INTERACTIVE_BUDGET_MS,
+  FIELD_PERFORMANCE_INP_BUDGET_MS,
+  type FieldPerformanceInteraction,
+  type FieldPerformanceSession,
+  type FieldPerformanceReport,
+} from "./field-performance-model";
+export {
+  estimateInteractionToNextPaintMs,
+  parsePersistedFieldPerformanceState,
+} from "./field-performance-storage";
 
 export {
   FIELD_PERFORMANCE_STORAGE_KEY,
   FIELD_PERFORMANCE_STORAGE_VERSION,
 } from "./field-performance-config";
-export const FIELD_PERFORMANCE_REPORT_SCHEMA_VERSION = 0;
-export const FIELD_PERFORMANCE_MAX_SESSIONS = 40;
-export const FIELD_PERFORMANCE_MAX_INTERACTIONS = 250;
-export const FIELD_PERFORMANCE_INTERACTIVE_BUDGET_MS = 3_000;
-export const FIELD_PERFORMANCE_INP_BUDGET_MS = 200;
-
-type FieldTheme = "light" | "dark" | "unknown";
-
-export interface FieldPerformanceInteraction {
-  interactionId: number;
-  durationMs: number;
-}
-
-export interface FieldPerformanceSession {
-  collectedAt: string;
-  appVersion: string;
-  cacheMode: FieldPerformanceCacheMode;
-  declaredZoomPercent: FieldPerformanceZoomPercent;
-  networkProfile: FieldPerformanceNetworkProfile;
-  environment: {
-    userAgent: string;
-    language: string;
-    hardwareConcurrency: number | null;
-    deviceMemoryGb: number | null;
-    viewportWidth: number;
-    viewportHeight: number;
-    devicePixelRatio: number;
-  };
-  context: {
-    theme: FieldTheme;
-    activeSheetRows: number;
-    totalWorkspaceRows: number;
-  };
-  metrics: {
-    lcpMs: number | null;
-    inpMs: number | null;
-    interactionCount: number;
-    cls: number;
-    ttfbMs: number | null;
-    startupInteractiveMs: number | null;
-    longTaskCount: number;
-    maxLongTaskMs: number;
-  };
-  interactions: FieldPerformanceInteraction[];
-}
-
-export interface FieldPerformanceReport {
-  schemaVersion: typeof FIELD_PERFORMANCE_REPORT_SCHEMA_VERSION;
-  kind: "mamep-local-web-performance";
-  generatedAt: string;
-  privacy: {
-    anonymous: true;
-    uploaded: false;
-    containsWorkspaceContent: false;
-    containsDeviceMessages: false;
-  };
-  targets: {
-    startupInteractiveMs: number;
-    inpMs: number;
-  };
-  inpMethod: "event-timing-p98-interaction-max";
-  sessions: FieldPerformanceSession[];
-}
-
-interface PersistedFieldPerformanceState {
-  version: typeof FIELD_PERFORMANCE_STORAGE_VERSION;
-  enabled: boolean;
-  cacheMode: FieldPerformanceCacheMode;
-  zoomPercent: FieldPerformanceZoomPercent;
-  networkProfile: FieldPerformanceNetworkProfile;
-  sessions: FieldPerformanceSession[];
-}
-
-interface InteractionTimingEntry {
-  interactionId?: number;
-  duration?: number;
-}
-
-interface LayoutShiftEntry {
-  startTime?: number;
-  value?: number;
-  hadRecentInput?: boolean;
-}
-
-interface LongTaskEntry {
-  duration?: number;
-}
-
-interface NavigatorWithDeviceMemory extends Navigator {
-  deviceMemory?: number;
-}
 
 const listeners = new Set<() => void>();
+
 const observers: PerformanceObserver[] = [];
 
 let initialized = false;
+
 let supported = false;
+
 let enabled = false;
+
 let cacheMode: FieldPerformanceCacheMode = "cold";
+
 let zoomPercent: FieldPerformanceZoomPercent = 100;
+
 let networkProfile: FieldPerformanceNetworkProfile = "local";
+
 let sessions: FieldPerformanceSession[] = [];
+
 let snapshot: FieldPerformanceSettings | null = null;
+
 let current: FieldPerformanceSession | null = null;
+
 let currentInteractionDurations = new Map<number, number>();
+
 let currentPersistedIndex = -1;
+
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
 let clsValue = 0;
+
 let clsWindowValue = 0;
+
 let clsWindowStart = 0;
+
 let clsLastEntry = 0;
+
 let longTaskCount = 0;
+
 let maxLongTaskMs = 0;
+
 let workspaceContext = {
   activeSheetRows: 0,
   totalWorkspaceRows: 0,
 };
-
-function finiteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function nonNegativeInteger(value: unknown): number {
-  const number = finiteNumber(value);
-  return number === null ? 0 : Math.max(0, Math.floor(number));
-}
-
-function currentTheme(): FieldTheme {
-  const theme = document.documentElement.dataset.mamepTheme;
-  return theme === "light" || theme === "dark" ? theme : "unknown";
-}
-
-function resolveStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function reportNow(): string {
-  return new Date().toISOString();
-}
-
-function appVersion(): string {
-  try {
-    return __APP_VERSION__;
-  } catch {
-    return "unknown";
-  }
-}
-
-function cloneSession(
-  session: FieldPerformanceSession,
-): FieldPerformanceSession {
-  return {
-    ...session,
-    environment: { ...session.environment },
-    context: { ...session.context },
-    metrics: { ...session.metrics },
-    interactions: session.interactions.map((entry) => ({ ...entry })),
-  };
-}
-
-/**
- * 从 Event Timing 条目估算 INP：同一 interactionId 取最长事件，再取交互时长的
- * P98（少于 50 个交互等价于最长交互）。不记录事件目标或页面文本。
- */
-export function estimateInteractionToNextPaintMs(
-  samples: readonly FieldPerformanceInteraction[],
-): number | null {
-  if (samples.length === 0) return null;
-  const byInteraction = new Map<number, number>();
-  for (const sample of samples) {
-    if (
-      !Number.isInteger(sample.interactionId) ||
-      sample.interactionId <= 0 ||
-      !Number.isFinite(sample.durationMs) ||
-      sample.durationMs < 0
-    ) {
-      continue;
-    }
-    byInteraction.set(
-      sample.interactionId,
-      Math.max(byInteraction.get(sample.interactionId) ?? 0, sample.durationMs),
-    );
-  }
-  if (byInteraction.size === 0) return null;
-  const durations = [...byInteraction.values()].sort(
-    (left, right) => left - right,
-  );
-  if (durations.length < 50) return durations.at(-1) ?? null;
-  const index = Math.min(
-    durations.length - 1,
-    Math.floor(durations.length * 0.98),
-  );
-  return durations[index] ?? null;
-}
-
-function validCacheMode(value: unknown): value is FieldPerformanceCacheMode {
-  return value === "cold" || value === "warm";
-}
-
-function validZoomPercent(
-  value: unknown,
-): value is FieldPerformanceZoomPercent {
-  return value === 100 || value === 125 || value === 150;
-}
-
-function validNetworkProfile(
-  value: unknown,
-): value is FieldPerformanceNetworkProfile {
-  return (
-    value === "local" ||
-    value === "wifi" ||
-    value === "fast-4g" ||
-    value === "slow-4g" ||
-    value === "3g"
-  );
-}
-
-function parseInteraction(value: unknown): FieldPerformanceInteraction | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-  const row = value as Record<string, unknown>;
-  const interactionId = finiteNumber(row.interactionId);
-  const durationMs = finiteNumber(row.durationMs);
-  if (
-    interactionId === null ||
-    !Number.isInteger(interactionId) ||
-    interactionId <= 0 ||
-    durationMs === null ||
-    durationMs < 0
-  ) {
-    return null;
-  }
-  return { interactionId, durationMs };
-}
-
-function optionalObject(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-function parseSession(value: unknown): FieldPerformanceSession | null {
-  const row = optionalObject(value);
-  if (row === null) return null;
-  const environment = optionalObject(row.environment);
-  const context = optionalObject(row.context);
-  const metrics = optionalObject(row.metrics);
-  if (
-    environment === null ||
-    context === null ||
-    metrics === null ||
-    typeof row.collectedAt !== "string" ||
-    typeof row.appVersion !== "string" ||
-    !validCacheMode(row.cacheMode) ||
-    !validZoomPercent(row.declaredZoomPercent) ||
-    !validNetworkProfile(row.networkProfile)
-  ) {
-    return null;
-  }
-  const theme = context.theme;
-  if (theme !== "light" && theme !== "dark" && theme !== "unknown") return null;
-  const userAgent = environment.userAgent;
-  const language = environment.language;
-  if (typeof userAgent !== "string" || typeof language !== "string")
-    return null;
-  const interactionRows = Array.isArray(row.interactions)
-    ? row.interactions
-        .map(parseInteraction)
-        .filter((entry): entry is FieldPerformanceInteraction => entry !== null)
-        .slice(0, FIELD_PERFORMANCE_MAX_INTERACTIONS)
-    : [];
-  return {
-    collectedAt: row.collectedAt,
-    appVersion: row.appVersion,
-    cacheMode: row.cacheMode,
-    declaredZoomPercent: row.declaredZoomPercent,
-    networkProfile: row.networkProfile,
-    environment: {
-      userAgent,
-      language,
-      hardwareConcurrency: finiteNumber(environment.hardwareConcurrency),
-      deviceMemoryGb: finiteNumber(environment.deviceMemoryGb),
-      viewportWidth: nonNegativeInteger(environment.viewportWidth),
-      viewportHeight: nonNegativeInteger(environment.viewportHeight),
-      devicePixelRatio: Math.max(
-        0,
-        finiteNumber(environment.devicePixelRatio) ?? 0,
-      ),
-    },
-    context: {
-      theme,
-      activeSheetRows: nonNegativeInteger(context.activeSheetRows),
-      totalWorkspaceRows: nonNegativeInteger(context.totalWorkspaceRows),
-    },
-    metrics: {
-      lcpMs: finiteNumber(metrics.lcpMs),
-      inpMs: finiteNumber(metrics.inpMs),
-      interactionCount: nonNegativeInteger(metrics.interactionCount),
-      cls: Math.max(0, finiteNumber(metrics.cls) ?? 0),
-      ttfbMs: finiteNumber(metrics.ttfbMs),
-      startupInteractiveMs: finiteNumber(metrics.startupInteractiveMs),
-      longTaskCount: nonNegativeInteger(metrics.longTaskCount),
-      maxLongTaskMs: Math.max(0, finiteNumber(metrics.maxLongTaskMs) ?? 0),
-    },
-    interactions: interactionRows,
-  };
-}
-
-/** 解析并校验本地采样状态；任何损坏字段都退回空状态，不阻断应用。 */
-export function parsePersistedFieldPerformanceState(
-  raw: string | null,
-): PersistedFieldPerformanceState | null {
-  if (raw === null || raw === "") return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  const row = optionalObject(parsed);
-  if (
-    row === null ||
-    row.version !== FIELD_PERFORMANCE_STORAGE_VERSION ||
-    typeof row.enabled !== "boolean" ||
-    !validCacheMode(row.cacheMode) ||
-    !validZoomPercent(row.zoomPercent) ||
-    !validNetworkProfile(row.networkProfile)
-  ) {
-    return null;
-  }
-  const safeSessions = Array.isArray(row.sessions)
-    ? row.sessions
-        .map(parseSession)
-        .filter((entry): entry is FieldPerformanceSession => entry !== null)
-        .slice(0, FIELD_PERFORMANCE_MAX_SESSIONS)
-    : [];
-  return {
-    version: FIELD_PERFORMANCE_STORAGE_VERSION,
-    enabled: row.enabled,
-    cacheMode: row.cacheMode,
-    zoomPercent: row.zoomPercent,
-    networkProfile: row.networkProfile,
-    sessions: safeSessions,
-  };
-}
-
-function readPersistedState(): PersistedFieldPerformanceState | null {
-  const storage = resolveStorage();
-  if (storage === null) return null;
-  try {
-    return parsePersistedFieldPerformanceState(
-      storage.getItem(FIELD_PERFORMANCE_STORAGE_KEY),
-    );
-  } catch {
-    return null;
-  }
-}
 
 function persistState(): void {
   const storage = resolveStorage();
@@ -433,11 +158,7 @@ function updateLayoutShift(entry: LayoutShiftEntry): void {
   const value = finiteNumber(entry.value);
   const start = finiteNumber(entry.startTime);
   if (value === null || start === null || value <= 0) return;
-  if (
-    clsWindowValue === 0 ||
-    start - clsLastEntry > 1_000 ||
-    start - clsWindowStart > 5_000
-  ) {
+  if (clsWindowValue === 0 || start - clsLastEntry > 1_000 || start - clsWindowStart > 5_000) {
     clsWindowValue = value;
     clsWindowStart = start;
   } else {
@@ -511,10 +232,7 @@ function collectInteraction(entry: PerformanceEntry): void {
 
 function markStartupInteractive(): void {
   if (current === null) return;
-  const mark = performance.getEntriesByName(
-    "mamep:startup:interactive",
-    "mark",
-  )[0];
+  const mark = performance.getEntriesByName("mamep:startup:interactive", "mark")[0];
   if (mark !== undefined) {
     current.metrics.startupInteractiveMs = mark.startTime;
   }
@@ -526,16 +244,11 @@ function refreshCurrentMetrics(): void {
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
   current.metrics.ttfbMs =
-    navigation !== undefined && navigation.responseStart > 0
-      ? navigation.responseStart
-      : null;
+    navigation !== undefined && navigation.responseStart > 0 ? navigation.responseStart : null;
   const interactions = [...currentInteractionDurations.entries()].map(
     ([interactionId, durationMs]) => ({ interactionId, durationMs }),
   );
-  current.interactions = interactions.slice(
-    0,
-    FIELD_PERFORMANCE_MAX_INTERACTIONS,
-  );
+  current.interactions = interactions.slice(0, FIELD_PERFORMANCE_MAX_INTERACTIONS);
   current.metrics.interactionCount = currentInteractionDurations.size;
   current.metrics.inpMs = estimateInteractionToNextPaintMs(interactions);
   current.metrics.cls = clsValue;
@@ -555,8 +268,7 @@ function refreshCurrentMetrics(): void {
     userAgent: navigator.userAgent,
     language: navigator.language,
     hardwareConcurrency:
-      Number.isFinite(navigator.hardwareConcurrency) &&
-      navigator.hardwareConcurrency > 0
+      Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
         ? navigator.hardwareConcurrency
         : null,
     deviceMemoryGb: finiteNumber(nav.deviceMemory),
@@ -612,8 +324,7 @@ function startCapture(buffered: boolean): void {
       userAgent: navigator.userAgent,
       language: navigator.language,
       hardwareConcurrency:
-        Number.isFinite(navigator.hardwareConcurrency) &&
-        navigator.hardwareConcurrency > 0
+        Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
           ? navigator.hardwareConcurrency
           : null,
       deviceMemoryGb: finiteNumber(nav.deviceMemory),
@@ -649,9 +360,7 @@ function startCapture(buffered: boolean): void {
     updateLayoutShift(entry as PerformanceEntry & LayoutShiftEntry),
   );
   observe("longtask", buffered, (entry) => {
-    const duration = finiteNumber(
-      (entry as PerformanceEntry & LongTaskEntry).duration,
-    );
+    const duration = finiteNumber((entry as PerformanceEntry & LongTaskEntry).duration);
     if (duration === null) return;
     longTaskCount += 1;
     maxLongTaskMs = Math.max(maxLongTaskMs, duration);
@@ -786,9 +495,7 @@ function exportReport(): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function subscribeFieldPerformanceSettings(
-  listener: () => void,
-): () => void {
+export function subscribeFieldPerformanceSettings(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

@@ -92,7 +92,6 @@
   "exports | scripts/lib/build-plugins.mjs | packageResources",
   "exports | scripts/lib/connection-config.mjs | CONNECTION_CONFIG_PATH",
   "exports | scripts/lib/connection-config.mjs | loadConnectionConfig",
-  "exports | scripts/lib/workspace-boundary-audit.mjs | isRuntimeSource",
   "exports | tests/e2e-android/helpers/adb.ts | ADB_TARGET",
   "exports | tests/e2e-android/helpers/adb.ts | APK_PATH",
   "exports | tests/e2e-android/helpers/adb.ts | REPO_ROOT",
@@ -122,11 +121,7 @@
   "types | packages/presentation/ui/src/features/register-table/rows/tree-rows.ts | VirtualBitInfo",
   "types | packages/presentation/ui/src/features/register-table/rows/tree-rows.ts | VirtualChildInfo",
   "types | packages/presentation/ui/src/shared/keyboard/shortcuts.ts | ShortcutId",
-  "types | packages/presentation/ui/src/state/app-store.ts | TraceAverageStats",
-  "types | packages/presentation/ui/src/state/app-store.ts | WorkspaceImportApplyOptions",
-  "types | packages/presentation/ui/src/state/app-store.ts | WorkspaceImportDraft",
-  "types | packages/presentation/ui/src/state/app-store.ts | WorkspaceImportParser",
   "types | plugins/crc-calculator/src/model.ts | ActionContext",
   "types | plugins/crc-calculator/src/model.ts | PluginManifest",
-  "unlisted | tests/e2e-vscode/src/run.test.ts | vscode"
+  "unlisted | tests/e2e-vscode/src/vscode-api.ts | vscode"
 ]
