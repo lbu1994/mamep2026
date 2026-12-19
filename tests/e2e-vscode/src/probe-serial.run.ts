@@ -16,7 +16,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** CRC16（Modbus RTU）。权威实现见 packages/protocol-modbus/src/crc16.ts。 */
+/** CRC16（Modbus RTU）。权威实现见 packages/domain/protocol-modbus/src/crc16.ts。 */
 function crc16(bytes: Uint8Array): Uint8Array {
   let crc = 0xffff;
   for (const byte of bytes) {

@@ -1,14 +1,14 @@
 # Mamep2026 Android 客户端（Capacitor 容器）
 
 Android 客户端使用 Capacitor 容器承载**同一份共享 UI**；平台差异只体现在
-`packages/platform-android`（TS 适配层）与 `android/app/src/main/java/.../MamepTransportPlugin.kt`（原生通信插件）。
+`packages/platform/platform-android`（TS 适配层）与 `android/app/src/main/java/.../MamepTransportPlugin.kt`（原生通信插件）。
 
 - 页面来源：`apps/web` 的 `--mode android` 产物（`apps/web/dist-android/`，Capacitor `webDir` 指向它）
 - 应用标识：`appId = com.mamep2026.app`、`appName = Mamep2026`
 - 页面 URL：`https://localhost/`（Capacitor `androidScheme: "https"` → 安全上下文）
 - **版本号**：`versionName` / `versionCode` 由 `android/app/build.gradle` 从**仓库根 `package.json`** 读取；
   `versionCode = major*10000 + minor*100 + patch`，如 `0.4.2` → `402`。改版本只需改根 `package.json`。
-- **启动图标**：由 `scripts/generate-icons.mjs` 从 `build/AppIcon.svg` 生成（全白底 + 黑色线条；
+- **启动图标**：由 `scripts/build/generate-icons.mjs` 从 `assets/icons/AppIcon.svg` 生成（全白底 + 黑色线条；
   legacy 白底方形/圆形 + 自适应图标透明底前景，背景色 `res/values/ic_launcher_background.xml` = `#FFFFFF`）。
   `pnpm build:android` 会自动同步生成，**不要手改 mipmap PNG**（改图形请改源 SVG）。
 - 支持 **Modbus TCP**（原生 socket）与 **USB-RS485 串口**（USB Host + `usb-serial-for-android`）；
@@ -66,7 +66,7 @@ pnpm build:android:release   # 发布产物：assembleRelease + bundleRelease �
 #       .../outputs/bundle/release/app-release.aab
 ```
 
-脚本 `scripts/build-android.mjs` 会依次探测可用 JDK（`JAVA_HOME` → Android Studio JBR（仅当 ≤24）→
+脚本 `scripts/build/build-android.mjs` 会依次探测可用 JDK（`JAVA_HOME` → Android Studio JBR（仅当 ≤24）→
 `%LOCALAPPDATA%\MamepJdk\jdk-21`），都不可用时给出明确指引。
 
 ### 发布打包与签名

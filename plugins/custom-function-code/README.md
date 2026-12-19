@@ -74,8 +74,8 @@ RTU 的 CRC 与 TCP 的 MBAP 头由宿主统一封装。
 | `src/index.ts` | 包出口 |
 | `src/codec.test.ts` | 编解码、异常、函数码不匹配、长度与数量边界 |
 | `src/plugin.test.ts` | manifest、installed + same-process 装配、贡献声明 |
-| `src/lifecycle-integration.test.ts` | 安装批准、启停、快照、宿主重建、卸载持久化 |
-| `src/session-integration.test.ts` | 经统一会话验证 FC65/FC66、缩放类型、超时、异常、取消、停用/卸载及迟到响应 |
+| `tests/integration/lifecycle-integration.test.ts` | 安装批准、启停、快照、宿主重建、卸载持久化 |
+| `tests/integration/session-integration.test.ts` | 经统一会话验证 FC65/FC66、缩放类型、超时、异常、取消、停用/卸载及迟到响应 |
 | `tests/fixtures/holding-functions.json` | 模拟从站使用的功能码与预期报文 |
 | `tests/e2e/web/custom-function-code.spec.ts` | 浏览器端真实构建产物安装、侧边栏分组、建表、类型选择、刷新与卸载 |
 | `tests/e2e/electron-real/real-serial.spec.ts` | Electron 真串口（COM4）安装插件、FC65 读 / FC66 写与通信日志帧 |
@@ -112,7 +112,7 @@ pnpm --filter @mamep2026/custom-function-code test:e2e:android
   `custom-function-code` 收集，平台配置通过 `plugins/**/tests/e2e/<平台>/` 自动发现，包括分组目录。
 - Web E2E 验证真实 JSON 产物的安装、贡献消费、刷新恢复与卸载。
 - Electron real 与 Android real 依赖真实硬件；环境不可用时按门控 skip，不能替代离线集成测试。
-- 公共夹具位于 `packages/test-kit/src/plugin.ts`，从 `@mamep2026/test-kit/plugin` 导入。
+- 公共夹具位于 `packages/testing/test-kit/src/plugin.ts`，从 `@mamep2026/test-kit/plugin` 导入。
 
 ## 协议扩展注册说明
 

@@ -171,7 +171,7 @@ type Themes = Array<{
 
 ### 校验（Zod）
 
-- `THEME_COLOR_PRESET_SCHEMA`：单条预设（`packages/plugin-api/src/builtin-contribution-points.ts`）。
+- `THEME_COLOR_PRESET_SCHEMA`：单条预设（`packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts`）。
 - `THEME_CONTRIBUTION_SCHEMA`：`themes` 贡献整体（`THEME_COLOR_PRESET_SCHEMA[]`）。
 
 ### 本体侧装配链（消费方）
@@ -196,7 +196,7 @@ base = themeConfig ?? buildTheme(dark)   // themeConfig：VSCode 完整主题
 
 | 函数                                      | 位置                                            | 作用                                                                 |
 | ----------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- |
-| `buildThemeColorOptions(contributions)`   | `packages/ui/src/plugin/theme-contributions.ts` | 汇总各启用插件注册色为选项（含完整预设 ID）                          |
+| `buildThemeColorOptions(contributions)`   | `packages/presentation/ui/src/features/plugin/theme-contributions.ts` | 汇总各启用插件注册色为选项（含完整预设 ID）                          |
 | `findThemeColorOption(contributions, id)` | 同上                                            | 按预设 ID 查找；找不到（禁用/卸载）返回 `null`                       |
 | `themeConfigForColorOption(option)`       | 同上                                            | 预设 → antd token 覆盖（`colorPrimary` + `colorLink: colorPrimary`） |
 | `deriveAppliedPrimary(seed, dark)`        | 同上                                            | 只读计算当前模式派生后的真实主色（供 CSS 变量）                      |
@@ -204,7 +204,7 @@ base = themeConfig ?? buildTheme(dark)   // themeConfig：VSCode 完整主题
 
 ### 权限
 
-- 插件需在 `permissions` 中声明 `"theme"`（`packages/plugin-api/src/permissions.ts` 权限枚举）。
+- 插件需在 `permissions` 中声明 `"theme"`（`packages/plugin/plugin-api/src/permissions/permissions.ts` 权限枚举）。
 
 ---
 

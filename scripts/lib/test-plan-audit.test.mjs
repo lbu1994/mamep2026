@@ -30,7 +30,7 @@ test("unit test plan excludes every separately orchestrated suite", async () => 
 });
 
 test("test-all executes each orchestrated suite step exactly once", async () => {
-  const source = await read("scripts/test-all.mjs");
+  const source = await read("scripts/test/test-all.mjs");
   const block = source.match(/const STEPS = \[([\s\S]*?)\];/);
   assert.ok(block, "STEPS block should exist");
   const steps = [...block[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
@@ -51,10 +51,10 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
   const root = JSON.parse(await read("package.json"));
   assert.match(
     root.scripts["test:plugins"],
-    /pnpm --filter "\.\/plugins\/\*" --filter "\.\/plugins\/memobus\/\*" test/,
+    /pnpm --filter "\.\/plugins\/\*" --filter "\.\/plugins\/\*\/\*" test/,
   );
   assert.match(await read("pnpm-workspace.yaml"), /"plugins\/\*"/);
-  assert.match(await read("pnpm-workspace.yaml"), /"plugins\/memobus\/\*"/);
+  assert.match(await read("pnpm-workspace.yaml"), /"plugins\/\*\/\*"/);
   const turbo = JSON.parse(await read("turbo.json"));
   assert.ok(turbo.tasks.test.inputs.includes("$TURBO_DEFAULT$"));
   assert.ok(
@@ -62,23 +62,24 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
   );
   assert.match(
     await read("plugins/vitest.config.ts"),
-    /include: \["src\/\*\*\/\*\.test\.ts"\]/,
+    /include: \["src\/\*\*\/\*\.test\.ts", "tests\/integration\/\*\*\/\*\.test\.ts"\]/,
   );
   // The focused command is an alternative to the unit step, not an extra full-run step.
-  assert.doesNotMatch(await read("scripts/test-all.mjs"), /"test:plugins"/);
+  assert.doesNotMatch(
+    await read("scripts/test/test-all.mjs"),
+    /"test:plugins"/,
+  );
   assert.doesNotMatch(root.scripts.test, /--filter=!.*plugins/);
 
-  const trackedPackages = execFileSync(
-    "git",
-    ["ls-files", "--", "plugins"],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-    },
-  )
+  const trackedPackages = execFileSync("git", ["ls-files", "--", "plugins"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
     .trim()
     .split(/\r?\n/)
-    .filter((file) => file.endsWith("/package.json") && file.startsWith("plugins/"));
+    .filter(
+      (file) => file.endsWith("/package.json") && file.startsWith("plugins/"),
+    );
   for (const packageFile of trackedPackages) {
     const base = path.posix.dirname(packageFile);
     const manifest = JSON.parse(await read(packageFile));
@@ -88,7 +89,7 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
         "vitest run --config vitest.config.ts",
       );
       const config = await read(`${base}/vitest.config.ts`);
-      assert.match(config, /tests\/unit/);
+      assert.match(config, /src\/\*\*/);
       assert.match(config, /tests\/integration/);
       assert.doesNotMatch(config, /tests\/e2e/);
       for (const entry of await readdir(path.join(ROOT, base, "tests/e2e"), {
@@ -130,12 +131,15 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
       `${base} must collect its source tests`,
     );
     const files = await readdir(path.join(ROOT, base, "src"));
+    const integration = await readdir(
+      path.join(ROOT, base, "tests/integration"),
+    );
     assert.ok(
-      files.includes("lifecycle-integration.test.ts"),
+      integration.includes("lifecycle-integration.test.ts"),
       `${base} needs lifecycle coverage`,
     );
     assert.ok(
-      files.every((file) => !file.endsWith(".spec.ts")),
+      [...files, ...integration].every((file) => !file.endsWith(".spec.ts")),
       `${base} must not mix Playwright with Vitest`,
     );
   }
@@ -143,12 +147,14 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
 
 test("normal and virtual serial tests collect disjoint files", async () => {
   const platformPackage = JSON.parse(
-    await read("packages/platform-node/package.json"),
+    await read("packages/platform/platform-node/package.json"),
   );
-  const serialRunner = await read("scripts/serial-virtual-test.mjs");
-  const normalConfig = await read("packages/platform-node/vitest.config.ts");
+  const serialRunner = await read("scripts/test/serial-virtual-test.mjs");
+  const normalConfig = await read(
+    "packages/platform/platform-node/vitest.config.ts",
+  );
   const virtualConfig = await read(
-    "packages/platform-node/vitest.virtual-serial.config.ts",
+    "packages/platform/platform-node/vitest.virtual-serial.config.ts",
   );
 
   assert.equal(
@@ -161,8 +167,8 @@ test("normal and virtual serial tests collect disjoint files", async () => {
   );
 
   const virtualFiles = [
-    "src/virtual-serial-loopback.test.ts",
-    "src/virtual-serial.integration.test.ts",
+    "tests/integration/serial/virtual-serial-loopback.test.ts",
+    "tests/integration/serial/virtual-serial.integration.test.ts",
   ];
   for (const file of virtualFiles) {
     assert.match(normalConfig, new RegExp(`exclude:[\\s\\S]*${file}`));

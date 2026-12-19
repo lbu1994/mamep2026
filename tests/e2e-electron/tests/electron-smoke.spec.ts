@@ -1,5 +1,5 @@
 /**
- * Electron 三端运行骨架 E2E（后续事项的正式测试，冒烟脚本 scripts/smoke-electron.mjs 的升级）。
+ * Electron 三端运行骨架 E2E（后续事项的正式测试，冒烟脚本 scripts/test/smoke-electron.mjs 的升级）。
  * 生产构建路径启动：dist-electron/main.js + apps/web/dist-electron/（loadFile，验证 base ./ + CSP）。
  * 覆盖：共享 UI 加载、preload 白名单桥、能力如实声明、debug 探针、剪贴板往返、
  * Renderer 安全边界、无 console 错误、关闭窗口干净退出。

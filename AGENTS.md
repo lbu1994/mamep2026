@@ -84,11 +84,13 @@ Windows 下优先用 PowerShell 7（`pwsh`）和 UTF-8。按实际终端选择�
 - `apps/electron/`：Electron Main、preload、TCP 会话和桌面持久化。
 - `apps/vscode-extension/`：VSCode Extension Host 与 Webview 桥。
 - `apps/android/`：Capacitor 容器和 Android 原生工程。
-- `apps/winform/`、`apps/winform-tests/`：WebView2 宿主及其测试。
-- `packages/`：领域、协议、通信、插件 API、平台适配、UI 和测试工具包。
+- `apps/winform/`、`tests/winform/`：WebView2 宿主及其测试。
+- `packages/` 按职责分为 `domain/`、`application/`、`platform/`、`plugin/`、`presentation/` 和 `testing/`。每个包保留自己的公开入口。
+- 单元测试与源码相邻，集成测试放入包内 `tests/integration/`，插件 E2E 放入插件自己的 `tests/e2e/`。
 - `plugins/`：独立安装的示例与厂商扩展。
 - `tests/`：验收测试和四端 E2E 测试。
-- `scripts/`：开发、构建、打包、测试编排和模拟从站。
+- `scripts/` 按开发、构建、打包、测试、质量检查和共享脚本分组。
+- `tools/` 存放独立工具，`tooling/` 存放共享编译和架构检查配置，`assets/icons/` 存放共享图标。
 - `config/`：真实设备联调参数，不是用户连接配置入口。
 
 跨包引用只能使用对方公开导出，不得通过相对路径穿透到另一个包的内部 `src/`。
@@ -115,7 +117,7 @@ Windows 下优先用 PowerShell 7（`pwsh`）和 UTF-8。按实际终端选择�
   Capacitor 或浏览器全局对象。
 - Electron 保持 Main/Preload/Renderer 隔离，不向 Renderer 暴露通用 Node.js 能力。
 - VSCode 资源必须经 `asWebviewUri()` 授权，生产 Webview 不得依赖 dev server。
-- Android 原生桥调用只能出现在 `packages/platform-android`、`apps/android` 及 Web 端
+- Android 原生桥调用只能出现在 `packages/platform/platform-android`、`apps/android` 及 Web 端
   对应平台宿主装配边界；不得把会话、调度、CRC 或 Modbus 语义下沉到原生层。
 - 不得为了 Android 翻动浏览器能力位，或让 Android 复用浏览器的 Web Serial 兼容语义。
 - 平台能力必须真实声明；不能靠捕获“API 不存在”来探测能力。
@@ -179,6 +181,12 @@ Windows 下优先用 PowerShell 7（`pwsh`）和 UTF-8。按实际终端选择�
 - Playwright 使用系统 Edge，不额外下载 Chromium。
 - Turborepo 输出被 TUI 吞掉时，可先执行 `$env:TURBO_UI = "0"`。
 - 不得通过删除、跳过、弱化测试，或修改断言来制造通过结果。
+
+### 目录与依赖检查
+
+- 移动文件时同步更新脚本、包导出、动态入口、测试配置和文档。执行 `pnpm check:structure`，该检查也由 `pnpm lint` 调用。
+- 用 `pnpm report:structure` 查看文件密度和依赖图。同一目录直接包含超过 25 个 JS/TS 文件时，按功能评估分组。
+- 只允许在原有问题随文件移动时更新其路径。消除问题后移除对应基线条目，禁止自动扩大基线。
 
 ### 性能回归的预防与排查
 

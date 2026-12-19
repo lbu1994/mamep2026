@@ -1,0 +1,40 @@
+/**
+ * 响应式断点。
+ *
+ * 单一事实源：`< 1024px` 视为**移动布局**（侧栏→Drawer、底部面板→底部抽屉、工具栏溢出）。
+ * 断点使用 1023px（Header 次要按钮与移动布局共用），避免出现
+ * 「1024~1100 区间两套阈值打架」的中间态。
+ *
+ * CSS 侧媒体查询在 `apps/web/src/styles/index.css` 中手写同一数值（媒体查询不能引用 JS 常量），
+ * 注释已标注同源；行为由 `mobile-layout` e2e 守住。
+ */
+import { useEffect, useState } from "react";
+
+/** 移动布局的最大宽度（含）。 */
+export const MOBILE_LAYOUT_MAX_WIDTH = 1023;
+
+/** 与 `MOBILE_LAYOUT_MAX_WIDTH` 同源的媒体查询字符串。 */
+export const MOBILE_LAYOUT_MEDIA_QUERY = `(max-width: ${MOBILE_LAYOUT_MAX_WIDTH}px)`;
+
+export const WIDE_LAYOUT_MEDIA_QUERY = "(min-width: 1600px)";
+
+export function useLayoutQuery(query: string): boolean {
+  const [matches, setMatches] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia?.(query).matches === true,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia(query);
+    const update = (): void => setMatches(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return matches;
+}
+
+export function useIsMobileLayout(): boolean {
+  return useLayoutQuery(MOBILE_LAYOUT_MEDIA_QUERY);
+}

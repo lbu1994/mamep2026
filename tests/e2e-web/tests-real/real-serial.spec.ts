@@ -7,7 +7,7 @@ import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-f
  * 读写。选择结果记录到 localStorage（mamep:real-serial-port），同 spec 内共享 page/
  * 连接复用，不重复弹选择框；跨运行打印上次选择供对照。
  *
- * 门控：仅 MAMEP_REAL=1（由 scripts/e2e-real.mjs 设置）时运行；否则整文件 skip。
+ * 门控：仅 MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 设置）时运行；否则整文件 skip。
  * 运行方式：pnpm test:e2e:web:real（runner 自动预检 COM4/COM5 并拉起 COM5 从站）。
  *
  * 场景：连接 Online → FC03 读 / FC10 写 + 读回 → 写值门控 → 异常区 → no-response
@@ -33,13 +33,13 @@ const CONNECTED_TIMEOUT = 15_000;
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const SERIAL_PICKER_PROJECT = path.join(
   REPO_ROOT,
-  "tooling",
+  "tools",
   "serial-picker-agent",
   "SerialPickerAgent.csproj",
 );
 const SERIAL_PICKER_DLL = path.join(
   REPO_ROOT,
-  "tooling",
+  "tools",
   "serial-picker-agent",
   "bin",
   "Release",
@@ -48,7 +48,7 @@ const SERIAL_PICKER_DLL = path.join(
 );
 /**
  * ASCII 字符串区（从站保持寄存器 0x0010–0x001F，16 寄存器 = 32 字符）。
- * 期望文本直接由从站配置解码得出（`scripts/modbus-slave/modbus-slave.config.json`
+ * 期望文本直接由从站配置解码得出（`tools/modbus-slave/modbus-slave.config.json`
  * 为唯一事实源，与从站自测 / README 一致，测试内不硬编码字符串）。
  */
 function asciiStringRegion(): {
@@ -62,7 +62,7 @@ function asciiStringRegion(): {
     readFileSync(
       path.join(
         REPO_ROOT,
-        "scripts",
+        "tools",
         "modbus-slave",
         "modbus-slave.config.json",
       ),
@@ -77,7 +77,7 @@ function asciiStringRegion(): {
   return { start, registerCount, text };
 }
 
-// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
+// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
   "真实端口测试需显式开启（MAMEP_REAL=1，由 pnpm test:e2e:web:real 触发）",

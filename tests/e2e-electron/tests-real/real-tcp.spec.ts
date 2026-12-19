@@ -7,9 +7,9 @@ import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-f
  * 真实路径：Connection Settings 切 Modbus TCP → 按 config/connections.json
  * tcp-local-slave（host/port/unitId，本 spec 读取该文件不硬编码）填表 → 主进程
  * ElectronSessionHost（NodeTcpTransport + TcpSessionHost）真实 TCP 连接真实 TCP 从站
- * （scripts/modbus-slave/modbus-tcp-slave.mjs，runner 拉起）。
+ * （tools/modbus-slave/modbus-tcp-slave.mjs，runner 拉起）。
  *
- * 门控：仅 MAMEP_REAL=1（由 scripts/e2e-real.mjs 设置）时运行。
+ * 门控：仅 MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 设置）时运行。
  * 运行方式：pnpm test:e2e:electron:real（runner 预检 TCP 端口 + 拉起 TCP 从站）。
  *
  * 场景：连接 Online → FC03 读 / FC10 写 + 读回 → 写值门控 → 异常区 → no-response
@@ -37,7 +37,7 @@ const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 15_000;
 
-// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
+// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
   "真实端口测试需显式开启（MAMEP_REAL=1，由 pnpm test:e2e:electron:real 触发）",

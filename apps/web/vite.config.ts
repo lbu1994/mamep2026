@@ -6,9 +6,9 @@ import react from "@vitejs/plugin-react";
 import electron from "vite-plugin-electron/simple";
 // 显式带 .ts 扩展名：Vite 未来主版本默认 configLoader: 'native'（Node 原生类型剥离，
 // 遵循 ESM 显式扩展名解析规则）下无扩展名相对导入不再支持。
-import { buildWebCsp } from "./src/csp.ts";
-import { buildBootThemeScript } from "./src/boot-theme-script.ts";
-import { applyDevHostThemeQuery } from "./src/dev-host-theme.ts";
+import { buildWebCsp } from "./src/security/csp.ts";
+import { buildBootThemeScript } from "./src/bootstrap/boot-theme-script.ts";
+import { applyDevHostThemeQuery } from "./src/bootstrap/dev-host-theme.ts";
 
 // https://vite.dev/config/
 // 默认模式（pnpm dev / pnpm build）只构建网页端；
@@ -48,17 +48,17 @@ function enforcePlatformHostBuildBoundary(
     PlatformFactoryName,
     readonly string[]
   >([
-    ["browser", ["/apps/web/src/AppHost.ts"]],
-    ["electron", ["/apps/web/src/electron-app-host.ts"]],
-    ["vscode", ["/apps/web/src/vscode-app-host.ts"]],
+    ["browser", ["/apps/web/src/hosts/browser/AppHost.ts"]],
+    ["electron", ["/apps/web/src/hosts/electron/electron-app-host.ts"]],
+    ["vscode", ["/apps/web/src/hosts/vscode/vscode-app-host.ts"]],
     [
       "android",
       [
-        "/apps/web/src/android-app-host.ts",
-        "/apps/web/src/android-capabilities-probe.ts",
+        "/apps/web/src/hosts/android/android-app-host.ts",
+        "/apps/web/src/hosts/android/android-capabilities-probe.ts",
       ],
     ],
-    ["winform", ["/apps/web/src/winform-app-host.ts"]],
+    ["winform", ["/apps/web/src/hosts/winform/winform-app-host.ts"]],
   ]);
   return {
     name: "mamep-enforce-platform-host-boundary",
@@ -72,7 +72,7 @@ function enforcePlatformHostBuildBoundary(
         for (const moduleId of output.moduleIds) {
           const normalized = moduleId.replaceAll("\\", "/");
           const match =
-            /\/apps\/web\/src\/host-factories\/(browser|electron|vscode|android|winform)\.ts$/.exec(
+            /\/apps\/web\/src\/hosts\/factories\/(browser|electron|vscode|android|winform)\.ts$/.exec(
               normalized,
             );
           if (match?.[1] !== undefined) {
@@ -125,9 +125,9 @@ function enforcePlatformHostBuildBoundary(
  *
  * 1. 生产构建的 CSP meta（仅 build）。Electron 生产模式用 loadFile(file://) 加载页面，
  *    file:// 请求不经过 webRequest headers，因此 CSP 必须在 HTML 内声明；dev 不注入以保 HMR。
- *    策略内容见 `src/csp.ts`（回归保护：`src/csp.test.ts`；含插件 Blob Worker 所需 worker-src）。
+ *    策略内容见 `src/security/csp.ts`（回归保护：`src/security/csp.test.ts`；含插件 Blob Worker 所需 worker-src）。
  * 2. 首屏主题前置脚本（dev 与 build 都注入，早于模块脚本执行，用于消除白帧；源码见
- *    `src/boot-theme-script.ts`）。其 SHA-256 与脚本源码同源计算后写入 CSP，不放宽为 unsafe-inline。
+ *    `src/bootstrap/boot-theme-script.ts`）。其 SHA-256 与脚本源码同源计算后写入 CSP，不放宽为 unsafe-inline。
  *
  * generateBundle 阶段复核最终产物：若压缩器改写了内联脚本或 CSP 中缺少对应 hash，直接构建失败，
  * 避免「脚本与 hash 不一致」在浏览器中静默被拦截（白帧回归）。
@@ -176,7 +176,7 @@ function injectBootHead(isBuild: boolean): Plugin {
 }
 
 /**
- * dev 专用：把 VSCode 开发 iframe 查询参数中的宿主主题写入根 `<html>`（见 `src/dev-host-theme.ts`），
+ * dev 专用：把 VSCode 开发 iframe 查询参数中的宿主主题写入根 `<html>`（见 `src/bootstrap/dev-host-theme.ts`），
  * 使开发模式的前置脚本与生产一致。`apply: "serve"`，生产构建不包含。
  */
 function injectDevHostTheme(): Plugin {
@@ -210,10 +210,10 @@ function injectDevHostTheme(): Plugin {
  *
  * 因此：任何分包调整都必须用**产物级**手段验证（`pnpm build:electron` + Electron 启动看
  * 是否挂载 / `pnpm test:e2e:electron`、`pnpm test:e2e:vscode`），不能只看构建体积。
- * `scripts/verify-web-bundle-budget.mjs` 已接入四端 Web 构建脚本，强制执行
+ * `scripts/quality/verify-web-bundle-budget.mjs` 已接入四端 Web 构建脚本，强制执行
  * 单 chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。
  *
- * 平台宿主懒加载：`src/App.tsx` 只负责先渲染启动骨架，再动态加载共享组合根
+ * 平台宿主懒加载：`src/app/App.tsx` 只负责先渲染启动骨架，再动态加载共享组合根
  * `host-assembly.ts` / `platform-context.ts`；宿主工厂继续按平台动态加载，浏览器共用宿主
  * 不再进入首屏。注意口径：**入口 chunk 变小不等于首屏变小**（应用代码会重分入共享
  * chunk），评估首屏必须算「HTML + 入口 + modulepreload + CSS」。
@@ -270,10 +270,10 @@ export default defineConfig(({ command, mode }) => {
           ? []
           : [
               {
-                find: /^\.\/host-factories\/loader$/,
+                find: /^\.\.\/hosts\/factories\/loader$/,
                 replacement: path.resolve(
                   import.meta.dirname,
-                  `src/host-factories/loader.${buildTarget}.ts`,
+                  `src/hosts/factories/loader.${buildTarget}.ts`,
                 ),
               },
             ],
@@ -324,7 +324,7 @@ export default defineConfig(({ command, mode }) => {
                 // 主进程源码在 apps/electron/src/main/，产物输出到根 dist-electron/（根 package.json main 指向）。
                 entry: path.resolve(
                   import.meta.dirname,
-                  "../../apps/electron/src/main/main.ts",
+                  "../electron/src/main/main.ts",
                 ),
                 // 插件自动拉起 Electron 时默认以 vite root（apps/web）为 cwd，但应用入口
                 // 在仓库根 package.json main（dist-electron/main.js），会导致 Electron 报
@@ -345,7 +345,7 @@ export default defineConfig(({ command, mode }) => {
               preload: {
                 input: path.resolve(
                   import.meta.dirname,
-                  "../../apps/electron/src/preload/preload.ts",
+                  "../electron/src/preload/preload.ts",
                 ),
                 // 插件的首次启动实际由 preload 的 onstart 驱动（closeBundle 计数达到
                 // 主+preload 总数后以最后一个 options 触发，simple API 默认给 preload

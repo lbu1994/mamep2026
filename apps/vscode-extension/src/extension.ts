@@ -2,10 +2,10 @@
  * Mamep2026 VSCode 扩展入口（docs/TECH_DESIGN.md §6.3、§22.2、§22.4、docs/AGENTS.md §22）。
  * 扩展装配：
  * - 命令 mamep2026.openMainPanel 创建 WebviewPanel 加载共享 UI（三端同一套 React UI）；
- * - 生产模式：打包进扩展的本地静态资源（dist/media/，由 scripts/build-vscode.mjs 产出）
+ * - 生产模式：打包进扩展的本地静态资源（dist/media/，由 scripts/build/build-vscode.mjs 产出）
  *   经 webview.asWebviewUri() 加载（构建期 CSP meta：style-src 'unsafe-inline'）；
  * - dev 模式：MAMEP_DEV_URL 覆盖为 iframe 指向 Vite dev server（与浏览器/Electron 同页面）；
- * - 类型化 RPC：Webview ↔ Extension Host 复用 packages/platform-api HostMessage v0
+ * - 类型化 RPC：Webview ↔ Extension Host 复用 packages/platform/platform-api HostMessage v0
  *   （Envelope + Zod 校验 + kind 白名单，handleVscodeInvoke 校验一切输入，不允许任意方法名调用）；
  * - 颜色主题：activeColorTheme 变化经 color-theme-changed 事件推送 Webview；
  * - 资源释放：onDidReceiveMessage / 主题订阅 / panel dispose 全部随 context.subscriptions 管理。

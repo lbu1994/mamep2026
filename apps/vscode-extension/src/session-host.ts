@@ -1,8 +1,8 @@
 /**
  * VSCode Extension Host 侧 RTU 会话宿主（docs/TECH_DESIGN.md §5.1.2、§6.3、§22.2）。
  *
- * 组合 NodePlatformHost（串口枚举/打开，packages/platform-node）+ RtuSessionHost
- * （会话/调度/轮询/追踪编排，packages/application）。通信在 Extension Host 执行
+ * 组合 NodePlatformHost（串口枚举/打开，packages/platform/platform-node）+ RtuSessionHost
+ * （会话/调度/轮询/追踪编排，packages/application/application）。通信在 Extension Host 执行
  * （TECH_DESIGN §28.3），Renderer 经 HostMessage v0 RPC 访问本类。
  *
  * 会话事件（通信日志/连接状态/轮询结果/追踪样本/应用消息）经 events 回调外抛，

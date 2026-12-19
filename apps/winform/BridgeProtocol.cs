@@ -4,7 +4,7 @@ namespace Mamep.WinForm;
 
 /// <summary>
 /// WebView2 字节传输桥的协议纯逻辑（不依赖 WebView2 控件，便于单元测试）。
-/// 信封与 packages/platform-winform/src/webview2-protocol.ts 同源：
+/// 信封与 packages/platform/platform-winform/src/bridge/webview2-protocol.ts 同源：
 /// <c>{ channel: "mamep-transport", v: 0, type: "request" | "response" | "event", ... }</c>。
 /// 入站逐字段校验；校验失败不静默吞掉（能回包的一律回 BRIDGE_PAYLOAD_INVALID）。
 /// </summary>

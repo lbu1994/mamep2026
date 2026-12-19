@@ -1,7 +1,7 @@
 /**
  * Electron 主进程侧 TCP 会话宿主（docs/TECH_DESIGN.md §5.1.2、§6.2、§28.3）。
- * 组合 NodeTcpPlatformHost（仅 TCP 打开，packages/platform-node/tcp）+ TcpSessionHost
- * （会话/调度/轮询/追踪编排，packages/application）。Electron 的 Modbus TCP 会话
+ * 组合 NodeTcpPlatformHost（仅 TCP 打开，packages/platform/platform-node/tcp）+ TcpSessionHost
+ * （会话/调度/轮询/追踪编排，packages/application/application）。Electron 的 Modbus TCP 会话
  * 承载在主进程（§6.2 main 职责、§28.3 通信在主进程执行），Renderer 经 HostMessage v0
  * RPC 远程代理；RTU 仍在 Renderer（Web Serial），不经过本类。
  *

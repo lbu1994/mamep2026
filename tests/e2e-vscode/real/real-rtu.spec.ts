@@ -9,7 +9,7 @@ import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-f
  * enumerate RPC，无手势要求）→ 自动选择 config/connections.json rtu-com4-master 指定
  * 的串口 → Extension Host NodePlatformHost（RealSerialPortFactory）真实串口读写闭环。
  *
- * 门控：仅 MAMEP_REAL=1（由 scripts/e2e-real.mjs 设置）时运行；此时不设
+ * 门控：仅 MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 设置）时运行；此时不设
  * MAMEP_FAKE_SERIAL/MAMEP_FAKE_TCP，走真实设备。
  * 运行方式：pnpm test:e2e:vscode:real（runner 预检 + 拉起 COM5 从站 + build:vscode）。
  *
@@ -30,7 +30,7 @@ const CONNECTED_TIMEOUT = 20_000;
 // 给虚拟串口分帧及 VSCode 宿主调度留出余量，仍须在从站的 2500ms 延迟响应前超时。
 const RTU_REQUEST_TIMEOUT_MS = 500;
 
-// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
+// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
   "真实端口测试需显式开启（MAMEP_REAL=1，由 pnpm test:e2e:vscode:real 触发）",

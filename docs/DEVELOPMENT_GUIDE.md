@@ -11,11 +11,11 @@
 - `pnpm dev` — 网页端 Vite dev server（http://localhost:5173，apps/web），**不启动 Electron**
 - `pnpm dev:electron` — Electron 开发模式（apps/web `vite --mode electron`，主进程/preload 打包到根 `dist-electron/`）；另需 `pnpm start:electron`（`electron .`）启动窗口
 - `pnpm build` / `pnpm build:electron` — 构建网页端 / Electron（产物 `apps/web/dist/`）
-- `pnpm dist:portable` — 免安装绿色版打包（build:electron → staging 组装 → electron-builder `--dir`，产出 `release/win-unpacked/` 整个文件夹，拷贝即用；配置 `electron-builder.yml` + `scripts/package-electron.mjs`）
-- `pnpm dist:vscode` — VSCode 扩展 VSIX 打包（build:vscode → staging 组装 release/vscode-extension/ → npm 装 serialport 生产依赖 → vsce package，产出 `release/mamep2026-<version>.vsix`，仅打包不发布；staging 原因与流程见 `scripts/package-vscode.mjs` 头注释）
-- `pnpm build:vscode` — VSCode 端构建（`node scripts/build-vscode.mjs`：`vite --mode vscode` 构建共享 UI → 拷贝到 `apps/vscode-extension/dist/media/` → esbuild 打包扩展宿主 `dist/extension.js` 与 webview bridge `dist/media/vscode-bridge.js`）
-- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录和一层分组子目录（如 `plugins/memobus/<plugin>`），不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、`resources` 资源列表与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`；分组目录额外生成 `plugins/<group>/release/<group>-plugins.json` 合并包（`format: "mamep-plugin-bundle"`），用于一次安装同组插件。生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
-- `pnpm build:android` — Android 构建（`node scripts/build-android.mjs`：web `--mode android` 产物 `apps/web/dist-android/` → `cap sync` → `gradlew assembleDebug`；产出 `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`）。**需 JDK ≤24**（脚本自动探测，见 `apps/android/README.md`）
+- `pnpm dist:portable` — 免安装绿色版打包（build:electron → staging 组装 → electron-builder `--dir`，产出 `release/win-unpacked/` 整个文件夹，拷贝即用；配置 `electron-builder.yml` + `scripts/package/package-electron.mjs`）
+- `pnpm dist:vscode` — VSCode 扩展 VSIX 打包（build:vscode → staging 组装 release/vscode-extension/ → npm 装 serialport 生产依赖 → vsce package，产出 `release/mamep2026-<version>.vsix`，仅打包不发布；staging 原因与流程见 `scripts/package/package-vscode.mjs` 头注释）
+- `pnpm build:vscode` — VSCode 端构建（`node scripts/build/build-vscode.mjs`：`vite --mode vscode` 构建共享 UI → 拷贝到 `apps/vscode-extension/dist/media/` → esbuild 打包扩展宿主 `dist/extension.js` 与 webview bridge `dist/media/vscode-bridge.js`）
+- `pnpm build:plugins` — 插件分发产物（插件一律手动安装，需可安装文件）：`node scripts/build/build-plugins.mjs`。动态扫描 `plugins/` 的直接子目录和一层分组子目录（如 `plugins/memobus/<plugin>`），不维护插件名单，也会发现被 Git 忽略的本地插件。按目录名排序，依次选择 `src/build.mjs` 自定义构建、`manifest.json` 纯清单打包、`src/plugin.ts` 可执行插件打包；每个目录只执行第一个匹配项。跳过 `node_modules`、目录链接和没有构建入口的目录，后者输出跳过原因。自定义脚本使用当前 Node.js 执行，工作目录为插件目录，并负责自己的 `release/` 产物与许可文件。通用构建将可执行插件打包为 `<manifest.id>.json`，内含清单、`resources` 资源列表与 SHA-256/UTF-8 摘要；纯清单插件输出不含源码和摘要的版本化 `manifest.json`。最终产物放在各插件的 `plugins/<pluginDirectory>/release/`；分组目录额外生成 `plugins/<group>/release/<group>-plugins.json` 合并包（`format: "mamep-plugin-bundle"`），用于一次安装同组插件。生成目录已被 Git 忽略。任一构建失败立即停止并返回非零状态，先前成功构建的产物保留。**跑浏览器插件相关 e2e 前需先构建**（`test:e2e:web` / `test:e2e:vscode` 已自动先构建）
+- `pnpm build:android` — Android 构建（`node scripts/build/build-android.mjs`：web `--mode android` 产物 `apps/web/dist-android/` → `cap sync` → `gradlew assembleDebug`；产出 `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`）。**需 JDK ≤24**（脚本自动探测，见 `apps/android/README.md`）
 - `pnpm build:winform` — WinForm（WebView2）构建：`pnpm build:winform-web`（web `--mode winform` → `apps/web/dist-winform/`）+ `dotnet build apps/winform/WinFormHost.csproj`。使用 .NET SDK 8，通过 NuGet 获取 `net481` 参考库，无需 Visual Studio 或单独安装 Developer Pack；产物 `apps/winform/bin/Release/net481/Mamep2026.exe`。运行需 .NET Framework 4.8.1 和 WebView2 Runtime，不需要 .NET 8 Desktop Runtime；分发须保留整个输出目录，详见 `apps/winform/README.md`。
 - `pnpm build:android:release` — Android 发布打包：`assembleRelease` + `bundleRelease` → `app-release.apk`（有签名材料）/ `app-release-unsigned.apk`（无）+ `app-release.aab`。签名材料不入库：`apps/android/android/app/keystore.properties`（已 gitignore）或 `MAMEP_ANDROID_KEYSTORE_{PATH,STORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}`；`--aab-only` 仅产 AAB（见 `apps/android/README.md`「发布打包与签名」）
 - `pnpm test:e2e:android` — Android 真机 e2e（Playwright `connectOverCDP` 接 WebView devtools + `adb reverse` 真实 TCP 往返；**需真机 + USB 调试 或 无线调试（`MAMEP_ANDROID_ADB_TARGET=<ip:连接端口>` 自动 `adb connect`）+ 屏幕解锁不熄屏**，无设备即失败不静默跳过；
@@ -23,10 +23,10 @@
 - `pnpm lint` — ESLint（全仓）
 - `pnpm typecheck` — turbo 全包类型检查（各包 `tsc --noEmit`）
 - `pnpm test` — turbo 全包 vitest（各包单测）；排除验收包和四个 E2E 包，验收测试只由 `pnpm test:acceptance` 执行一次
-- `pnpm test:plugins` — 只执行 `plugins/*` 和 `plugins/memobus/*` 的单元与集成测试；使用内存插件存储、注入式宿主、Fake Transport 和 Virtual Clock，不启动浏览器或设备。完整编排已通过 `pnpm test` 包含这些测试，不再追加此步骤。归属与保留的 E2E 见[插件测试分层](testing/插件测试分层.md)。
+- `pnpm test:plugins` — 只执行 `plugins/*` 和 `plugins/*/*` 的单元与集成测试；使用内存插件存储、注入式宿主、Fake Transport 和 Virtual Clock，不启动浏览器或设备。完整编排已通过 `pnpm test` 包含这些测试，不再追加此步骤。归属与保留的 E2E 见[插件测试分层](testing/插件测试分层.md)。
 - `pnpm test:all` — 一条命令跑完全量测试，顺序固定：三端真实端口 e2e（浏览器 `web:real` 最先，其次 `electron:real`、`vscode:real`）→ `pnpm test`（单测）→ `test:acceptance` → mock e2e（`e2e:web`）→ 生产 Web 性能门禁（`test:perf:production`）→ `e2e:electron` / `e2e:vscode` → `test:serial:virtual` → `pnpm lint` → `pnpm typecheck`（**不含 `test:e2e:android`**：需真机硬件，另行手动执行）。每个测试入口互斥：验收用例只运行一次，虚拟串口文件从普通 `platform-node` 单测中排除并只由专项配置运行。real 环节缺环境 SKIP 不失败（`e2e-real.mjs` 退出码 0）；fail-fast（任一环节失败即中断并返回非 0）；浏览器 real 首次需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。**运行本命令前不得先运行任何其他指令（如启动服务器、启动从站等）**——前置环境由 `e2e-real.mjs` 统一编排（预检/启停从站/设置 `MAMEP_REAL`）；环境已有手动启动的进程时须先清理（按根 `AGENTS.md` 的测试与验证要求）。
 - `pnpm --filter @mamep2026/e2e-web test` — Web E2E 的 `functional` 项目（4 worker 并行）；`pnpm --filter @mamep2026/e2e-web test:timing` — 计时敏感用例（单 worker 串行）。`test:e2e:web` 两者依次执行。Web E2E 的 webServer 每次运行都会先执行 `build:e2e`（`vite build --mode e2e`，产物 `apps/web/dist-e2e`）再用 `vite preview` 提供服务，因此**运行前需先停止占用 5173 端口的 dev server**；测试门控（`?mockTransport=1` 等）仅在 dev 与 `--mode e2e` 中生效，正式产物中恒为关闭。
-- `pnpm test:winform` — WinForm 宿主 C# 单元测试（xUnit，`apps/winform-tests`，使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上执行）：协议解析与校验、应答与事件格式、TCP 管道（回环端口）、取消与超时、保持唤醒。不纳入 `pnpm test` 与 `pnpm test:all`；页面侧 WinForm 测试随 `pnpm test` 执行。详见 `apps/winform/README.md`。
+- `pnpm test:winform` — WinForm 宿主 C# 单元测试（xUnit，`tests/winform`，使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上执行）：协议解析与校验、应答与事件格式、TCP 管道（回环端口）、取消与超时、保持唤醒。不纳入 `pnpm test` 与 `pnpm test:all`；页面侧 WinForm 测试随 `pnpm test` 执行。详见 `apps/winform/README.md`。
 - `pnpm test:acceptance` / `pnpm test:e2e:web` / `pnpm test:e2e:electron` / `pnpm test:e2e:vscode` 单独跑对应测试包（e2e:electron 自动先 `build:electron`；e2e:vscode 自动先 `build:vscode`）
 - `pnpm test:perf:production` — Web 生产性能回归门禁（系统 Edge + Vite preview；自动构建
   `apps/web/dist`）。Lighthouse 对桌面和移动模拟各串行运行 3 次并校验中位数；Playwright
@@ -42,7 +42,7 @@
   本地性能采样仅供开发与测试，普通 Settings 默认隐藏。浏览器地址加上
   `?fieldPerformance=1`（已有查询参数时追加 `&fieldPerformance=1`）后，
   在 设置 → 性能 手动开启并导出真实设备字段 INP，再用
-  `node scripts/summarize-field-performance.mjs <report.json...> --out <summary.md>`
+  `node scripts/quality/summarize-field-performance.mjs <report.json...> --out <summary.md>`
   汇总；流程见
   [Web 真实设备性能验证](architecture/quality/performance/真实设备验证.md)。
   显示入口不会自动开始采样；开发和生产构建均支持此入口。已有采样启用状态在刷新后
@@ -51,7 +51,7 @@
   `pnpm --filter @mamep2026/e2e-web test:perf:production field-performance.spec.ts --reporter=list`。
   若本地代理干扰 preview 探测，先在当前终端执行
   `$env:NO_PROXY = 'localhost,127.0.0.1,::1'`。
-- `pnpm test:e2e:real` / `pnpm test:e2e:web:real` / `pnpm test:e2e:electron:real` / `pnpm test:e2e:vscode:real` — 三端「真实端口」e2e（com0com COM4↔COM5 + 真实 RTU/TCP 从站）：`scripts/e2e-real.mjs` 统一编排（预检 → 启停从站 → 设 `MAMEP_REAL=1` → 跑对应端 `test:real`）；缺环境 SKIP 不失败；浏览器端启动时需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。VSCode real 需先 `pnpm build:vscode`（runner 已处理）
+- `pnpm test:e2e:real` / `pnpm test:e2e:web:real` / `pnpm test:e2e:electron:real` / `pnpm test:e2e:vscode:real` — 三端「真实端口」e2e（com0com COM4↔COM5 + 真实 RTU/TCP 从站）：`scripts/test/e2e-real.mjs` 统一编排（预检 → 启停从站 → 设 `MAMEP_REAL=1` → 跑对应端 `test:real`）；缺环境 SKIP 不失败；浏览器端启动时需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。VSCode real 需先 `pnpm build:vscode`（runner 已处理）
 - `pnpm format` / `pnpm format:check` — Prettier
 
 > Android 端：`build:android`（web `--mode android` → `cap sync` → `gradlew assembleDebug`，需 JDK ≤24，详见 `apps/android/README.md`）与 `test:e2e:android`（真机 TCP e2e，需 USB 调试 + 解锁屏幕，**不进 `test:all`**）；不提供 `dev:android`。
@@ -430,7 +430,7 @@ USB 的实际行为验证；这些剩余验收仍在 `ToDoList.md` 中保留。
 Android 平台插件运行时的自动化用例位于 `tests/e2e-android/tests/plugin-runtime.spec.ts`，
 覆盖 Blob Worker、WebView 存储隔离、reload 和失败恢复。厂商协议与表格组合的业务验收见
 对应插件目录的 README（例如
-[MEMOBUS 非连续读写](../../plugins/memobus/memobus-reg-non-contiguous-rw/README.md)），包括取消/批准
+[MEMOBUS 非连续读写](../plugins/memobus/memobus-reg-non-contiguous-rw/README.md)），包括取消/批准
 源码替换、激活失败撤销贡献、健康版本恢复及导入失败保留旧版本。不能用模拟通信或类型检查
 代替这些平台装配验证。`ToDoList.md` 只跟踪当前保留的事项。
 
@@ -468,12 +468,12 @@ pnpm --filter @mamep2026/platform-android test
 
 - 包管理 **pnpm 11**；原生依赖构建白名单在 `pnpm-workspace.yaml` 的 `allowBuilds`。pnpm 会自动往该文件追加占位键，修改时必须检查 YAML 键是否重复。
 - 镜像：`.npmrc` 指向 npmmirror；Electron 二进制需 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。
-- Electron：入口 `dist-electron/main.js`（根目录，root package.json `main` 指向）；preload 为 `dist-electron/preload.js`（sandbox 下 CJS）；dev 用 `VITE_DEV_SERVER_URL` 加载网页，生产 `loadFile` 指向 `apps/web/dist-electron/index.html`（Electron 模式构建 `base: "./"` + 构建期 CSP meta，渲染器产物独立目录，避免与浏览器构建互相覆盖）。保持 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`。跨边界消息用 HostMessage v0 版本化 Envelope + Zod 校验（`packages/platform-api/src/host-message.ts`），preload 只暴露白名单 `window.mamepHost`（含 dev 探针 `debug:get-state`，打包后禁用）。冒烟验证：`node scripts/smoke-electron.mjs`（Playwright + Electron，生产构建路径）。详见 [Electron 宿主](architecture/host/electron/Electron宿主.md)。
+- Electron：入口 `dist-electron/main.js`（根目录，root package.json `main` 指向）；preload 为 `dist-electron/preload.js`（sandbox 下 CJS）；dev 用 `VITE_DEV_SERVER_URL` 加载网页，生产 `loadFile` 指向 `apps/web/dist-electron/index.html`（Electron 模式构建 `base: "./"` + 构建期 CSP meta，渲染器产物独立目录，避免与浏览器构建互相覆盖）。保持 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`。跨边界消息用 HostMessage v0 版本化 Envelope + Zod 校验（`packages/platform/platform-api/src/host-message.ts`），preload 只暴露白名单 `window.mamepHost`（含 dev 探针 `debug:get-state`，打包后禁用）。冒烟验证：`node scripts/test/smoke-electron.mjs`（Playwright + Electron，生产构建路径）。详见 [Electron 宿主](architecture/host/electron/Electron宿主.md)。
 - **Electron 串口枚举（Web Serial）关键约束**：`navigator.serial.requestPort()` **必须在用户手势中调用**（点开下拉框 / 点刷新）；在弹窗打开或 effect 中自动枚举会抛 `SecurityError: Must be handling a user gesture`，导致下拉框为空。**origin 归一化**：主进程 `setPermissionCheckHandler` 收到的 `details.securityOrigin` 在 dev 下带尾斜杠（`http://localhost:5173/`），与 `new URL().origin` 生成的 allowlist（无斜杠）精确匹配会失败，设备被拒后 `requestPort` 会 reject `NotFoundError`；`serial-permissions.ts` 的 `normalizeOrigin` 必须对 http(s) 使用 URL origin 归一化，并原样保留 `file://`，修改权限逻辑时不得绕过。完整获取机制（手势→事件转发→下拉选择→callback 回传）见 [Web Serial 适配](architecture/adapters/platform-web/WebSerial适配.md)。fake `navigator.serial` 的 e2e 无法覆盖真实权限和用户手势路径；串口权限类问题必须通过真机验证。
 - **E2E 报错先停、看路径**：Playwright 报 `Process failed to launch` 常吞掉真实原因，先看用户端的原生报错弹窗（含完整路径/模块名）。`tests/e2e-electron/tests/` 下的临时 spec 定位仓库根必须用 `path.resolve(import.meta.dirname, "../../..")`（上跳三级），写 `../..` 会报 `Unable to find Electron app at ...\tests\dist-electron\main.js`。遇到报错先停下、让用户提供报错窗口信息再分析；临时诊断文件用完即删、不进正式 suite/typecheck。
 - VSCode 插件：webview 当前为 dev 模式（iframe 指向 dev server，`MAMEP_DEV_URL` 可覆盖）；CSP 必须含 `style-src 'unsafe-inline'` 并设置 html/body/iframe 100% 宽高，否则 iframe 缩成 300×150。
 - 浏览器自动化测试：**Playwright 使用系统 Edge**（`channel: "msedge"`），不下载 Chromium。工作流见 [浏览器端自动化测试](architecture/quality/testing/浏览器端自动化.md)。
-- **Android 构建必须用 JDK ≤ 24**：Capacitor 8 模板固定 Gradle 8.14.3 + AGP 8.13.0，Java 25 构建报 `Unsupported class file major version 69`（Java 25 需 Gradle ≥9.1，AGP 8.x 只配 Gradle 8.x）。命令行由 `scripts/build-android.mjs` 探测（`JAVA_HOME` → Android Studio JBR（仅 ≤24）→ `%LOCALAPPDATA%\MamepJdk\jdk-21`，均无则给出安装指引）；Android Studio 内需把 Gradle JDK 手动指到 17/21。
+- **Android 构建必须用 JDK ≤ 24**：Capacitor 8 模板固定 Gradle 8.14.3 + AGP 8.13.0，Java 25 构建报 `Unsupported class file major version 69`（Java 25 需 Gradle ≥9.1，AGP 8.x 只配 Gradle 8.x）。命令行由 `scripts/build/build-android.mjs` 探测（`JAVA_HOME` → Android Studio JBR（仅 ≤24）→ `%LOCALAPPDATA%\MamepJdk\jdk-21`，均无则给出安装指引）；Android Studio 内需把 Gradle JDK 手动指到 17/21。
 - **Android 真机 e2e 前置（`pnpm test:e2e:android`）**：设备解锁并保持常亮（建议 `adb shell svc power stayon true`）；
   **无线调试下 `svc power stayon` 不生效**：必须先把息屏超时调长（`adb shell settings put system screen_off_timeout 1800000`），否则息屏后应用无法前台化、**WebView devtools socket 不出现**（表象为 `等待 WebView devtools socket 超时`）；
   **不用 `adb logcat`**（部分 OEM 无输出）——断言与诊断一律走 CDP（`adb forward`）；`/proc/net/unix` 的 devtools socket 名带 `@` 前缀（`adb forward localabstract:` 前需剔除）且应用重启后会变。
@@ -490,18 +490,18 @@ pnpm --filter @mamep2026/platform-android test
   - 弹窗（Modal）结构用 `.ant-modal-container` / `.ant-modal-body`，没有 `.ant-modal-content`。
   - **侧边栏折叠态 Menu**：折叠态菜单根类名是 `ant-menu-root ant-menu-vertical ant-menu-inline-collapsed`，**不含 `ant-menu-inline`**（展开态规则不会误伤）；antd 用 css 变量给的缩进须在折叠态覆盖（`--ant-menu-item-width: calc(100% - 4px)`、`--ant-menu-item-margin-inline: 2px`，否则图标不在窄条中线）；隐藏折叠态标签（`.anticon + span`）需 **`!important`**——antd 那条规则含元素选择器（特异性 0,4,1）高于同级类选择器组合（0,4,0），不加则计算值仍为 `block`、标签继续占 flex 空间把图标挤左。
   - 弃用/错误用法会导致 dev console.error，破坏 e2e「无 console 错误」断言。
-  - 组件测试（`packages/ui`）用 jsdom，BottomPanel 类组件需包 `<AntApp>`（`App.useApp()`）；`turbo` 跑 typecheck/lint 会进 TUI 备用缓冲区吞输出，用 `$env:TURBO_UI="0"; pnpm typecheck` 流式输出。
-- **生产 CSP 与可执行插件**：四端生产产物注入的 CSP 必须**同时**放行 `worker-src 'self' blob:` 与 **`script-src 'self' blob:`**。只放行 `worker-src` 会失败，因为 Worker 内部（以及同进程路径）对 **blob: URL 的动态 `import()`** 由 `script-src` 管控；缺 `blob:` 时报 `Loading the script 'blob:…' violates … "script-src 'self'"`，表现为安装可执行插件时提示 `Failed to load the plugin entry.`（`errors.pluginLoadFailed`）。**dev server 不注入 CSP，e2e-web（dev）无法覆盖该问题**：CSP / 产物类改动必须用生产产物验证（`build:electron` + Electron e2e、`build:vscode` + VSCode e2e）。回归保护：`apps/web/src/csp.test.ts`、`apps/vscode-extension/src/webview/prod-csp.test.ts`。
+  - 组件测试（`packages/presentation/ui`）用 jsdom，BottomPanel 类组件需包 `<AntApp>`（`App.useApp()`）；`turbo` 跑 typecheck/lint 会进 TUI 备用缓冲区吞输出，用 `$env:TURBO_UI="0"; pnpm typecheck` 流式输出。
+- **生产 CSP 与可执行插件**：四端生产产物注入的 CSP 必须**同时**放行 `worker-src 'self' blob:` 与 **`script-src 'self' blob:`**。只放行 `worker-src` 会失败，因为 Worker 内部（以及同进程路径）对 **blob: URL 的动态 `import()`** 由 `script-src` 管控；缺 `blob:` 时报 `Loading the script 'blob:…' violates … "script-src 'self'"`，表现为安装可执行插件时提示 `Failed to load the plugin entry.`（`errors.pluginLoadFailed`）。**dev server 不注入 CSP，e2e-web（dev）无法覆盖该问题**：CSP / 产物类改动必须用生产产物验证（`build:electron` + Electron e2e、`build:vscode` + VSCode e2e）。回归保护：`apps/web/src/security/csp.test.ts`、`apps/vscode-extension/src/webview/prod-csp.test.ts`。
 - **宿主侧插件执行面**：宿主（Electron 主进程 / VSCode 扩展宿主）侧插件**只能**经 `PluginStorePort` 加载（`@mamep2026/platform-node/plugin` 的 `HostPluginRuntime`），**不得**在 `main.ts` / `extension.ts` 里静态 import 插件包；`sync()` 按已启用 same-process 插件的 ID 与批准内容摘要比较，变化时先撤销插件 codec 范围，再重建 dataType/addressTransform 注册表（这两个注册表无注销 API，复用旧表会让卸载/禁用插件的变换继续生效）。同步期间的新保存会触发再次读取最新存储。VSCode 的插件 entrySource 存 `globalState`（单插件约 0.5MB，VSCode 会提示 `large extension state detected`，体积大时应落盘）。
-- **构建代码分割（懒加载 + rolldown 自动分包）**：四端渲染器共用 `apps/web/vite.config.ts`。应用与 antd 使用 rolldown 自动分包，完整 `react-dom` 包独立成块，浏览器构建另将首屏共用的三个插件贡献模块合并为一次请求，不设置 `maxSize`、不按包内部模块继续切分。历史上 `react` / `antd` / `vendor` 自定义分组曾把 `@ant-design/colors` 基类与子类拆开，导致 Electron 白屏，禁止恢复。纯领域/契约包声明 `sideEffects: false`，antd 组件使用稳定深路径导入；每个 Web 构建都会执行 `scripts/verify-web-bundle-budget.mjs`，要求任一 JS chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。UI 侧懒加载使用 `React.lazy` + 每组件独立 `<Suspense>` + `useOpenedOnce` 门控；连接设置在宿主就绪后加载，兼容性/恢复横幅按条件加载。弹窗入口支持悬停和聚焦预取，剩余弹窗在首次指针或键盘操作后空闲预取。**浏览器 dev 不打包**，分包改动必须验证四端生产产物。jsdom 单测里懒加载组件首次挂载要异步等待。
-- **平台宿主懒加载边界**：`App.tsx` 先同步渲染启动骨架，首帧后动态加载共享组合根 `host-assembly.ts` / `platform-context.ts`；`loadPlatformHostFactory` 再按平台动态 `import()` 专属宿主。开发服务器使用 `host-factories/loader.ts` 做运行时平台探测；生产构建把 `./host-factories/loader` 别名到 `loader.browser.ts` / `loader.electron.ts` / `loader.vscode.ts` / `loader.android.ts`，只保留共享 Browser Host 与目标平台工厂，Vite 构建会校验其他工厂或 `@capacitor/*` 不得进入产物。Android 探测只走 `@mamep2026/platform-android/detect-android` 纯子路径，禁止从 Android 包根入口导入探测函数；`@capacitor/core` / `@capacitor/app` **只能**从 `host-factories/android.ts` 经 `/capacitor`、`/capacitor-files`、`/capacitor-app` 子路径可达。装配取消必须用 `AbortSignal`，并在每个 `await` 后检查 `aborted`。启动骨架由 `useAppStore.hostStatus` 驱动，失败时保持「无 Host 可操作」。首屏字节口径为「HTML + 入口 + `modulepreload` + CSS」。
-- **C# 构建报 `MSB4062`（加载 `Microsoft.NET.ProjectData.Tasks.WriteProjectDataSliceTask` 失败，缺 `System.Runtime 10.0.0.0`）**：这是 VS Code C# DevKit 的 ProjectData 写入器被启用后的问题。DevKit 的 `Microsoft.NET.ProjectData.targets` 需要 .NET 10 运行时，而本仓库使用 .NET 8 SDK。命令行构建不需要该写入器，因此 `tooling/serial-picker-agent`、`apps/winform`、`apps/winform-tests` 三个项目均在项目文件中设置 `EnableProjectDataOnBuild=false`（项目级值覆盖环境变量）。若在新增的 C# 项目中遇到同样错误，请照此设置。
+- **构建代码分割（懒加载 + rolldown 自动分包）**：四端渲染器共用 `apps/web/vite.config.ts`。应用与 antd 使用 rolldown 自动分包，完整 `react-dom` 包独立成块，浏览器构建另将首屏共用的三个插件贡献模块合并为一次请求，不设置 `maxSize`、不按包内部模块继续切分。历史上 `react` / `antd` / `vendor` 自定义分组曾把 `@ant-design/colors` 基类与子类拆开，导致 Electron 白屏，禁止恢复。纯领域/契约包声明 `sideEffects: false`，antd 组件使用稳定深路径导入；每个 Web 构建都会执行 `scripts/quality/verify-web-bundle-budget.mjs`，要求任一 JS chunk ≤ 400 KiB、首屏 gzip ≤ 450 KiB。UI 侧懒加载使用 `React.lazy` + 每组件独立 `<Suspense>` + `useOpenedOnce` 门控；连接设置在宿主就绪后加载，兼容性/恢复横幅按条件加载。弹窗入口支持悬停和聚焦预取，剩余弹窗在首次指针或键盘操作后空闲预取。**浏览器 dev 不打包**，分包改动必须验证四端生产产物。jsdom 单测里懒加载组件首次挂载要异步等待。
+- **平台宿主懒加载边界**：`App.tsx` 先同步渲染启动骨架，首帧后动态加载共享组合根 `host-assembly.ts` / `platform-context.ts`；`loadPlatformHostFactory` 再按平台动态 `import()` 专属宿主。开发服务器使用 `hosts/factories/loader.ts` 做运行时平台探测；生产构建把 `../hosts/factories/loader` 别名到 `loader.browser.ts` / `loader.electron.ts` / `loader.vscode.ts` / `loader.android.ts` / `loader.winform.ts`，只保留共享 Browser Host 与目标平台工厂，Vite 构建会校验其他工厂或 `@capacitor/*` 不得进入产物。Android 探测只走 `@mamep2026/platform-android/detect-android` 纯子路径，禁止从 Android 包根入口导入探测函数；`@capacitor/core` / `@capacitor/app` **只能**从 `hosts/factories/android.ts` 经 `/capacitor`、`/capacitor-files`、`/capacitor-app` 子路径可达。装配取消必须用 `AbortSignal`，并在每个 `await` 后检查 `aborted`。启动骨架由 `useAppStore.hostStatus` 驱动，失败时保持「无 Host 可操作」。首屏字节口径为「HTML + 入口 + `modulepreload` + CSS」。
+- **C# 构建报 `MSB4062`（加载 `Microsoft.NET.ProjectData.Tasks.WriteProjectDataSliceTask` 失败，缺 `System.Runtime 10.0.0.0`）**：这是 VS Code C# DevKit 的 ProjectData 写入器被启用后的问题。DevKit 的 `Microsoft.NET.ProjectData.targets` 需要 .NET 10 运行时，而本仓库使用 .NET 8 SDK。命令行构建不需要该写入器，因此 `tools/serial-picker-agent`、`apps/winform`、`tests/winform` 三个项目均在项目文件中设置 `EnableProjectDataOnBuild=false`（项目级值覆盖环境变量）。若在新增的 C# 项目中遇到同样错误，请照此设置。
 
 ## 测试约定与测试基础设施
 
 - **测试执行时机由用户决定**：不要求每次变更后都跑测试（尤其耗时较长的 e2e / acceptance）；用户未要求时 AI 不得擅自长时间跑测试，也不得谎报已执行。用户要求测试先行时遵循 TDD / ATDD；要求执行某类测试时按 [AGENTS.md](../AGENTS.md) 的测试与验证要求准备用例。
 - Android 真机 e2e 为独立命令 `pnpm test:e2e:android`（需真机 + USB 调试 + 解锁屏幕；无设备即失败不静默跳过），**不进 `pnpm test:all`**（依赖硬件，由用户决定执行时机）。`pnpm build:android` 需 JDK ≤24（脚本自动探测）。
-- 包内单测用 vitest（每包 `pnpm test`）；调度测试用 Virtual Clock + FakeTransport（packages/test-kit）。
+- 包内单测用 vitest（每包 `pnpm test`）；调度测试用 Virtual Clock + FakeTransport（packages/testing/test-kit）。
 - Electron 侧单测：`apps/electron`（IPC 校验/分发 + Preload 白名单桥 + Web Serial 权限模块 `serial-permissions.ts`）、`apps/web`（ElectronAppHost 复用浏览器路径：能力翻转、选口/取消、FC03/FC10 闭环、工作区委托）；E2E 在 `tests/e2e-electron/`（Playwright + Electron，`pnpm test:e2e:electron` 自动先 `build:electron` 再启动生产构建窗口断言：preload 白名单桥、能力矩阵、debug 探针、剪贴板、Renderer 安全边界、串口授权 + RTU 读写闭环（fake `navigator.serial` 注入）、无 console 错误、关窗退出）。
 - 浏览器端 E2E：Playwright 使用系统 Edge（`channel: "msedge"`），配置在 `tests/e2e-web/playwright.config.ts`；以 `?mockTransport=1` 启用 dev 内置模拟 Modbus RTU 传输（生产构建不启用）。工作流见 [浏览器端自动化测试](architecture/quality/testing/浏览器端自动化.md)。
 - dev server 是后台长驻进程，会话中可能被系统清理；测试前先确认 5173 端口，停了就重启 `pnpm dev`。
@@ -532,3 +532,27 @@ Main/Preload 桥与隔离 `userData`，检查原文字节、预览、导出、�
 
 类型约束、UTC 日期编辑、64 位整数回退及测试命令见
 [Unix 时间戳验证](testing/Unix时间戳.md)。该专项使用离线数据和模拟传输，不代表真实设备验证。
+
+## 目录和依赖检查
+
+从仓库根执行下列命令。Node.js 使用 24，安装依赖使用根清单指定的 pnpm 版本。
+
+| 命令 | 范围 |
+|---|---|
+| `pnpm check:structure` | 目录、脚本入口、公开导出、插件发现、工作区边界、文件依赖和未使用项 |
+| `pnpm check:dependencies` | dependency-cruiser 解析静态、动态和类型引用 |
+| `pnpm check:unused` | Knip 检查文件、导出、类型和依赖 |
+| `pnpm check:boundaries` | 检查本机工作区，包括本地插件包 |
+| `pnpm report:structure` | 在 `test-reports/structure/` 生成 Markdown、JSON 和 Graphviz DOT 文件 |
+
+`pnpm lint` 先运行 ESLint，再调用结构检查。结构检查覆盖版本库和未忽略的新文件，跳过本地私有插件。
+运行时依赖和带类型的依赖分别解析。只把静态运行时循环作为错误，动态加载和类型回路列入报告。
+同一目录直接包含超过 25 个 JS/TS 文件时给出提示。
+
+[存量清单](../tooling/architecture/baseline.json) 按问题类型、相对路径和目标标识已有问题。新增问题或工具执行失败会使命令返回非零。
+移动文件时只转换已有条目的路径。确认问题消除后删除条目。Knip 可能无法识别运行时入口，应先核查宿主启动、Worker、插件和打包配置。
+禁止根据报告自动删除代码。
+
+单测与实现相邻，集成测试放在包内 `tests/integration/`。Node 虚拟串口用例位于
+`packages/platform/platform-node/tests/integration/serial/`，只通过 `pnpm test:serial:virtual` 执行。
+插件 E2E 留在各插件的 `tests/e2e/` 下，Web 平台用例按功能归入 `tests/e2e-web/tests/` 子目录。

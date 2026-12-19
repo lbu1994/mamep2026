@@ -38,13 +38,15 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `apps/electron/`：Electron 主进程与 preload，负责窗口、安全消息桥、TCP 会话和本地工作区持久化。
 - `apps/vscode-extension/`：VSCode 扩展与 Extension Host，通过 Webview 加载共享界面并提供宿主侧通信能力。
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
-- `apps/winform/`：Windows Forms 与 WebView2 宿主；`apps/winform-tests/` 为 C# 宿主测试。
-- `packages/`：共享领域与基础设施包，包括寄存器模型、Modbus 协议、数据转换、通信会话、工作区、日志、插件 API、平台适配、共享 UI、主题和测试工具。
+- `apps/winform/`：Windows Forms 与 WebView2 宿主；`tests/winform/` 为 C# 宿主测试。
+- `packages/` 按领域、应用、平台、插件、界面和测试六类组织共享包，详见[项目结构](docs/architecture/总览.md#6-项目结构)。
 - `plugins/`：手动安装的扩展，包括协议、工具、示例面板和主题色插件；同类插件可放在分组目录（如 `plugins/memobus/`），每个插件的用途、构建与测试见其目录内的 README。`pnpm build:plugins` 将可安装产物生成到插件自己的 `release/`，并为分组目录生成一个 `<group>/release/<group>-plugins.json` 合并包。
 - `config/`：真实设备和自动化联调使用的连接参数。
-- `scripts/`：开发、构建、打包、图标、测试编排和 RTU/TCP 模拟从站工具。
+- `scripts/`：开发、构建、打包、测试编排和质量检查。
+- `tools/`：[模拟从站](tools/modbus-slave/README.md)、[串口选择助手](tools/serial-picker-agent/README.md)和 [Electron 串口探针](tools/electron-serial-probe/README.md)。
+- `tooling/`：共享 TypeScript 和架构检查配置。
+- `assets/icons/`：应用图标。
 - `tests/`：验收测试，以及 Web、Electron、VSCode、Android 的端到端测试。
-- `tooling/`：共享 TypeScript 配置及串口选择器自动化辅助工具。
 
 ## 常用命令
 

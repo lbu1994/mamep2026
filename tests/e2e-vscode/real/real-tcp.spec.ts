@@ -8,9 +8,9 @@ import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-f
  * 内共享 UI → Connection Settings 切 Modbus TCP → 按 config/connections.json
  * tcp-local-slave（host/port/unitId，本 spec 读取不硬编码）填表 → Extension Host
  * VscodeSessionHost.connectTcp 真实 TCP 连接真实 TCP 从站（runner 拉起的
- * scripts/modbus-slave/modbus-tcp-slave.mjs）。
+ * tools/modbus-slave/modbus-tcp-slave.mjs）。
  *
- * 门控：仅 MAMEP_REAL=1（由 scripts/e2e-real.mjs 设置）时运行；不设 MAMEP_FAKE_TCP。
+ * 门控：仅 MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 设置）时运行；不设 MAMEP_FAKE_TCP。
  * 运行方式：pnpm test:e2e:vscode:real（runner 预检 + 拉起 TCP 从站 + build:vscode）。
  *
  * 场景：连接 Online → FC03 读 / FC10 写 + 读回 → 写值门控 → 异常区 → no-response
@@ -27,7 +27,7 @@ import { isKnownVSCodeWebviewShellPageError } from "./known-upstream-errors";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 20_000;
 
-// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
+// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
   "真实端口测试需显式开启（MAMEP_REAL=1，由 pnpm test:e2e:vscode:real 触发）",

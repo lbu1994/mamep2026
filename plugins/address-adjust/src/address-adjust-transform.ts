@@ -1,5 +1,5 @@
 /**
- * Address Adjust 地址变换（插件外部化：自 packages/register-table/src/address.ts 移出）。
+ * Address Adjust 地址变换（插件外部化：自 packages/application/register-table/src/validation/address.ts 移出）。
  * 保留现名（用户决策）：transformId "address-adjust:subtract-one" 不变（工作区数据零迁移）。
  * 语义：ON 时发送地址 = 用户地址 − 1，0 下溢报错（决策）。
  */

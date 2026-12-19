@@ -17,5 +17,5 @@ description: 面向设备调试人员的跨平台 Modbus 工作台
 ## 新增一个工具页
 
 1. 先确定用户要完成的操作和结果。插件可以从侧栏打开独立标签页。宿主负责标签和容器，插件自行实现全部内容。入口和生命周期见[插件页面](docs/architecture/ports/plugin-api/插件契约.md#251-插件页面)，页面结构见[共享界面设计](docs/architecture/presentation/ui/共享界面.md)。
-2. 选用既有字体、间距、状态和焦点样式。先查[主题设计](docs/architecture/presentation/ui-theme/主题设计.md)和[基础主题定义](packages/ui-theme/src/base.ts)，再对照[共享外壳](packages/ui/src/MamepApp.tsx)、[计算器页面](plugins/crc-calculator/src/Calculator.tsx)或[原生 DOM 面板](plugins/example-panel/src/page.ts)。
-3. 按任务选用项目 skill。大改版、新页面和视觉评审用 [frontend-design](.agents/skills/frontend-design/SKILL.md)，布局和窄屏适配用 [css-modern-layouts](.agents/skills/css-modern-layouts/SKILL.md)。共享 React 组件设计与评审用 [vercel-composition-patterns](.agents/skills/vercel-composition-patterns/SKILL.md)。本项目使用 Vite，[vercel-react-best-practices](.agents/skills/vercel-react-best-practices/SKILL.md) 侧重客户端渲染、状态订阅和按需加载。
+2. 选用既有字体、间距、状态和焦点样式。先查[主题设计](docs/architecture/presentation/ui-theme/主题设计.md)和[基础主题定义](packages/presentation/ui-theme/src/base.ts)，再对照[共享外壳](packages/presentation/ui/src/app/MamepApp.tsx)、[计算器页面](plugins/crc-calculator/src/Calculator.tsx)或[原生 DOM 面板](plugins/example-panel/src/page.ts)。
+3. 按任务选用项目 skill。共享 React 组件设计与评审用 [vercel-composition-patterns](.agents/skills/vercel-composition-patterns/SKILL.md)。本项目使用 Vite，[vercel-react-best-practices](.agents/skills/vercel-react-best-practices/SKILL.md) 侧重客户端渲染、状态订阅和按需加载。

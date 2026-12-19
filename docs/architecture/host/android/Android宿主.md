@@ -5,9 +5,9 @@
 Android 是第四平台，使用 Capacitor 容器和 `AndroidAppHost`。宿主采用混合装配：
 
 - 通用工作区、UI、插件和本地能力委托共享的浏览器 Host 实现；
-- Modbus TCP 与 USB-RS485 通过 `packages/platform-android` 的 Host/Transport 适配器承载；
+- Modbus TCP 与 USB-RS485 通过 `packages/platform/platform-android` 的 Host/Transport 适配器承载；
 - UI 和共享包不得直接调用 Capacitor 原生插件；
-- Capacitor 原生插件只允许出现在 `apps/android` 和 `packages/platform-android`；
+- Capacitor 原生插件只允许出现在 `apps/android` 和 `packages/platform/platform-android`；
 - 协议、调度、转换和 Trace 继续复用共享实现，不在原生层复制 Modbus 业务规则。
 
 桥接协议采用版本化方法白名单、Zod 校验和 base64 字节载荷。原生侧只负责字节流、设备授权和连接生命周期，不实现功能码语义。
@@ -27,7 +27,7 @@ Android 能力矩阵由静态基线加必要的运行时探测生成：
 
 不支持的能力必须如实声明，不得因为其他平台支持而翻转 Android 能力位。
 
-文件桥由 [Android 装配入口](../../../../apps/web/src/host-factories/android.ts) 注入
+文件桥由 [Android 装配入口](../../../../apps/web/src/hosts/factories/android.ts) 注入
 `AndroidAppHost`，复用 `FileHost` 的打开/保存响应。详细契约、取消及失败副作用见
 [SAF 文本文件通道](../../adapters/platform-android/Capacitor适配.md#2-saf-文本文件通道)。
 

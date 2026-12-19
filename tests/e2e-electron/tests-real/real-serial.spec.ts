@@ -14,7 +14,7 @@ import {
  * 自动选择配置文件中指定的串口（config/connections.json rtu-com4-master.port，
  * 本 spec 读取该文件，不硬编码）→ 真实串口读写闭环。
  *
- * 门控：仅 MAMEP_REAL=1（由 scripts/e2e-real.mjs 设置）时运行。
+ * 门控：仅 MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 设置）时运行。
  * 运行方式：pnpm test:e2e:electron:real（runner 预检 + 拉起 COM5 从站）。
  *
  * 场景与浏览器 real-serial 一致：连接 Online → FC03 读 / FC10 写 + 读回 → 写值门控
@@ -46,7 +46,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 15_000;
 /**
  * ASCII 字符串区（从站保持寄存器 0x0010–0x001F，16 寄存器 = 32 字符）。
- * 期望文本直接由从站配置解码得出（`scripts/modbus-slave/modbus-slave.config.json`
+ * 期望文本直接由从站配置解码得出（`tools/modbus-slave/modbus-slave.config.json`
  * 为唯一事实源，与从站自测 / README 一致，测试内不硬编码字符串）。
  */
 function asciiStringRegion(): {
@@ -60,7 +60,7 @@ function asciiStringRegion(): {
     readFileSync(
       path.join(
         REPO_ROOT,
-        "scripts",
+        "tools",
         "modbus-slave",
         "modbus-slave.config.json",
       ),
@@ -74,7 +74,7 @@ function asciiStringRegion(): {
   }
   return { start, registerCount, text };
 }
-// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/e2e-real.mjs 设置）。
+// 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(
   process.env.MAMEP_REAL !== "1",
   "真实端口测试需显式开启（MAMEP_REAL=1，由 pnpm test:e2e:electron:real 触发）",

@@ -5,7 +5,7 @@
  * 加载 Vite dev server 的 index.html（渲染/HMR 由 Vite 处理，与浏览器/Electron 同页面）。
  * window.mamepHost 的建立方式（VSCode Webview 官方消息机制，见
  * code.visualstudio.com/api/extension-guides/webview）：
- *   - iframe 内应用（apps/web/src/vscode-dev-bridge.ts）把 window.parent.postMessage 封装
+ *   - iframe 内应用（apps/web/src/hosts/vscode/vscode-dev-bridge.ts）把 window.parent.postMessage 封装
  *     成 VsCodeApi，复用 platform-api 的 createVscodeBridge 设置 window.mamepHost
  *     （HostMessage v0 类型化 RPC）→ App.tsx 装配 VscodeAppHost，串口枚举走
  *     serial-enumerate RPC（Extension Host 真实串口列表，antd Select 下拉）；
@@ -20,7 +20,7 @@
  *   - 主 frame 加载完成时下发一次；
  *   - 转发 color-theme-changed Envelope 给 iframe 时顺带重下发；
  *   - 响应 iframe 的 theme-colors-request（闭合「主 frame 先跑、iframe 桥后装」竞态）。
- * 变量清单与 packages/ui-theme/src/theme-colors.ts 的 VSCODE_CSS_VAR_NAMES 同源。
+ * 变量清单与 packages/presentation/ui-theme/src/theme-colors.ts 的 VSCODE_CSS_VAR_NAMES 同源。
  */
 import { VSCODE_CSS_VAR_NAMES } from "@mamep2026/ui-theme/theme-colors";
 import type { HostThemeKind } from "./host-theme";

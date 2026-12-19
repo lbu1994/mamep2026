@@ -1,0 +1,65 @@
+{
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/**/*.test.mjs",
+        "scripts/quality/check-contrast.mjs",
+        "scripts/quality/summarize-field-performance.mjs",
+        "scripts/test/smoke-electron.mjs",
+        "tools/*/*.mjs",
+        "plugins/vitest*.ts",
+        "plugins/page-test-setup.ts"
+      ],
+      "project": [
+        "*.js",
+        "scripts/**/*.mjs",
+        "tools/**/*.mjs",
+        "plugins/*.ts",
+        "tooling/architecture/*.mjs"
+      ]
+    },
+    "apps/web": {
+      "entry": ["src/main.tsx", "src/**/loader.*.ts", "src/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "*.ts"]
+    },
+    "apps/electron": {
+      "entry": ["src/main/main.ts", "src/preload/preload.ts"]
+    },
+    "apps/vscode-extension": {
+      "entry": ["src/extension.ts", "src/webview/vscode-bridge.ts"]
+    },
+    "packages/*/*": {
+      "entry": [
+        "src/**/*.test.{ts,tsx}",
+        "tests/**/*.test.ts",
+        "src/**/*.worker.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx,mjs}", "tests/**/*.ts", "*.config.ts"]
+    },
+    "plugins/*": {
+      "entry": [
+        "src/{plugin,page,worker,runtime}.{ts,tsx}",
+        "src/build.mjs",
+        "src/**/*.test.{ts,tsx}",
+        "tests/**/*.{test,spec}.{ts,tsx}"
+      ]
+    },
+    "plugins/*/*": {
+      "entry": [
+        "src/{plugin,page,worker,runtime}.{ts,tsx}",
+        "src/build.mjs",
+        "src/**/*.test.{ts,tsx}",
+        "tests/**/*.{test,spec}.{ts,tsx}"
+      ]
+    },
+    "tests/*": {
+      "entry": [
+        "**/*.{test,spec,run}.ts",
+        "scripts/*.mjs",
+        "production-perf/performance-reporter.ts",
+        "fixtures/tcp-plugin.mjs"
+      ],
+      "project": ["**/*.{ts,tsx,mjs}"]
+    }
+  }
+}

@@ -5,7 +5,7 @@ namespace Mamep.WinForm;
 
 /// <summary>
 /// 单条 TCP 字节管道（只做 连接 / 读 / 写 / 关闭）。不解析 Modbus、不做分帧与 CRC（留在页面 JS 的 communication 层）。
-/// 错误码与 packages/platform-android 的 ANDROID_NATIVE_ERROR_CODES 同源，JS 侧据此映射统一错误模型。
+/// 错误码与 packages/platform/platform-android 的 ANDROID_NATIVE_ERROR_CODES 同源，JS 侧据此映射统一错误模型。
 /// </summary>
 internal sealed class TcpLink : IDisposable
 {

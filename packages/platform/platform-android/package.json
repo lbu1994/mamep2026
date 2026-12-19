@@ -1,0 +1,32 @@
+{
+  "name": "@mamep2026/platform-android",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./detect-android": "./src/capabilities/detect-android.ts",
+    "./capacitor": "./src/bridge/capacitor-bridge.ts",
+    "./capacitor-files": "./src/bridge/capacitor-files.ts",
+    "./capacitor-app": "./src/bridge/capacitor-app.ts",
+    "./testing": "./src/testing/fake-transport-bridge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@capacitor/app": "^8.1.1",
+    "@capacitor/core": "^8.5.1",
+    "@mamep2026/communication": "workspace:*",
+    "@mamep2026/domain": "workspace:*",
+    "@mamep2026/platform-api": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@mamep2026/typescript-config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

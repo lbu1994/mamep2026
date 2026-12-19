@@ -1,7 +1,7 @@
 /**
  * VSCode Webview 侧消息桥（生产路径；docs/TECH_DESIGN.md §6.3、§22.2、docs/AGENTS.md §23）。
  * 桥实现（createVscodeBridge + VsCodeApi）已下沉到 @mamep2026/platform-api（协议层共享，
- * dev 模式 iframe 内复用同一实现——apps/web/src/vscode-dev-bridge.ts），本文件仅：
+ * dev 模式 iframe 内复用同一实现——apps/web/src/hosts/vscode/vscode-dev-bridge.ts），本文件仅：
  *  1. 复导出（保持旧 import 路径兼容，含单测）；
  *  2. 顶层装配：vscode-bridge.js 在 Webview 主 frame 作为经典脚本注入时，同步执行
  *     acquireVsCodeApi()（仅在 Webview 主 frame 可用）并设置 window.mamepHost，

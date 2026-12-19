@@ -4,7 +4,7 @@
 
 **Base behavior**：`VscodeAppHost` 使用 Webview IndexedDB，Extension Host 拒绝工作区仓储请求。
 
-**Current behavior**：[Webview 仓储](../../../../apps/web/src/file-workspace-repository.ts)
+**Current behavior**：[Webview 仓储](../../../../apps/web/src/persistence/file-workspace-repository.ts)
 通过现有 HostMessage v0 调用
 [宿主仓储](../../../../apps/vscode-extension/src/workspace-repository.ts)。
 打开文件夹或 `.code-workspace` 时使用 `workspaceState`；空窗口使用 `globalState`。

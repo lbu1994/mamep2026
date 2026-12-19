@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "pretest": "node ../../scripts/build-android.mjs",
+    "pretest": "node ../../scripts/build/build-android.mjs",
     "test": "playwright test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."

@@ -12,7 +12,7 @@ VSCode、Android 共用同一份共享代码。
 - **RTU**：走页面内 Web Serial。WebView2 会弹出原生串口选择器（P0 已验证，见下文）。
 - **TCP**：WebView2 页面无法直连 TCP，因此经字节桥由宿主 `TcpLink`（`TcpClient`）承担 socket。
 - **保持唤醒**：`setKeepScreenOn` 由宿主 `SetThreadExecutionState` 实现。
-- **图标**：与 Electron / VSCode / Android 共用 `build/icon.ico`（由 `build/AppIcon.svg` 生成），同时作为 exe 图标与窗口图标。
+- **图标**：与 Electron / VSCode / Android 共用 `assets/icons/icon.ico`（由 `assets/icons/AppIcon.svg` 生成），同时作为 exe 图标与窗口图标。
 
 代码位置：
 
@@ -25,7 +25,7 @@ VSCode、Android 共用同一份共享代码。
 | `KeepAwake.cs` | 保持唤醒的 Windows 原生调用 |
 | `WinFormHost.csproj` | 构建配置（图标、嵌入资源、复制页面产物） |
 
-页面侧实现位于 `packages/platform-winform`，宿主装配位于 `apps/web/src/winform-app-host.ts`。
+页面侧实现位于 `packages/platform/platform-winform`，宿主装配位于 `apps/web/src/hosts/winform/winform-app-host.ts`。
 
 ## 前置条件
 
@@ -71,7 +71,7 @@ $env:MAMEP_WINFORM_DEV_URL = "http://localhost:5173/"
 ## 测试
 
 ```powershell
-# C# 宿主单元测试（xUnit，apps/winform-tests）：使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上运行
+# C# 宿主单元测试（xUnit，tests/winform）：使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上运行
 pnpm test:winform
 
 # 页面侧单元测试（platform-winform、apps/web 宿主路由、platform-api 串口参数）：随 pnpm test 执行

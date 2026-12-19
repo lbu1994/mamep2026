@@ -18,7 +18,7 @@ socket/USB 生命周期和权限，不得实现功能码、CRC、调度或 Modbu
 因此接缝保持在 `TransportPort` 字节流，而不是 `readHoldingRegisters` 一类
 功能码方法。
 
-原生插件保留在 `apps/android` 内部，由 `packages/platform-android` 提供 JS 侧封装；
+原生插件保留在 `apps/android` 内部，由 `packages/platform/platform-android` 提供 JS 侧封装；
 不创建独立的 Capacitor 插件包。该边界避免 pnpm 符号链接和 Capacitor 插件自动发现带来的
 构建耦合，同时仍由能力矩阵和 Host 隔离平台差异。
 
@@ -71,7 +71,7 @@ Handler 调度延迟可能推迟实际回调执行，后续输入也检查期限
 当前无可用测试环境，缺少已授权 Android 真机及可执行持续输入、物理拔插的 USB
 串口对端，接收聚合与拔插专项暂不进行测试验证；架构结论不代表上述真机用例已通过。
 
-桥契约采用与 HostMessage v0 相同的安全姿态：版本化信封 + Zod 校验 + 方法白名单（`packages/platform-android/src/bridge-contract.ts`）。
+桥契约采用与 HostMessage v0 相同的安全姿态：版本化信封 + Zod 校验 + 方法白名单（`packages/platform/platform-android/src/bridge/bridge-contract.ts`）。
 
 超时从 `transport.write()` resolve 后开始计时，Capacitor 桥的往返延迟也计入预算。
 Android composition root 因而使用 300 ms / 2 次的本平台默认值，不修改全局
@@ -89,9 +89,9 @@ Android composition root 因而使用 300 ms / 2 次的本平台默认值，不�
 
 实现分工：
 
-- [file-bridge-contract.ts](../../../../packages/platform-android/src/file-bridge-contract.ts)
+- [file-bridge-contract.ts](../../../../packages/platform/platform-android/src/bridge/file-bridge-contract.ts)
   定义版本 `1`、方法白名单和严格请求/响应 Schema；
-- [AndroidTextFileHost](../../../../packages/platform-android/src/android-text-file-host.ts)
+- [AndroidTextFileHost](../../../../packages/platform/platform-android/src/transport/android-text-file-host.ts)
   校验入参、响应和 UTF-8 字节预算，转换结构化错误；
 - [MamepFilesPlugin](../../../../apps/android/android/app/src/main/java/com/mamep2026/app/MamepFilesPlugin.kt)
   通过 SAF 弹出系统选择器，在单独线程执行文件 I/O；

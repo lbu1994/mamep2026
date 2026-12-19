@@ -17,7 +17,7 @@ const ROOT = path.resolve(
 );
 const SLAVE_SCRIPT = path.resolve(
   ROOT,
-  "scripts/modbus-slave/modbus-rtu-slave.mjs",
+  "tools/modbus-slave/modbus-rtu-slave.mjs",
 );
 const E2E_VSCODE = path.resolve(ROOT, "tests/e2e-vscode");
 const extensionDevelopmentPath = path.resolve(ROOT, "apps/vscode-extension");

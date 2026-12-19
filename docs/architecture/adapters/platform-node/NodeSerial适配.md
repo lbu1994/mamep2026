@@ -2,13 +2,13 @@
 
 ## 1. Node Serial Adapter
 
-> 实现边界：`packages/platform-node` 提供 `NodeSerialTransport`、`NodePlatformHost`、
+> 实现边界：`packages/platform/platform-node` 提供 `NodeSerialTransport`、`NodePlatformHost`、
 > 错误映射、能力描述和注入式 `SerialPortLike` 隔离面。
 >
 > - VSCode 使用 Node Serial Adapter；
 > - Electron RTU 使用 Renderer Web Serial Adapter。
 
-`packages/platform-node` 的 Node Serial Adapter 供 VSCode 使用；Electron RTU 使用 Web Serial Adapter。
+`packages/platform/platform-node` 的 Node Serial Adapter 供 VSCode 使用；Electron RTU 使用 Web Serial Adapter。
 
 ## 2. 选型与封装边界
 
@@ -21,7 +21,7 @@
 - 可封装为业务无关适配器，不让库类型进入 Domain、Application、UI、工作区或插件 API；
 - 现有 pnpm workspace 已允许其原生绑定构建。
 
-具体依赖只在 `packages/platform-node` 的串口适配器内出现。测试通过注入式 `SerialPortLike` / `SerialPortFactoryLike` 隔离真实库，真实实现只在 `real-serial-port.ts`；`NodeSerialTransport` 只处理字节、连接状态和结构化错误。
+具体依赖只在 `packages/platform/platform-node` 的串口适配器内出现。测试通过注入式 `SerialPortLike` / `SerialPortFactoryLike` 隔离真实库，真实实现只在 `real-serial-port.ts`；`NodeSerialTransport` 只处理字节、连接状态和结构化错误。
 
 Electron Main 与 VSCode Extension Host 可以共享：
 

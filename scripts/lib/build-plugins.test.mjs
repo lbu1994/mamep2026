@@ -40,7 +40,7 @@ describe("plugin distribution build", () => {
     // Run the real entry point outside the repository to check path resolution.
     output = execFileSync(
       process.execPath,
-      [path.join(ROOT, "scripts/build-plugins.mjs")],
+      [path.join(ROOT, "scripts/build/build-plugins.mjs")],
       {
         cwd: tmpdir(),
         encoding: "utf8",

@@ -11,14 +11,14 @@
 
 | 层级 | 用例入口 | 验证内容 |
 | --- | --- | --- |
-| 转换 | [unix-timestamp.test.ts](../../packages/data-conversion/src/unix-timestamp.test.ts) | 纪元、32 位上界、闰年、非法日期、精度拒绝、日期上界、64 位最大值、错误 word 和数量 |
-| 寄存器表 | [unix-timestamp.test.ts](../../packages/register-table/src/unix-timestamp.test.ts) | 类型切换、子行编辑、范围变化、轮询、错误响应不覆盖 Data |
-| 读写 | [table-service.test.ts](../../packages/register-table/src/table-service.test.ts) | FC03/FC10、逐 word 回读比较、批读及报文字节 |
-| 剪贴板 | [row-clipboard.test.ts](../../packages/register-table/src/row-clipboard.test.ts) | CSV 和粘贴保留类型、数量及精确文本 |
-| 工作区 | [schema.test.ts](../../packages/workspace/src/schema.test.ts) | 导出、导入、再导出保持类型、原始 word 和整数文本 |
-| UI | [RegisterTable.unix-timestamp.test.tsx](../../packages/ui/src/components/RegisterTable.unix-timestamp.test.tsx) | 日期输入、整数回退、非法草稿、范围缩小后的精度错误、读取覆盖草稿、撤销重做 |
-| 宿主 | [host-assembly.test.ts](../../apps/web/src/host-assembly.test.ts) | 错误响应长度记录失败并保留 Data |
-| 浏览器 | [unix-timestamp.spec.ts](../../tests/e2e-web/tests/unix-timestamp.spec.ts) | 系统 Edge、上海/纽约时区、选项禁用、日期弹层确认、毫秒保持、模拟设备读写、整数回退、Trace 精度 |
+| 转换 | [unix-timestamp.test.ts](../../packages/domain/data-conversion/src/unix-timestamp.test.ts) | 纪元、32 位上界、闰年、非法日期、精度拒绝、日期上界、64 位最大值、错误 word 和数量 |
+| 寄存器表 | [unix-timestamp.test.ts](../../packages/application/register-table/src/operations/unix-timestamp.test.ts) | 类型切换、子行编辑、范围变化、轮询、错误响应不覆盖 Data |
+| 读写 | [table-service.test.ts](../../packages/application/register-table/src/operations/table-service.test.ts) | FC03/FC10、逐 word 回读比较、批读及报文字节 |
+| 剪贴板 | [row-clipboard.test.ts](../../packages/application/register-table/src/operations/row-clipboard.test.ts) | CSV 和粘贴保留类型、数量及精确文本 |
+| 工作区 | [schema.test.ts](../../packages/application/workspace/src/schema.test.ts) | 导出、导入、再导出保持类型、原始 word 和整数文本 |
+| UI | [RegisterTable.unix-timestamp.test.tsx](../../packages/presentation/ui/src/features/register-table/components/RegisterTable.unix-timestamp.test.tsx) | 日期输入、整数回退、非法草稿、范围缩小后的精度错误、读取覆盖草稿、撤销重做 |
+| 宿主 | [host-assembly.test.ts](../../apps/web/src/platform/host-assembly.test.ts) | 错误响应长度记录失败并保留 Data |
+| 浏览器 | [unix-timestamp.spec.ts](../../tests/e2e-web/tests/register-table/unix-timestamp.spec.ts) | 系统 Edge、上海/纽约时区、选项禁用、日期弹层确认、毫秒保持、模拟设备读写、整数回退、Trace 精度 |
 
 ## 执行命令
 

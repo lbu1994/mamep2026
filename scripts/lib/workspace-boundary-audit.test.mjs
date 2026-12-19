@@ -211,7 +211,7 @@ describe("workspace boundary audit", () => {
     assert.equal(
       findPlatformBoundaryViolation({
         packageName: "@mamep2026/web",
-        relativePath: "src/host-factories/android.ts",
+        relativePath: "src/hosts/factories/android.ts",
         specifier: "@mamep2026/platform-android/capacitor",
       }),
       null,
@@ -219,7 +219,7 @@ describe("workspace boundary audit", () => {
     assert.equal(
       findPlatformBoundaryViolation({
         packageName: "@mamep2026/platform-node",
-        relativePath: "src/real-serial-port.ts",
+        relativePath: "src/serial/real-serial-port.ts",
         specifier: "serialport",
       }),
       null,
@@ -227,7 +227,7 @@ describe("workspace boundary audit", () => {
     assert.equal(
       findPlatformBoundaryViolation({
         packageName: "@mamep2026/platform-node",
-        relativePath: "src/node-platform-host.ts",
+        relativePath: "src/host/node-platform-host.ts",
         specifier: "serialport",
       })?.code,
       "PLATFORM_BOUNDARY_VIOLATION",

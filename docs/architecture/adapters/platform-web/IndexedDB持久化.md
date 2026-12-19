@@ -25,7 +25,7 @@
 
 **Base behavior**：主记录损坏后直接载入备份，随后自动保存可能把损坏主记录轮转到备份。
 
-**Current behavior**：[IndexedDBWorkspaceRepository](../../../../packages/platform-web/src/indexeddb-repository.ts)
+**Current behavior**：[IndexedDBWorkspaceRepository](../../../../packages/platform/platform-web/src/storage/indexeddb-repository.ts)
 在 `workspace` 无法通过工作区解析时设置恢复保护，将原记录和来源写入
 `workspace-recovery-<SHA-256>` 独立键，再校验 `workspace-backup`。
 主记录不存在但备份仍存在时，也进入预览；两者均不存在才按首次启动处理。

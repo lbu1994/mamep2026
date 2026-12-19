@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 // 浏览器端「真实端口」e2e：系统 Edge + 有头（headless 无法弹出系统 Web Serial picker）。
-// 仅由 scripts/e2e-real.mjs 以 MAMEP_REAL=1 调用（pnpm test:e2e:web:real）；
+// 仅由 scripts/test/e2e-real.mjs 以 MAMEP_REAL=1 调用（pnpm test:e2e:web:real）；
 // 未设置 MAMEP_REAL 时用例自行 skip。
 export default defineConfig({
   testDir: "./tests-real",

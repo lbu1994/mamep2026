@@ -1,8 +1,13 @@
 packages:
   - "apps/*"
-  - "packages/*"
+  - "packages/domain/*"
+  - "packages/application/*"
+  - "packages/platform/*"
+  - "packages/plugin/*"
+  - "packages/presentation/*"
+  - "packages/testing/*"
   - "plugins/*"
-  - "plugins/memobus/*"
+  - "plugins/*/*"
   - "tooling/*"
   - "tests/*"
 

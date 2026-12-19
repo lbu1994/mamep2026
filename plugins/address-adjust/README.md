@@ -26,8 +26,8 @@
 | `src/plugin.ts` | 单文件 entry：导出 `manifest` 与 `activate(ctx)`，经 `ctx.registries.addressTransform` 注册变换 |
 | `src/address-adjust-transform.ts` | 变换实现与 resolver（`resolveAddressAdjustTransform` / `createAddressAdjustResolver`） |
 | `src/plugin.test.ts` | manifest、注册、重复注册隔离、变换语义单测 |
-| `src/lifecycle-integration.test.ts` | 批准、启停、快照、宿主重建与卸载持久化 |
-| `src/session-integration.test.ts` | 经真实 `RtuSessionHost` 验证表级开关、实际发送地址、地址 0 下溢、插件停用后的请求中断 |
+| `tests/integration/lifecycle-integration.test.ts` | 批准、启停、快照、宿主重建与卸载持久化 |
+| `tests/integration/session-integration.test.ts` | 经真实 `RtuSessionHost` 验证表级开关、实际发送地址、地址 0 下溢、插件停用后的请求中断 |
 | `tests/e2e/web/address-adjust.spec.ts` | 浏览器端表工具栏、每表独立、刷新恢复、移动视口菜单可见性 |
 
 ## 构建
@@ -48,5 +48,5 @@ pnpm --filter @mamep2026/address-adjust test:e2e:web
 
 - `test` 收集插件目录内的 Vitest 单元与集成测试。
 - `test:e2e:web` 先构建插件产物，再由 `@mamep2026/e2e-web` 的 `address-adjust` Playwright project 运行 `tests/e2e/web`。
-- 公共夹具位于 `packages/test-kit/src/plugin.ts`，从 `@mamep2026/test-kit/plugin` 导入。
+- 公共夹具位于 `packages/testing/test-kit/src/plugin.ts`，从 `@mamep2026/test-kit/plugin` 导入。
 - Electron / VSCode / Android 的宿主执行、存储与真机行为不属于本插件的离线测试范围；对应平台 E2E 使用各自的合成夹具或真实设备验证。

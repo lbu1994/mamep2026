@@ -45,12 +45,12 @@ WinForm 宿主在 Windows 原生窗口中内嵌 WebView2，运行 `apps/web` 的
 | `apps/winform/BridgeProtocol.cs` | 协议纯逻辑：信封解析、参数校验、应答与事件构造（不依赖 WebView2，可单测）。 |
 | `apps/winform/TcpLink.cs` | 单条 TCP 字节管道：连接、读循环、写、关闭；错误码与 Android 同源。 |
 | `apps/winform/KeepAwake.cs` | 保持唤醒的 Windows 原生调用。 |
-| `apps/winform/WinFormHost.csproj` | 构建配置：`ApplicationIcon` 与嵌入资源共用 `build/icon.ico`；复制 `apps/web/dist-winform` 到输出目录 `web\`。 |
-| `apps/winform-tests/` | xUnit 单元测试项目（`pnpm test:winform`）。 |
-| `packages/platform-winform/` | 页面侧桥（`webview2-bridge.ts`）、协议 Schema（`webview2-protocol.ts`）、TCP 传输打开（`winform-tcp-platform.ts`）、能力（`winform-capabilities.ts`）、探测（`detect-winform.ts`）。 |
-| `apps/web/src/winform-app-host.ts` | 宿主类：RTU 与通用能力沿用浏览器路径，TCP 路由到本地 `TcpSessionHost`。 |
-| `apps/web/src/host-factories/winform.ts`、`loader.winform.ts` | 装配工厂与生产构建加载器；缺少 `window.chrome.webview` 时明确失败。 |
-| `apps/web/src/platform-detect.ts` | 运行时探测的 `winform` 分支（宿主桥优先，其次 WinForm 标记，最后 Capacitor）。 |
+| `apps/winform/WinFormHost.csproj` | 构建配置：`ApplicationIcon` 与嵌入资源共用 `assets/icons/icon.ico`；复制 `apps/web/dist-winform` 到输出目录 `web\`。 |
+| `tests/winform/` | xUnit 单元测试项目（`pnpm test:winform`）。 |
+| `packages/platform/platform-winform/` | 页面侧桥（`webview2-bridge.ts`）、协议 Schema（`webview2-protocol.ts`）、TCP 传输打开（`winform-tcp-platform.ts`）、能力（`winform-capabilities.ts`）、探测（`detect-winform.ts`）。 |
+| `apps/web/src/hosts/winform/winform-app-host.ts` | 宿主类：RTU 与通用能力沿用浏览器路径，TCP 路由到本地 `TcpSessionHost`。 |
+| `apps/web/src/hosts/factories/winform.ts`、`loader.winform.ts` | 装配工厂与生产构建加载器；缺少 `window.chrome.webview` 时明确失败。 |
+| `apps/web/src/platform/platform-detect.ts` | 运行时探测的 `winform` 分支（宿主桥优先，其次 WinForm 标记，最后 Capacitor）。 |
 
 ## 4. 字节传输桥协议
 
@@ -133,10 +133,10 @@ TCP：
 
 | 层级 | 位置 | 执行入口 | 覆盖 |
 | ---- | ---- | -------- | ---- |
-| 页面侧协议与桥单测 | `packages/platform-winform/src/*.test.ts` | `pnpm test`（turbo） | Schema 接受与拒绝、乱序应答、超时、迟到应答、closed/error 派发、能力冻结、探测判定、TCP 传输打开与失败映射。 |
+| 页面侧协议与桥单测 | `packages/platform/platform-winform/src/*.test.ts` | `pnpm test`（turbo） | Schema 接受与拒绝、乱序应答、超时、迟到应答、closed/error 派发、能力冻结、探测判定、TCP 传输打开与失败映射。 |
 | 宿主路由单测 | `apps/web/src/winform-app-host*.test.ts`、`platform-detect.winform.test.ts` | `pnpm test` | TCP 读帧的 FC03 字节（单元号、地址、数量）、`setSlaveAddress`、连接失败、远端断开、订阅取消、dispose；`winform` 平台判定顺序。 |
-| 串口参数 | `packages/platform-api/src/serial-parameter-winform.test.ts` | `pnpm test` | 与 Web Serial 适配器限制一致，XON/XOFF 被拒绝。 |
-| C# 协议与管道单测 | `apps/winform-tests/*.cs`（xUnit） | `pnpm test:winform` | 信封解析与拒绝、参数边界、base64、应答与事件 JSON 形状、错误码与 Android 同源、TCP 回环（连接、回显、远端断开、本地关闭不回调、连接失败、取消、未连接写入）、保持唤醒。 |
+| 串口参数 | `packages/platform/platform-api/src/serial-parameter-winform.test.ts` | `pnpm test` | 与 Web Serial 适配器限制一致，XON/XOFF 被拒绝。 |
+| C# 协议与管道单测 | `tests/winform/*.cs`（xUnit） | `pnpm test:winform` | 信封解析与拒绝、参数边界、base64、应答与事件 JSON 形状、错误码与 Android 同源、TCP 回环（连接、回显、远端断开、本地关闭不回调、连接失败、取消、未连接写入）、保持唤醒。 |
 
 手动或半自动（未纳入自动化）：
 

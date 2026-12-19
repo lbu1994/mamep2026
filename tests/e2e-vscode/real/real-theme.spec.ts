@@ -6,7 +6,7 @@
  * editor-background、layout=sideBar-background）；会话中切换 workbench 主题实时生效；
  * 面板关闭重开主题令牌仍正确；无 console 错误。
  *
- * 门控：MAMEP_REAL=1（由 scripts/e2e-real.mjs 触发 pnpm test:e2e:vscode:real）。
+ * 门控：MAMEP_REAL=1（由 scripts/test/e2e-real.mjs 触发 pnpm test:e2e:vscode:real）。
  * 不依赖串口/TCP，仅验证主题链路。
  */
 import { expect, test } from "vscode-test-playwright";

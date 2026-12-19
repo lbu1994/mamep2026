@@ -134,7 +134,7 @@ Custom 后允许编辑。POLY 采用正常形式并省略最高位，REFIN 和 R
 
 ### 测试归属
 
-- `tests/unit/`：CRC 标准向量、独立位除法参考、编码及输入校验。
+- `src/`：CRC 标准向量、独立位除法参考、编码及输入校验。
 - `tests/integration/`：真实控制器、注册表、生命周期、隔离 Worker 与实际入口打包。
 - `tests/e2e/{web,electron,vscode,android}/`：插件在四个平台的实际界面流程。
 - 插件专属辅助代码位于 `tests/e2e/helpers.ts`；平台通用启动夹具通过公开包导出复用。
@@ -142,13 +142,13 @@ Custom 后允许编辑。POLY 采用正常形式并省略最高位，REFIN 和 R
 主程序的通用页面容器、文件边界、消息及生命周期测试放在 `plugins` 外对应包中。
 Vitest 只收集 unit/integration，Playwright 只收集 e2e，避免重复执行。
 
-本插件 `vitest.config.ts` 只收集 `tests/unit/**` 和 `tests/integration/**`。
+本插件 `vitest.config.ts` 只收集 `src/**` 和 `tests/integration/**`。
 四端 Playwright project 名均为 `crc-calculator`；`discoverPluginProjects` 按
 `plugins/<目录>/tests/e2e/<平台>` 发现。通用桌面启动夹具位于
 `tests/e2e-fixtures/src/desktop-app.ts`，通过 `@mamep2026/e2e-fixtures` 公开导出复用。
 
 主程序的页面 Schema、权限、消息、二进制文件和标签页测试保留在
-`packages/plugin-api`、`packages/platform-web`、`packages/ui`，不包含 CRC 业务断言。
+`packages/plugin/plugin-api`、`packages/platform/platform-web`、`packages/presentation/ui`，不包含 CRC 业务断言。
 `scripts/lib/test-plan-audit.test.mjs` 检查插件包入口、集成文件和编排归属。
 
 ### 收集与编排

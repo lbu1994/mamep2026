@@ -8,7 +8,7 @@ const SOURCE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/;
 const TEST_SOURCE_PATTERN =
   /\.(?:test|spec|run)\.[cm]?[jt]sx?$|(?:^|\/)(?:test|tests|testing)(?:\/|$)/;
 const CONFIG_SOURCE_PATTERN =
-  /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$|(?:^|\/)scripts?(?:\/|$)/;
+  /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$|(?:^|\/)(?:scripts?|tools|tooling)(?:\/|$)|^plugins\/page-test-setup\.ts$/;
 const NODE_BUILTINS = new Set(
   builtinModules.flatMap((moduleName) => [
     moduleName,
@@ -23,6 +23,7 @@ const PLATFORM_HOST_PACKAGES = new Set([
   "@mamep2026/platform-android",
   "@mamep2026/platform-node",
   "@mamep2026/platform-web",
+  "@mamep2026/platform-winform",
 ]);
 
 /**
@@ -103,32 +104,48 @@ function readWorkspacePatterns(root) {
 }
 
 function expandWorkspacePattern(root, pattern) {
-  const wildcardCount = [...pattern].filter((char) => char === "*").length;
-  if (wildcardCount === 0) {
-    return [path.resolve(root, pattern)];
+  let directories = [root];
+  for (const part of pattern.split("/")) {
+    if (part !== "*" && part.includes("*")) {
+      throw new Error(`unsupported workspace pattern: ${pattern}`);
+    }
+    directories = directories.flatMap((base) => {
+      if (part !== "*") return [path.resolve(base, part)];
+      if (!fs.existsSync(base)) return [];
+      return fs
+        .readdirSync(base, { withFileTypes: true })
+        .filter(
+          (entry) =>
+            entry.isDirectory() &&
+            entry.name !== "node_modules" &&
+            !entry.name.startsWith("."),
+        )
+        .map((entry) => path.join(base, entry.name));
+    });
   }
-  if (wildcardCount !== 1) {
-    throw new Error(`unsupported workspace pattern: ${pattern}`);
-  }
-  const [prefix, suffix] = pattern.split("*");
-  const base = path.resolve(root, prefix);
-  if (!fs.existsSync(base)) return [];
-  return fs
-    .readdirSync(base, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.resolve(base, `${entry.name}${suffix ?? ""}`))
-    .filter((directory) => fs.existsSync(path.join(directory, "package.json")));
+  return directories.filter((directory) =>
+    fs.existsSync(path.join(directory, "package.json")),
+  );
 }
 
 /**
  * 返回根应用包与 pnpm workspace 包。根包保留在审计内，避免根清单继续掩盖
  * 子包漏声明或保留已迁移到子包的重复 production dependency。
  */
-export function discoverWorkspacePackages(root) {
+export function discoverWorkspacePackages(root, files) {
   const directories = new Set([root]);
   for (const pattern of readWorkspacePatterns(root)) {
     for (const directory of expandWorkspacePattern(root, pattern)) {
-      directories.add(directory);
+      if (
+        !files ||
+        files.has(
+          toPosixPath(
+            path.relative(root, path.join(directory, "package.json")),
+          ),
+        )
+      ) {
+        directories.add(directory);
+      }
     }
   }
   return [...directories]
@@ -149,7 +166,18 @@ function collectSourceFiles(directory, root) {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const candidate = path.join(current, entry.name);
       if (entry.isDirectory()) {
-        visit(candidate);
+        if (
+          ![
+            "node_modules",
+            "obj",
+            "bin",
+            "dist",
+            "release",
+            "coverage",
+            ".turbo",
+          ].includes(entry.name)
+        )
+          visit(candidate);
       } else if (SOURCE_FILE_PATTERN.test(entry.name)) {
         files.push(candidate);
       }
@@ -162,7 +190,26 @@ function collectSourceFiles(directory, root) {
   }
   const sourceRoots = ["src", "scripts", "helpers"];
   // 根目录的 tests/* 是独立 workspace 包，根包审计不能递归吞并它们。
-  if (directory !== root) sourceRoots.push("tests");
+  if (directory !== root)
+    sourceRoots.push(
+      "tests",
+      "tests-real",
+      "real",
+      "production-perf",
+      "unit",
+      "fixtures",
+      "types",
+    );
+  else {
+    sourceRoots.push("tools", "tooling/architecture");
+    const plugins = path.join(root, "plugins");
+    if (fs.existsSync(plugins)) {
+      for (const entry of fs.readdirSync(plugins, { withFileTypes: true })) {
+        if (entry.isFile() && SOURCE_FILE_PATTERN.test(entry.name))
+          files.push(path.join(plugins, entry.name));
+      }
+    }
+  }
   for (const sourceRoot of sourceRoots) {
     const absoluteRoot = path.join(directory, sourceRoot);
     if (fs.existsSync(absoluteRoot)) visit(absoluteRoot);
@@ -354,17 +401,24 @@ export function findPlatformBoundaryViolation({
     }
   }
 
-  if (packageName === "@mamep2026/platform-android") {
+  if (
+    packageName === "@mamep2026/platform-android" ||
+    packageName === "@mamep2026/platform-winform"
+  ) {
     if (
       importsNodeBuiltin ||
       importedPackage === "electron" ||
       importedPackage === "vscode" ||
       importedPackage === "serialport" ||
+      (packageName === "@mamep2026/platform-android" &&
+        importedPackage === "@mamep2026/platform-winform") ||
+      (packageName === "@mamep2026/platform-winform" &&
+        isCapacitorModule(importedPackage)) ||
       importedPackage === "@mamep2026/platform-node"
     ) {
       return {
         code: "PLATFORM_BOUNDARY_VIOLATION",
-        message: "platform-android 不得引用 Node/Electron/VSCode 宿主能力",
+        message: "Invalid native host dependency",
       };
     }
   }
@@ -375,6 +429,7 @@ export function findPlatformBoundaryViolation({
       importedPackage === "vscode" ||
       importedPackage === "@mamep2026/platform-web" ||
       importedPackage === "@mamep2026/platform-android" ||
+      importedPackage === "@mamep2026/platform-winform" ||
       isCapacitorModule(importedPackage)
     ) {
       return {
@@ -384,11 +439,11 @@ export function findPlatformBoundaryViolation({
     }
     if (
       importedPackage === "serialport" &&
-      normalizedPath !== "src/real-serial-port.ts"
+      normalizedPath !== "src/serial/real-serial-port.ts"
     ) {
       return {
         code: "PLATFORM_BOUNDARY_VIOLATION",
-        message: "serialport 必须封装在 src/real-serial-port.ts",
+        message: "serialport 必须封装在 src/serial/real-serial-port.ts",
       };
     }
   }
@@ -442,8 +497,10 @@ function collectViolation(violations, violation) {
   violations.push(violation);
 }
 
-export function auditWorkspaceBoundaries(root) {
-  const packages = discoverWorkspacePackages(root);
+export function auditWorkspaceBoundaries(root, files) {
+  const included = (file) =>
+    !files || files.has(toPosixPath(path.relative(root, file)));
+  const packages = discoverWorkspacePackages(root, files);
   const byName = new Map(packages.map((entry) => [entry.manifest.name, entry]));
   const violations = [];
   const runtimeGraph = new Map();
@@ -488,7 +545,7 @@ export function auditWorkspaceBoundaries(root) {
     ]);
     const usedByProductionSource = new Set();
     const moduleReferences = [];
-    const sourceFiles = collectSourceFiles(directory, root);
+    const sourceFiles = collectSourceFiles(directory, root).filter(included);
     sourceFileCount += sourceFiles.length;
 
     for (const sourceFile of sourceFiles) {

@@ -67,7 +67,7 @@ test("toolbar shows Address Adjust defaulting to OFF（Connection Settings 已�
   expect(errors).toEqual([]);
 });
 
-// Frame mapping and underflow are covered by plugins/address-adjust/src/session-integration.test.ts.
+// Frame mapping and underflow are covered by plugins/address-adjust/tests/integration/session-integration.test.ts.
 
 test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => {
   await openApp(page);

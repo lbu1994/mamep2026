@@ -34,7 +34,7 @@ export function resetDevFakeSerial(): void {
   devFakeSerialState.mustMultiStart = null;
 }
 
-/** CRC16（Modbus RTU）。权威实现见 packages/protocol-modbus/src/crc16.ts。 */
+/** CRC16（Modbus RTU）。权威实现见 packages/domain/protocol-modbus/src/crc16.ts。 */
 function crc16(bytes: Uint8Array): number {
   let crc = 0xffff;
   for (const byte of bytes) {

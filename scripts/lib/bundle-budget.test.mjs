@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { measureBundleBudget } from "../verify-web-bundle-budget.mjs";
+import { measureBundleBudget } from "../quality/verify-web-bundle-budget.mjs";
 
 function makeFixture({ initialPayload = "a", largeChunk = "b" } = {}) {
   const outputDir = mkdtempSync(path.join(tmpdir(), "mamep-bundle-budget-"));

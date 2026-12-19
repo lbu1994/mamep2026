@@ -23,7 +23,7 @@ export const CDP_PORT = 9222;
 export const ADB_TARGET = process.env.MAMEP_ANDROID_ADB_TARGET ?? "";
 /** 仓库根（本文件位于 tests/e2e-android/helpers/）。 */
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-/** debug APK 产物路径（scripts/build-android.mjs 产出）。 */
+/** debug APK 产物路径（scripts/build/build-android.mjs 产出）。 */
 export const APK_PATH = path.join(
   REPO_ROOT,
   "apps",
@@ -38,7 +38,7 @@ export const APK_PATH = path.join(
 );
 
 /**
- * adb 可执行文件。探测顺序与 `scripts/build-android.mjs` 一致（不依赖用户 shell 环境变量）：
+ * adb 可执行文件。探测顺序与 `scripts/build/build-android.mjs` 一致（不依赖用户 shell 环境变量）：
  * ANDROID_HOME → ANDROID_SDK_ROOT → Windows 默认 `%LOCALAPPDATA%\Android\Sdk` → PATH 中的 adb。
  */
 function adbBinary(): string {

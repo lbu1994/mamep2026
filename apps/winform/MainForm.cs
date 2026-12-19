@@ -27,7 +27,7 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>
-    /// 窗口图标：使用编译时嵌入的 build/icon.ico（多尺寸，与 exe 同源）。
+    /// 窗口图标：使用编译时嵌入的 assets/icons/icon.ico（多尺寸，与 exe 同源）。
     /// 嵌入资源缺失属于构建配置错误，直接抛出，不回退到系统默认图标。
     /// </summary>
     private static Icon LoadApplicationIcon()

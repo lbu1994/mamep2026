@@ -15,9 +15,9 @@
     <RootNamespace>Mamep.WinForm</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-    <!-- 与 Electron / VSCode / Android 同源的应用图标（build/AppIcon.svg → scripts/generate-icons.mjs → build/icon.ico）。 -->
-    <ApplicationIcon>..\..\build\icon.ico</ApplicationIcon>
-    <!-- 同 tooling/serial-picker-agent：命令行构建不运行 C# DevKit 的 ProjectData 写入器（避免 MSB4062）。 -->
+    <!-- 与 Electron / VSCode / Android 同源的应用图标（assets/icons/AppIcon.svg → scripts/build/generate-icons.mjs → assets/icons/icon.ico）。 -->
+    <ApplicationIcon>..\..\assets\icons\icon.ico</ApplicationIcon>
+    <!-- 同 tools/serial-picker-agent：命令行构建不运行 C# DevKit 的 ProjectData 写入器（避免 MSB4062）。 -->
     <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
   </PropertyGroup>
 
@@ -27,14 +27,14 @@
     <PackageReference Include="System.Text.Json" Version="10.0.15" />
   </ItemGroup>
 
-  <!-- 单元测试项目（apps/winform-tests）可访问协议纯逻辑与 TCP 管道的 internal 成员。 -->
+  <!-- 单元测试项目（tests/winform）可访问协议纯逻辑与 TCP 管道的 internal 成员。 -->
   <ItemGroup>
     <InternalsVisibleTo Include="WinFormHost.Tests" />
   </ItemGroup>
 
   <!-- 窗口图标：同一份 icon.ico 嵌入程序集（LogicalName=icon.ico），由 MainForm 设置为 Form.Icon。 -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\build\icon.ico" LogicalName="icon.ico" />
+    <EmbeddedResource Include="..\..\assets\icons\icon.ico" LogicalName="icon.ico" />
   </ItemGroup>
 
   <!-- 生产页面：apps/web 的 winform 构建产物（pnpm build:winform → apps/web/dist-winform）复制到输出目录 web\ 下。 -->

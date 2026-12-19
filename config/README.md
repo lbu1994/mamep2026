@@ -45,14 +45,14 @@
 }
 ```
 
-- 省略的字段按默认值回填（见上表）；字段语义与 `packages/domain` 的 `RtuConnectionProfile`/`TcpConnectionProfile` 对齐（脚本侧 raw JSON 解析，不引入 Zod）。
+- 省略的字段按默认值回填（见上表）；字段语义与 `packages/domain/domain` 的 `RtuConnectionProfile`/`TcpConnectionProfile` 对齐（脚本侧 raw JSON 解析，不引入 Zod）。
 - `slaveAddress` 是该连接对象的默认从站地址；`port` 是配置文件特有字段；`connectionProfiles` 持久化不包含串口名。
 
 ## 消费方（仅测试/验证脚本）
 
-1. **`scripts/e2e-real.mjs`**：经 `scripts/lib/connection-config.mjs` 的 `findConnection()` 读取
+1. **`scripts/test/e2e-real.mjs`**：经 `scripts/lib/connection-config.mjs` 的 `findConnection()` 读取
    `rtu-com4-master` / `tcp-local-slave` 主站连接参数与 TCP 端口（预检与门控）。
-2. **`scripts/prototype/electron-serial-probe.mjs`**：主站连接参数（COM4/9600/8N1）。
+2. **`tools/electron-serial-probe/electron-serial-probe.mjs`**：主站连接参数（COM4/9600/8N1）。
 3. **三端真实端口 e2e**：各端 `tests/e2e-*/tests-real|real` spec 直接 `readFileSync`
    读取本文件（`rtu-com4-master` / `tcp-local-slave`，测试参数不硬编码）；`modbus-tcp-slave.mjs`
    默认 host/port/unitId 也取自本文件的 `tcp-local-slave`；从站端口 COM5 属于从站自身配置。
@@ -68,6 +68,6 @@
 ## 示例场景（com0com + modbus-slave + 本地 TCP 从站）
 
 1. com0com 配置 COM4↔COM5 虚拟串口对（只读写、禁止配置/提权）。
-2. 启动从站：`node scripts/modbus-slave/modbus-rtu-slave.mjs`（默认挂 COM5，9600/8N1/从站地址 1，行为与 MockTransport 一致）。
-3. TCP：`node scripts/modbus-slave/modbus-tcp-slave.mjs`（默认 127.0.0.1:1502，host/port/unitId 取自本文件 `tcp-local-slave`）。
-4. 自动化：`pnpm test:e2e:real`（及三端 `test:e2e:*:real`）经 `scripts/e2e-real.mjs` 预检并自动拉起上述从站后跑三端真实端口 e2e。
+2. 启动从站：`node tools/modbus-slave/modbus-rtu-slave.mjs`（默认挂 COM5，9600/8N1/从站地址 1，行为与 MockTransport 一致）。
+3. TCP：`node tools/modbus-slave/modbus-tcp-slave.mjs`（默认 127.0.0.1:1502，host/port/unitId 取自本文件 `tcp-local-slave`）。
+4. 自动化：`pnpm test:e2e:real`（及三端 `test:e2e:*:real`）经 `scripts/test/e2e-real.mjs` 预检并自动拉起上述从站后跑三端真实端口 e2e。
