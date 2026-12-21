@@ -1,0 +1,17 @@
+{
+  "name": "@mamep2026/e2e-winform",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "pretest": "pnpm -w build:plugins && pnpm -w build:winform",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@mamep2026/e2e-fixtures": "workspace:*",
+    "@playwright/test": "catalog:",
+    "typescript": "catalog:"
+  }
+}

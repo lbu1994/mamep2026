@@ -28,7 +28,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - Zustand 管理界面与工作区状态，React Hook Form 和 Zod 负责表单及运行时校验，i18next 提供中英文界面。
 - 工作区使用版本化结构和运行时校验，各平台的保存位置见上表。
 - Electron 43 提供桌面壳和主进程能力；VSCode 扩展通过 Extension Host 与 Webview 运行共享界面；Android 使用 Capacitor 8、原生 TCP 及 USB-RS485 串口插件；Node 串口由 serialport 13 提供。
-- WinForm 使用 .NET 8 Windows Forms 和 WebView2，提供 TCP 字节桥与保持唤醒能力。
+- WinForm 使用 .NET Framework 4.8.1 和 WebView2，提供 TCP 字节桥与保持唤醒能力。
 - 跨进程与跨平台调用统一使用类型化消息、运行时校验和能力白名单，渲染界面不直接访问 Node.js 或原生设备 API。
 - 测试使用 Vitest、React Testing Library、Playwright 和 xUnit，分别提供共享代码、平台宿主、界面及端口联调检查；模拟和虚拟端口检查不能代替物理设备验证。
 
@@ -38,7 +38,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `apps/electron/`：Electron 主进程与 preload，负责窗口、安全消息桥、TCP 会话和本地工作区持久化。
 - `apps/vscode-extension/`：VSCode 扩展与 Extension Host，通过 Webview 加载共享界面并提供宿主侧通信能力。
 - `apps/android/`：Capacitor 容器及 Android 原生工程，提供 TCP、USB-RS485、生命周期和应用打包能力。
-- `apps/winform/`：Windows Forms 与 WebView2 宿主；`tests/winform/` 为 C# 宿主测试。
+- `apps/winform/` 为 Windows Forms 与 WebView2 宿主，`tests/winform/` 为 C# 宿主测试，`tests/e2e-winform/` 为 Playwright 集成测试。
 - `packages/` 按领域、应用、平台、插件、界面和测试六类组织共享包，详见[项目结构](docs/architecture/总览.md#6-项目结构)。
 - `plugins/`：手动安装的扩展，包括协议、工具、示例面板和主题色插件；同类插件可放在分组目录（如 `plugins/memobus/`），每个插件的用途、构建与测试见其目录内的 README。`pnpm build:plugins` 将可安装产物生成到插件自己的 `release/`，并为分组目录生成一个 `<group>/release/<group>-plugins.json` 合并包。
 - `config/`：真实设备和自动化联调使用的连接参数。
@@ -75,6 +75,7 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `pnpm test:serial:virtual`：运行虚拟串口验证。
 - `pnpm test:perf:production`：构建浏览器生产产物，运行系统 Edge 下的性能门禁。
 - `pnpm test:winform`：运行 C# 宿主专项测试，需要 .NET SDK 8。
+- `pnpm test:e2e:winform` 在 Windows 桌面启动生产版 `Mamep2026.exe`，由 Playwright 操作 WebView2。使用本机 TCP 回环和模拟 Web Serial，无需连接设备。该专项需单独执行。
 - `pnpm test:all`：依次运行三端实际端口联调、包测试、验收、Web E2E、生产 Web 性能门禁、Electron/VSCode E2E、虚拟串口、lint 和类型检查；失败即停止，不包含 Android 真机 E2E 或 C# 宿主专项。
 - `pnpm lint`、`pnpm typecheck`：运行全仓库 ESLint 与 TypeScript 检查。
 - `pnpm format`、`pnpm format:check`：格式化或检查格式。

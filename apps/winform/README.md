@@ -74,6 +74,15 @@ $env:MAMEP_WINFORM_DEV_URL = "http://localhost:5173/"
 # C# 宿主单元测试（xUnit，tests/winform）：使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上运行
 pnpm test:winform
 
+# 启动生产版 EXE，运行主程序和插件的 WebView2 集成测试
+pnpm test:e2e:winform
+
+# 仅运行 TCP 场景，仍会先构建插件和宿主
+pnpm --filter @mamep2026/e2e-winform test tcp.spec.ts
+
+# 已有最新产物时可直接复测单个文件
+pnpm --filter @mamep2026/e2e-winform exec playwright test workspace.spec.ts
+
 # 页面侧单元测试（platform-winform、apps/web 宿主路由、platform-api 串口参数）：随 pnpm test 执行
 pnpm test
 ```
@@ -83,7 +92,24 @@ pnpm test
 - Framework 连接取消适配还覆盖连接等待期间取消、超时关闭、迟到错误、成功后解除取消监听和原始连接错误保留。本地关闭测试等待读循环实际结束后再检查回调，不使用固定观察延迟。
 - 页面侧测试覆盖桥的乱序应答、超时、迟到应答，以及宿主 TCP 路由写出的 Modbus FC03 字节帧。
 
-手动桥探针（未自动化，用于排查宿主行为）：
+### WebView2 集成测试
+
+在可交互的 Windows 桌面运行。专项命令先执行 `build:plugins` 和 `build:winform`，
+再运行 [主程序用例](../../tests/e2e-winform/tests) 和各插件的 `tests/e2e/winform/`。
+测试期间窗口会自动打开和关闭，请勿手动操作。此专项独立于 `pnpm test` 和 `pnpm test:all`。
+根命令将日志写入 `test-reports/run-<时间戳>/e2e-winform.log`。
+
+[启动脚本](../../tests/e2e-fixtures/src/winform.ts) 为每个用例创建临时 WebView2 用户目录，
+只给测试进程设置调试参数。Playwright 从该目录读取动态调试端口，通过 CDP 连接
+`https://mamep.local/index.html`。重启测试在同一用例内保留该目录，结束时关闭窗口、
+检查退出码并清理目录。无需预设端口或启动开发服务器。
+
+- TCP 用例通过真实 C# 字节桥连接本机回环从站，逐帧检查读写、Unit ID、取消和重连。
+- RTU 用例替换页面的 `navigator.serial`，按含 CRC 的固定报文检查选口取消、单寄存器及范围读写。
+- 工作区用例检查 IndexedDB、重启恢复、损坏记录恢复及导入导出。插件用例检查安装授权、
+  隔离执行、持久化、卸载和 TCP 地址变换。
+
+若需手动检查桥消息，可另外执行以下步骤。
 
 1. 设置 `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9223"` 后启动 exe。
 2. 通过 DevTools 协议连接 `http://127.0.0.1:9223/json/list` 中 `https://mamep.local` 的页面目标。
@@ -128,4 +154,4 @@ WebView2 用户数据目录固定为 `%LOCALAPPDATA%\mamep2026\WebView2`。工�
   与浏览器一致），尚未接入原生保存 / 打开对话框。
 - 插件执行能力（`executablePlugins`）沿用浏览器能力声明（WebView2 为 Chromium 内核），尚未在 WinForm 中做运行时探测，需在真机上确认。
 - `serialPorts` 为 `browser-picker`：没有全量枚举，端口由 WebView2 选择器授权。
-- 没有 CDP 驱动 WinForm 页面完成完整连接流程的自动化用例；RTU 真机与真实设备 TCP 仍为手动验证。
+- 自动化用例不操作系统串口选择器，也不访问物理 RTU 或 TCP 设备。

@@ -136,14 +136,14 @@ Custom 后允许编辑。POLY 采用正常形式并省略最高位，REFIN 和 R
 
 - `src/`：CRC 标准向量、独立位除法参考、编码及输入校验。
 - `tests/integration/`：真实控制器、注册表、生命周期、隔离 Worker 与实际入口打包。
-- `tests/e2e/{web,electron,vscode,android}/`：插件在四个平台的实际界面流程。
+- `tests/e2e/{web,electron,vscode,android,winform}/` 包含五个平台的界面流程。
 - 插件专属辅助代码位于 `tests/e2e/helpers.ts`；平台通用启动夹具通过公开包导出复用。
 
 主程序的通用页面容器、文件边界、消息及生命周期测试放在 `plugins` 外对应包中。
 Vitest 只收集 unit/integration，Playwright 只收集 e2e，避免重复执行。
 
 本插件 `vitest.config.ts` 只收集 `src/**` 和 `tests/integration/**`。
-四端 Playwright project 名均为 `crc-calculator`；`discoverPluginProjects` 按
+五端 Playwright project 名均为 `crc-calculator`，`discoverPluginProjects` 按
 `plugins/<目录>/tests/e2e/<平台>` 发现。通用桌面启动夹具位于
 `tests/e2e-fixtures/src/desktop-app.ts`，通过 `@mamep2026/e2e-fixtures` 公开导出复用。
 
@@ -167,6 +167,7 @@ pnpm --filter @mamep2026/crc-calculator typecheck
 pnpm --filter @mamep2026/crc-calculator lint
 pnpm --filter @mamep2026/crc-calculator test:e2e:web
 pnpm --filter @mamep2026/crc-calculator test:e2e:electron
+pnpm --filter @mamep2026/crc-calculator test:e2e:winform
 pnpm --filter @mamep2026/crc-calculator test:e2e:vscode
 pnpm --filter @mamep2026/crc-calculator test:e2e:android
 ```
@@ -177,6 +178,7 @@ Web 使用系统 Edge。若本机代理影响 localhost 检测，设置
 
 Electron 使用生产构建和临时用户目录。VSCode 使用生产 Webview，默认可执行文件为
 `C:/Program Files/Microsoft VS Code/Code.exe`，可用 `MAMEP_VSCODE_EXECUTABLE` 覆盖。
+WinForm 通过 WebView2 安装插件，检查计算结果以及关闭并重启 EXE 后的输入恢复。
 Android 需要已授权真机，沿用平台 APK 构建和 CDP 流程，不包含在默认全量三端编排中。
 
 ## 调试与验证限制

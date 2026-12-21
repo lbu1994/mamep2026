@@ -1359,6 +1359,18 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  tests/e2e-winform:
+    devDependencies:
+      '@mamep2026/e2e-fixtures':
+        specifier: workspace:*
+        version: link:../e2e-fixtures
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   tooling/typescript-config: {}
 
 packages:

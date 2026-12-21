@@ -27,6 +27,7 @@
 - `pnpm test:all` — 一条命令跑完全量测试，顺序固定：三端真实端口 e2e（浏览器 `web:real` 最先，其次 `electron:real`、`vscode:real`）→ `pnpm test`（单测）→ `test:acceptance` → mock e2e（`e2e:web`）→ 生产 Web 性能门禁（`test:perf:production`）→ `e2e:electron` / `e2e:vscode` → `test:serial:virtual` → `pnpm lint` → `pnpm typecheck`（**不含 `test:e2e:android`**：需真机硬件，另行手动执行）。每个测试入口互斥：验收用例只运行一次，虚拟串口文件从普通 `platform-node` 单测中排除并只由专项配置运行。real 环节缺环境 SKIP 不失败（`e2e-real.mjs` 退出码 0）；fail-fast（任一环节失败即中断并返回非 0）；浏览器 real 首次需在系统串口选择器手动选 COM4 一次（记录 localStorage 复用）。**运行本命令前不得先运行任何其他指令（如启动服务器、启动从站等）**——前置环境由 `e2e-real.mjs` 统一编排（预检/启停从站/设置 `MAMEP_REAL`）；环境已有手动启动的进程时须先清理（按根 `AGENTS.md` 的测试与验证要求）。
 - `pnpm --filter @mamep2026/e2e-web test` — Web E2E 的 `functional` 项目（4 worker 并行）；`pnpm --filter @mamep2026/e2e-web test:timing` — 计时敏感用例（单 worker 串行）。`test:e2e:web` 两者依次执行。Web E2E 的 webServer 每次运行都会先执行 `build:e2e`（`vite build --mode e2e`，产物 `apps/web/dist-e2e`）再用 `vite preview` 提供服务，因此**运行前需先停止占用 5173 端口的 dev server**；测试门控（`?mockTransport=1` 等）仅在 dev 与 `--mode e2e` 中生效，正式产物中恒为关闭。
 - `pnpm test:winform` — WinForm 宿主 C# 单元测试（xUnit，`tests/winform`，使用 .NET SDK 8 构建，在 .NET Framework 4.8.1 上执行）：协议解析与校验、应答与事件格式、TCP 管道（回环端口）、取消与超时、保持唤醒。不纳入 `pnpm test` 与 `pnpm test:all`；页面侧 WinForm 测试随 `pnpm test` 执行。详见 `apps/winform/README.md`。
+- `pnpm test:e2e:winform` 先构建插件和 WinForm 生产产物，再用 Playwright 操作 WebView2 窗口。需要可交互的 Windows 桌面、.NET SDK 8、.NET Framework 4.8.1 和 WebView2 Runtime。此专项独立于 `pnpm test` 和 `pnpm test:all`。详见 [WinForm 测试](../apps/winform/README.md#测试)。
 - `pnpm test:acceptance` / `pnpm test:e2e:web` / `pnpm test:e2e:electron` / `pnpm test:e2e:vscode` 单独跑对应测试包（e2e:electron 自动先 `build:electron`；e2e:vscode 自动先 `build:vscode`）
 - `pnpm test:perf:production` — Web 生产性能回归门禁（系统 Edge + Vite preview；自动构建
   `apps/web/dist`）。Lighthouse 对桌面和移动模拟各串行运行 3 次并校验中位数；Playwright
@@ -107,18 +108,20 @@ pnpm --filter @mamep2026/e2e-web test type-scale.spec.ts column-sort.spec.ts col
 浏览器检查使用系统 Edge 和 E2E 构建产物；先释放 5173 端口。
 这些检查使用 jsdom 或模拟传输，不代表四端宿主和真实设备验证。
 
-### Electron TCP 插件消费专项
+### Electron 和 WinForm TCP 插件专项
 
 ```powershell
 pnpm --filter @mamep2026/application test tcp-plugin-routing.test.ts tcp-session-host.test.ts
 pnpm --filter @mamep2026/platform-api test session-payloads.test.ts
 pnpm --filter @mamep2026/ui test request-route.test.ts connection-actions.test.ts RegisterTable.test.tsx
 pnpm --filter @mamep2026/e2e-electron test tcp-plugin-routing.spec.ts
+pnpm --filter @mamep2026/e2e-winform test plugin.spec.ts -g "hot-installed TCP codec"
 ```
 
-最后一条命令先构建生产 Electron，再通过真实 Renderer/Preload/Main 和本机 TCP socket
+Electron 命令先构建生产 Electron，再通过真实 Renderer/Preload/Main 和本机 TCP socket
 执行专用 MBAP 测试插件。用例从设置页安装并授权插件，创建插件表，连接后验证地址变换、
 参数编辑、读写、日志及停用后拒绝新请求；附件 `tcp-plugin-evidence.json` 保存报文和日志。
+WinForm 命令在 WebView2 中安装同一测试插件，检查 C# 桥发出的读写帧、地址变换和停用后的表入口。
 测试插件位于 `tests/e2e-electron/fixtures/`，不会随应用自动安装。
 该检查使用模拟设备，不代表厂商设备验证；会话层使用 Fake Transport 和 Virtual Clock
 覆盖批量读取、轮询、Trace、超时重试、取消、撤销及迟到响应。

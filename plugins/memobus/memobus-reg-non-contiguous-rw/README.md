@@ -81,6 +81,9 @@ pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test:e2e:web
 # Electron：生产构建 + 独立 userData；会先 build:plugins 和 build:electron
 pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test:e2e:electron
 
+# WinForm 使用独立 WebView2 用户目录，先构建插件和生产版 EXE
+pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test:e2e:winform
+
 # VSCode：真实 VSCode + 生产 Webview；会先 build:plugins 和 build:vscode
 $env:MAMEP_VSCODE_EXECUTABLE = "C:/Program Files/Microsoft VS Code/Code.exe"
 pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test:e2e:vscode
@@ -94,6 +97,7 @@ pnpm --filter @mamep2026/memobus-reg-non-contiguous-rw test:e2e:android
 ```powershell
 pnpm --filter @mamep2026/e2e-web exec playwright test --list --project=memobus-reg-non-contiguous-rw
 pnpm --filter @mamep2026/e2e-electron exec playwright test --list --project=memobus-reg-non-contiguous-rw
+pnpm --filter @mamep2026/e2e-winform exec playwright test --list --project=memobus-reg-non-contiguous-rw
 pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.storage.config.ts --list --project=memobus-reg-non-contiguous-rw
 pnpm --filter @mamep2026/e2e-android exec playwright test --list --project=memobus-reg-non-contiguous-rw
 ```
@@ -102,6 +106,7 @@ pnpm --filter @mamep2026/e2e-android exec playwright test --list --project=memob
 
 - Web 用例覆盖同进程 entry、IndexedDB、刷新恢复、真实报文和表分组。
 - Electron 用例覆盖生产 Main/Renderer/preload、`plugins-v0.json` 状态回传与启停/卸载。
+- WinForm 用例检查在 WebView2 中安装、停用、启用和卸载插件后表类型入口的变化。
 - VSCode 用例覆盖生产 Webview、宿主失败/重试、批准、重启和卸载。
 - Android 用例覆盖真机 Blob Worker、授权、停用、重载、源码替换和失败隔离。
 - 集成测试和 mock 传输不能替代真实设备；串口、TCP、Android 真机结果需单独记录。

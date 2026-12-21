@@ -140,7 +140,6 @@ TCP：
 
 手动或半自动（未纳入自动化）：
 
-- **桥探针**：启动宿主（`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223`），经 DevTools 注入信封请求，对本机回显服务验证 `openTcp` / `write` / `data` / `close`、`setKeepScreenOn`、未知方法错误与关闭后写入的 `NOT_OPEN`。
 - **串口选择器**：P0 门禁的人工点选步骤（见第 8 节）。
 - **真机**：RTU 真实 COM 口与真实从站设备的 TCP 通信。模拟测试不能替代真机（AGENTS.md §6）。
 
@@ -167,7 +166,6 @@ TCP：
 - **插件执行能力**：`executablePlugins` 沿用浏览器声明，未做运行时探测（Android 已有探测先例）。需在真机上确认。
 - **宿主基类去重**：`WinFormAppHost` 与 `AndroidAppHost` 的 TCP 路由逻辑相似。后续可抽出公共混合宿主基类，两端各自只保留平台装配。该改动跨 Android，需单独确认。
 - **取消路径**：串口选择器取消后的错误名尚未记录。
-- **UI 级自动化**：目前没有 CDP 驱动 WinForm 页面完成完整连接流程的自动化用例；真机 RTU 与真实设备 TCP 仍为手动验证。
 
 ## 10. 相关文档
 

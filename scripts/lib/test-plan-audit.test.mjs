@@ -18,6 +18,7 @@ test("unit test plan excludes every separately orchestrated suite", async () => 
     "acceptance",
     "e2e-web",
     "e2e-electron",
+    "e2e-winform",
     "e2e-vscode",
     "e2e-android",
   ]) {
@@ -200,6 +201,7 @@ test("each E2E platform suite has no duplicate test titles", async () => {
     "tests/e2e-web/tests-real",
     "tests/e2e-electron/tests",
     "tests/e2e-electron/tests-real",
+    "tests/e2e-winform/tests",
     "tests/e2e-vscode/real",
     "tests/e2e-android/tests",
   ];

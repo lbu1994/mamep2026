@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test:e2e:electron": "pnpm --filter @mamep2026/e2e-electron test --project=crc-calculator",
+    "test:e2e:winform": "pnpm --filter @mamep2026/e2e-winform test --project=crc-calculator",
     "test:e2e:vscode": "pnpm --filter @mamep2026/e2e-vscode test:storage --project=crc-calculator",
     "test:e2e:android": "pnpm --filter @mamep2026/e2e-android test --project=crc-calculator",
     "pretest:e2e:web": "pnpm -w build:plugins",
