@@ -27,8 +27,9 @@ import { isKnownVSCodeWebviewShellPageError } from "./known-upstream-errors";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const CONNECTED_TIMEOUT = 20_000;
-// 给虚拟串口分帧及 VSCode 宿主调度留出余量，仍须在从站的 2500ms 延迟响应前超时。
-const RTU_REQUEST_TIMEOUT_MS = 500;
+// 给虚拟串口分帧及 VSCode 宿主调度留出余量（Extension Host 启动或 GC 可能阻塞超过
+// 500ms），仍须在从站的 2500ms 延迟响应前超时；1000ms 为 RTU 超时下拉上限。
+const RTU_REQUEST_TIMEOUT_MS = 1000;
 
 // 门控：真实端口测试需显式开启（MAMEP_REAL=1，由 scripts/test/e2e-real.mjs 设置）。
 test.skip(

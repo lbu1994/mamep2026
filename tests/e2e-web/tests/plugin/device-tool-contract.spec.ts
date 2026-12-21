@@ -1,7 +1,21 @@
 import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { readFile } from "node:fs/promises";
-import { test, expect } from "../helpers/test";
+import { test, expect, type Page } from "../helpers/test";
 import { closeSettings, openPluginsSection } from "../helpers/manual-plugins";
+
+/**
+ * 确认安装。antd 确认框带缩放进入动画，并行负载下 Playwright 可能在动画早期计算点击坐标
+ * 而点到遮罩，导致安装未触发；直接触发 DOM 点击避免坐标随动画移动。
+ */
+async function confirmInstall(page: Page): Promise<void> {
+  const dialog = page
+    .locator(".ant-modal-container")
+    .filter({ hasText: "Install this plugin?" });
+  await expect(dialog).toBeVisible();
+  const install = dialog.getByRole("button", { name: "Install", exact: true });
+  await expect(install).toBeEnabled();
+  await install.evaluate((el) => (el as HTMLElement).click());
+}
 
 test("device-only installation keeps its exchange across an unrelated install, cancels, exports bytes and uninstalls", async ({
   page,
@@ -72,10 +86,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
       JSON.stringify(executableFixture(manifest, entrySource, "view.js")),
     ),
   });
-  const dialog = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await confirmInstall(page);
   await expect(section).toContainText("Neutral inspector");
   await closeSettings(page);
   const open = page.getByRole("menuitem", { name: "Neutral device" });
@@ -137,11 +148,7 @@ test("device-only installation keeps its exchange across an unrelated install, c
       }),
     ),
   });
-  await page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" })
-    .getByRole("button", { name: "Install", exact: true })
-    .click();
+  await confirmInstall(page);
   await expect(otherManager).toContainText("Independent fixture");
   await closeSettings(page);
   const installedAt = await page.evaluate(() => performance.now());
