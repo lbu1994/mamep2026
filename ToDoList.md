@@ -6,10 +6,6 @@
 
 > **持久化兼容门槛** 主程序正式发布 `1.0.0` 前，工作区、插件存储和插件安装包的 `schemaVersion` 均固定为数字 `0`，包内 `manifest.apiVersion` 固定为字符串 `"0.0"`。插件自身发布版本、宿主消息协议和恢复原文归档格式独立编号。 低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。 见[兼容性设计 §1.3](docs/architecture/quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)。
 
-- [x] [refactor] **项目目录结构整理**：按职责归档共享包、工具和测试，已接入[目录和依赖检查](docs/DEVELOPMENT_GUIDE.md#目录和依赖检查)。
-
-- [x] [refactor] **大的代码文件很多**：已按职责拆分超限文件和其中的长函数，接入[文件与函数行数检查](docs/DEVELOPMENT_GUIDE.md#文件与函数行数)。
-
 - [ ] [refactor] **设计可组合的表格列实现**：剩余为统一列元数据和消费路径；[tableType 贡献 Schema](packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts) 的 columns 字符串列表尚不能描述渲染、校验与类型约束。建议先写设计及迁移步骤，定义 ColumnDefinition/TableDefinition，包含顺序、可见/可编辑、允许类型、单位/scale、宽度和默认值；再让领域校验、核心 UI 和插件贡献消费同一模型。先迁移四种核心表，保持 BOOL 和范围宽度规则；插件列经受控渲染协议提供，不注入任意 DOM。
 - [ ] [feat] **支持字节序和字序配置**：待确认 P2 范围；[转换设计](docs/architecture/domain/data-conversion/转换设计.md) 仍规定固定大端。建议定义可组合的字节交换与 word 排列，表设默认、行可覆盖，所有解释先从原始 word 数组读取；切换只重新解释，不改原值。同步持久化迁移、撤销、导入导出、宽度校验和日志；用独立向量覆盖 32/64 位整数、float32 与多寄存器字符串，16 位维持默认行为。
 - [ ] [feat] **确认多标签页连接复用的产品规则**：剩余为绑定期望配置、切表差异提示、插件独立连接权限及多协议共享同一连接的策略。建议在多连接设计中持久化 profile 引用而非运行时 connectionId，切表只切上下文；插件默认不能私自打开连接。明确同一物理通道多协议是否允许以及繁忙/跳过展示，不兼容路由应提示并拒绝，不能隐式重连；以 [会话设计](docs/architecture/application/communication/会话与连接.md) 为变更起点。
@@ -22,7 +18,6 @@
 - [ ] [feat] **确认工作区交换格式的长期兼容策略**：剩余为兼容承诺周期（1.0.0 之前不承诺兼容，1.0.0 起的范围待定）、超大文件流式处理和可选压缩格式的决策。依据 [交换设计](docs/architecture/application/workspace/导入导出.md)，建议先确定真实文件规模与内存预算，再决定是否扩展；新格式统一解码到版本化模型，设解压/解析大小与取消上限，完成 Schema 校验、迁移和预览后才替换工作区。与寄存器 CSV 任务分开验收。
 - [ ] [feat] **实现配置模板**：未实现；[工作区模型](packages/domain/domain/src/workspace/workspace-model.ts) 没有模板模型。建议在 workspace 包定义独立版本化配置投影，只提取表/行配置，排除连接授权、本机路径和运行值；待字节序、轮询字段确定后纳入对应 Schema。提供双语名称描述、保存/重命名/删除及新建/合并预览；相对地址须定义基址和越界规则，用户确认前不修改目标表。
 - [ ] [feat] **补齐项目文件的依赖预览与完整配置交换**：剩余为分组、新配置字段、插件缺失/断链及逐项冲突预览；[当前导入界面](packages/presentation/ui/src/features/workspace/WorkspaceImportModal.tsx) 主要预览数量并确认整体覆盖。建议扩展既有 [工作区交换路径](packages/application/workspace/src/exchange.ts)，不另建重复格式；依赖分组、连接绑定等模型落定后增加迁移和非敏感配置投影，明确剔除绝对路径、临时连接 ID 和未声明插件状态。公开文件损坏检测与备份策略单独定义，不能把内部仓储备份等同于外部项目文件备份。
-- [ ] [feat] **实现寄存器表 CSV 导入导出**：未实现；[导入导出设计](docs/architecture/application/workspace/导入导出.md) 尚未开放表 CSV。建议在 workspace 层定义列 Schema 与纯解析/序列化函数，UI 只编排文件选择、错误/冲突预览和确认提交；支持当前表或选中行，涵盖名称、地址、数据、类型、字节序、单位和备注。十进制/十六进制地址归一化，小数按明确格式解析；未知列警告，BOM 和引号转义完整，错误文件及取消预览不改变工作区。字节序、单位字段先随领域模型确定。
 - [ ] [feat] **实现配置差异比较**：未实现；[workspace 包](packages/application/workspace/src/index.ts) 没有语义 diff/apply 服务。建议两侧先解析迁移为统一版本，再按表/行/连接配置匹配，明确跨文件 ID 不一致及重名时的配对规则；分别表示新增、删除、字段变化和顺序变化，忽略时间戳、运行值与本机信息。应用所选差异前检查当前版本是否变化，整组操作可撤销；依赖模板与项目配置模型。
 - [ ] [feat] **实现 Trace CSV 导出**：剩余为结构化 CSV、范围选择与跨平台保存；[saveTrace](packages/presentation/ui/src/features/trace/TraceWindow.tsx) 仍通过 Blob 下载 JSON。建议冻结选定采样范围，再由纯序列化函数输出 BOM CSV，包含时间、序号、连接/表/行/请求 ID、地址、名称、原始值、格式化值及类型；文件名带时间戳，保存走 Host 文件接口。导出前提示设备数据敏感性；覆盖运行中、暂停及截断缓冲，正确转义逗号/引号/换行，取消保存不报错。
 - [ ] [feat] **实现多寄存器数据曲线**：未实现；[TraceWindow](packages/presentation/ui/src/features/trace/TraceWindow.tsx) 没有曲线视图。依赖完整 Trace 样本，先确认核心/插件归属；建议建立独立曲线视图模型，支持多行选择、时间窗口、暂停视图和恢复追加，缺失数据画断点，截断、删行和断线显示明确状态。补齐深浅主题、键盘图例、缩放/平移及数据点读取；异常值不得导致坐标范围反复跳动。

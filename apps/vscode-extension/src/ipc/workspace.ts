@@ -1,3 +1,4 @@
+import { openTextFileHints } from "@mamep2026/platform-api";
 import {
   type HostErrorMessage,
   type HostRequestMessage,
@@ -25,8 +26,8 @@ export async function handleFiles(
       // 工作区导入：Extension Host 弹打开对话框读 UTF-8 文本（取消=ok({content:null})）。
       return sessionResult(message, () =>
         deps.openTextFile(
-          message.payload.suggestedName !== undefined
-            ? { suggestedName: message.payload.suggestedName }
+          message.payload.format || message.payload.suggestedName !== undefined
+            ? openTextFileHints(message.payload)
             : undefined,
         ),
       );

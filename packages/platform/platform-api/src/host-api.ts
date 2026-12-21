@@ -26,6 +26,7 @@ import type {
   SessionStateResponse,
   SessionBatchReadResponse,
   SaveTextFileResponse,
+  OpenTextFileOptions,
   OpenTextFileResponse,
   WorkspaceLoadResponse,
 } from "./host-payloads";
@@ -67,7 +68,7 @@ export interface MamepHostApi {
    * 打开文件对话框并读取 UTF-8 文本（open-text-file 工作区导入）：
    * 桌面端弹系统打开对话框；用户取消返回 ok({ content: null })（非错误）。
    */
-  openTextFile(options?: { suggestedName?: string }): Promise<Result<OpenTextFileResponse>>;
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>>;
 
   /**
    * 加载主进程文件仓储工作区（workspace-load）：返回

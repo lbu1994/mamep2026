@@ -226,6 +226,17 @@ describe("主进程 TCP 会话 kind（2026-08-23 两端 TCP 接线）", () => {
     }
   });
 
+  it("forwards the CSV filter and returns the selected file name", async () => {
+    const file = { content: "Name,Data", fileName: "Motor.csv" };
+    const openTextFile = vi.fn(async () => ok(file));
+    const result = await handleRequest(
+      request("open-text-file", { format: "csv", suggestedName: "registers.csv" }),
+      makeDeps({ openTextFile }),
+    );
+    expect(openTextFile).toHaveBeenCalledWith({ format: "csv", suggestedName: "registers.csv" });
+    expect(result).toMatchObject({ type: "response", payload: file });
+  });
+
   it("open-text-file 转发主进程读取并返回 content 响应（2026-08-29）", async () => {
     const openTextFile = vi.fn(async () => ok({ content: '{"schemaVersion":4}' }));
     const result = await handleRequest(

@@ -502,3 +502,21 @@ describe("workspace recovery request boundary", () => {
     ).toBe(false);
   });
 });
+
+describe("Register CSV file messages", () => {
+  it("accepts only the CSV format hint and returns a base name without a path", () => {
+    const request = {
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      type: "request",
+      messageId: "csv",
+      kind: "open-text-file",
+    };
+    expect(parseHostMessage({ ...request, payload: { format: "csv" } }).ok).toBe(true);
+    expect(parseHostMessage({ ...request, payload: { format: "xlsx" } }).ok).toBe(false);
+    const response = { content: "Name,Data", fileName: "Meter.csv" };
+    expect(openTextFileResponseSchema.parse(response)).toEqual(response);
+    for (const fileName of ["C:\\test.csv", "../test.csv", "test\0.csv"]) {
+      expect(openTextFileResponseSchema.safeParse({ ...response, fileName }).success).toBe(false);
+    }
+  });
+});

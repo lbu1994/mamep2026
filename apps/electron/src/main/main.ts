@@ -22,7 +22,7 @@ import {
 } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import path from "node:path";
-import { writeFile, readFile } from "node:fs/promises";
+import { writeFile, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createMamepError, fail, ok } from "@mamep2026/domain";
 import type { ConnectionState } from "@mamep2026/communication";
@@ -234,7 +234,7 @@ const ipcDeps: IpcDeps = {
   saveTextFile: async (options) => {
     try {
       const result = await dialog.showSaveDialog({
-        title: "Export communication log",
+        title: "Save file",
         defaultPath: options.suggestedName,
         filters: [
           { name: "CSV", extensions: ["csv"] },
@@ -266,12 +266,12 @@ const ipcDeps: IpcDeps = {
   openTextFile: async (options) => {
     try {
       const result = await dialog.showOpenDialog({
-        title: "Import workspace",
+        title: options?.format === "csv" ? "Import CSV" : "Import workspace",
         ...(options?.suggestedName !== undefined
           ? { defaultPath: options.suggestedName }
           : {}),
         properties: ["openFile"],
-        filters: [
+        filters: options?.format === "csv" ? [{ name: "CSV", extensions: ["csv"] }] : [
           { name: "JSON", extensions: ["json"] },
           { name: "All Files", extensions: ["*"] },
         ],
@@ -280,7 +280,15 @@ const ipcDeps: IpcDeps = {
         // 用户取消打开对话框：非错误。
         return ok({ content: null });
       }
-      const content = await readFile(result.filePaths[0]!, "utf8");
+      const file = result.filePaths[0];
+      if (!file) return ok({ content: null });
+      if (options?.format === "csv") {
+        if (path.extname(file).toLowerCase() !== ".csv" || (await stat(file)).size > 16 * 1024 * 1024)
+          throw new Error("Expected a CSV file up to 16 MiB.");
+        const content = new TextDecoder("utf-8", { fatal: true }).decode(await readFile(file));
+        return ok({ content, fileName: path.basename(file) });
+      }
+      const content = await readFile(file, "utf8");
       return ok({ content });
     } catch (cause) {
       return fail(

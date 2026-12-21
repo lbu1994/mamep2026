@@ -1,3 +1,4 @@
+import { openTextFileHints, type OpenTextFileOptions } from "@mamep2026/platform-api";
 import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
   DeviceTransferRequest,
@@ -130,14 +131,8 @@ const api: MamepHostApi = {
     });
   },
   /** 打开文件对话框并读取 UTF-8 文本（open-text-file 工作区导入）。 */
-  openTextFile(options?: {
-    suggestedName?: string;
-  }): Promise<Result<OpenTextFileResponse>> {
-    return invoke<OpenTextFileResponse>("open-text-file", {
-      ...(options?.suggestedName !== undefined
-        ? { suggestedName: options.suggestedName }
-        : {}),
-    });
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>> {
+    return invoke<OpenTextFileResponse>("open-text-file", openTextFileHints(options));
   },
   /** 加载主进程文件仓储工作区（workspace-load）。 */
   workspaceRecovery(

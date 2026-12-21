@@ -72,6 +72,10 @@ export function useTableControls(
     // 上一个菜单延迟触发的收起，只能关闭它自己。
     setOpenMenu((current) => (open ? name : current === name ? null : current));
   }
+  const csvInput = useRef<HTMLInputElement>(null);
+  const [csvAction, setCsvAction] = useState<
+    File | "import" | "export" | null
+  >(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const tableRef = useRef<TableRef | null>(null);
   const tableKeyboardScrollRef = useRef(false);
@@ -91,6 +95,9 @@ export function useTableControls(
     commandMenuProps,
     tableMenuTriggerRef,
     readAllRunning,
+    csvInput,
+    csvAction,
+    setCsvAction,
     adjustOpen,
     setAdjustOpen,
     tableRef,

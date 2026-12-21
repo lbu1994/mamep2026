@@ -23,6 +23,7 @@ import {
   type HostErrorMessage,
   type HostRequestMessage,
   type HostResponseMessage,
+  type OpenTextFileOptions,
   type OpenTextFileResponse,
   type SaveTextFileResponse,
   type SerialPortOption,
@@ -130,7 +131,7 @@ export interface IpcDeps {
    * 打开文件对话框并读取 UTF-8 文本（open-text-file 工作区导入）：
    * Extension Host 弹系统打开对话框 + workspace.fs 读取；用户取消返回 ok({ content: null })。
    */
-  openTextFile(options?: { suggestedName?: string }): Promise<Result<OpenTextFileResponse>>;
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>>;
   /**
    * 插件存储（plugin-store-load / plugin-store-save）：
    * Extension Host globalState 承载（应用级持久化，跨窗口共享）。

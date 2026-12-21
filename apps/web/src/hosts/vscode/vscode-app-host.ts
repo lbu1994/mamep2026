@@ -39,6 +39,7 @@ import {
   toRegisterRowPayload,
   toRtuConnectionProfilePayload,
   toTcpConnectionProfilePayload,
+  type OpenTextFileOptions,
   type OpenTextFileResponse,
   type PluginContributionQueryResponse,
   type PluginRpcPayload,
@@ -503,7 +504,7 @@ export class VscodeAppHost
 
   // ---- 工作区导入（PRD §8.3 P1）：Extension Host 打开对话框 + workspace.fs 读取 ----
 
-  openTextFile(options?: { suggestedName?: string }): Promise<Result<OpenTextFileResponse>> {
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>> {
     return this.bridge.openTextFile(options);
   }
 

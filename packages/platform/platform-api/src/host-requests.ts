@@ -223,6 +223,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
     // 默认文件名/目录提示，平台侧可不采用。用户取消返回 content:null（非错误）。
     payload: z.object({
       suggestedName: z.string().optional(),
+      format: z.literal("csv").optional(),
     }),
   }),
   z.object({

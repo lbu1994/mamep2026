@@ -30,7 +30,7 @@
     143
   ],
   "packages/platform/platform-api/src/vscode-bridge.ts | createVscodeBridge": [
-    200
+    196
   ],
   "packages/platform/platform-node/src/host/error-mapping.ts | toMamepError": [
     121

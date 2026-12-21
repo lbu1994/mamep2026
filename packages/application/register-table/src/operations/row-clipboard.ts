@@ -161,7 +161,7 @@ export function pasteClipboardRows(
   };
 }
 
-function csvEscape(field: string): string {
+export function csvEscape(field: string): string {
   if (/[",\n\r]/.test(field)) {
     return `"${field.replaceAll('"', '""')}"`;
   }

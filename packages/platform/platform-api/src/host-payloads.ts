@@ -268,7 +268,25 @@ export type SaveTextFileResponse = z.infer<typeof saveTextFileResponseSchema>;
  * open-text-file 响应载荷（PRD §8.3 P1 工作区导入）。
  * content 为 null 表示用户取消打开对话框（非错误，UI 提示「已取消」）。
  */
+export type OpenTextFileOptions = {
+  suggestedName?: string;
+  format?: "csv";
+};
+
+/** Pass only the supported file picker hints across the host bridge. */
+export function openTextFileHints(options?: {
+  suggestedName?: string | undefined;
+  format?: "csv" | undefined;
+}): OpenTextFileOptions {
+  return {
+    ...(options?.suggestedName !== undefined ? { suggestedName: options.suggestedName } : {}),
+    ...(options?.format !== undefined ? { format: options.format } : {}),
+  };
+}
+
 export const openTextFileResponseSchema = z.object({
+  fileName: z.string().min(1).regex(/^[^/\\:]+$/)
+    .refine((name) => !name.includes("\0")).optional(),
   content: z.string().nullable(),
 });
 

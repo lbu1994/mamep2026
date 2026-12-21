@@ -175,6 +175,22 @@ DOM 快照工作，详见
 缺少真实按键样本时，测试仍然失败。这些浏览器检查不能证明 Electron、VSCode、Android
 或真实硬件的性能。
 
+## 寄存器表 CSV 的针对性检查
+
+在仓库根目录运行以下命令。文件语法、地址和类型校验使用独立样例。
+[集成测试](../packages/presentation/ui/tests/integration/README.md) 覆盖菜单、文件接口、表格状态和保存恢复。
+
+```powershell
+pnpm --filter @mamep2026/register-table exec vitest run src/register-csv
+pnpm --filter @mamep2026/ui exec vitest run tests/integration/register-csv
+pnpm --filter @mamep2026/platform-api exec vitest run src/host-message
+pnpm --filter @mamep2026/electron exec vitest run src/main/ipc.tcp-session.test.ts src/preload/preload.test.ts
+pnpm --filter @mamep2026/vscode-extension exec vitest run src/ipc.test.ts src/webview/vscode-bridge.test.ts
+```
+
+生产界面检查使用 Web 包的 `build`、`build:electron`、`build:vscode`、`build:winform`。
+检查入口预加载列表不包含 CSV 弹窗。上述离线检查不证明原生文件对话框和真实设备行为。
+
 ## 插件 codec 撤销的针对性检查
 
 ```powershell

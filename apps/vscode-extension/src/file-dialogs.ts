@@ -57,14 +57,23 @@ export function fileDialogs(isDev: boolean): Pick<IpcDeps, "saveTextFile" | "ope
           canSelectFiles: true,
           canSelectFolders: false,
           canSelectMany: false,
-          openLabel: "Import workspace",
-          filters: { JSON: ["json"], "All Files": ["*"] },
+          openLabel: options?.format === "csv" ? "Import CSV" : "Import workspace",
+          filters: options?.format === "csv" ? { CSV: ["csv"] } : { JSON: ["json"], "All Files": ["*"] },
         });
         if (uri === undefined || uri.length === 0) {
           // 用户取消打开对话框：非错误。
           return ok({ content: null });
         }
-        const bytes = await vscode.workspace.fs.readFile(uri[0]!);
+        const file = uri[0];
+        if (!file) return ok({ content: null });
+        if (options?.format === "csv") {
+          const fileName = file.path.split("/").pop();
+          if (!fileName?.toLowerCase().endsWith(".csv") || (await vscode.workspace.fs.stat(file)).size > 16 * 1024 * 1024)
+            throw new Error("Expected a CSV file up to 16 MiB.");
+          const content = new TextDecoder("utf-8", { fatal: true }).decode(await vscode.workspace.fs.readFile(file));
+          return ok({ content, fileName });
+        }
+        const bytes = await vscode.workspace.fs.readFile(file);
         return ok({ content: Buffer.from(bytes).toString("utf8") });
       } catch (cause) {
         return fail(

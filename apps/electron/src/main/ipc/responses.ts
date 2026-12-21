@@ -19,6 +19,7 @@ import {
   type HostErrorMessage,
   type HostRequestMessage,
   type HostResponseMessage,
+  type OpenTextFileOptions,
   type OpenTextFileResponse,
   type SaveTextFileResponse,
 } from "@mamep2026/platform-api";
@@ -95,7 +96,7 @@ export interface IpcDeps {
    * 打开文件对话框并读取 UTF-8 文本（open-text-file 工作区导入）：
    * 主进程弹系统打开对话框；用户取消返回 ok({ content: null })（非错误）。
    */
-  openTextFile(options?: { suggestedName?: string }): Promise<Result<OpenTextFileResponse>>;
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>>;
   /**
    * 工作区文件仓储（workspace-load / workspace-save / workspace-clear）：
    * 主进程应用数据目录版本化 JSON，实现 WorkspaceRepositoryPort（原子保存 + 备份恢复）。

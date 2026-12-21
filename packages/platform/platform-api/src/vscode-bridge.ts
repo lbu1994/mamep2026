@@ -1,3 +1,4 @@
+import { openTextFileHints, type OpenTextFileOptions } from "./host-payloads";
 import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
   DeviceTransferRequest,
@@ -242,12 +243,8 @@ export function createVscodeBridge(
           ? { mimeType: options.mimeType }
           : {}),
       }),
-    openTextFile: (options?: { suggestedName?: string }) =>
-      postRequest<OpenTextFileResponse>("open-text-file", {
-        ...(options?.suggestedName !== undefined
-          ? { suggestedName: options.suggestedName }
-          : {}),
-      }),
+    openTextFile: (options?: OpenTextFileOptions) =>
+      postRequest<OpenTextFileResponse>("open-text-file", openTextFileHints(options)),
     // Workspace storage and recovery use the host state or its selected shared file.
     workspaceRecovery: (action: "restore" | "export") =>
       postRequest<WorkspaceLoadResponse>("workspace-recovery", { action }),

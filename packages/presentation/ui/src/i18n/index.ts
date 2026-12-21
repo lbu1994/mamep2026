@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 
 import { enCommon } from "./en-US/common";
 import { enConnection } from "./en-US/connection";
+import { enCsv } from "./en-US/csv";
 import { enTable } from "./en-US/table";
 import { enPanel } from "./en-US/panel";
 import { enPlugins } from "./en-US/plugins";
@@ -11,6 +12,7 @@ import { enWorkspace } from "./en-US/workspace";
 import { enErrors } from "./en-US/errors";
 import { zhCommon } from "./zh-CN/common";
 import { zhConnection } from "./zh-CN/connection";
+import { zhCsv } from "./zh-CN/csv";
 import { zhTable } from "./zh-CN/table";
 import { zhPanel } from "./zh-CN/panel";
 import { zhPlugins } from "./zh-CN/plugins";
@@ -21,6 +23,7 @@ import { zhErrors } from "./zh-CN/errors";
 export const en = {
   ...enCommon,
   ...enConnection,
+  ...enCsv,
   ...enTable,
   ...enPanel,
   ...enPlugins,
@@ -34,6 +37,7 @@ export type TranslationResources = typeof en;
 export const zh: TranslationResources = {
   ...zhCommon,
   ...zhConnection,
+  ...zhCsv,
   ...zhTable,
   ...zhPanel,
   ...zhPlugins,

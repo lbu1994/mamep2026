@@ -7,6 +7,8 @@ import {
   NumberOutlined,
   CheckCircleOutlined,
   UndoOutlined,
+  ImportOutlined,
+  ExportOutlined,
 } from "@ant-design/icons";
 import { tableShortcut } from "../../../shared/keyboard/shortcuts";
 import { CommandLabel } from "../components/toolbar/CommandLabel";
@@ -57,6 +59,24 @@ export function useEditMenu(
       icon: <RedoOutlined />,
       disabled: !canRedo,
       onClick: redo,
+    },
+    {
+      key: "import",
+      label: t("table.importTable"),
+      icon: <ImportOutlined />,
+      onClick: () => {
+        if (tableContributionsModel.host?.capabilities.workspaceImport === "upload") {
+          tableControlsModel.csvInput.current?.click();
+        } else {
+          tableControlsModel.setCsvAction("import");
+        }
+      },
+    },
+    {
+      key: "export",
+      label: t("table.exportTable"),
+      icon: <ExportOutlined />,
+      onClick: () => tableControlsModel.setCsvAction("export"),
     },
     {
       key: "restoreColumns",

@@ -21,6 +21,7 @@ import {
   createPreferencesSlice,
   createLayoutSlice,
 } from "./slices/workspace-slice";
+import { createRegisterCsvSlice } from "./slices/register-csv";
 import { createHistorySlice } from "./slices/history-slice";
 import {
   createRowFieldsSlice,
@@ -118,6 +119,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   ...createRowSelectionSlice(set, get),
   ...createClipboardSlice(set, get),
   ...createPasteSlice(set, get),
+  ...createRegisterCsvSlice(set, get),
   ...createSheetCreationSlice(set, get),
   ...createSheetVisibilitySlice(set, get),
   ...createCloseSheetsSlice(set),

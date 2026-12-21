@@ -1,8 +1,6 @@
 import type { MenuProps } from "antd/es/menu";
 import {
   ApiOutlined,
-  ImportOutlined,
-  ExportOutlined,
   ReloadOutlined,
   StopOutlined,
 } from "@ant-design/icons";
@@ -61,8 +59,6 @@ export function useActionMenu(
   };
   const tableMenuItems: NonNullable<MenuProps["items"]> = [
     { type: "group", label: t("table.menuEdit"), children: editItems },
-    { key: "import", label: t("table.importTable"), icon: <ImportOutlined />, disabled: true },
-    { key: "export", label: t("table.exportTable"), icon: <ExportOutlined />, disabled: true },
     { type: "divider" },
     { type: "group", label: t("topbar.settings"), children: settingsItems },
   ];

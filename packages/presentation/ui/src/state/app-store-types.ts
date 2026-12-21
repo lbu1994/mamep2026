@@ -287,6 +287,7 @@ export interface AppStoreState {
   copySelectedRows: (sheetId: SheetId) => void;
   cutSelectedRows: (sheetId: SheetId) => void;
   /** 粘贴到 beforeRowId 上方；beforeRowId 为 null 时追加到表尾。 */
+  applyRegisterCsvImport: ReturnType<typeof import("./slices/register-csv").createRegisterCsvSlice>["applyRegisterCsvImport"];
   pasteRows: (sheetId: SheetId, beforeRowId: RowId | null) => Promise<void>;
   /** Create a typed sheet; plugin callers may supply their English group title. */
   addSheet: (

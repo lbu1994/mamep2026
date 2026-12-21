@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { lazy, memo, Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import Flex from "antd/es/flex";
 import Typography from "antd/es/typography";
@@ -10,6 +10,8 @@ import type { RegisterTableProps } from "../shared/table-layout";
 import { RegisterTableToolbar } from "./toolbar/RegisterTableToolbar";
 import { TableBody } from "./body/TableBody";
 import { useRegisterTable } from "../hooks/useRegisterTable";
+
+const CsvDialog = lazy(() => import("../csv/CsvDialog"));
 
 const RegisterTableContent = memo(function RegisterTableContent(
   props: RegisterTableProps,
@@ -32,6 +34,28 @@ const RegisterTableContent = memo(function RegisterTableContent(
         data-startup-hydrated={tableReady && tableBodyHeight > 0}
       >
         <RegisterTableToolbar model={model} />
+        <input
+          hidden
+          type="file"
+          accept=".csv,text/csv"
+          ref={model.tableControlsModel.csvInput}
+          data-testid="register-csv-file"
+          onChange={({ currentTarget }) => {
+            const file = currentTarget.files?.[0];
+            currentTarget.value = "";
+            if (file) model.tableControlsModel.setCsvAction(file);
+          }}
+        />
+        {model.tableControlsModel.csvAction && (
+          <Suspense fallback={null}>
+            <CsvDialog
+              key={props.sheetId}
+              action={model.tableControlsModel.csvAction}
+              table={model.tableContributionsModel}
+              setAction={model.tableControlsModel.setCsvAction}
+            />
+          </Suspense>
+        )}
         <AddressAdjustment model={model} />
         <TableBody model={model} />
       </Flex>

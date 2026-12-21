@@ -1,4 +1,4 @@
 {
   "extends": "../../../tooling/typescript-config/react.json",
-  "include": ["src"]
+  "include": ["src", "tests/integration"]
 }

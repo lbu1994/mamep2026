@@ -40,6 +40,7 @@ import type {
   PluginRuntimeUnloadPayload,
   SerialDeviceHandle,
   SerialPortOption,
+  OpenTextFileOptions,
   OpenTextFileResponse,
   SaveTextFileResponse,
 } from "@mamep2026/platform-api";
@@ -243,9 +244,7 @@ export interface FileHost {
    * 打开文件对话框并读取 UTF-8 文本（工作区导入）：
    * 用户取消返回 ok({ content: null })；浏览器客户端上传不调用本端口。
    */
-  openTextFile(options?: {
-    suggestedName?: string;
-  }): Promise<Result<OpenTextFileResponse>>;
+  openTextFile(options?: OpenTextFileOptions): Promise<Result<OpenTextFileResponse>>;
 }
 
 /** 插件注册、安装和宿主运行时桥。 */

@@ -59,6 +59,8 @@ export {
   type SaveTextFileResponse,
   openTextFileResponseSchema,
   type OpenTextFileResponse,
+  type OpenTextFileOptions,
+  openTextFileHints,
   workspaceRecoveryInfoSchema,
   type WorkspaceRecoveryInfoPayload,
   workspaceLoadResponseSchema,
