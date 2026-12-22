@@ -1,6 +1,8 @@
-import { pauseForUpdate } from "./changes";
+import { FieldTable } from "./FieldTable";
+import { PageControls, pageSize } from "./PageControls";
 import { useState, useMemo } from "react";
-import { App, Modal, Radio } from "antd";
+import { feedback } from "./feedback";
+import { App, Modal, Radio, Button, Segmented } from "antd";
 import {
   type RegisterSheet,
   type DeviceOverride,
@@ -9,6 +11,7 @@ import {
 import type { MatchMode } from "@mamep2026/register-table";
 import { useAppStore } from "../../state/app-store";
 import {
+  pauseForUpdate,
   preview,
   differences,
   changeSheet,
@@ -18,120 +21,131 @@ import {
 } from "./changes";
 import { issue, type Entry, useDevices } from "./state";
 
-const keys: DeviceOverride[] = [
-  "name",
-  "dataType",
-  "unit",
-  "byteOrder",
-  "wordOrder",
-];
 type Picks = Map<string, Set<DeviceOverride>>;
 export function Diff({
+  candidates,
   change,
   picks,
   select,
   ids,
 }: {
   change: Change;
+  candidates?: Change | undefined;
   picks?: Picks | undefined;
   select?: ((p: Picks) => void) | undefined;
   ids?: Set<string> | undefined;
 }) {
-  const rows = differences(change).filter((x) => !ids || ids.has(x.row.rowId));
+  const allRows = useMemo(
+    () => differences(change).filter((x) => !ids || ids.has(x.row.rowId)),
+    [change, ids],
+  );
   const zh = useAppStore((s) => s.workspace.preferences.language === "zh-CN");
   const [page, setPage] = useState(0);
-  function toggle(id: string, key: DeviceOverride) {
-    const next = new Map(picks),
-      fields = new Set(next.get(id));
-    if (fields.has(key)) fields.delete(key);
-    else fields.add(key);
-    next.set(id, fields);
-    select?.(next);
-  }
-  const matched = rows.filter((x) => x.next.definition?.id).length;
+  const [filter, show] = useState(select ? "available" : "changed");
+  const proposed = useMemo(
+    () => new Map(candidates?.after.rows.map((row) => [row.rowId, row])),
+    [candidates],
+  );
+  const rows = allRows.filter(({ row, next, changed, clear, conflict }) => {
+    if (filter === "all") return true;
+    if (filter === "risk")
+      return (
+        clear ||
+        conflict ||
+        (row.pollingEnabled && !next.pollingEnabled) ||
+        (!!row.definition?.overrides?.length && changed)
+      );
+    return (
+      changed ||
+      clear ||
+      conflict ||
+      (filter === "available" && proposed.get(row.rowId)?.definition?.id)
+    );
+  });
+  const current = Math.min(
+    page,
+    Math.max(0, Math.ceil(rows.length / pageSize) - 1),
+  );
+  const matched = allRows.filter((x) => x.next.definition?.id).length;
+  const metrics = [
+    [zh ? "匹配" : "Matched", matched],
+    [zh ? "未匹配" : "Unmatched", allRows.length - matched],
+    [zh ? "变更" : "Changed", allRows.filter((x) => x.changed).length],
+    [
+      zh ? "解除" : "Detached",
+      allRows.filter((x) => x.row.definition?.id && !x.next.definition?.id)
+        .length,
+    ],
+    [zh ? "清空数据" : "Clear Data", allRows.filter((x) => x.clear).length],
+    [
+      zh ? "暂停轮询" : "Pause polling",
+      allRows.filter((x) => x.row.pollingEnabled && !x.next.pollingEnabled)
+        .length,
+    ],
+  ] as const;
+  const from = change.before.device?.version;
+  const to = change.after.device?.version;
   return (
-    <section>
-      <strong>
-        {change.before.name} · {change.before.device?.version} →{" "}
-        {change.after.device?.version}
-      </strong>
-      <p>
-        {zh
-          ? "匹配 / 未匹配 / 变更 / 解除 / 清空数据"
-          : "Matched / Unmatched / Changed / Detached / Clear Data"}
-
-        {[
-          matched,
-          rows.length - matched,
-          rows.filter((x) => x.changed).length,
-          rows.filter((x) => x.row.definition?.id && !x.next.definition?.id)
-            .length,
-          rows.filter((x) => x.clear).length,
-        ].join(" / ")}
-      </p>
-      <div style={{ overflow: "auto", maxHeight: "38vh" }}>
-        <table className="device-diff">
-          <thead>
-            <tr>
-              <th>Address</th>
-              {keys.map((k) => (
-                <th key={k}>{k}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows
-              .slice(page * 50, page * 50 + 50)
-              .map(({ row, next, clear, conflict }) => (
-                <tr key={row.rowId}>
-                  <td>
-                    {row.addressDraft}
-                    {clear ? " → " + next.addressDraft + " ⚠ Data" : ""}
-                    {conflict ? (zh ? " 宽度冲突" : " Width conflict") : ""}
-                  </td>
-                  {keys.map((k) => {
-                    const a =
-                      k === "name" || k === "dataType"
-                        ? row[k]
-                        : row.definition?.[k];
-                    const b =
-                      k === "name" || k === "dataType"
-                        ? next[k]
-                        : next.definition?.[k];
-                    return (
-                      <td key={k}>
-                        {select && next.definition?.id && (
-                          <input
-                            type="checkbox"
-                            aria-label={row.addressDraft + " " + k}
-                            checked={picks?.get(row.rowId)?.has(k) ?? false}
-                            onChange={() => toggle(row.rowId, k)}
-                          />
-                        )}
-                        {a}
-                        {a !== b && <strong> → {b ?? "–"}</strong>}
-                        {row.definition?.overrides?.includes(k) ? " *" : ""}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > 50 && (
-        <>
-          <button disabled={!page} onClick={() => setPage(page - 1)}>
-            ←
-          </button>{" "}
-          {page + 1}/{Math.ceil(rows.length / 50)}{" "}
-          <button
-            disabled={(page + 1) * 50 >= rows.length}
-            onClick={() => setPage(page + 1)}
-          >
-            →
-          </button>
-        </>
+    <section className="device-changes">
+      <header>
+        <strong>{change.before.name}</strong>
+        <span>
+          {from && from !== to ? from + " → " : ""}
+          {to}
+        </span>
+      </header>
+      <dl>
+        {metrics.map(([label, count], i) => (
+          <div key={label} data-warning={i === 4 && count > 0}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
+          </div>
+        ))}
+      </dl>
+      {select && (
+        <p>
+          {zh
+            ? "勾选要应用的字段，未勾选的字段保留当前值。"
+            : "Check fields to apply. Unchecked fields keep their current values."}
+        </p>
+      )}
+      <Segmented
+        value={filter}
+        onChange={(v) => {
+          show(v);
+          setPage(0);
+        }}
+        options={[
+          ...(select
+            ? [{ value: "available", label: zh ? "可选字段" : "Available" }]
+            : []),
+          { value: "changed", label: zh ? "仅看变更" : "Changes" },
+          { value: "risk", label: zh ? "潜在影响" : "Impact" },
+          { value: "all", label: zh ? "全部" : "All" },
+        ]}
+      />
+      {!rows.length ? (
+        <p role="status">
+          {zh ? "没有需要变更的寄存器行。" : "No register rows need changes."}
+        </p>
+      ) : (
+        <FieldTable
+          key={current}
+          proposed={proposed}
+          rows={rows.slice(current * pageSize, (current + 1) * pageSize)}
+          title={change.before.name}
+          picks={picks}
+          select={select}
+          zh={zh}
+        />
+      )}
+      {rows.length > pageSize && (
+        <PageControls
+          page={current}
+          count={rows.length}
+          set={setPage}
+          zh={zh}
+        />
       )}
     </section>
   );
@@ -142,17 +156,20 @@ export interface Request {
   ids?: Set<string>;
   upgrade?: boolean;
 }
-export default function Preview({
-  request,
-  close,
-}: {
-  request: Request;
-  close: () => void;
-}) {
+function usePreview(request: Request, close: () => void) {
   const { message } = App.useApp();
   const zh = useAppStore((s) => s.workspace.preferences.language === "zh-CN");
   const { sheet, entry, ids } = request;
-  const [mode, setMode] = useState<MatchMode | "custom">("all");
+  const empty =
+    !request.upgrade &&
+    !ids &&
+    !sheet.device &&
+    sheet.rows.every(
+      (r) => !r.addressDraft && !r.definition && !r.registers?.length,
+    );
+  const [mode, setMode] = useState<MatchMode | "custom">(
+    empty ? "link" : "all",
+  );
   const [picks, set] = useState<Picks>(
     () => new Map(sheet.rows.map((r) => [r.rowId, new Set<DeviceOverride>()])),
   );
@@ -160,13 +177,42 @@ export default function Preview({
     try {
       return request.upgrade
         ? upgrade(entry)
-        : [preview(sheet, entry, mode === "custom" ? "all" : mode, ids)];
+        : [
+            preview(
+              sheet,
+              entry,
+              mode === "custom" ? "all" : mode,
+              ids,
+              mode === "custom" ? picks : undefined,
+            ),
+          ];
     } catch (e) {
       return issue(e);
     }
-  }, [request, sheet, entry, mode, ids]);
+  }, [request, sheet, entry, mode, ids, picks]);
+  const candidates = useMemo(() => {
+    if (mode !== "custom") return;
+    try {
+      return preview(sheet, entry, "all", ids);
+    } catch (e) {
+      return issue(e);
+    }
+  }, [mode, sheet, entry, ids]);
+  const changed =
+    typeof changes === "string"
+      ? 0
+      : changes.reduce(
+          (n, c) => n + differences(c).filter((x) => x.changed).length,
+          0,
+        );
+  const failure =
+    typeof changes === "string"
+      ? changes
+      : typeof candidates === "string"
+        ? candidates
+        : undefined;
   const [busy, wait] = useState(false);
-  async function apply() {
+  async function apply(browse = false) {
     if (busy) return;
     wait(true);
     try {
@@ -178,44 +224,153 @@ export default function Preview({
       if (request.upgrade)
         await pauseForUpdate(changes, async () => applyUpdates(changes));
       else {
-        const change = preview(
-          sheet,
-          entry,
-          mode === "custom" ? "all" : mode,
-          ids,
-          mode === "custom" ? picks : undefined,
-        );
+        const change = changes[0];
+        if (!change || failure) throw Error(failure ?? "No preview");
         await pauseForUpdate([change], async () =>
           changeSheet(sheet, change.after),
         );
       }
       close();
+      if (browse) useDevices.setState({ panel: sheet.sheetId });
+      if (!request.upgrade)
+        feedback(
+          message,
+          mode === "link"
+            ? zh
+              ? "已关联设备"
+              : "Device linked"
+            : zh
+              ? "已应用 " + changed + " 行变更"
+              : "Applied changes to " + changed + " rows",
+        );
     } catch (e) {
       void message.error(issue(e));
       wait(false);
     }
   }
+  return {
+    zh,
+    sheet,
+    entry,
+    ids,
+    empty,
+    mode,
+    setMode,
+    picks,
+    set,
+    changes,
+    candidates,
+    changed,
+    failure,
+    busy,
+    apply,
+  };
+}
+export default function Preview({
+  request,
+  close,
+}: {
+  request: Request;
+  close: () => void;
+}) {
+  const {
+    zh,
+    sheet,
+    entry,
+    ids,
+    empty,
+    mode,
+    setMode,
+    picks,
+    set,
+    changes,
+    candidates,
+    changed,
+    failure,
+    busy,
+    apply,
+  } = usePreview(request, close);
   return (
     <Modal
       open
-      width={880}
+      width={920}
+      className="device-preview"
       confirmLoading={busy}
       closable={!busy}
-      title={entry.displayName}
+      title={
+        (request.upgrade
+          ? zh
+            ? "更新设备"
+            : "Update device"
+          : empty
+            ? zh
+              ? "关联设备"
+              : "Link device"
+            : zh
+              ? "匹配寄存器"
+              : "Match registers") +
+        " · " +
+        entry.displayName
+      }
       onCancel={() => {
         if (!busy) close();
       }}
-      onOk={apply}
-      okButtonProps={{ disabled: typeof changes === "string" }}
+      onOk={() => void apply(empty)}
+      footer={
+        empty
+          ? (_, { OkBtn, CancelBtn }) => (
+              <>
+                <CancelBtn />
+                <Button
+                  disabled={busy || !!failure}
+                  onClick={() => void apply()}
+                >
+                  {zh ? "仅关联" : "Link only"}
+                </Button>
+                <OkBtn />
+              </>
+            )
+          : undefined
+      }
+      okText={
+        empty
+          ? zh
+            ? "关联并浏览寄存器"
+            : "Link and browse"
+          : mode === "link" || (!changed && !sameDevice(sheet.device, entry))
+            ? zh
+              ? "关联设备"
+              : "Link device"
+            : zh
+              ? "应用 " + changed + " 行变更"
+              : "Apply " + changed + (changed === 1 ? " change" : " changes")
+      }
+      okButtonProps={{ disabled: !!failure }}
       styles={{ body: { maxHeight: "70vh", overflow: "auto" } }}
       {...(request.upgrade
         ? {
-            okText: zh ? "统一更新" : "Update All",
+            okText: zh
+              ? "更新 " + changes.length + " 张表格"
+              : "Update " + changes.length + " tables",
             cancelText: zh ? "稍后更新" : "Update Later",
           }
         : {})}
     >
-      {!request.upgrade && (
+      {request.upgrade && (
+        <p role="note">
+          {zh
+            ? "更新关联表格后不能撤销。"
+            : "Updating linked tables cannot be undone."}
+        </p>
+      )}
+      {empty && (
+        <p>
+          {zh
+            ? "本表还没有地址。关联后可浏览寄存器，或输入地址自动匹配。"
+            : "Link this empty table to browse registers or match addresses as you type."}
+        </p>
+      )}
+      {!empty && !request.upgrade && (
         <Radio.Group value={mode} onChange={(e) => setMode(e.target.value)}>
           <Radio value="all">{zh ? "全部应用" : "Apply all"}</Radio>
           <Radio value="empty">{zh ? "仅填空白" : "Fill blanks"}</Radio>
@@ -225,13 +380,15 @@ export default function Preview({
           )}
         </Radio.Group>
       )}
-      {typeof changes === "string" ? (
-        <p role="alert">{changes}</p>
+      {typeof changes === "string" || typeof candidates === "string" ? (
+        <p role="alert">{failure}</p>
       ) : (
+        !empty &&
         changes.map((c) => (
           <Diff
-            key={c.before.sheetId}
+            key={c.before.sheetId + mode}
             change={c}
+            candidates={candidates}
             picks={picks}
             select={mode === "custom" ? set : undefined}
             ids={ids}

@@ -1,3 +1,4 @@
+import {feedback} from "../../devices/feedback";
 import { useAppStore } from "../../../state/app-store";
 import { useDevices, findRow, openManager } from "../../devices/state";
 import { sameDevice } from "@mamep2026/domain";
@@ -5,6 +6,9 @@ import Tooltip from "antd/es/tooltip";
 import type { MenuProps } from "antd/es/menu";
 import {
   ArrowDownOutlined,
+  SyncOutlined,
+  FileTextOutlined,
+  UndoOutlined,
   ArrowUpOutlined,
   CopyOutlined,
   DeleteOutlined,
@@ -18,6 +22,7 @@ import type { RowId } from "@mamep2026/domain";
 
 /** 行级右键菜单回调：动作复用 app-store action，不重复实现业务逻辑。 */
 export interface RowMenuActions {
+  message?: Parameters<typeof feedback>[0];
   onOpenTrace: (rowId: RowId) => void;
   onInsertAbove: (rowId: RowId) => void;
   onInsertBelow: (rowId: RowId) => void;
@@ -48,7 +53,7 @@ export function buildRowMenuItems(
   actions: RowMenuActions,
 ): NonNullable<MenuProps["items"]> {
   return [
-    ...deviceMenu(ctx.rowId),
+    ...deviceMenu(ctx.rowId, actions.message),
     {
       key: "openTrace",
       icon: <LineChartOutlined aria-hidden />,
@@ -119,7 +124,7 @@ export function buildRowMenuItems(
   ];
 }
 
-function deviceMenu(rowId: RowId): NonNullable<MenuProps["items"]> {
+function deviceMenu(rowId: RowId, message: RowMenuActions["message"]): NonNullable<MenuProps["items"]> {
   const state = useAppStore.getState();
   const info = findRow(rowId, state.workspace.sheets);
   if (!info) return [];
@@ -135,23 +140,31 @@ function deviceMenu(rowId: RowId): NonNullable<MenuProps["items"]> {
   const items: NonNullable<MenuProps["items"]> = [
     {
       key: "match",
+      icon: <SyncOutlined aria-hidden />,
       label: zh ? "匹配设备定义" : "Match Device Definition",
       onClick: () => useDevices.setState({ request: { sheet, entry, ids } }),
     },
   ];
+  if(row.definition?.id)items.push({key:"register-detail",icon:<FileTextOutlined aria-hidden/>,label:zh?"查看寄存器详情":"View Register Details",onClick:()=>useDevices.setState({detail:rowId})});
   if (doc)
     items.push({
       key: "doc",
+      icon: <FileTextOutlined aria-hidden />,
       label: zh ? "查看寄存器文档" : "View Register Documentation",
       onClick: () => openManager(entry.key, doc),
     });
   if (row.definition?.overrides?.length) {
+    const labels = zh
+      ? { name: "名称", dataType: "数据类型", unit: "单位", byteOrder: "字节序", wordOrder: "字序" }
+      : { name: "name", dataType: "data type", unit: "unit", byteOrder: "byte order", wordOrder: "word order" };
     for (const field of [...row.definition.overrides, undefined]) {
       items.push({
         key: "reset-" + field,
+        icon: <UndoOutlined aria-hidden />,
         label:
-          (zh ? "恢复 " : "Restore ") + (field ?? (zh ? "整行" : "Entire row")),
+          field ? (zh ? "恢复" : "Restore ") + labels[field] : zh ? "恢复整行" : "Restore Entire Row",
         onClick: async () => {
+          try {
           const { preview, changeSheet } =
             await import("../../devices/changes");
           changeSheet(
@@ -164,6 +177,11 @@ function deviceMenu(rowId: RowId): NonNullable<MenuProps["items"]> {
               field ? new Map([[rowId, new Set([field])]]) : undefined,
             ).after,
           );
+          if(message)feedback(message,zh?"已恢复设备定义":"Device definition restored");
+          } catch(error) {
+            if(!message)throw error;
+            void message.error(error instanceof Error ? error.message : String(error));
+          }
         },
       });
     }

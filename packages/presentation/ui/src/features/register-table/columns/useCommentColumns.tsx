@@ -11,6 +11,21 @@ import { BitCommentCell } from "../cells/BitCells";
 import type { useTableContributions } from "../hooks/useTableContributions";
 import type { useTableSettings } from "../hooks/useTableSettings";
 
+// Route clicks on the reference text and cell padding through the existing
+// editor. A read-only bit has no edit button. Never forward a click twice.
+function editComment(event: React.MouseEvent<HTMLElement>) {
+  const { currentTarget, target } = event;
+  if (
+    event.defaultPrevented ||
+    !(target instanceof Element) ||
+    target.closest("[data-register-cell]")
+  )
+    return;
+  currentTarget
+    .querySelector<HTMLElement>('[data-register-cell="comment"][role="button"]')
+    ?.click();
+}
+
 export function useCommentColumns(
   tableContributionsModel: ReturnType<typeof useTableContributions>,
   tableSettingsModel: ReturnType<typeof useTableSettings>,
@@ -26,6 +41,7 @@ export function useCommentColumns(
         {
           title: t("table.comment"),
           key: "comment",
+          onCell: () => ({ onClick: editComment }),
           className: "register-table__cell--label",
           // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。
           ellipsis: true,
@@ -47,34 +63,33 @@ export function useCommentColumns(
                 radix={registerRadix}
                 tableType={tableTypeTitle}
               >
-                {(ariaLabel) => (
-                  <>
-                    {isVirtualBitRow(row) ? (
-                      <BitCommentCell
-                        row={row}
-                        writable={sheetWritable}
-                        ariaLabel={ariaLabel}
-                      />
-                    ) : isVirtualChildRow(row) ? (
-                      <ChildCommentCell row={row} ariaLabel={ariaLabel} />
-                    ) : (
-                      <CommentCell
-                        rowId={row.rowId}
-                        comment={row.comment}
-                        ariaLabel={ariaLabel}
-                      />
-                    )}
-                    {description && (
-                      <small
-                        tabIndex={0}
-                        title={description}
-                        style={{ opacity: 0.72 }}
-                      >
-                         {description}
-                      </small>
-                    )}
-                  </>
-                )}
+                {(ariaLabel) => {
+                  const comment = isVirtualBitRow(row) ? (
+                    <BitCommentCell
+                      row={row}
+                      writable={sheetWritable}
+                      ariaLabel={ariaLabel}
+                    />
+                  ) : isVirtualChildRow(row) ? (
+                    <ChildCommentCell row={row} ariaLabel={ariaLabel} />
+                  ) : (
+                    <CommentCell
+                      rowId={row.rowId}
+                      comment={row.comment}
+                      ariaLabel={ariaLabel}
+                    />
+                  );
+                  if (!description) return comment;
+                  return (
+                    <div
+                      className="register-table__device-label register-table__device-comment"
+                      title={row.comment || undefined}
+                    >
+                      {comment}
+                      <small title={description}>{description}</small>
+                    </div>
+                  );
+                }}
               </DeferredCellLabel>
             );
           },

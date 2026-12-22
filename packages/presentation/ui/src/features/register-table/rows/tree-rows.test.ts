@@ -365,3 +365,16 @@ describe("buildTreeRows 位明细", () => {
     expect(children[0]?.cellText).toBe("");
   });
 });
+
+  it("hides saved bit labels on non-binary registers and words",()=>{
+    const names=Array<string>(16).fill("label");
+    const tree=buildTreeRows([
+      makeRow({registerCount:1,dataType:"hex",bitNames:[names]}),
+      makeRow({registerCount:2,dataType:"hex",bitNames:[names,names]}),
+    ]);
+    expect(tree[0]).not.toHaveProperty("children");
+    const range=tree[1];
+    if(!range||!("children" in range)||!Array.isArray(range.children))throw Error();
+    expect(range.children).toHaveLength(2);
+    expect(range.children?.[0]).not.toHaveProperty("children");
+  });

@@ -34,6 +34,7 @@ export function useTableMenus(
   const traceDisabledReason =
     menuRow === undefined || traceWindowOpen ? null : traceUnavailableReason(menuRow);
   const rowMenuActions: RowMenuActions = {
+    message,
     onOpenTrace: (rowId) => {
       setMenuRowId(null);
       useAppStore.getState().openTraceWindow(rowId);

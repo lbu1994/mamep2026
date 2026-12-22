@@ -11,7 +11,11 @@ import {
   type RowDefinition,
   type DefinitionValue,
 } from "@mamep2026/domain";
+function hasDeviceBits(register: DeviceRegisterDefinition) {
+  return !!(register.bits?.length || register.bitFields?.length);
+}
 export interface DeviceItem {
+  binaryWords?: boolean;
   register: DeviceRegisterDefinition;
   name: string;
   address: number;
@@ -81,26 +85,11 @@ export function buildDeviceIndex(
   pluginId: string,
   sheet: Pick<RegisterSheet, "type" | "addressLayout">,
   language: string,
+  allowBinary = true,
 ): DeviceIndex {
   const translate = local(device, language);
   const stride = sheet.addressLayout?.stride ?? 1;
-  const defaultType =
-    sheet.addressLayout?.scalarTypes?.[0]?.type ??
-    sheet.addressLayout?.defaultDataType ??
-    coreTableTypeMeta(sheet.type)?.defaultDataType ??
-    "hex";
-  const items: DeviceItem[] = Object.values(device.addressSpaces)
-    .filter((s) => s.tableTypes.includes(sheet.type))
-    .flatMap((s) =>
-      s.registers.map((register) => ({
-        register,
-        name: translate(register.name),
-        address: Number(register.address),
-        count: definitionCount(register),
-        dataType: definitionType(register, defaultType),
-        description: describe(device, register, language),
-      })),
-    );
+  const items = collectItems(device, sheet, language, allowBinary);
   const byId = new Map(items.map((item) => [item.register.id, item]));
   const byAddress = new Map(items.map((item) => [item.address, item]));
   const sorted = [...items].sort((a, b) => a.address - b.address);
@@ -155,8 +144,13 @@ export function buildDeviceIndex(
       if (!q) return items.slice(0, limit);
       corpus ??= searchable();
       const matches: DeviceItem[] = [];
+      const exact = /^(?:0x[0-9a-f]+|[0-9]+)$/.test(q)
+        ? byAddress.get(Number(q))
+        : undefined;
+      if (exact && limit > 0) matches.push(exact);
       for (const [i, item] of items.entries()) {
-        if (corpus[i]?.includes(q)) matches.push(item);
+        if (matches.length >= limit) break;
+        if (item !== exact && corpus[i]?.includes(q)) matches.push(item);
         if (matches.length >= limit) break;
       }
       return matches;
@@ -192,4 +186,42 @@ export function bitInfo(
           ": "
         : "") + enumText(index.device, entry, index.language),
   };
+}
+
+function collectItems(
+  device: DeviceDescription,
+  sheet: Pick<RegisterSheet, "type" | "addressLayout">,
+  language: string,
+  allowBinary: boolean,
+) {
+  const translate = local(device, language);
+  const defaultType =
+    sheet.addressLayout?.scalarTypes?.[0]?.type ??
+    sheet.addressLayout?.defaultDataType ??
+    coreTableTypeMeta(sheet.type)?.defaultDataType ??
+    "hex";
+  const items: DeviceItem[] = Object.values(device.addressSpaces)
+    .filter((s) => s.tableTypes.includes(sheet.type))
+    .flatMap((s) =>
+      s.registers.map((register) => ({
+        register,
+        name: translate(register.name),
+        address: Number(register.address),
+        count: definitionCount(register),
+        dataType:
+          allowBinary &&
+          !sheet.addressLayout?.scalarTypes &&
+          hasDeviceBits(register)
+            ? definitionCount(register) > 4
+              ? "hex"
+              : "binary"
+            : definitionType(register, defaultType),
+        binaryWords:
+          allowBinary &&
+          !sheet.addressLayout?.scalarTypes &&
+          hasDeviceBits(register),
+        description: describe(device, register, language),
+      })),
+    );
+  return items;
 }

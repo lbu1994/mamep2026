@@ -1,4 +1,3 @@
-import { DeviceToolbar } from "../../../devices/Toolbar";
 import { Suspense } from "react";
 import { CheckOutlined, DownOutlined } from "@ant-design/icons";
 import { Select } from "../body/DeferredSelect";
@@ -54,7 +53,6 @@ export function TableHeading({ model }: { model: ReturnType<typeof useRegisterTa
             />
           </Suspense>
         </span>
-        <DeviceToolbar sheetId={sheetId} />
         {selectedRowIds.length > 0 ? (
           <span className="table-toolbar__info">
             {t("table.rowsSelected", { count: selectedRowIds.length })}

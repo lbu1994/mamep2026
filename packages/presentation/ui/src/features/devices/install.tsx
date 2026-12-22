@@ -68,13 +68,14 @@ function candidates(
     const types = Object.values(device.addressSpaces)
       .flatMap((s) => s.tableTypes)
       .filter((t) => coreTableTypeMeta(t) || tables.has(t));
-    return { device, types };
+    return { device, types, tables };
   });
 }
 function plan(
   sheet: RegisterSheet,
   device: DeviceDescription,
   pluginId: string,
+  table?: TableTypeContribution,
 ): Change {
   const state = useAppStore.getState();
   const index = buildDeviceIndex(
@@ -82,6 +83,9 @@ function plan(
     pluginId,
     sheet,
     state.workspace.preferences.language,
+    !table?.hiddenTypeOptions?.includes("binary") &&
+      (!table?.allowedTypeOptions ||
+        table.allowedTypeOptions.includes("binary")),
   );
   return {
     before: sheet,
@@ -95,19 +99,22 @@ export function prepareInstall(
   resources?: PluginResource[],
 ) {
   const devices = candidates(manifest, text, resources);
+  const zh = useAppStore.getState().workspace.preferences.language === "zh-CN";
   const { workspace, host } = useAppStore.getState();
   const generation = host?.pluginRegistry.getVersion();
   const sheets = workspace.sheets.filter(
     (s) => s.device?.pluginId === manifest.id,
   );
   const changes: Change[] = [];
-  const summary = devices.map(({ device, types }) => {
+  const summary = devices.map(({ device, types, tables }) => {
     const affected = sheets.filter(
       (s) =>
         sameDevice(s.device, { pluginId: manifest.id, deviceId: device.id }) &&
         types.includes(s.type),
     );
-    const updates = affected.map((s) => plan(s, device, manifest.id));
+    const updates = affected.map((s) =>
+      plan(s, device, manifest.id, tables.get(s.type)),
+    );
     changes.push(...updates);
     const old = host?.pluginRegistry.getResources(manifest.id);
     const previous = host?.pluginRegistry
@@ -128,7 +135,9 @@ export function prepareInstall(
     return (
       <details key={device.id} open>
         <summary>
-          {device.id} · +{[...after].filter((id) => !before.has(id)).length} / −
+          {device.id} · {zh ? "新增" : "Added"}{" "}
+          {[...after].filter((id) => !before.has(id)).length} ·{" "}
+          {zh ? "移除" : "Removed"}{" "}
           {[...before].filter((id) => !after.has(id)).length}
         </summary>
         <Overview device={device} types={types} />
@@ -140,10 +149,19 @@ export function prepareInstall(
   });
   const missing = sheets.filter((s) => !changes.some((c) => c.before === s));
   const content = (
-    <div style={{ maxHeight: "50vh", overflow: "auto" }}>
+    <div className="device-install">
+      {!!sheets.length && (
+        <p role="note">
+          {zh
+            ? "更换插件会同步关联表格，不能撤销。"
+            : "Replacing this plugin updates linked tables and cannot be undone."}
+        </p>
+      )}
       {summary}
       {missing.map((s) => (
-        <p key={s.sheetId}>{s.name} · Unavailable</p>
+        <p key={s.sheetId}>
+          {s.name} · {zh ? "不可用" : "Unavailable"}
+        </p>
       ))}
     </div>
   );
@@ -166,7 +184,12 @@ export function prepareInstall(
           );
           if (!sheet || !index || !sameConfiguration(sheet, before))
             throw Error("Table changed. Reopen preview.");
-          return plan(sheet, index.device, manifest.id);
+          return plan(
+            sheet,
+            index.device,
+            manifest.id,
+            devices[0]?.tables.get(sheet.type),
+          );
         });
         applyUpdates(latest);
         let result: T;

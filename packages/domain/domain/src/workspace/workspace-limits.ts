@@ -64,7 +64,7 @@ export function validateRowExpansion(
       const dataType = isRecord(child)
         ? (child.dataType ?? row.dataType)
         : row.dataType;
-      if (dataType === "binary" || (Array.isArray(row.bitNames) && Array.isArray(row.bitNames[registerIndex]))) expandedRows += BITS_PER_REGISTER;
+      if (dataType === "binary") expandedRows += BITS_PER_REGISTER;
       if (expandedRows > MAX_WORKSPACE_EXPANDED_ROWS) {
         return invalidExpansion(
           `workspace expansion exceeds ${MAX_WORKSPACE_EXPANDED_ROWS} rows`,

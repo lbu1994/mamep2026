@@ -94,7 +94,15 @@ function catalog() {
             throw Error(
               problems.map((p) => p.path + ": " + p.message).join("\n"),
             );
-          const result = buildDeviceIndex(value, pluginId, sheet, language);
+          const result = buildDeviceIndex(
+            value,
+            pluginId,
+            sheet,
+            language,
+            !table?.hiddenTypeOptions?.includes("binary") &&
+              (!table?.allowedTypeOptions ||
+                table.allowedTypeOptions.includes("binary")),
+          );
           result.allowHex =
             !table?.hiddenTypeOptions?.includes("hex") &&
             (!table?.allowedTypeOptions ||

@@ -1,3 +1,4 @@
+import {useDeviceMenu} from "../../devices/useDeviceMenu";
 import type { MenuProps } from "antd/es/menu";
 import {
   ApiOutlined,
@@ -57,9 +58,12 @@ export function useActionMenu(
       setSelectedRowIds(selected.map((row) => row.rowId));
     },
   };
+  const devices=useDeviceMenu(tableContributionsModel.sheetId);
   const tableMenuItems: NonNullable<MenuProps["items"]> = [
     { type: "group", label: t("table.menuEdit"), children: editItems },
     { type: "divider" },
+    { type:"group",label:devices.title,children:devices.items },
+    {type:"divider"},
     { type: "group", label: t("topbar.settings"), children: settingsItems },
   ];
   const transferItems: NonNullable<MenuProps["items"]> = [

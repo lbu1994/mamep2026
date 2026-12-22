@@ -1,4 +1,4 @@
-import { openManager } from "../features/devices/state";
+import { managerKey } from "../features/devices/state";
 import { useTranslation } from "react-i18next";
 import Button from "antd/es/button";
 import Layout from "antd/es/layout";
@@ -50,7 +50,7 @@ export function useHeader(
   const deviceLabel = useTranslation().i18n.language.startsWith("zh")
     ? "设备管理"
     : "Device Manager";
-  const headerSection = t(
+  const headerSection = activeTool === managerKey ? deviceLabel : t(
     activeTool || (currentSheet && !isCoreSheetType(currentSheet.type))
       ? "sidebar.pluginFeatures"
       : "sidebar.registerTables",
@@ -80,9 +80,6 @@ export function useHeader(
       </div>
       {shellBodyReady && (
         <div className="mamep-header__group">
-          <Button size="small" type="text" onClick={() => openManager()}>
-            {deviceLabel}
-          </Button>
           <div className="mamep-header__connection">
             <span className="mamep-header__device" title={deviceName || undefined}>
               {deviceName || t("connection.noDeviceSelected")}

@@ -147,3 +147,51 @@ it("rejects late poll results when only word order changed", () => {
   expect(applyPollResult([before], target, [0, 1])?.cellText).toBe("1");
   expect(applyPollResult([after], target, [0, 1])).toBeNull();
 });
+
+describe("Bit definition display defaults", () => {
+  it.each([1, 2, 3, 4, 5])(
+    "uses binary on every word of a %i-word definition",
+    (count) => {
+      const device = index().device;
+      const r = device.addressSpaces.main?.registers[0];
+      if (!r) throw Error();
+      r.dataType = "hex";
+      r.count = count;
+      r.bits = [{ word: 0, bit: 3, name: "Trip" }];
+      const idx = buildDeviceIndex(device, "demo", sheet, "en-US");
+      const row = make(idx);
+      expect(row.dataType).toBe(count > 4 ? "hex" : "binary");
+      expect(row.bitNames?.[0]?.[3]).toBe("Trip");
+      if (count > 1)
+        expect(row.registers?.map((w) => w.dataType)).toEqual(
+          Array(count).fill("binary"),
+        );
+      expect(r.dataType).toBe("hex");
+      expect(
+        make(buildDeviceIndex(device, "demo", sheet, "en-US", false)).dataType,
+      ).toBe("hex");
+    },
+  );
+  it("keeps manual display overrides across a field-only definition refresh", () => {
+    const device = index().device;
+    const r = device.addressSpaces.main?.registers[0];
+    if (!r) throw Error();
+    r.bitFields = [{ word: 1, startBit: 2, width: 2, name: "Mode" }];
+    const idx = buildDeviceIndex(device, "demo", sheet, "en-US");
+    const row = make(idx);
+    expect(row.dataType).toBe("binary");
+    const edited = trackOverrides(row, { ...row, dataType: "hex" }, idx);
+    const updated = matchSheet(
+      { ...sheet, rows: [edited] },
+      idx,
+      resolver,
+      "upgrade",
+    ).rows[0];
+    expect(updated?.dataType).toBe("hex");
+    expect(updated?.registers?.map((w) => w.dataType)).toEqual([
+      "binary",
+      "binary",
+    ]);
+    expect(updated?.bitNames?.[1]?.[2]).toBe("Mode [0]");
+  });
+});

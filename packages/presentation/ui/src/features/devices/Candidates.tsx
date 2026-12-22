@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { reference } from "./reference";
+import { useEffect, useState, useLayoutEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { App, theme } from "antd";
 import type { RowId } from "@mamep2026/domain";
@@ -12,6 +13,7 @@ import { findRow, issue, useDevices } from "./state";
 import { addItems } from "./changes";
 interface Option {
   label: string;
+  current?: boolean;
   apply: () => void;
 }
 export default function Candidates({
@@ -29,6 +31,8 @@ export default function Candidates({
 }) {
   const { message } = App.useApp();
   const { token } = theme.useToken();
+  const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
   const [cursor, move] = useState(-1),
     [hidden, hide] = useState(false);
   const [last, remember] = useState(text);
@@ -40,6 +44,7 @@ export default function Candidates({
   useDevices((s) => s.indexes);
   const info = findRow(id, useAppStore.getState().workspace.sheets);
   const options: Option[] = [];
+  let hint = "";
   if (info && !hidden) {
     const { row, sheet, index } = info;
     if (field === "name" || field === "address") {
@@ -51,7 +56,13 @@ export default function Candidates({
           sheet.addressLayout,
         );
         options.push({
-          label: [address, item.name, item.dataType, item.register.unit]
+          label: [
+            address,
+            item.name,
+            item.dataType,
+            item.register.unit,
+            reference(item),
+          ]
             .filter(Boolean)
             .join(" · "),
           apply() {
@@ -67,6 +78,7 @@ export default function Candidates({
     } else if (field === "data") {
       const item = index.byId.get(row.definition?.id ?? "");
       if (item) {
+        hint = reference(item);
         const values = enumValues(index.device, item.register);
         for (const [key, name] of Object.entries(values ?? {})) {
           const value = ["hex", "binary"].includes(row.dataType)
@@ -81,7 +93,11 @@ export default function Candidates({
             text === row.cellText ||
             label.toLowerCase().includes(text.toLowerCase())
           )
-            options.push({ label, apply: () => finish(value) });
+            options.push({
+              label,
+              current: value === row.cellText,
+              apply: () => finish(value),
+            });
           if (options.length === 80) break;
         }
       }
@@ -107,41 +123,31 @@ export default function Candidates({
     input?.addEventListener("keydown", handle, true);
     return () => input?.removeEventListener("keydown", handle, true);
   });
-  if (!input || !options.length) return null;
-  const box = input.getBoundingClientRect();
+  const expanded = options.length > 0 || !!hint;
+  useCandidateList(input, listRef, listId, expanded, cursor);
+  if (!expanded) return null;
   return createPortal(
     <div
       role="listbox"
+      ref={listRef}
+      id={listId}
+      className="device-candidates"
+      aria-label={input.getAttribute("aria-label") ?? undefined}
       style={{
-        position: "fixed",
-        left: Math.max(0, Math.min(box.left, window.innerWidth - 360)),
-        ...(box.bottom + 210 > window.innerHeight
-          ? { bottom: window.innerHeight - box.top }
-          : { top: box.bottom }),
-        zIndex: 1100,
         background: token.colorBgElevated,
         color: token.colorText,
-        borderRadius: 6,
-        boxShadow: token.boxShadow,
-        width: "min(360px,100vw)",
-        maxHeight: 200,
-        overflow: "auto",
+        boxShadow: token.boxShadowSecondary,
+        borderColor: token.colorBorderSecondary,
       }}
     >
+      {hint && <div className="device-reference">{hint}</div>}
       {options.map((opt, i) => (
         <div
           key={i}
+          id={listId + "-" + i}
           role="option"
+          data-current={opt.current}
           aria-selected={cursor === i}
-          ref={(node) => {
-            if (node && cursor === i)
-              node.scrollIntoView?.({ block: "nearest" });
-          }}
-          style={{
-            padding: 6,
-            cursor: "pointer",
-            background: cursor === i ? token.colorPrimaryBg : undefined,
-          }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={opt.apply}
         >
@@ -149,6 +155,73 @@ export default function Candidates({
         </div>
       ))}
     </div>,
-    document.body,
+    input.closest(".ant-app") ?? document.body,
   );
+}
+function useCandidateList(
+  input: HTMLInputElement,
+  listRef: React.RefObject<HTMLDivElement | null>,
+  listId: string,
+  expanded: boolean,
+  cursor: number,
+) {
+  useLayoutEffect(() => {
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", String(expanded));
+    if (expanded) input.setAttribute("aria-controls", listId);
+    return () => {
+      for (const attr of [
+        "role",
+        "aria-autocomplete",
+        "aria-expanded",
+        "aria-controls",
+      ])
+        input.removeAttribute(attr);
+    };
+  }, [input, expanded, listId]);
+  useLayoutEffect(() => {
+    if (!expanded || cursor < 0) return;
+    const id = listId + "-" + cursor;
+    input.setAttribute("aria-activedescendant", id);
+    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+    return () => input.removeAttribute("aria-activedescendant");
+  }, [cursor, expanded, input, listId]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    function place() {
+      if (!list) return;
+      const rect = input.getBoundingClientRect();
+      const above =
+        rect.bottom + 220 > window.innerHeight &&
+        rect.top > window.innerHeight - rect.bottom;
+      const inline = Math.min(380, window.innerWidth - 16);
+      list.style.width = inline + "px";
+      list.style.left =
+        Math.max(8, Math.min(rect.left, window.innerWidth - inline - 8)) + "px";
+      list.style.top = above ? "auto" : rect.bottom + 4 + "px";
+      list.style.bottom = above
+        ? window.innerHeight - rect.top + 4 + "px"
+        : "auto";
+      list.style.maxHeight =
+        Math.max(
+          0,
+          Math.min(
+            216,
+            (above ? rect.top : window.innerHeight - rect.bottom) - 12,
+          ),
+        ) + "px";
+    }
+    function onScroll(event: Event) {
+      if (event.target !== list) place();
+    }
+    place();
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", onScroll, true);
+    };
+  }, [expanded, input, listRef]);
 }

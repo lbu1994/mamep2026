@@ -1,3 +1,6 @@
+import {DeviceDialogs} from "../features/devices/Toolbar";
+import {DeviceSplit} from "../features/devices/DeviceSplit";
+import {managerKey} from "../features/devices/state";
 import { useDevices } from "../features/devices/state";
 import { DeviceBridge } from "../features/devices/Bridge";
 import { lazy, Suspense, type ReactNode } from "react";
@@ -46,6 +49,8 @@ export function SheetTabs({
   return (
     <div className="register-table-wrap">
       <DeviceBridge />
+      {currentSheet && !activeTool && <DeviceDialogs key={currentSheet.sheetId} sheetId={currentSheet.sheetId}/>}
+      <DeviceSplit browser={panel && panel===currentSheet?.sheetId && !activeTool ? <Suspense><Browser sheetId={panel}/></Suspense> : null}>
       {(currentSheet !== undefined || toolItems.length > 0) &&
       workspaceContentReady ? (
         <Tabs
@@ -107,7 +112,7 @@ export function SheetTabs({
                 ),
                 children: (
                   <>
-                    {registerTableContentReady && activeTool === null ? (
+                    {registerTableContentReady && (activeTool === null || activeTool === managerKey) ? (
                       <Suspense
                         fallback={
                           <div
@@ -147,11 +152,7 @@ export function SheetTabs({
           <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
         </div>
       )}
-      {panel && currentSheet && !activeTool && (
-        <Suspense>
-          <Browser sheetId={currentSheet.sheetId} />
-        </Suspense>
-      )}
+      </DeviceSplit>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import {useEffect,useRef} from "react";
+import {useDevices} from "../../../devices/state";
 import Button from "antd/es/button";
 import Dropdown from "antd/es/dropdown";
 import Empty from "antd/es/empty";
@@ -38,6 +40,7 @@ export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegis
   const { ColumnDragHeader } = model.tableDragModel;
   const { MemoRow, columnOrderSignature } = model.tableRowModel;
   const { t } = model.tableContributionsModel;
+  useDeviceLocation(model);
   return (
     <Table<RegisterRow>
       ref={tableRef}
@@ -149,4 +152,42 @@ export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegis
       }}
     />
   );
+}
+
+function useDeviceLocation(model: ReturnType<typeof useRegisterTable>) {
+  const { tableRef } = model.tableControlsModel;
+  const { sheetId } = model.tableContributionsModel;
+  const { query, changeSearch, rows } = model.tableSearchModel;
+  const locate = useDevices((s) => s.locate?.sheetId === sheetId ? s.locate : undefined);
+  const previous = useRef(rows);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = rows;
+    const table = tableRef.current;
+    if (!table || (!locate && (rows === before || !useDevices.getState().indexes.has(sheetId)))) return;
+    if (locate && query) {
+      changeSearch("");
+      return;
+    }
+    if (locate) {
+      const key = locate.rows[0];
+      if (key && rows.some((r) => r.rowId === key)) table.scrollTo({ key });
+      useDevices.setState({ locate: undefined });
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ids = new Set<string>(locate?.rows);
+    if (!locate && rows.length === before.length) {
+      rows.forEach((row, i) => {
+        if (row.definition?.id && row.definition.id !== before[i]?.definition?.id) ids.add(row.rowId);
+      });
+    }
+    if (!ids.size) return;
+    requestAnimationFrame(() => {
+      for (const row of table.nativeElement.querySelectorAll<HTMLElement>("[data-row-key]")) {
+        if (!ids.has(row.dataset.rowKey ?? "")) continue;
+        row.classList.add("device-flash");
+        row.addEventListener("animationend", () => row.classList.remove("device-flash"), { once: true });
+      }
+    });
+  }, [rows, tableRef, locate, query, changeSearch, sheetId]);
 }

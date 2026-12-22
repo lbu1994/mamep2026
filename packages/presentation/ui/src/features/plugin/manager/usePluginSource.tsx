@@ -135,7 +135,10 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
           message.error(t(result.error.userMessageKey));
           return;
         }
-        message.success(t("plugins.installSuccess"));
+        if(devices) {
+         const {installed}=await import("../../devices/feedback");
+         installed(message,manifest.id,t("plugins.installSuccess"));
+        } else message.success(t("plugins.installSuccess"));
         forceRender((v) => v + 1);
       },
     });

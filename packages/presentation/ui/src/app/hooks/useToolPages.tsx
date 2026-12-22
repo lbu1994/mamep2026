@@ -3,6 +3,7 @@ import { useToolWindows, toolWindowKey } from "../../features/plugin/tool-window
 import { ToolOutlined } from "@ant-design/icons";
 import { managerKey } from "../../features/devices/state";
 import { Manager } from "../SheetTabs";
+import { SidebarGlyph } from "../../assets/SidebarGlyph";
 import { Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { usePluginContributions } from "../../features/plugin/use-contributions";
@@ -114,9 +115,12 @@ export function useToolPages(props: MamepAppProps) {
           ...toolItems,
           {
             key: managerKey,
-            label: i18n.language.startsWith("zh")
-              ? "设备管理"
-              : "Device Manager",
+            label: (
+              <span className="sheet-tab__label">
+                <SidebarGlyph name="sheet" className="sheet-item__glyph" />
+                {i18n.language.startsWith("zh") ? "设备管理" : "Device Manager"}
+              </span>
+            ),
             children: (
               <Suspense>
                 <Manager />

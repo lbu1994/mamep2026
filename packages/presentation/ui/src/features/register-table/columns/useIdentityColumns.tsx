@@ -1,3 +1,4 @@
+import {RegisterInfo} from "../../devices/RegisterInfo";
 import { useMemo } from "react";
 import type { ColumnType } from "antd/es/table";
 import type { RegisterRow } from "@mamep2026/domain";
@@ -50,35 +51,27 @@ export function useIdentityColumns(
                 radix={registerRadix}
                 tableType={tableTypeTitle}
               >
-                {(ariaLabel) => (
-                  <>
-                    {isVirtualBitRow(row) ? (
-                      <BitNameCell
-                        row={row}
-                        writable={sheetWritable}
-                        ariaLabel={ariaLabel}
-                      />
-                    ) : isVirtualChildRow(row) ? (
-                      <ChildNameCell row={row} ariaLabel={ariaLabel} />
-                    ) : (
-                      <NameCell
-                        rowId={row.rowId}
-                        name={row.name}
-                        ariaLabel={ariaLabel}
-                      />
-                    )}
-                    {!isVirtualBitRow(row) && row.definition?.unit && (
-                      <small> ({row.definition.unit})</small>
-                    )}
-                    {row.definition?.originalType&&<small title={row.definition.originalType}> ⚠ {row.definition.originalType}</small>}
-                    {!!row.definition?.overrides?.length && (
-                      <strong title={row.definition.overrides.join(", ")}>
-                        {" "}
-                        *
-                      </strong>
-                    )}
-                  </>
-                )}
+                {(ariaLabel) => {
+                  const name = isVirtualBitRow(row) ? (
+                    <BitNameCell row={row} writable={sheetWritable} ariaLabel={ariaLabel} />
+                  ) : isVirtualChildRow(row) ? (
+                    <ChildNameCell row={row} ariaLabel={ariaLabel} />
+                  ) : (
+                    <NameCell rowId={row.rowId} name={row.name} ariaLabel={ariaLabel} />
+                  );
+                  const { unit, originalType, overrides } = row.definition ?? {};
+                  const showUnit = unit && !isVirtualBitRow(row);
+                  const info=!!row.definition?.id&&!isVirtualRow(row);
+                  if (!info&&!showUnit && !originalType && !overrides?.length) return name;
+                  return (
+                    <div className="register-table__device-label" title={row.name}>
+                      {name}
+                      {showUnit && <small title={unit}> ({unit})</small>}
+                      {originalType && <small title={originalType}> ⚠ {originalType}</small>}
+                      {info?<RegisterInfo row={row}/>:!!overrides?.length && <strong title={overrides.join(", ")}> *</strong>}
+                    </div>
+                  );
+                }}
               </DeferredCellLabel>
             );
           },

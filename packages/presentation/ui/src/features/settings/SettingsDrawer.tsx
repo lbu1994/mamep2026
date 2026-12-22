@@ -1,3 +1,4 @@
+import { useDevices } from "../devices/state";
 import { getAntdDefaultBrandColors } from "@mamep2026/ui-theme";
 /** 应用设置按需加载。通用、插件与帮助共用一个模态框，偏好设置即时生效。 */
 import {
@@ -121,7 +122,7 @@ export function SettingsDrawer({
   const open = useAppStore((s) => s.settingsModalOpen);
   const helpOpen = useAppStore((s) => s.helpModalOpen);
   const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
-  const [settingsPage, setSettingsPage] = useState("appearance");
+  const [settingsPage,setSettingsPage]=useSettingsPage(open);
   const setOpen = useAppStore((s) => s.setSettingsModalOpen);
   const theme = useAppStore((s) => s.theme);
   const defaultBlue = useMemo(() => getAntdDefaultBrandColors(theme === "dark").colorPrimary, [theme]);
@@ -501,4 +502,15 @@ export function SettingsDrawer({
       />
     </Modal>
   );
+}
+
+function useSettingsPage(open: boolean) {
+  const [page, setPage] = useState("appearance");
+  const plugins = useDevices((s) => s.pluginSettings);
+  const settingsPage = open && plugins ? "plugins" : page;
+  function setSettingsPage(value: string) {
+    useDevices.setState({ pluginSettings: false });
+    setPage(value);
+  }
+  return [settingsPage, setSettingsPage] as const;
 }

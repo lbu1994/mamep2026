@@ -20,19 +20,28 @@ export interface Entry extends DeviceBinding {
 }
 interface DeviceState {
   installing?: boolean;
+  pluginSettings?: boolean;
+  picker?: SheetId | undefined;
+  locate?: { sheetId: SheetId; rows: RowId[] } | undefined;
   request?: import("./Preview").Request | undefined;
   entries: Entry[];
   indexes: Map<SheetId, DeviceIndex>;
   panel?: SheetId | undefined;
-  focus?: { key: string; doc?: string | undefined };
+  detail?: RowId | undefined;
+  focus?: {
+    register?: string | undefined;
+    key: string;
+    doc?: string | undefined;
+  };
   error?: string | undefined;
 }
 export const useDevices = create<DeviceState>(() => ({
   entries: [],
   indexes: new Map(),
 }));
-export function openManager(key?: string, doc?: string) {
-  if (key) useDevices.setState({ focus: { key, doc } });
+export function openManager(key?: string, doc?: string, register?: string) {
+  if (key)
+    useDevices.setState({ focus: { key, doc, register }, detail: undefined });
   useToolWindows.getState().activate(managerKey);
 }
 export function lookup(sheet: RegisterSheet) {
@@ -54,4 +63,14 @@ export function findRow(id: RowId, sheets: RegisterSheet[]) {
 }
 export function issue(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function focusTableMenu() {
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>(
+        ".ant-tabs-content-active .table-menu-trigger:not(.table-menu-trigger--comm)",
+      )
+      ?.focus(),
+  );
 }

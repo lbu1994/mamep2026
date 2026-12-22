@@ -152,7 +152,7 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
   const treeRows = rows.map((row) => {
     // 单寄存器行：binary 时展开位明细。
     if (row.registerCount <= 1) {
-      if (!supportsBitDetail(row.dataType) && !row.bitNames?.[0]) return row;
+      if (!supportsBitDetail(row.dataType)) return row;
       return {
         ...row,
         children: buildBitRows(row, 0, row.rowId, layout),
@@ -196,7 +196,7 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
           dataText,
         },
         // 该寄存器自身为 binary 时可再展开位明细。
-        ...(supportsBitDetail(childType) || row.bitNames?.[i]
+        ...(supportsBitDetail(childType)
           ? { children: buildBitRows(row, i, childRowId, layout) }
           : {}),
       } as VirtualChildRow);

@@ -69,12 +69,12 @@ export function useBundleInstall(managerStateModel: ReturnType<typeof useManager
         }
         installedCount += 1;
       }
-      message.success(
-        t("plugins.bundleInstallSuccess", {
-          installed: installedCount,
-          skipped,
-        }),
-      );
+      const label=t("plugins.bundleInstallSuccess",{installed:installedCount,skipped});
+      const device=pending.find(p=>p.manifest.contributes.deviceDescriptions);
+      if(device){
+        const {installed}=await import("../../devices/feedback");
+        installed(message,device.manifest.id,label);
+      }else message.success(label);
       forceRender((value) => value + 1);
     };
   const bundleSummary = (

@@ -85,6 +85,7 @@ export function addItems(
     rows: renumberRows(rows),
     updatedAt: Date.now(),
   });
+  return next.map((r) => r.rowId);
 }
 export function preview(
   sheet: RegisterSheet,
@@ -164,7 +165,13 @@ export function differences({ before, after, index }: Change) {
         rowConfigChanged(row, next) ||
         row.name !== next.name ||
         row.definition?.id !== next.definition?.id ||
-        row.definition?.unit !== next.definition?.unit,
+        row.definition?.unit !== next.definition?.unit ||
+        row.registers?.some(
+          (w, i) =>
+            w.dataType !== next.registers?.[i]?.dataType ||
+            w.name !== next.registers?.[i]?.name,
+        ) === true ||
+        JSON.stringify(row.bitNames) !== JSON.stringify(next.bitNames),
     };
   });
   return rows;

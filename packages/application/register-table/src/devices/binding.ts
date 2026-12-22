@@ -86,6 +86,12 @@ function meta(
     wordOrder: item.register.wordOrder ?? index.device.wordOrder,
   };
 }
+function wordType(item: DeviceItem) {
+  if (item.binaryWords) return "binary";
+  return item.count === 1 && isBuiltinDataType(item.dataType)
+    ? item.dataType
+    : "hex";
+}
 function wordMeta(
   index: DeviceIndex,
   address: number,
@@ -110,27 +116,45 @@ function wordMeta(
     comment: old?.comment ?? "",
     definition,
     dataType:
-      old && overrides?.includes("dataType")
-        ? old.dataType
-        : single && isBuiltinDataType(item.dataType)
-          ? item.dataType
-          : "hex",
+      old && overrides?.includes("dataType") ? old.dataType : wordType(item),
   };
 }
-function decorateWords(row: RegisterRow, index: DeviceIndex, keep: boolean) {
+function decorateWords(
+  row: RegisterRow,
+  index: DeviceIndex,
+  keep: boolean,
+  fields?: ReadonlySet<DeviceOverride>,
+) {
   const base = row.addressValue?.value;
   if (base === undefined) return row;
   const registers =
     row.registerCount > 1
-      ? Array.from({ length: row.registerCount }, (_, i) =>
-          wordMeta(index, base + i * index.stride, row.registers?.[i], keep),
-        )
+      ? Array.from({ length: row.registerCount }, (_, i) => {
+          const word = wordMeta(
+            index,
+            base + i * index.stride,
+            row.registers?.[i],
+            keep,
+          );
+          const old = row.registers?.[i];
+          if (fields && old) {
+            const overrides: DeviceOverride[] = [];
+            for (const key of ["name", "dataType"] as const) {
+              if (fields.has(key) || old[key] === word[key]) continue;
+              overrides.push(key);
+              if (key === "name") word.name = old.name;
+              else word.dataType = old.dataType;
+            }
+            if (word.definition) word.definition.overrides = overrides;
+          }
+          return word;
+        })
       : null;
   let bits = false;
   const names = Array.from({ length: row.registerCount }, (_, i) => {
     const def = registers?.[i]?.definition ?? row.definition;
     const r = index.byId.get(def?.id ?? "")?.register;
-    if (!r?.bits && !r?.bitFields)
+    if (!r?.bits?.length && !r?.bitFields?.length)
       return keep ? (row.bitNames?.[i] ?? null) : null;
     bits = true;
     return Array.from(
@@ -200,7 +224,7 @@ export function applyDefinition(
     sheet.addressLayout?.scalarTypes && next.originalType
       ? { ...committed.value, registerCount: item.count }
       : committed.value;
-  const result = decorateWords(aligned, index, mode === "upgrade");
+  const result = decorateWords(aligned, index, mode === "upgrade", fields);
   if (next.originalType && dataType !== "hex" && oldRangeMatches(row, result)) {
     return {
       ...result,
@@ -307,8 +331,7 @@ export function trackOverrides(
         item.name + (item.count === 1 ? "" : " [" + (def.offset ?? 0) + "]")
       )
         overrides.push("name");
-      if (word.dataType !== (item.count === 1 ? item.dataType : "hex"))
-        overrides.push("dataType");
+      if (word.dataType !== wordType(item)) overrides.push("dataType");
       return { ...word, definition: { ...def, overrides } };
     });
     updated = { ...updated, registers };
