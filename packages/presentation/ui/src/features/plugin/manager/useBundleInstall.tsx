@@ -1,6 +1,7 @@
 import Space from "antd/es/space";
 import Typography from "antd/es/typography";
 import {
+  isDeviceOnly,
   getRequiredPluginExecution,
   type PermissionId,
   type PluginPackage,
@@ -76,15 +77,25 @@ export function useBundleInstall(managerStateModel: ReturnType<typeof useManager
       );
       forceRender((value) => value + 1);
     };
-  const bundleSummary = (pending: PluginPackage[], skipped: number, sameProcessCount: number) => {
+  const bundleSummary = (
+    pending: PluginPackage[],
+    skipped: number,
+    sameProcessCount: number,
+    details: React.ReactNode[] = [],
+  ) => {
     const requiresSameProcess = sameProcessCount > 0;
     const executionLabel = (plugin: PluginPackage): string =>
-      getRequiredPluginExecution(plugin.manifest) === "same-process"
-        ? t("plugins.sameProcess")
-        : t("plugins.entryIsolated");
+      isDeviceOnly(plugin.manifest, plugin.resources)
+        ? "JSON"
+        : getRequiredPluginExecution(plugin.manifest) === "same-process"
+          ? t("plugins.sameProcess")
+          : t("plugins.entryIsolated");
 
     return (
       <div>
+        {details.map((item, i) => (
+          <div key={i}>{item}</div>
+        ))}
         <Typography.Paragraph type="secondary">
           {t("plugins.bundleInstallConfirmWarning")}
         </Typography.Paragraph>

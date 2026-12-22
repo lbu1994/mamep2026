@@ -98,6 +98,7 @@ export interface WorkspaceHost {
 
 /** 串口/TCP 会话、地址状态和寄存器请求。 */
 export interface CommunicationHost {
+  revokeDeviceRows?(ids: string[]): Promise<Result<null>>;
   supportsWebSerial(): boolean;
   /**
    * 浏览器兼容性检测结果（PRD §8.3 / §15.7 / TECH_DESIGN §40.2）。

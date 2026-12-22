@@ -168,6 +168,12 @@ export const registerRowPayloadSchema = z.object({
   addressDraft: z.string(),
   addressValue: registerAddressPayloadSchema.nullable(),
   /** 覆盖的连续寄存器数：1=单寄存器；范围行 >1 */
+  definition: z
+    .object({
+      byteOrder: z.enum(["big", "little"]).optional(),
+      wordOrder: z.enum(["high-first", "low-first"]).optional(),
+    })
+    .optional(),
   registerCount: z.number().int().min(1).default(1),
   dataType: dataTypeEnumSchema,
   pollingEnabled: z.boolean(),
@@ -262,6 +268,7 @@ export type SessionWriteRowPayload = z.infer<
 // ---- 批量读取 ----
 
 export const batchReadRowPayloadSchema = z.object({
+  rowFormat: z.string().optional(),
   key: z.string(),
   /** 行所属表；结果事件用于拒绝切表/重绑后的旧响应。 */
   sheetId: z.string(),

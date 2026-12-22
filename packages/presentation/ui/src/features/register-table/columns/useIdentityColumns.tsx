@@ -32,7 +32,8 @@ export function useIdentityColumns(
           width: computeNoColumnWidth(maxOrder),
           align: "center",
           className: "register-table__cell--no",
-          render: (_, row) => (isVirtualRow(row) ? null : <NoCell order={row.order} />),
+          render: (_, row) =>
+            isVirtualRow(row) ? null : <NoCell order={row.order} />,
         },
         {
           title: t("table.name"),
@@ -49,15 +50,35 @@ export function useIdentityColumns(
                 radix={registerRadix}
                 tableType={tableTypeTitle}
               >
-                {(ariaLabel) =>
-                  isVirtualBitRow(row) ? (
-                    <BitNameCell row={row} writable={sheetWritable} ariaLabel={ariaLabel} />
-                  ) : isVirtualChildRow(row) ? (
-                    <ChildNameCell row={row} ariaLabel={ariaLabel} />
-                  ) : (
-                    <NameCell rowId={row.rowId} name={row.name} ariaLabel={ariaLabel} />
-                  )
-                }
+                {(ariaLabel) => (
+                  <>
+                    {isVirtualBitRow(row) ? (
+                      <BitNameCell
+                        row={row}
+                        writable={sheetWritable}
+                        ariaLabel={ariaLabel}
+                      />
+                    ) : isVirtualChildRow(row) ? (
+                      <ChildNameCell row={row} ariaLabel={ariaLabel} />
+                    ) : (
+                      <NameCell
+                        rowId={row.rowId}
+                        name={row.name}
+                        ariaLabel={ariaLabel}
+                      />
+                    )}
+                    {!isVirtualBitRow(row) && row.definition?.unit && (
+                      <small> ({row.definition.unit})</small>
+                    )}
+                    {row.definition?.originalType&&<small title={row.definition.originalType}> ⚠ {row.definition.originalType}</small>}
+                    {!!row.definition?.overrides?.length && (
+                      <strong title={row.definition.overrides.join(", ")}>
+                        {" "}
+                        *
+                      </strong>
+                    )}
+                  </>
+                )}
               </DeferredCellLabel>
             );
           },

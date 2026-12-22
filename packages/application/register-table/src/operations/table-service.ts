@@ -1,3 +1,4 @@
+import { guardedRowRequest } from "@mamep2026/communication";
 /**
  * 寄存器表应用服务（docs/TECH_DESIGN.md §6.8、docs/AGENTS.md §17/§18）。
  * - 读写编排走统一调度器（session 内部）；
@@ -33,6 +34,8 @@ import {
 import {
   createDataTypeResolver,
   parseCompositeText,
+  orderWords,
+  orderWord,
   decodeFloatWords,
   isFloatType,
   type DataTypeResolver,
@@ -127,6 +130,16 @@ export class RegisterTableService {
     row: RegisterRow,
     route?: RequestRoute,
   ): Promise<Result<number | number[]>> {
+    if (!row.definition) return this.performRead(row, route);
+    return guardedRowRequest<number | number[]>(row.rowId, false, (guard) =>
+      this.performRead(row, route, guard),
+    );
+  }
+  private async performRead(
+    row: RegisterRow,
+    route?: RequestRoute,
+    beforeSend?: () => Result<void>,
+  ): Promise<Result<number | number[]>> {
     const session = this.deps.getSession();
     if (session === null) return fail(notConnectedError());
     const address = row.addressValue?.value;
@@ -146,19 +159,28 @@ export class RegisterTableService {
     );
     if (!sent.ok) return sent;
     if (row.registerCount > 1) {
-      const result = await session.readRegisters(sent.value, row.registerCount, {
-        source: "manual-read",
-        userAddress: address,
-        ...(route !== undefined ? { route } : {}),
-      });
+      const result = await session.readRegisters(
+        sent.value,
+        row.registerCount,
+        {
+          source: "manual-read",
+          ...(beforeSend && { beforeSend }),
+          userAddress: address,
+          ...(route !== undefined ? { route } : {}),
+        },
+      );
       if (result.ok && isFloatType(row.dataType)) {
-        const decoded = decodeFloatWords(result.value, row.dataType);
+        const decoded = decodeFloatWords(
+          orderWords(result.value, row.dataType, row.definition),
+          row.dataType,
+        );
         if (!decoded.ok) return decoded;
       }
       return result;
     }
     return session.readRegister(sent.value, {
       source: "manual-read",
+      ...(beforeSend && { beforeSend }),
       userAddress: address,
       ...(route !== undefined ? { route } : {}),
     });
@@ -185,6 +207,17 @@ export class RegisterTableService {
     row: RegisterRow,
     options: { writeVerify?: ReadVerifySettings } = {},
     route?: RequestRoute,
+  ): Promise<Result<WriteOutcome>> {
+    if (!row.definition) return this.performWrite(row, options, route);
+    return guardedRowRequest<WriteOutcome>(row.rowId, true, (guard) =>
+      this.performWrite(row, options, route, guard),
+    );
+  }
+  private async performWrite(
+    row: RegisterRow,
+    options: { writeVerify?: ReadVerifySettings },
+    route?: RequestRoute,
+    beforeSend?: () => Result<void>,
   ): Promise<Result<WriteOutcome>> {
     const session = this.deps.getSession();
     if (session === null) return fail(notConnectedError());
@@ -220,29 +253,15 @@ export class RegisterTableService {
     const writeVerify = options.writeVerify;
 
     if (declaresScalarType(layout, row.dataType)) {
-      const parsed = (this.dataTypeResolver() ?? defaultResolver).parseUnits(
-        row.cellText,
-        row.dataType,
+      return this.writeScalar(
+        row,
         address,
+        sent.value,
+        session,
+        writeVerify,
+        route,
+        beforeSend,
       );
-      if (!parsed.ok) return parsed;
-      // 插件掩码交给会话的单寄存器读-改-写路径（仅支持 1 个单元）。
-      const mask = parsed.value.writeMask;
-      if (mask !== undefined) {
-        const error = validateWordWriteMask(
-          Array.isArray(mask) && mask.length === 1 ? mask[0] : undefined,
-          parsed.value.units.length,
-        );
-        if (error) return fail(error);
-      }
-      const meta = {
-        userAddress: address,
-        ...(route && { route }),
-        ...(mask !== undefined && { wordMask: mask[0] }),
-      };
-      const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
-      return coordinator.writeWithVerifyMany(sent.value, parsed.value.units,
-        writeVerify ?? { mode: "off", delayMs: null }, meta);
     }
 
     // 多寄存器行：组合值一次 FC0x10 写全部连续寄存器。
@@ -253,16 +272,18 @@ export class RegisterTableService {
         row.registerCount,
       );
       if (!parsed.ok) return parsed;
-      const values = parsed.value;
+      const values = orderWords(parsed.value, row.dataType, row.definition);
       if (writeVerify === undefined || writeVerify.mode === "off") {
         return session.writeRegisters(sent.value, values, {
           source: "manual-write",
+          ...(beforeSend && { beforeSend }),
           userAddress: address,
           ...(route !== undefined ? { route } : {}),
         });
       }
       const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
       return coordinator.writeWithVerifyMany(sent.value, values, writeVerify, {
+        ...(beforeSend && { beforeSend }),
         userAddress: address,
         ...(route !== undefined ? { route } : {}),
       });
@@ -274,21 +295,57 @@ export class RegisterTableService {
       address,
     );
     if (!parsed.ok) return parsed;
-    if (writeVerify === undefined || writeVerify.mode === "off") {
-      // 未启用回读：保持既有单次写入路径。
-      return session.writeRegister(sent.value, parsed.value, {
-        source: "manual-write",
-        userAddress: address,
-        ...(route !== undefined ? { route } : {}),
-      });
-    }
-    const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
-    return coordinator.writeWithVerify(sent.value, parsed.value, writeVerify, {
+    const value = orderWord(parsed.value, row.dataType, row.definition);
+    const meta = {
+      ...(beforeSend && { beforeSend }),
       userAddress: address,
       ...(route !== undefined ? { route } : {}),
-    });
+    };
+    if (writeVerify === undefined || writeVerify.mode === "off") {
+      return session.writeRegister(sent.value, value, { ...meta, source: "manual-write" });
+    }
+    const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
+    return coordinator.writeWithVerify(sent.value, value, writeVerify, meta);
   }
 
+  private async writeScalar(
+    row: RegisterRow,
+    address: number,
+    sentAddress: number,
+    session: CommunicationSession,
+    writeVerify?: ReadVerifySettings,
+    route?: RequestRoute,
+    beforeSend?: () => Result<void>,
+  ) {
+    const parsed = (this.dataTypeResolver() ?? defaultResolver).parseUnits(
+      row.cellText,
+      row.dataType,
+      address,
+    );
+    if (!parsed.ok) return parsed;
+    // 插件掩码交给会话的单寄存器读-改-写路径（仅支持 1 个单元）。
+    const mask = parsed.value.writeMask;
+    if (mask !== undefined) {
+      const error = validateWordWriteMask(
+        Array.isArray(mask) && mask.length === 1 ? mask[0] : undefined,
+        parsed.value.units.length,
+      );
+      if (error) return fail(error);
+    }
+    const meta = {
+      ...(beforeSend && { beforeSend }),
+      userAddress: address,
+      ...(route && { route }),
+      ...(mask !== undefined && { wordMask: mask[0] }),
+    };
+    const coordinator = new WriteVerifyCoordinator(session, this.deps.clock);
+    return coordinator.writeWithVerifyMany(
+      sentAddress,
+      parsed.value.units,
+      writeVerify ?? { mode: "off", delayMs: null },
+      meta,
+    );
+  }
   /** 新建空行（供 UI 便捷调用）。 */
   static createRow(): RegisterRow {
     return createEmptyRow();

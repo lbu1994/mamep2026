@@ -2,6 +2,7 @@
  * 全表读取协调器（docs/TECH_DESIGN.md §14、docs/AGENTS.md §15）。
  * 一次性批量读取：快照、跳过非法行、单行失败继续、可取消尚未执行的任务、输出汇总。
  */
+import { guardedRowRequest } from "../scheduler/row-requests";
 import {
   ok,
   snapshotRequestRoute,
@@ -15,6 +16,7 @@ import type { CommunicationSession } from "../session/session";
 
 export interface BatchReadRow {
   key: string;
+  rowFormat?: string | undefined;
   /** 行所属表；结果事件据此校验页面绑定。 */
   sheetId: string;
   /** null 表示地址为空或非法，将被跳过。 */
@@ -106,10 +108,11 @@ export class BatchReadCoordinator {
       for (const row of eligible) {
         const quantity = row.quantity ?? 1;
         // 多寄存器行：一次 FC03 读全部连续寄存器，结果携带 values[]。
-        const request =
+        const read = (beforeSend?: () => Result<void>) =>
           quantity > 1
             ? this.session.readRegisters(row.address ?? 0, quantity, {
                 source: "batch-read",
+                ...(beforeSend && { beforeSend }),
                 priority: "batch-read",
                 group: resolvedBatchId,
                 cancelToken,
@@ -117,14 +120,20 @@ export class BatchReadCoordinator {
               })
             : this.session.readRegister(row.address ?? 0, {
                 source: "batch-read",
+                ...(beforeSend && { beforeSend }),
                 priority: "batch-read",
                 group: resolvedBatchId,
                 cancelToken,
                 route: resolvedRoute,
               });
+        const request =
+          row.rowFormat === undefined
+            ? read()
+            : guardedRowRequest<number | number[]>(row.key, false, read);
         void request.then((result) => {
           onRowResult?.({
             key: row.key,
+            ...(row.rowFormat !== undefined && { rowFormat: row.rowFormat }),
             sheetId: row.sheetId,
             address: row.address ?? 0,
             route: { ...resolvedRoute },

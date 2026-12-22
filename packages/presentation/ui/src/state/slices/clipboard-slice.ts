@@ -1,3 +1,5 @@
+import { sameDevice } from "@mamep2026/domain";
+import { lookup } from "../../features/devices/state";
 import {
   copyRowsToClipboard,
   cutRowsFromSheet,
@@ -58,7 +60,9 @@ export function createClipboardSlice(set: StoreSetter, get: StoreReader) {
       set({
         workspace: {
           ...state.workspace,
-          sheets: state.workspace.sheets.map((s) => (s.sheetId === sheetId ? updated : s)),
+          sheets: state.workspace.sheets.map((s) =>
+            s.sheetId === sheetId ? updated : s,
+          ),
           updatedAt: Date.now(),
         },
         clipboardPayload: payload,
@@ -102,7 +106,8 @@ export function createPasteSlice(set: StoreSetter, get: StoreReader) {
       // 跨类型粘贴被拒：不同类型表之间不可复制粘贴；外部 CSV（无来源）不限制。
       if (
         state.clipboardSourceSheetType !== null &&
-        state.clipboardSourceSheetType !== sheet.type
+        state.clipboardSourceSheetType !== sheet.type &&
+        !sameDevice(state.clipboardPayload?.[0]?.linked?.device, sheet.device)
       ) {
         get().appendMessage({
           timestamp: Date.now(),
@@ -132,7 +137,15 @@ export function createPasteSlice(set: StoreSetter, get: StoreReader) {
             sheet.addressLayout,
             get().dataTypeResolver,
           );
-          payload = decoded.rows;
+          const local = state.clipboardPayload;
+          payload =
+            local?.some((row) => row.linked) &&
+            encodeClipboardCsv(local, sheet.addressLayout).replaceAll(
+              "\r",
+              "",
+            ) === readResult.value.replaceAll("\r", "")
+              ? local
+              : decoded.rows;
           issues = decoded.issues;
         }
       }
@@ -156,12 +169,15 @@ export function createPasteSlice(set: StoreSetter, get: StoreReader) {
         target.registerRadix,
         // Data 文本按行 Type 规范化：插件类型经注入 resolver。
         get().dataTypeResolver,
+        lookup(target),
       );
       const allIssues = [...issues, ...pasteIssues];
       set({
         workspace: {
           ...current.workspace,
-          sheets: current.workspace.sheets.map((s) => (s.sheetId === sheetId ? updated : s)),
+          sheets: current.workspace.sheets.map((s) =>
+            s.sheetId === sheetId ? updated : s,
+          ),
           updatedAt: Date.now(),
         },
       });

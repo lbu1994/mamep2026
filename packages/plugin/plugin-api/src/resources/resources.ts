@@ -65,11 +65,37 @@ export const resourcesSchema = z
       paths.add(item.path);
     }
   });
+/** A device-only package has no code, worker, view or execution request. */
+export function isDeviceOnly(
+  manifest: PluginManifest,
+  items?: readonly PluginResource[],
+) {
+  const entries = manifest.contributes.deviceDescriptions;
+  return (
+    Array.isArray(entries) &&
+    entries.length > 0 &&
+    items?.length === entries.length &&
+    !manifest.entry &&
+    !manifest.workers?.length &&
+    !manifest.executionRequirements &&
+    !manifest.permissions.length &&
+    Object.keys(manifest.contributes).every(
+      (k) => k === "deviceDescriptions" || k === "documentation",
+    ) &&
+    items.every((r) => r.type === "json" && r.encoding === "utf-8")
+  );
+}
 export function checkEntries(
   manifest: PluginManifest,
   items: PluginResource[] = [],
 ) {
   const byPath = new Map(items.map((item) => [item.path, item.type]));
+  const definitions = manifest.contributes.deviceDescriptions;
+  if (Array.isArray(definitions) && definitions.length) {
+    if (definitions.some((entry) => byPath.get(entry?.source) !== "json"))
+      return false;
+    if (isDeviceOnly(manifest, items)) return true;
+  }
   const views = ["pages", "panels", "settingsPages"].flatMap(
     (key) => pageListSchema.safeParse(manifest.contributes[key]).data ?? [],
   );

@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./devices": "./src/devices/index.ts",
     "./sdk": "./src/sdk.ts",
     "./host": "./src/host.ts",
     "./testing": "./src/testing.ts"

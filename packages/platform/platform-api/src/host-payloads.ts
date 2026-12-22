@@ -56,6 +56,7 @@ export const HOST_REQUEST_KINDS = [
   "device-transfer",
   "session-write-row",
   "session-batch-read",
+  "session-revoke-rows",
   "session-batch-cancel",
   "session-update-polling-targets",
   "session-polling-start",
@@ -211,6 +212,7 @@ export const pollResultEventPayloadSchema = z.object({
   address: z.number().int().min(0).max(0xffffffff),
   route: requestRoutePayloadSchema,
   requestGeneration: z.number().int().nonnegative(),
+  rowFormat: z.string().optional(),
   connectionGeneration: z.number().int().nonnegative(),
   result: hostResultPayloadSchema,
 });

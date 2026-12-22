@@ -372,6 +372,11 @@ export class ElectronAppHost
     return this.inner.writeRow(row, options, route ?? this.fallbackRoute());
   }
 
+  async revokeDeviceRows(ids: string[]): Promise<Result<null>> {
+    if (this.activeProtocol !== "tcp") return { ok: true, value: null };
+    return this.bridge.sessionRevokeRows(ids);
+  }
+
   readAllRows(rows: BatchReadRow[], route?: RequestRoute): BatchReadHandle {
     if (this.activeProtocol === "tcp") {
       // 远程批任务：batchId 由渲染端生成，取消经 session-batch-cancel RPC 通知主进程。
@@ -380,6 +385,7 @@ export class ElectronAppHost
         batchId,
         rows.map((r) => ({
           key: r.key,
+          ...(r.rowFormat !== undefined && { rowFormat: r.rowFormat }),
           sheetId: r.sheetId,
           address: r.address,
           ...(r.quantity !== undefined && r.quantity > 1 ? { quantity: r.quantity } : {}),

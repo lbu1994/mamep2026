@@ -1,3 +1,5 @@
+import { lookup } from "../../features/devices/state";
+import { trackOverrides } from "@mamep2026/register-table";
 import { createEmptyRow } from "@mamep2026/domain";
 import {
   addRowAfter,
@@ -37,7 +39,8 @@ export function createRowFieldsSlice(set: StoreSetter, get: StoreReader) {
         // 级联重渲染、自动保存与轮询目标重建的整条链路。
         if (next === current) return {};
         const rows = [...sheet.rows];
-        rows[rowIndex] = next;
+        const index = lookup(sheet);
+        rows[rowIndex] = index ? trackOverrides(current, next, index) : next;
         const sheets = [...state.workspace.sheets];
         sheets[sheetIndex] = { ...sheet, rows, updatedAt: Date.now() };
         return {
@@ -256,7 +259,9 @@ export function createRowSelectionSlice(set: StoreSetter, get: StoreReader) {
         return {
           workspace: {
             ...state.workspace,
-            sheets: state.workspace.sheets.map((s) => (s.sheetId === sheetId ? updated : s)),
+            sheets: state.workspace.sheets.map((s) =>
+              s.sheetId === sheetId ? updated : s,
+            ),
             updatedAt: Date.now(),
           },
         };
@@ -286,7 +291,9 @@ export function createRowSelectionSlice(set: StoreSetter, get: StoreReader) {
           rowReadCompletions,
           workspace: {
             ...state.workspace,
-            sheets: state.workspace.sheets.map((s) => (s.sheetId === sheetId ? updated : s)),
+            sheets: state.workspace.sheets.map((s) =>
+              s.sheetId === sheetId ? updated : s,
+            ),
             updatedAt: Date.now(),
           },
           selectedRowIds: [],

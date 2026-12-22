@@ -25,6 +25,7 @@ import { fail, ok } from "@mamep2026/domain";
 import {
   createDataTypeResolver,
   formatRawValues,
+  orderWords,
   formatFloatWords,
   formatTimestampWords,
   isFloatType,
@@ -107,7 +108,7 @@ function registerValueBase(row: RegisterRow): number[] {
     row.registerCount,
   );
   return derived.ok
-    ? derived.value
+    ? orderWords(derived.value, row.dataType, row.definition)
     : Array.from({ length: row.registerCount }, () => 0);
 }
 
@@ -118,9 +119,12 @@ function formatCurrentValue(
   resolver?: DataTypeResolver,
 ): string {
   if (row.registerCount > 1) {
-    return formatRawValues(values, row.dataType);
+    return formatRawValues(
+      orderWords(values, row.dataType, row.definition),
+      row.dataType,
+    );
   }
-  const value = values[0] ?? 0;
+  const value = orderWords(values, row.dataType, row.definition)[0] ?? 0;
   return (resolver ?? defaultResolver).format(value, row.dataType);
 }
 
@@ -201,8 +205,11 @@ export function setRegisterBit(
   base[registerIndex] = next;
   if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     const formatted = isUnixTimestampType(row.dataType)
-      ? formatTimestampWords(base)
-      : formatFloatWords(base, row.dataType);
+      ? formatTimestampWords(orderWords(base, row.dataType, row.definition))
+      : formatFloatWords(
+          orderWords(base, row.dataType, row.definition),
+          row.dataType,
+        );
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];

@@ -24,7 +24,22 @@ import { hydrateWorkspaceData } from "./hydrate-workspace";
  */
 const dataTypeSchema = z.string().min(1);
 
+const definitionSchema = z
+  .strictObject({
+    id: z.string().min(1).optional(),
+    unit: z.string().optional(),
+    offset: z.int().nonnegative().optional(),
+    originalType: z.string().min(1).optional(),
+    byteOrder: z.enum(["big", "little"]).optional(),
+    wordOrder: z.enum(["high-first", "low-first"]).optional(),
+    overrides: z
+      .array(z.enum(["name", "dataType", "unit", "byteOrder", "wordOrder"]))
+      .max(5)
+      .optional(),
+  })
+  .optional();
 const rowSchema = z.object({
+  definition: definitionSchema,
   rowId: z.string(),
   order: z.number().int(),
   name: z.string(),
@@ -48,6 +63,7 @@ const rowSchema = z.object({
   registers: z
     .array(
       z.object({
+        definition: definitionSchema,
         name: z.string(),
         comment: z.string(),
         dataType: dataTypeSchema,
@@ -64,6 +80,14 @@ const rowSchema = z.object({
 });
 
 const sheetSchema = z.object({
+  device: z
+    .strictObject({
+      pluginId: z.string().min(1),
+      deviceId: z.string().min(1),
+      version: z.string().min(1),
+      displayName: z.string(),
+    })
+    .optional(),
   addressLayout: z.object({
     bits: z.union([z.literal(16), z.literal(32)]),
     stride: z.union([z.literal(1), z.literal(2)]),

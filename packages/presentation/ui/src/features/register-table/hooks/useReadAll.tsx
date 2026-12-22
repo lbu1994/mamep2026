@@ -1,3 +1,4 @@
+import {rowFormatContext} from "@mamep2026/register-table";
 import { rowDataTypeError } from "@mamep2026/register-table";
 import { useAppStore } from "../../../state/app-store";
 import { ReadAllResultMessage } from "../components/ReadAllResultMessage";
@@ -32,6 +33,7 @@ export function useReadAll(
     const handle = host.readAllRows(
       sheet.rows.map((row) => ({
         key: row.rowId,
+        ...rowFormatContext(row),
         sheetId,
         address:
           rowDataTypeError(

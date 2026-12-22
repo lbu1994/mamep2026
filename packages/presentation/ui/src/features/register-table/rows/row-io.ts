@@ -12,6 +12,7 @@ import type {
   RowId,
   SheetId,
 } from "@mamep2026/domain";
+import { guardedRowRequest } from "@mamep2026/register-table";
 import { fail, sheetTypeWritable, createMamepError } from "@mamep2026/domain";
 import {
   rowDataTypeError,
@@ -100,6 +101,8 @@ function canApplyResult(sheet: RegisterSheet, row: RegisterRow): boolean {
     current.sheet.addressTransform === sheet.addressTransform &&
     current.row.addressValue?.value === row.addressValue?.value &&
     current.row.registerCount === row.registerCount &&
+    current.row.definition?.byteOrder === row.definition?.byteOrder &&
+    current.row.definition?.wordOrder === row.definition?.wordOrder &&
     current.row.dataType === row.dataType &&
     rowDataTypeError(
       current.sheet.type,
@@ -177,11 +180,11 @@ export async function writeRowById(
     deps.recordManualResult(rowId, fail(failure), "write");
     return;
   }
-  const result = await host.writeRow(
-    row,
-    { writeVerify },
-    requestRouteForSheet(host, sheet),
-  );
+  const send = () =>
+    host.writeRow(row, { writeVerify }, requestRouteForSheet(host, sheet));
+  const result = row.definition
+    ? await guardedRowRequest(row.rowId, true, send)
+    : await send();
   if (!canApplyResult(sheet, row)) return;
   // 手动写结果 → 三态状态点（writeOutcome 支持 §18.2 verify 结果映射）。
   deps.recordManualResult(

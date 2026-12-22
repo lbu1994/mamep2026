@@ -5,7 +5,7 @@ import {
   pluginNamePattern,
 } from "@mamep2026/domain";
 import { z } from "zod";
-import { pageListSchema, keybindingsSchema } from "./pages";
+import { pageListSchema, keybindingsSchema, resourcePath } from "./pages";
 import type { ContributionPointId } from "./contributions";
 
 /** 插件自带翻译的显示名（方案 A）：`en-US` 必填 / `zh-CN` 可选。
@@ -261,6 +261,10 @@ export const DATA_TYPES_SCHEMA = collection(
 );
 export const EXPERIMENTAL_CONTRIBUTION_POINTS = [] as const;
 export const contributionSchemas = {
+  deviceDescriptions: collection(
+    z.strictObject({ source: resourcePath }),
+    (item) => item.source,
+  ),
   pages: pageListSchema,
   keybindings: keybindingsSchema,
   panels: PANELS_CONTRIBUTION_SCHEMA,
@@ -295,6 +299,7 @@ export const BUILTIN_CONTRIBUTION_POINTS: readonly BuiltinContributionPoint[] =
       "addressTransforms",
       "settingsPages",
       "documentation",
+      "deviceDescriptions",
     ].includes(id),
   }));
 

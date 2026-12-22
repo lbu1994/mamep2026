@@ -204,6 +204,16 @@ describe("RTU 会话 kind（VSCode 接线，2026-08-23）", () => {
     }
   });
 
+  it("accepts row revocation without cancelling an unrelated batch", async () => {
+    const session = makeSession();
+    const result = await handleVscodeInvoke(
+      request("session-revoke-rows", { rowIds: ["row-123"] }),
+      makeDeps({ session }),
+    );
+    expect(result.type).toBe("response");
+    expect(session.cancelBatch).not.toHaveBeenCalled();
+  });
+
   it("session-batch-cancel 按 batchId 调用 cancelBatch", async () => {
     const session = makeSession();
     const result = await handleVscodeInvoke(

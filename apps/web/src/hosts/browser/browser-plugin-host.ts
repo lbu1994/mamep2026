@@ -1,9 +1,10 @@
+import { readDistribution } from "./device-package";
 import type { Result } from "@mamep2026/domain";
 import { createMamepError, fail, ok } from "@mamep2026/domain";
 import { loadWebPluginEntry, hashPluginContent } from "@mamep2026/platform-web";
 import {
   pluginManifestSchema,
-  parsePluginJson,
+  isDeviceOnly,
   extensionSource,
   type PluginResource,
   verifyPluginIntegrity,
@@ -125,7 +126,7 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
     const request = new AbortController();
     this.pendingPluginPreview = request;
     try {
-      const parsed = parsePluginJson(entrySource);
+      const parsed = await readDistribution(entrySource);
       if (!parsed.ok) return parsed;
       const support = this.pluginRegistry.checkExecutionSupport(parsed.value.manifest);
       if (!support.ok) return support;
@@ -188,14 +189,23 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
         pluginApprovalContent(preview.manifest, resources, executionMode)
     ) {
       await this.releasePluginRuntime(remoteRuntime);
-      return fail(pluginPermissionDenied("plugin content changed after preview"));
+      return fail(
+        pluginPermissionDenied("plugin content changed after preview"),
+      );
     }
-    if (
-      this.pluginRegistry.getSource(manifest.id) === "installed" &&
-      !this.pluginRegistry.isEnabled(manifest.id)
-    ) {
-      this.pluginRegistry.unregister(manifest.id);
-    }
+    const previous = this.pluginRegistry
+      .snapshot()
+      .plugins.find((p) => p.manifest.id === manifest.id);
+    const replace =
+      previous &&
+      (!previous.enabled ||
+        (previous.manifest.contributes.deviceDescriptions &&
+          manifest.contributes.deviceDescriptions));
+    if (replace) this.pluginRegistry.unregister(manifest.id);
+    const restore = async () => {
+      if (previous && replace && !this.hostDisposed)
+        await this.registerStoredPlugin(previous);
+    };
     const result = this.pluginRegistry.register(manifest, {
       source: "installed",
       resources,
@@ -208,6 +218,7 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
     });
     if (!result.ok) {
       await this.releasePluginRuntime(remoteRuntime);
+      await restore();
       return result;
     }
     // 安装确认必须以持久化成功为准：保存失败时回滚，避免“安装成功”后刷新即丢失。
@@ -215,6 +226,7 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
     if (!saved.ok) {
       this.pluginRegistry.unregister(manifest.id);
       await this.releasePluginRuntime(remoteRuntime);
+      await restore();
       return saved;
     }
     return result;
@@ -269,6 +281,8 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
       remoteRuntime?: PluginRemoteRuntime;
     }>
   > {
+    if (isDeviceOnly(expectedManifest, resources))
+      return ok({ manifest: expectedManifest });
     const pluginId = expectedManifest.id;
     const source = extensionSource(expectedManifest, resources, "web");
     if (!source && !expectedManifest.entry?.web) return ok({ manifest: expectedManifest });
@@ -368,7 +382,22 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
         );
       return false;
     }
-    const loaded = await this.loadEntryExecutable(resources, executionMode, stored.manifest);
+    if (stored.manifest.contributes.deviceDescriptions) {
+      try {
+        const { packageDevices } =
+          await import("@mamep2026/plugin-api/devices");
+        packageDevices(stored.manifest, resources);
+      } catch (error) {
+        retainDisabled(approved);
+        this.appendPluginMessage("errors.pluginLoadFailed", String(error));
+        return false;
+      }
+    }
+    const loaded = await this.loadEntryExecutable(
+      resources,
+      executionMode,
+      stored.manifest,
+    );
     if (!loaded.ok) {
       retainDisabled(approved);
       this.appendPluginMessage("errors.pluginLoadFailed", loaded.error.code);

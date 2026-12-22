@@ -12,3 +12,4 @@ export * from "./codec/tcp-frame-parser";
 export * from "./polling/trace-coordinator";
 export * from "./transport/transport-port";
 export * from "./scheduler/write-verify-coordinator";
+export * from "./scheduler/row-requests";

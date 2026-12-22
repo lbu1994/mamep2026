@@ -29,6 +29,7 @@ import type {
 import { createDefaultRtuProfile } from "@mamep2026/domain";
 import {
   restrictDataTypeResolver,
+  orderWords,
   decodeFloatWords,
   isFloatType,
   isUnixTimestampType,
@@ -365,7 +366,7 @@ async function startDeferredServices(
         (isFloatType(row.dataType) || isUnixTimestampType(row.dataType))
       ) {
         const raw = pollResult.result.value;
-        const words = Array.isArray(raw) ? raw : [raw];
+        const words = orderedPollWords(row, raw);
         const decoded = isUnixTimestampType(row.dataType)
           ? decodeTimestampWords(words.length === row.registerCount ? words : [])
           : decodeFloatWords(words, row.dataType);
@@ -553,4 +554,8 @@ function toCommLogEntry(event: CommunicationLogEvent): CommunicationLogEntry {
     source: event.source,
     durationMs: event.durationMs,
   };
+}
+
+function orderedPollWords(row: RegisterRow, raw: number | number[]) {
+  return orderWords(Array.isArray(raw) ? raw : [raw], row.dataType, row.definition);
 }

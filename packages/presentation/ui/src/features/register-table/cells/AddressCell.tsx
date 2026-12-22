@@ -39,6 +39,7 @@ function NameControl({ rowId, name, ariaLabel }: NameCellProps): React.ReactNode
   return (
     <EditableCellValue
       value={name}
+      deviceRowId={rowId}
       columnKey="name"
       ariaLabel={ariaLabel}
       onCommit={(value) => setRowName(rowId, value)}
@@ -86,6 +87,7 @@ function RegisterControl({
   return (
     <EditableCellValue
       value={addressDraft}
+      deviceRowId={rowId}
       columnKey="address"
       ariaLabel={ariaLabel}
       error={error !== undefined}

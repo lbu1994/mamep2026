@@ -185,6 +185,9 @@ function ensureSessionHost(): ElectronSessionHost {
               sheetId: pollResult.sheetId,
               address: pollResult.address,
               route: pollResult.route,
+              ...(pollResult.rowFormat !== undefined && {
+                rowFormat: pollResult.rowFormat,
+              }),
               requestGeneration: pollResult.requestGeneration,
               connectionGeneration: pollResult.connectionGeneration,
               result: toResultPayload(pollResult.result),

@@ -108,6 +108,7 @@ export async function handleVscodeRequest(
     case "session-read-row":
     case "session-write-row":
     case "session-batch-read":
+    case "session-revoke-rows":
     case "session-batch-cancel":
     case "session-update-polling-targets":
     case "session-polling-start":

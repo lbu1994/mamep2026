@@ -76,6 +76,7 @@ describe("preload 白名单桥", () => {
       "sessionPollingStart",
       "sessionPollingStop",
       "sessionReadRow",
+      "sessionRevokeRows",
       "sessionSetAddressTransform",
       "sessionSetUnitId",
       "sessionTcpConnect",

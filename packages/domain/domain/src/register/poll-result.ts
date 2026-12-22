@@ -15,6 +15,7 @@ export interface PollResultContext {
   readonly route: RequestRoute;
   /** 同一轮询目标每次绑定变化时递增。 */
   readonly requestGeneration: number;
+  readonly rowFormat?: string | undefined;
 }
 
 /** 送往 UI 的逐行结果；connectionGeneration 用于隔离断线重连前的在途结果。 */

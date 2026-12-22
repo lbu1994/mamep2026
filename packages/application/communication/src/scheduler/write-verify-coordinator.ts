@@ -27,6 +27,7 @@ import type { Clock, TimeoutHandle } from "./clock";
 import type { CommunicationSession, WriteOutcome } from "../session/session";
 
 export interface WriteVerifyMeta {
+  beforeSend?: () => Result<void>;
   wordMask?: number;
   /** 用户输入地址（Address Adjust 之前的地址，日志用）。 */
   userAddress?: number;
@@ -68,7 +69,11 @@ export class WriteVerifyCoordinator {
     const resolvedRoute = snapshotRequestRoute(
       meta.route ?? this.session.getCurrentRoute(),
     );
-    const beforeSend = this.session.captureRequestGuard(resolvedRoute);
+    const routeGuard = this.session.captureRequestGuard(resolvedRoute);
+    const beforeSend = () => {
+      const result = routeGuard();
+      return result.ok && meta.beforeSend ? meta.beforeSend() : result;
+    };
     // 阶段 1：写入（FC0x10，多值）。
     const writeResult = await this.session.writeRegisters(sentAddress, values, {
       source: "manual-write",

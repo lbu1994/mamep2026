@@ -4,3 +4,5 @@ export * from "./session-host-core";
 export * from "./tcp-session-host";
 export * from "./plugin-communication";
 export * from "./trace-buffer";
+
+export {revokeRows} from "@mamep2026/register-table";

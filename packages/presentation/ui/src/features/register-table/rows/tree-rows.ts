@@ -120,6 +120,7 @@ function buildBitRows(
     order: 0,
     registerCount: 1,
     // 位名称：Name 列可编辑（同 Comment 列语义）。
+    definition: row.registers?.[registerIndex]?.definition ?? row.definition,
     name: entry.name,
     comment: entry.comment,
     dataType: "binary",
@@ -151,7 +152,7 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
   const treeRows = rows.map((row) => {
     // 单寄存器行：binary 时展开位明细。
     if (row.registerCount <= 1) {
-      if (!supportsBitDetail(row.dataType)) return row;
+      if (!supportsBitDetail(row.dataType) && !row.bitNames?.[0]) return row;
       return {
         ...row,
         children: buildBitRows(row, 0, row.rowId, layout),
@@ -166,7 +167,10 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
       const childType = singleRegisterDataType(meta?.dataType ?? row.dataType);
       const dataText =
         raw !== null && raw !== undefined
-          ? formatRawValue(raw, childType)
+          ? formatRawValue(
+              orderWord(raw, childType, meta?.definition),
+              childType,
+            )
           : null;
       const childRowId = `${row.rowId}:c${i}` as RowId;
       children.push({
@@ -176,6 +180,7 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
         order: 0,
         registerCount: 1,
         // 子行自身元数据：Name/Comment/Type 列展示与编辑用（改经父行 registers 落盘）。
+        definition: meta?.definition,
         name: meta?.name ?? "",
         comment: meta?.comment ?? "",
         dataType: childType,
@@ -191,7 +196,7 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
           dataText,
         },
         // 该寄存器自身为 binary 时可再展开位明细。
-        ...(supportsBitDetail(childType)
+        ...(supportsBitDetail(childType) || row.bitNames?.[i]
           ? { children: buildBitRows(row, i, childRowId, layout) }
           : {}),
       } as VirtualChildRow);
@@ -203,3 +208,5 @@ export function buildTreeRows(rows: readonly RegisterRow[], layout = DEFAULT_ADD
 
 /** 位明细行数（每寄存器 16 位）；供 UI/测试引用。 */
 export { BITS_PER_REGISTER };
+
+import { orderWord } from "@mamep2026/data-conversion";

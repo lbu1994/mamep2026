@@ -154,6 +154,8 @@ export interface MamepHostApi {
     rows: BatchReadRowPayload[],
     route: RequestRoutePayload,
   ): Promise<Result<SessionBatchReadResponse>>;
+  /** Stop pending requests that use a superseded device row configuration. */
+  sessionRevokeRows(rowIds: string[]): Promise<Result<null>>;
   /** 取消远程批任务（session-batch-cancel）：未知 batchId 为安全 no-op。 */
   sessionBatchCancel(batchId: string): Promise<Result<null>>;
   sessionUpdatePollingTargets(
@@ -242,6 +244,8 @@ export interface VscodeHostApi extends Omit<MamepHostApi, "platform" | "getDebug
     rows: BatchReadRowPayload[],
     route: RequestRoutePayload,
   ): Promise<Result<SessionBatchReadResponse>>;
+  /** Stop pending requests that use a superseded device row configuration. */
+  sessionRevokeRows(rowIds: string[]): Promise<Result<null>>;
   /** 取消远程批任务（session-batch-cancel）：未知 batchId 为安全 no-op。 */
   sessionBatchCancel(batchId: string): Promise<Result<null>>;
   sessionUpdatePollingTargets(

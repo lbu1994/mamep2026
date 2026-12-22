@@ -1,4 +1,8 @@
-import { getRequiredPluginExecution, type PluginBundle } from "@mamep2026/plugin-api/host";
+import {
+  isDeviceOnly,
+  getRequiredPluginExecution,
+  type PluginBundle,
+} from "@mamep2026/plugin-api/host";
 import type { useManagerState } from "./usePluginManager";
 import type { useBundleInstall } from "./useBundleInstall";
 
@@ -18,8 +22,13 @@ export function usePluginBundle(
       message.info(t("plugins.bundleInstallNone", { total: bundle.plugins.length }));
       return;
     }
-    const executable = pending.filter((plugin) => plugin.resources !== undefined);
-    if (executable.length > 0 && !host.capabilities.executablePlugins) {
+    const executable = pending.filter(
+      (plugin) => plugin.resources !== undefined,
+    );
+    if (
+      executable.some((p) => !isDeviceOnly(p.manifest, p.resources)) &&
+      !host.capabilities.executablePlugins
+    ) {
       message.error(t("plugins.executableUnsupported"));
       return;
     }
@@ -60,6 +69,24 @@ export function usePluginBundle(
       }
     }
 
+    const details = [];
+    for (const plugin of pending) {
+      if (!plugin.manifest.contributes.deviceDescriptions) continue;
+      try {
+        const { prepareInstall } = await import("../../devices/install");
+        details.push(
+          prepareInstall(
+            plugin.manifest,
+            JSON.stringify(plugin),
+            plugin.resources,
+          ).content,
+        );
+      } catch (e) {
+        message.error(String(e));
+        return;
+      }
+    }
+    if (signal.aborted) return;
     const sameProcessCount = pending.filter(
       (plugin) => getRequiredPluginExecution(plugin.manifest) === "same-process",
     ).length;
@@ -69,7 +96,7 @@ export function usePluginBundle(
       title: t("plugins.bundleInstallConfirmTitle", {
         total: pending.length,
       }),
-      content: bundleSummary(pending, skipped, sameProcessCount),
+      content: bundleSummary(pending, skipped, sameProcessCount, details),
       okText: t(
         requiresSameProcess ? "plugins.bundleAuthorizeSameProcess" : "plugins.bundleInstallOk",
       ),

@@ -18,6 +18,20 @@ export function usePluginFile(
   const handlePluginFileText = (text: string): void => {
     const parsed = parsePluginDistributionJson(text);
     if (!parsed.ok) {
+      try {
+        const input: unknown = JSON.parse(text);
+        if (
+          input &&
+          typeof input === "object" &&
+          !("format" in input) &&
+          "addressSpaces" in input
+        ) {
+          void handlePluginSourceText(text);
+          return;
+        }
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
       message.error(t(parsed.error.userMessageKey));
       return;
     }

@@ -474,6 +474,7 @@ describe("createVscodeBridge（HostMessage v0 编解码）", () => {
         "sessionPollingStart",
         "sessionPollingStop",
         "sessionReadRow",
+      "sessionRevokeRows",
         "sessionSetAddressTransform",
         "sessionSetSlaveAddress",
         "sessionSetUnitId",

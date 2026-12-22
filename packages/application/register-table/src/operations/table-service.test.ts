@@ -1,3 +1,4 @@
+import { withRowsPaused } from "@mamep2026/communication";
 import { describe, expect, it } from "vitest";
 import {
   createDefaultRtuProfile,
@@ -342,6 +343,65 @@ describe("RegisterTableService 写后回读（2026-08-26）", () => {
         expectedValues: [0x1234],
         readValues: [0x5678],
       });
+    }
+  });
+});
+
+describe("Device row communication", () => {
+  it("encodes each byte once in a write and keeps HEX in wire order", async () => {
+    const { session, service, transport } = setup();
+    await session.connect();
+    try {
+      const row = makeRow(100);
+      row.registerCount = 2;
+      row.cellText = "305419896";
+      row.definition = {
+        id: "counter",
+        byteOrder: "little",
+        wordOrder: "low-first",
+      };
+      expect((await service.writeRow(row)).ok).toBe(true);
+      expect(Array.from(transport.sentFrames[0] ?? []).slice(1, -2)).toEqual([
+        16, 0, 100, 0, 2, 4, 0x78, 0x56, 0x34, 0x12,
+      ]);
+      expect(
+        (
+          await service.writeRow({
+            ...row,
+            dataType: "hex",
+            cellText: "1234 5678",
+          })
+        ).ok,
+      ).toBe(true);
+      expect(Array.from(transport.sentFrames[1] ?? []).slice(7, -2)).toEqual([
+        0x12, 0x34, 0x56, 0x78,
+      ]);
+    } finally {
+      await session.disconnect();
+    }
+  });
+  it("revokes queued writes and holds new work until the old request settles", async () => {
+    const { session, service, transport } = setup();
+    await session.connect();
+    try {
+      const row = makeRow(100);
+      row.cellText = "10";
+      row.definition = { id: "limit" };
+      const first = service.readRow(makeRow(22));
+      const queued = service.writeRow(row);
+      const paused = withRowsPaused(new Set([row.rowId]), async () =>
+        service.readRow(row),
+      );
+      expect((await first).ok).toBe(true);
+      expect(await queued).toMatchObject({
+        ok: false,
+        error: { code: "CANCELLED" },
+      });
+      expect((await paused).ok).toBe(false);
+      expect(transport.sentFrames).toHaveLength(1);
+      expect((await service.readRow(row)).ok).toBe(true);
+    } finally {
+      await session.disconnect();
     }
   });
 });

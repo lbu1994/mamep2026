@@ -1,7 +1,7 @@
 {
   "name": "mamep2026",
   "private": true,
-  "version": "0.31.4",
+  "version": "0.31.5",
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "main": "dist-electron/main.js",
@@ -21,6 +21,7 @@
     "slave": "node tools/modbus-slave/modbus-rtu-slave.mjs",
     "test:slave": "node scripts/dev/dev-with-slave.mjs --self-test",
     "build:vscode": "node scripts/build/build-vscode.mjs",
+    "build:device-schema": "node scripts/build/device-schema.mjs",
     "build:plugins": "node scripts/build/build-plugins.mjs",
     "build:serial-picker-agent": "dotnet build tools/serial-picker-agent/SerialPickerAgent.csproj -c Release --nologo",
     "build:winform-web": "pnpm --filter @mamep2026/web build:winform",

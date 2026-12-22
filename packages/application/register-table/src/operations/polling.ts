@@ -16,6 +16,7 @@ import type {
   RequestRoute,
 } from "@mamep2026/domain";
 import {
+  orderWord,
   isFloatType,
   isUnixTimestampType,
   type DataTypeResolver,
@@ -29,6 +30,7 @@ const defaultResolver = createDataTypeResolver();
 
 export interface PollingTarget {
   key: string;
+  rowFormat?: string | undefined;
   /** 行所属表；结果回写时用于拒绝切表/重绑后的旧响应。 */
   sheetId: string;
   address: number;
@@ -94,6 +96,7 @@ export function buildPollingTargets(
       if (!sent.ok) continue;
       targets.push({
         key: row.rowId,
+        ...rowFormatContext(row),
         sheetId: sheet.sheetId,
         address: sent.value,
         // 多寄存器行：一次 FC03 轮询全部连续寄存器。
@@ -136,7 +139,10 @@ export function pollResultAddressMatches(
  */
 export function pollResultTargetMatches(
   sheets: readonly RegisterSheet[],
-  event: Pick<PollResultContext, "key" | "sheetId" | "address" | "route">,
+  event: Pick<
+    PollResultContext,
+    "key" | "sheetId" | "address" | "route" | "rowFormat"
+  >,
   options?: {
     resolveAddressTransform?: (id: string) => AddressTransform | null;
     resolveProtocol?: (sheetType: string) => string;
@@ -146,6 +152,11 @@ export function pollResultTargetMatches(
   if (sheet === undefined) return false;
   const row = sheet.rows.find((candidate) => candidate.rowId === event.key);
   if (row === undefined) return false;
+  if (
+    event.rowFormat !== undefined &&
+    event.rowFormat !== rowFormatContext(row).rowFormat
+  )
+    return false;
   if (event.route.unitAddress !== sheet.slaveAddress) return false;
   if (
     event.route.addressTransform !== undefined &&
@@ -178,7 +189,10 @@ export function pollResultTargetMatches(
  */
 export function applyPollResult(
   sheets: readonly RegisterSheet[],
-  event: Pick<PollResultContext, "key" | "sheetId" | "address" | "route">,
+  event: Pick<
+    PollResultContext,
+    "key" | "sheetId" | "address" | "route" | "rowFormat"
+  >,
   raw: number | number[],
   options?: {
     dataTypeResolver?: DataTypeResolver;
@@ -207,7 +221,10 @@ export function applyPollResult(
       !sheet.addressLayout?.scalarTypes && row.registerValues !== null &&
       row.registerValues[0]?.value === raw &&
       row.cellText ===
-        (options?.dataTypeResolver ?? defaultResolver).format(raw, row.dataType)
+        (options?.dataTypeResolver ?? defaultResolver).format(
+          orderWord(raw, row.dataType, row.definition),
+          row.dataType,
+        )
     ) {
       return row;
     }
@@ -215,4 +232,16 @@ export function applyPollResult(
     return applied.ok ? applied.value : null;
   }
   return null;
+}
+
+export function rowFormatContext(row: RegisterRow): { rowFormat?: string } {
+  if (!row.definition) return {};
+  return {
+    rowFormat: JSON.stringify([
+      row.registerCount,
+      row.dataType,
+      row.definition.byteOrder,
+      row.definition.wordOrder,
+    ]),
+  };
 }

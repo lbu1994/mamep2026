@@ -252,6 +252,9 @@ const api: MamepHostApi = {
       route,
     });
   },
+  sessionRevokeRows(rowIds: string[]): Promise<Result<null>> {
+    return invoke<null>("session-revoke-rows", { rowIds });
+  },
   sessionBatchCancel(batchId: string): Promise<Result<null>> {
     return invoke<null>("session-batch-cancel", { batchId });
   },

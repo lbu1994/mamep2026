@@ -29,6 +29,7 @@ const names = [
   "addressTransforms",
   "commands",
   "dataTypes",
+  "deviceDescriptions",
   "documentation",
   "keybindings",
   "menus",

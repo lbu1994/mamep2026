@@ -135,6 +135,13 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...requestBase,
+    kind: z.literal("session-revoke-rows"),
+    payload: z.strictObject({
+      rowIds: z.array(z.string().min(1)).min(1).max(100000),
+    }),
+  }),
+  z.object({
+    ...requestBase,
     kind: z.literal("session-batch-cancel"),
     // 远程批任务取消：按 batchId 取消活动批任务（未知 id 为安全 no-op）。
     payload: sessionBatchCancelPayloadSchema,
@@ -150,6 +157,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
           address: z.number(),
           /** 覆盖的连续寄存器数：缺省/1=单寄存器。 */
           quantity: z.number().int().min(1).optional(),
+          rowFormat: z.string().optional(),
           route: requestRoutePayloadSchema,
         }),
       ),

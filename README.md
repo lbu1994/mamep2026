@@ -117,6 +117,15 @@ Electron 免安装版生成在 `release/win-unpacked/`，目标电脑无需安�
 
 WinForm 的构建输出位于 `apps/winform/bin/Release/net481/`，包含同目录的 `web/` 页面资源；当前命令执行普通 .NET 构建，不是自包含单文件发布，运行环境与分发说明见 [WinForm 使用说明](apps/winform/README.md)。
 
+### 使用设备描述文件
+
+1. 在设置 → 插件中选择安装插件，打开[电机监测示例](docs/ref/device-examples/motor-monitor.device.json)。核对发布者、版本、地址空间和依赖后确认。独立设备 JSON 无需编译。
+2. 打开保持寄存器表，在工具栏的设备列表中选择 Motor monitor，预览已有行的变化。只想先浏览时选择“仅关联”。
+3. 在十进制地址栏输入 `1001`，表格会显示范围 `1001–1002`。也可在寄存器浏览器勾选多个项目后添加。Data 保持空白，直到你输入数值或主动读取。
+4. 从顶部打开设备管理，可查看寄存器、说明文档和 JSON，单独导出所选设备。导出的文件不含表格数据或连接信息。
+
+手动更新时请核对所有关联表的差异。地址或数量发生变化的行会清空 Data。选择“无”可解除关联并保留当前配置。设备描述不限制调试写入，实际读写仍受表类型和协议限制。编写文件请参考[格式规范](docs/architecture/domain/设备描述文件格式.md)和 [JSON Schema](docs/ref/device-description.schema.json)。Excel 请自行转换为 JSON。
+
 ### 安装插件
 
 执行 `pnpm build:plugins` 后，在设置 → 插件中选择插件自己的 `release/` 安装包，或选择分组目录 `release/` 下的合并包（如 `plugins/memobus/release/memobus-plugins.json`），检查所需权限并确认安装。合并包会跳过已安装的插件，只安装缺失项。插件由用户手动安装，构建或启动主程序不会自动安装它们。

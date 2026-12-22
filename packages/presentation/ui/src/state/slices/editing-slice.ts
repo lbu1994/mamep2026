@@ -1,5 +1,11 @@
 import { combineRadixScale } from "../../features/register-table/editing/type-split";
-import { isTableDataTypeSupported, isBuiltinDataType, fail } from "@mamep2026/domain";
+import { lookup } from "../../features/devices/state";
+import { matchAddress } from "@mamep2026/register-table";
+import {
+  isTableDataTypeSupported,
+  isBuiltinDataType,
+  fail,
+} from "@mamep2026/domain";
 import {
   formatRegisterAddress,
   isFloatType,
@@ -64,13 +70,14 @@ export function createAddressEditingSlice(set: StoreSetter, get: StoreReader) {
       if (row === undefined || sheet === undefined) {
         return fail(rowNotFoundError());
       }
-      const result = commitAddress(
+      const parsed = commitAddress(
         row,
         draft,
         sheet.registerRadix,
         sheet.addressLayout,
         get().dataTypeResolver,
       );
+      const result = matchDeviceAddress(sheet, row, parsed, get);
       // Keep the floating-point selection aligned with the committed range.
       // Unsupported widths retain the type and use the existing validation error.
       if (result.ok && isFloatType(result.value.dataType)) {
@@ -144,6 +151,39 @@ export function createAddressEditingSlice(set: StoreSetter, get: StoreReader) {
   } satisfies Partial<AppStoreState>;
 }
 
+function matchDeviceAddress(
+  sheet: import("@mamep2026/domain").RegisterSheet,
+  row: import("@mamep2026/domain").RegisterRow,
+  result: ReturnType<typeof commitAddress>,
+  get: StoreReader,
+): ReturnType<typeof commitAddress> {
+  const index = lookup(sheet);
+  if (
+    result.ok &&
+    index &&
+    (result.value.addressValue?.value !== row.addressValue?.value ||
+      result.value.registerCount !== row.registerCount)
+  ) {
+    try {
+      result.value = matchAddress(
+        sheet,
+        row,
+        result.value,
+        index,
+        get().dataTypeResolver,
+      );
+    } catch (error) {
+      return fail({
+        ...rowNotFoundError(),
+        code: "DATA_INVALID_REGISTER_COUNT",
+        userMessageKey: "errors.dataInvalidRegisterCount",
+        technicalMessage: String(error),
+      });
+    }
+  }
+
+  return result;
+}
 export function createCellEditingSlice(set: StoreSetter, get: StoreReader) {
   return {
     commitCellText: (rowId, text) => {
@@ -229,7 +269,9 @@ export function createCellEditingSlice(set: StoreSetter, get: StoreReader) {
       const result = commitChildCellTextUseCase(row, index, text, get().dataTypeResolver);
       // 成功：回写父行（registerValues[i] + 重算 cellText）；失败：子行草稿回退（不写坏父行组合文本）。
       if (result.ok) {
-        get().updateRow(parentRowId, (r) => (r.rowId === result.value.rowId ? result.value : r));
+        get().updateRow(parentRowId, (r) =>
+          r.rowId === result.value.rowId ? result.value : r,
+        );
       }
       return result;
     },
@@ -257,7 +299,9 @@ export function createChildEditingSlice(set: StoreSetter, get: StoreReader) {
       if (!result.ok) return;
       // 范围行子行元数据修改（可撤销，§24.4；Data/读值路径不经过此）。
       const before = snapshotSheet(sheet);
-      get().updateRow(parentRowId, (r) => (r.rowId === result.value.rowId ? result.value : r));
+      get().updateRow(parentRowId, (r) =>
+        r.rowId === result.value.rowId ? result.value : r,
+      );
       const afterSheet = findSheetById(get().workspace, sheet.sheetId);
       if (afterSheet !== undefined) {
         pushSheetEntry(get, set, sheet.sheetId, before, snapshotSheet(afterSheet));
@@ -272,7 +316,9 @@ export function createChildEditingSlice(set: StoreSetter, get: StoreReader) {
       const result = setRegisterBitUseCase(row, registerIndex, bit, value, get().dataTypeResolver);
       if (!result.ok) return;
       // 位值=当前值变更（与 Data 编辑一致）：不入撤销栈、不写设备。
-      get().updateRow(registerRowId, (r) => (r.rowId === result.value.rowId ? result.value : r));
+      get().updateRow(registerRowId, (r) =>
+        r.rowId === result.value.rowId ? result.value : r,
+      );
     },
 
     setBitComment: (parentRowId, registerIndex, bit, comment) => {
@@ -284,7 +330,9 @@ export function createChildEditingSlice(set: StoreSetter, get: StoreReader) {
       if (!result.ok) return;
       // 位注释=编辑字段（可撤销，§24.4）。
       const before = snapshotSheet(sheet);
-      get().updateRow(parentRowId, (r) => (r.rowId === result.value.rowId ? result.value : r));
+      get().updateRow(parentRowId, (r) =>
+        r.rowId === result.value.rowId ? result.value : r,
+      );
       const afterSheet = findSheetById(get().workspace, sheet.sheetId);
       if (afterSheet !== undefined) {
         pushSheetEntry(get, set, sheet.sheetId, before, snapshotSheet(afterSheet));
@@ -304,7 +352,9 @@ export function createBitNamesSlice(set: StoreSetter, get: StoreReader) {
       if (!result.ok) return;
       // 位名称=编辑字段（可撤销，与位注释一致）。
       const before = snapshotSheet(sheet);
-      get().updateRow(parentRowId, (r) => (r.rowId === result.value.rowId ? result.value : r));
+      get().updateRow(parentRowId, (r) =>
+        r.rowId === result.value.rowId ? result.value : r,
+      );
       const afterSheet = findSheetById(get().workspace, sheet.sheetId);
       if (afterSheet !== undefined) {
         pushSheetEntry(get, set, sheet.sheetId, before, snapshotSheet(afterSheet));

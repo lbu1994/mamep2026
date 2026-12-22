@@ -47,4 +47,14 @@ export type { PluginCommunicationApi } from "./communication/plugin-communicatio
 export type { PermissionId } from "./permissions/permissions";
 export * from "./resources/binary";
 export type { PageContribution, PageKeyBinding } from "./contributions/pages";
-export { devicePduSchema, type DevicePdu } from "./communication/device-transfer";
+export {
+  devicePduSchema,
+  type DevicePdu,
+} from "./communication/device-transfer";
+
+export type {
+  DeviceDescription,
+  DeviceRegisterDefinition,
+  DeviceCategory,
+  DeviceAddressSpace,
+} from "@mamep2026/domain";

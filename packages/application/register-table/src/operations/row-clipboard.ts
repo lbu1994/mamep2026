@@ -1,3 +1,6 @@
+import type { DeviceIndex } from "../devices/index-map";
+import { sameDevice } from "@mamep2026/domain";
+import { detachRow } from "../devices/binding";
 import { rowDataTypeError } from "../validation/type-validation";
 /**
  * 行剪贴板模型（纯函数）。
@@ -33,6 +36,11 @@ import { renumberRows } from "./row-operations";
 
 /** 可粘贴的行字段；地址为内部数值（未提交地址为 null）。 */
 export interface RowClipboardData {
+  linked?: Pick<
+    RegisterRow,
+    "definition" | "registers" | "bitNames" | "bitComments" | "registerValues"
+  > &
+    Pick<RegisterSheet, "device" | "type">;
   name: string;
   addressValue: number | null;
   /** 覆盖的连续寄存器数：范围行 >1，单寄存器行恒为 1。 */
@@ -69,7 +77,9 @@ export function copyRowsToClipboard(
   rowIds: readonly string[],
 ): RowClipboardData[] {
   const idSet = new Set(rowIds);
-  return sheet.rows.filter((row) => idSet.has(row.rowId)).map(toClipboardData);
+  return sheet.rows
+    .filter((row) => idSet.has(row.rowId))
+    .map((row) => copyData(row, sheet));
 }
 
 /** 剪切：从原表移除选中行并返回载荷。 */
@@ -81,7 +91,7 @@ export function cutRowsFromSheet(
   const payload: RowClipboardData[] = [];
   const rows = sheet.rows.filter((row) => {
     if (idSet.has(row.rowId)) {
-      payload.push(toClipboardData(row));
+      payload.push(copyData(row, sheet));
       return false;
     }
     return true;
@@ -104,6 +114,7 @@ export function pasteClipboardRows(
   payload: readonly RowClipboardData[],
   radix: RegisterRadix,
   resolver?: DataTypeResolver,
+  target?: DeviceIndex,
 ): { sheet: RegisterSheet; issues: ClipboardIssue[] } {
   const issues: ClipboardIssue[] = [];
   const newRows = payload.map((data, index) => {
@@ -115,6 +126,34 @@ export function pasteClipboardRows(
     row.registerCount = data.registerCount;
     // 子行元数据初始化：按父行 dataType 生成默认数组（剪贴板不携带子行元数据）。
     row.registers = resizeRegisters(row, data.registerCount);
+    if (data.linked) {
+      const {
+        definition,
+        registers,
+        bitNames,
+        bitComments,
+        registerValues,
+        type,
+        device,
+      } = data.linked;
+      const copy = {
+        ...row,
+        definition,
+        registers,
+        bitNames,
+        bitComments,
+        registerValues,
+      };
+      Object.assign(
+        row,
+        sameDevice(device, sheet.device) &&
+          device?.version === sheet.device?.version &&
+          (type === sheet.type ||
+            (!!definition?.id && target?.byId.has(definition.id)))
+          ? copy
+          : detachRow(copy),
+      );
+    }
     if (sheet.addressLayout?.scalarTypes) {
       const draft = data.addressValue === null ? "" : formatRegisterAddressRange(data.addressValue, 1, "hex", sheet.addressLayout);
       const committed = commitAddress(row, draft, "hex", sheet.addressLayout, resolver);
@@ -320,7 +359,8 @@ export function decodeClipboardCsv(
     let dataType: DataType = layout.scalarTypes?.[0]?.type ?? "hex";
     if (
       (dataTypes as readonly string[]).includes(typeText) ||
-      layout.scalarTypes?.some(o => o.type === typeText) || (knownTypes ?? []).includes(typeText)
+      layout.scalarTypes?.some((o) => o.type === typeText) ||
+      (knownTypes ?? []).includes(typeText)
     ) {
       dataType = typeText as DataType;
     } else if (typeText !== "") {
@@ -338,4 +378,21 @@ export function decodeClipboardCsv(
     });
   }
   return { rows, issues };
+}
+
+function copyData(row: RegisterRow, sheet: RegisterSheet): RowClipboardData {
+  const data = toClipboardData(row);
+  if (sheet.device || row.definition) {
+    const { definition, registers, bitNames, bitComments } = row;
+    data.linked = {
+      definition,
+      registers,
+      bitNames,
+      bitComments,
+      registerValues: row.registerValues,
+      type: sheet.type,
+      device: sheet.device,
+    };
+  }
+  return data;
 }

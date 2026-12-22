@@ -1,6 +1,8 @@
 import type { PageContribution } from "@mamep2026/plugin-api/host";
 import { useToolWindows, toolWindowKey } from "../../features/plugin/tool-windows";
 import { ToolOutlined } from "@ant-design/icons";
+import { managerKey } from "../../features/devices/state";
+import { Manager } from "../SheetTabs";
 import { Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { usePluginContributions } from "../../features/plugin/use-contributions";
@@ -8,6 +10,7 @@ import { useAppStore } from "../../state/app-store";
 import { PluginPageHost } from "../LazyPluginPage";
 import { TabName } from "../SheetTabs";
 import type { MamepAppProps } from "../MamepApp";
+
 
 export function useToolPages(props: MamepAppProps) {
   const {
@@ -35,7 +38,10 @@ export function useToolPages(props: MamepAppProps) {
     const page = availableTools.find((item) => item.key === key || key.startsWith(item.key + "#"));
     return page ? [{ ...page, key }] : [];
   });
-  const toolKeys = JSON.stringify(instances.map((item) => item.key));
+  const toolKeys = JSON.stringify([
+    ...instances.map((item) => item.key),
+    managerKey,
+  ]);
   useEffect(() => {
     useToolWindows.getState().retain(JSON.parse(toolKeys) as string[]);
   }, [toolKeys]);
@@ -56,7 +62,9 @@ export function useToolPages(props: MamepAppProps) {
     [host],
   );
   const activeTool =
-    toolWindows.active !== null && instances.some((item) => item.key === toolWindows.active)
+    toolWindows.active !== null &&
+    (toolWindows.active === managerKey ||
+      instances.some((item) => item.key === toolWindows.active))
       ? toolWindows.active
       : null;
   const toolTitle = (tool: PageContribution) =>
@@ -101,7 +109,22 @@ export function useToolPages(props: MamepAppProps) {
     }));
 
   return {
-    toolItems,
+    toolItems: toolWindows.open.includes(managerKey)
+      ? [
+          ...toolItems,
+          {
+            key: managerKey,
+            label: i18n.language.startsWith("zh")
+              ? "设备管理"
+              : "Device Manager",
+            children: (
+              <Suspense>
+                <Manager />
+              </Suspense>
+            ),
+          },
+        ]
+      : toolItems,
     activeTool,
     toolWindows,
     t,

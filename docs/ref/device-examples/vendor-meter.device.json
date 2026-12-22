@@ -1,0 +1,22 @@
+{
+  "$schema": "../device-description.schema.json",
+  "schemaVersion": 0,
+  "publisher": "demo",
+  "id": "vendor-meter",
+  "name": "Vendor meter",
+  "version": "1.0.0",
+  "addressSpaces": {
+    "standard": {
+      "tableTypes": ["holding-register"],
+      "registers": [
+        { "id": "year", "address": 80, "name": "Year", "dataType": "demo-bcd:year", "count": 1 }
+      ]
+    },
+    "special": {
+      "tableTypes": ["vendor:custom-register"],
+      "registers": [
+        { "id": "flag", "address": 20, "name": "Flag", "dataType": "hex", "count": 1 }
+      ]
+    }
+  }
+}

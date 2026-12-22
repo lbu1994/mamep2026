@@ -31,6 +31,8 @@ import {
   isFloatType,
   isUnixTimestampType,
   parseCompositeText,
+  orderWords,
+  orderWord,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
 
@@ -123,14 +125,21 @@ export function commitChildCellText(
       row.registerCount,
     );
     base = derived.ok
-      ? derived.value
+      ? orderWords(derived.value, row.dataType, row.definition)
       : Array.from({ length: row.registerCount }, () => 0);
   }
-  base[index] = parsed.value;
+  base[index] = orderWord(
+    parsed.value,
+    type,
+    row.registers?.[index]?.definition,
+  );
   if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
     const formatted = isUnixTimestampType(row.dataType)
-      ? formatTimestampWords(base)
-      : formatFloatWords(base, row.dataType);
+      ? formatTimestampWords(orderWords(base, row.dataType, row.definition))
+      : formatFloatWords(
+          orderWords(base, row.dataType, row.definition),
+          row.dataType,
+        );
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];
@@ -143,7 +152,10 @@ export function commitChildCellText(
     ...row,
     registerValues,
     // 重算父行组合文本（§15.1 单一当前值模型：子行编辑后父行显示随之规范化）。
-    cellText: formatRawValues(base, row.dataType),
+    cellText: formatRawValues(
+      orderWords(base, row.dataType, row.definition),
+      row.dataType,
+    ),
     updatedAt: Date.now(),
   });
 }

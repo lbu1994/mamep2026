@@ -1,0 +1,79 @@
+{
+  "$schema": "../device-description.schema.json",
+  "schemaVersion": 0,
+  "publisher": "demo",
+  "id": "motor-monitor",
+  "name": { "en-US": "Motor monitor", "zh-CN": "电机监测仪" },
+  "version": "1.2.0",
+  "vendor": "Demo",
+  "model": "M1",
+  "defaultLanguage": "zh-CN",
+  "description": "Motor measurements and status",
+  "byteOrder": "big",
+  "wordOrder": "high-first",
+  "categories": [
+    {
+      "id": "measurement",
+      "name": "Measurement",
+      "children": [{ "id": "current", "name": "Current" }]
+    },
+    { "id": "protection", "name": "Protection" }
+  ],
+  "enums": {
+    "state": { "0": "Stopped", "1": "Running" },
+    "mode": { "0": "Local", "1": "Remote", "2": "Automatic" }
+  },
+  "documentation": [
+    { "id": "current-guide", "title": "Current", "markdown": "## Current\nValues are in amperes." }
+  ],
+  "addressSpaces": {
+    "main": {
+      "tableTypes": ["holding-register", "input-register"],
+      "registers": [
+        {
+          "id": "rated-current",
+          "address": "0x03E8",
+          "name": { "en-US": "Rated Current", "zh-CN": "额定电流" },
+          "aliases": ["FLC"],
+          "categories": ["current", "protection"],
+          "dataType": "uint16",
+          "unit": "A",
+          "scale": 0.1,
+          "min": 0.5,
+          "max": "Depends on CT ratio",
+          "default": 10,
+          "description": "Motor rated current",
+          "documentationId": "current-guide",
+          "extensions": { "internalIndex": 25 }
+        },
+        {
+          "id": "power",
+          "address": 1001,
+          "name": "Active Power",
+          "dataType": "float32",
+          "wordOrder": "low-first",
+          "unit": "kW"
+        },
+        {
+          "id": "status",
+          "address": 1003,
+          "name": "Status",
+          "dataType": "hex",
+          "count": 2,
+          "bits": [{ "word": 0, "bit": 0, "name": "Running", "enumRef": "state" }],
+          "bitFields": [
+            { "word": 1, "startBit": 1, "width": 2, "name": "Control Mode", "enumRef": "mode" }
+          ]
+        },
+        {
+          "id": "run-state",
+          "address": 1005,
+          "name": "Run State",
+          "dataType": "uint16",
+          "enum": { "0": "Stopped", "1": "Running" }
+        }
+      ]
+    }
+  },
+  "extensions": { "series": "M" }
+}

@@ -18,6 +18,8 @@ import { fail, ok } from "@mamep2026/domain";
 import {
   createDataTypeResolver,
   formatRawValues,
+  orderWords,
+  orderWord,
   formatFloatWords,
   isFloatType,
   isUnixTimestampType,
@@ -62,7 +64,10 @@ export function applyReadValueToRow(
   if (!rawValue.ok) return rawValue;
   return ok({
     ...row,
-    cellText: (resolver ?? defaultResolver).format(raw, row.dataType),
+    cellText: (resolver ?? defaultResolver).format(
+      orderWord(raw, row.dataType, row.definition),
+      row.dataType,
+    ),
     registerValues: [rawValue.value],
     updatedAt: Date.now(),
   });
@@ -77,27 +82,32 @@ export function applyReadValuesToRow(
   resolver?: DataTypeResolver,
 ): Result<RegisterRow> {
   const resolve = resolver ?? defaultResolver;
+  const ordered = orderWords(values, row.dataType, row.definition);
   const scalar = declaresScalarType(layout, row.dataType);
   if (scalar && values.length !== (resolve.unitCount(row.dataType) ?? 1)) {
-    return fail(createMamepError({
-      code: "DATA_INVALID_REGISTER_COUNT",
-      category: "validation",
-      userMessageKey: "errors.dataInvalidNumber",
-      technicalMessage: "read width does not match the scalar type",
-    }));
-  }
-  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
-    if (values.length !== row.registerCount) {
-      return fail(createMamepError({
+    return fail(
+      createMamepError({
         code: "DATA_INVALID_REGISTER_COUNT",
         category: "validation",
         userMessageKey: "errors.dataInvalidNumber",
-        technicalMessage: "read width does not match the multi-register row",
-      }));
+        technicalMessage: "read width does not match the scalar type",
+      }),
+    );
+  }
+  if (isFloatType(row.dataType) || isUnixTimestampType(row.dataType)) {
+    if (values.length !== row.registerCount) {
+      return fail(
+        createMamepError({
+          code: "DATA_INVALID_REGISTER_COUNT",
+          category: "validation",
+          userMessageKey: "errors.dataInvalidNumber",
+          technicalMessage: "read width does not match the multi-register row",
+        }),
+      );
     }
     const formatted = isUnixTimestampType(row.dataType)
-      ? formatTimestampWords(values)
-      : formatFloatWords(values, row.dataType);
+      ? formatTimestampWords(ordered)
+      : formatFloatWords(ordered, row.dataType);
     if (!formatted.ok) return formatted;
   }
   const registerValues: RawRegisterValue[] = [];
@@ -110,7 +120,7 @@ export function applyReadValuesToRow(
     ...row,
     cellText: scalar
       ? resolve.formatUnits(values, row.dataType, row.addressValue?.value ?? 0)
-      : formatRawValues([...values], row.dataType),
+      : formatRawValues(ordered, row.dataType),
     registerValues,
     updatedAt: Date.now(),
   });

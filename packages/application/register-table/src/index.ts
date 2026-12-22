@@ -9,3 +9,12 @@ export * from "./operations/row-operations";
 export * from "./operations/table-service";
 export * from "./operations/undo-redo";
 export * from "./validation/type-validation";
+
+export * from "./devices/index-map";
+export * from "./devices/binding";
+
+export {
+  guardedRowRequest,
+  revokeRows,
+  withRowsPaused,
+} from "@mamep2026/communication";

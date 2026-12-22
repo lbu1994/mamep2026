@@ -1,4 +1,12 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense } from "react";
+import { useDevices } from "../../devices/state";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import Input from "antd/es/input";
 import { UnixTimestampInput } from "../components/UnixTimestampInput";
@@ -16,7 +24,9 @@ import type { EditableCellColumnKey } from "../cells/cell-labels";
 // 虚拟滚动下离屏行卸载不丢已提交值；列级 memo 只传本列最小 props，
 // 组件内部 editing/草稿状态不影响行级 MemoRow 的引用比较（P2 优化保持不变）。
 
+const Candidates = lazy(() => import("../../devices/Candidates"));
 interface EditableCellValueProps {
+  deviceRowId?: RowId;
   timestampRegisterCount?: number | undefined;
   /** Subscribe to equal-value reads only while editing this row. */
   readRowId?: RowId | undefined;
@@ -199,7 +209,10 @@ function useCellEditor({
   };
 }
 
-export function EditableCellValue(props: EditableCellValueProps): React.ReactNode {
+export function EditableCellValue(
+  props: EditableCellValueProps,
+): React.ReactNode {
+  const [anchor, attach] = useState<HTMLInputElement | null>(null);
   const {
     value,
     timestampRegisterCount,
@@ -240,24 +253,48 @@ export function EditableCellValue(props: EditableCellValueProps): React.ReactNod
         </div>
       );
     }
+    const deviceId = props.deviceRowId ?? props.readRowId;
     return (
-      <Input
-        ref={inputRef}
-        onContextMenu={onContextMenu}
-        size="small"
-        variant="filled"
-        style={{ width: "100%" }}
-        value={draft}
-        data-register-cell={columnKey}
-        aria-label={ariaLabel}
-        {...(error ? { status: "error" as const } : {})}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          draftRef.current = e.target.value;
-        }}
-        onPressEnter={() => commit(true)}
-        onBlur={() => commit(false)}
-      />
+      <>
+        <Input
+          ref={inputRef}
+          onFocus={(e) => {
+            if (deviceId && useDevices.getState().indexes.size)
+              attach(e.currentTarget);
+          }}
+          onContextMenu={onContextMenu}
+          size="small"
+          variant="filled"
+          style={{ width: "100%" }}
+          value={draft}
+          data-register-cell={columnKey}
+          aria-label={ariaLabel}
+          {...(error ? { status: "error" as const } : {})}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            draftRef.current = e.target.value;
+          }}
+          onPressEnter={() => commit(true)}
+          onBlur={() => {
+            if (anchor) attach(null);
+            commit(false);
+          }}
+        />
+        {deviceId && anchor && useDevices.getState().indexes.size > 0 && (
+          <Suspense>
+            <Candidates
+              id={deviceId}
+              field={columnKey}
+              text={draft}
+              input={anchor}
+              finish={(value) => {
+                draftRef.current = value ?? props.value;
+                commit(true);
+              }}
+            />
+          </Suspense>
+        )}
+      </>
     );
   }
 
@@ -291,5 +328,9 @@ export function EditableCellValue(props: EditableCellValueProps): React.ReactNod
       {trailing}
     </div>
   );
-  return error && errorTip !== undefined ? <Tooltip title={errorTip}>{wrap}</Tooltip> : wrap;
+  return error && errorTip !== undefined ? (
+    <Tooltip title={errorTip}>{wrap}</Tooltip>
+  ) : (
+    wrap
+  );
 }

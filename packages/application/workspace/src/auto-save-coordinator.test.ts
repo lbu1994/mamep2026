@@ -140,3 +140,14 @@ describe("AutoSaveCoordinator", () => {
     }
   });
 });
+
+it("a second flush waits for the current write and observes its failure", async () => {
+  const repo = new InMemoryRepository();
+  repo.failNext = true;
+  const coordinator = new AutoSaveCoordinator(repo, realTimerDeps(500));
+  coordinator.scheduleSave(createEmptyWorkspace());
+  const first = coordinator.flush();
+  const later = coordinator.flush();
+  expect((await later).ok).toBe(false);
+  expect((await first).ok).toBe(false);
+});

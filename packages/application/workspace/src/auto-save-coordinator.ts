@@ -19,7 +19,7 @@ export interface AutoSaveDeps {
 export class AutoSaveCoordinator {
   private pending: Workspace | null = null;
   private timerHandle: { cancel(): void } | null = null;
-  private saving = false;
+  private saving: Promise<Result<void>> | null = null;
   private status: SaveStatus = "idle";
   private readonly listeners = new Set<(status: SaveStatus) => void>();
   private readonly repository: WorkspaceRepositoryPort;
@@ -59,16 +59,24 @@ export class AutoSaveCoordinator {
   async flush(): Promise<Result<void>> {
     this.timerHandle?.cancel();
     this.timerHandle = null;
-    if (this.saving) return ok(undefined);
+    if (this.saving) return this.saving;
     if (this.pending === null) return ok(undefined);
 
-    this.saving = true;
     const snapshot = this.pending;
     this.pending = null;
-    this.emit("saving");
+    const save = Promise.resolve().then(() => this.saveSnapshot(snapshot));
+    this.saving = save;
+    return save;
+  }
 
-    const result = await this.repository.save(snapshot);
-    this.saving = false;
+  private async saveSnapshot(snapshot: Workspace): Promise<Result<void>> {
+    this.emit("saving");
+    let result: Result<void>;
+    try {
+      result = await this.repository.save(snapshot);
+    } finally {
+      this.saving = null;
+    }
     if (!result.ok) {
       this.emit("failed");
       return result;

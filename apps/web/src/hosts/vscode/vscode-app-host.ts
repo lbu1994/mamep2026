@@ -372,6 +372,10 @@ export class VscodeAppHost
     );
   }
 
+  async revokeDeviceRows(ids: string[]): Promise<Result<null>> {
+    return this.bridge.sessionRevokeRows(ids);
+  }
+
   readAllRows(rows: BatchReadRow[], route?: RequestRoute): BatchReadHandle {
     // 远程代理：batchId 由渲染端生成，取消经 session-batch-cancel RPC 关联宿主批任务。
     const batchId = createBatchId();

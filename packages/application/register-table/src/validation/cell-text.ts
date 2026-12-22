@@ -22,6 +22,8 @@ import { ok } from "@mamep2026/domain";
 import {
   createDataTypeResolver,
   formatRawValues,
+  orderWords,
+  orderWord,
   parseCompositeText,
   type DataTypeResolver,
 } from "@mamep2026/data-conversion";
@@ -99,7 +101,11 @@ export function commitCellText(
   const canonical = canonicalizeCell(row, text, resolver, layout);
   if (!canonical.ok) return canonical;
   const registerValues: RawRegisterValue[] = [];
-  for (const value of canonical.value.values) {
+  for (const value of orderWords(
+    canonical.value.values,
+    row.dataType,
+    row.definition,
+  )) {
     const created = RawRegisterValue.create(value);
     if (!created.ok) return created;
     registerValues.push(created.value);
@@ -152,7 +158,14 @@ function reformatByType(
     const parsed = parseCompositeText(text, row.dataType, row.registerCount);
     if (!parsed.ok) return text;
     try {
-      return formatRawValues(parsed.value, nextType);
+      return formatRawValues(
+        orderWords(
+          orderWords(parsed.value, row.dataType, row.definition),
+          nextType,
+          row.definition,
+        ),
+        nextType,
+      );
     } catch {
       // 组合宽度在新 Type 下不被支持（bool / 未知插件类型，formatRawValues 抛错）：保留原文。
       return text;
@@ -164,5 +177,12 @@ function reformatByType(
   if (!resolve.isValidRegisterCount(nextType, 1)) return text;
   if (nextType === "bool" && parsed.value !== 0 && parsed.value !== 1)
     return text;
-  return resolve.format(parsed.value, nextType);
+  return resolve.format(
+    orderWord(
+      orderWord(parsed.value, row.dataType, row.definition),
+      nextType,
+      row.definition,
+    ),
+    nextType,
+  );
 }

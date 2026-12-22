@@ -197,6 +197,10 @@ export function createFakeBridge(): {
         },
       },
     })),
+    sessionRevokeRows: vi.fn(async (): Promise<Result<null>> => ({
+      ok: true,
+      value: null,
+    })),
     sessionBatchCancel: vi.fn(async (): Promise<Result<null>> => ({
       ok: true,
       value: null,

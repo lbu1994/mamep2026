@@ -1,3 +1,5 @@
+import { useDevices } from "../features/devices/state";
+import { DeviceBridge } from "../features/devices/Bridge";
 import { lazy, Suspense, type ReactNode } from "react";
 import Dropdown from "antd/es/dropdown";
 import Empty from "antd/es/empty";
@@ -12,7 +14,11 @@ import type { useWorkbench } from "./hooks/useWorkbench";
 // 在首屏后才开始形成网络瀑布，也不把表格及其依赖放入入口 modulepreload。
 const registerTableModule = import("../features/register-table/components/RegisterTable");
 
-const RegisterTable = lazy(() => registerTableModule.then((m) => ({ default: m.RegisterTable })));
+export const Manager = lazy(() => import("../features/devices/Manager"));
+const Browser = lazy(() => import("../features/devices/Browser"));
+const RegisterTable = lazy(() =>
+  registerTableModule.then((m) => ({ default: m.RegisterTable })),
+);
 
 export function TabName({ name }: { name: string }): ReactNode {
   // 长表名省略时保留末尾编号，便于区分同名系列。
@@ -25,7 +31,12 @@ export function TabName({ name }: { name: string }): ReactNode {
   );
 }
 
-export function SheetTabs({ model }: { model: ReturnType<typeof useWorkbench> }) {
+export function SheetTabs({
+  model,
+}: {
+  model: ReturnType<typeof useWorkbench>;
+}) {
+  const panel = useDevices((s) => s.panel);
   const { currentSheet, sheetMeta, renameSheet } = model.sheetGroupsModel;
   const { toolItems, activeTool, toolWindows, t, deferStartupContent } = model.toolPagesModel;
   const { workspaceContentReady, registerTableContentReady } = model.shellStartupModel;
@@ -34,7 +45,9 @@ export function SheetTabs({ model }: { model: ReturnType<typeof useWorkbench> })
   const { sheetMenu, startTabRename } = model.sheetNavigationModel;
   return (
     <div className="register-table-wrap">
-      {(currentSheet !== undefined || toolItems.length > 0) && workspaceContentReady ? (
+      <DeviceBridge />
+      {(currentSheet !== undefined || toolItems.length > 0) &&
+      workspaceContentReady ? (
         <Tabs
           type="editable-card"
           size="small"
@@ -133,6 +146,11 @@ export function SheetTabs({ model }: { model: ReturnType<typeof useWorkbench> })
         <div className="register-table-startup" role="status" aria-label={t("app.loading")}>
           <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
         </div>
+      )}
+      {panel && currentSheet && !activeTool && (
+        <Suspense>
+          <Browser sheetId={currentSheet.sheetId} />
+        </Suspense>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { revokeRows } from "@mamep2026/application";
 import { captureStoredDeviceToolAccess } from "@mamep2026/platform-node/device-tool-access";
 import { createMamepError, fail, ok, type Result } from "@mamep2026/domain";
 import {
@@ -93,6 +94,7 @@ export async function handleRegisters(
         | "session-read-row"
         | "session-write-row"
         | "session-batch-read"
+        | "session-revoke-rows"
         | "session-batch-cancel"
         | "session-update-polling-targets"
         | "session-polling-start"
@@ -129,6 +131,7 @@ export async function handleRegisters(
             key: r.key,
             sheetId: r.sheetId,
             address: r.address,
+            ...(r.rowFormat !== undefined && { rowFormat: r.rowFormat }),
             ...(r.quantity !== undefined ? { quantity: r.quantity } : {}),
           })),
           batchId,
@@ -138,6 +141,10 @@ export async function handleRegisters(
         return result.ok ? ok({ summary: toBatchReadSummaryPayload(result.value) }) : result;
       });
     }
+    case "session-revoke-rows":
+      return sessionVoid(message, () => {
+        revokeRows(new Set(message.payload.rowIds));
+      });
     case "session-batch-cancel":
       // 远程批任务取消：按 batchId 取消活动批任务（未知 id 安全 no-op）。
       return sessionVoid(message, () => deps.session.cancelBatch(message.payload.batchId));
@@ -149,6 +156,7 @@ export async function handleRegisters(
             sheetId: row.sheetId,
             address: row.address,
             route: row.route,
+            ...(row.rowFormat !== undefined && { rowFormat: row.rowFormat }),
             ...(row.quantity !== undefined ? { quantity: row.quantity } : {}),
           })),
         ),

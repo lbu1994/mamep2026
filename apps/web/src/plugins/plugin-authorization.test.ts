@@ -728,3 +728,72 @@ describe("host consent and runtime lifecycle", () => {
     expect(store.save).not.toHaveBeenCalled();
   });
 });
+
+describe("device JSON installation", () => {
+  const file = (version: string) =>
+    JSON.stringify({
+      schemaVersion: 0,
+      publisher: "demo",
+      id: "meter",
+      name: "Meter",
+      version,
+      addressSpaces: {
+        main: {
+          tableTypes: ["holding-register"],
+          registers: [{ id: "status", address: 100, name: "Status" }],
+        },
+      },
+    });
+  it("installs, restores and replaces only the confirmed source without loading code", async () => {
+    const { host, store } = fixture();
+    try {
+      await host.startPlugins();
+      const first = file("1.0.0");
+      expect(await host.previewPluginEntry(first, "isolated")).toMatchObject({
+        ok: true,
+      });
+      expect(await host.installPluginEntry(first, "isolated")).toMatchObject({
+        ok: true,
+      });
+      const saved = store.save.mock.calls.at(-1)?.[0];
+      expect(saved?.plugins[0]?.resources?.[0]?.content).toBe(first);
+      expect(
+        host.pluginRegistry.getContributions("deviceDescriptions"),
+      ).toMatchObject([{ payload: { source: "device.json" } }]);
+      const restored = fixture(saved?.plugins).host;
+      try {
+        await restored.startPlugins();
+        expect(
+          restored.pluginRegistry.getContributions("deviceDescriptions"),
+        ).toHaveLength(1);
+      } finally {
+        await restored.dispose();
+      }
+      const replacement = file("2.0.0");
+      expect((await host.previewPluginEntry(replacement, "isolated")).ok).toBe(
+        true,
+      );
+      expect((await host.installPluginEntry(replacement, "isolated")).ok).toBe(
+        true,
+      );
+      expect(
+        host.pluginRegistry.getResources("device-demo--meter")?.[0]?.content,
+      ).toBe(replacement);
+      expect(
+        (
+          await host.previewPluginEntry(
+            replacement.replace("100", "-1"),
+            "isolated",
+          )
+        ).ok,
+      ).toBe(false);
+      expect(
+        host.pluginRegistry.getResources("device-demo--meter")?.[0]?.content,
+      ).toBe(replacement);
+      expect(createWebPluginRemoteRuntime).not.toHaveBeenCalled();
+      expect(loadWebPluginEntry).not.toHaveBeenCalled();
+    } finally {
+      await host.dispose();
+    }
+  });
+});

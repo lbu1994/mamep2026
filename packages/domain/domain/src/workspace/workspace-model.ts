@@ -18,6 +18,7 @@ export type ConnectionProfileId = string & {
 export type PluginId = string & { readonly __brand: "PluginId" };
 
 /** Built-in types; floats have fixed widths and Unix timestamps use two or four words. */
+import type { DeviceBinding, RowDefinition } from "../device-description/model";
 export type BuiltinDataType =
   | "hex"
   | "unsigned"
@@ -127,6 +128,7 @@ export interface RtuConnectionProfile {
 
 /** 范围行子行独立元数据：每寄存器独立 Name/Comment/Type+Scale。 */
 export interface RegisterSubRowMeta {
+  definition?: RowDefinition | undefined;
   name: string;
   comment: string;
   dataType: DataType;
@@ -173,6 +175,7 @@ export type RegisterBitNames = (string[] | null)[];
 
 /** 寄存器行。addressDraft / addressValue / 校验状态分离（§17.2）。 */
 export interface RegisterRow {
+  definition?: RowDefinition | undefined;
   rowId: RowId;
   order: number;
   name: string;
@@ -328,6 +331,7 @@ export function sheetTypeWritable(
 }
 
 export interface RegisterSheet {
+  device?: DeviceBinding | undefined;
   addressLayout?: RegisterAddressLayout | undefined;
   sheetId: SheetId;
   name: string;

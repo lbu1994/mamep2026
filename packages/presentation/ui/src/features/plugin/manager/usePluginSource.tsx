@@ -2,7 +2,12 @@ import Descriptions from "antd/es/descriptions";
 import Space from "antd/es/space";
 import Tag from "antd/es/tag";
 import Typography from "antd/es/typography";
-import { getRequiredPluginExecution, type PermissionId } from "@mamep2026/plugin-api/host";
+import {
+  isDeviceOnly,
+  parsePluginJson,
+  getRequiredPluginExecution,
+  type PermissionId,
+} from "@mamep2026/plugin-api/host";
 import { permissionLabel } from "./permission-label";
 import type { useManagerState } from "./usePluginManager";
 
@@ -16,11 +21,9 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
    * 3) Install using the declared mode only after the user confirms.
    */
   const handlePluginSourceText = async (text: string): Promise<void> => {
-    if (registry === null || host === null || activeHostRef.current !== host) return;
-    if (!host.capabilities.executablePlugins) {
-      message.error(t("plugins.executableUnsupported"));
+    if (registry === null || host === null || activeHostRef.current !== host)
       return;
-    }
+
     installationRef.current?.controller.abort();
     installationRef.current?.destroy?.();
     const installation: NonNullable<typeof installationRef.current> = {
@@ -31,13 +34,56 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
     const preview = await host.previewPluginEntry(text, "isolated", signal);
     if (signal.aborted) return;
     if (!preview.ok) {
-      message.error(t(preview.error.userMessageKey));
+      modal.error({
+        title: t(preview.error.userMessageKey),
+        content: (
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              overflow: "auto",
+              maxHeight: "50vh",
+            }}
+          >
+            {preview.error.technicalMessage}
+          </pre>
+        ),
+      });
       return;
     }
     const manifest = preview.value;
+    const source = parsePluginJson(text);
+    const deviceOnly = source.ok
+      ? isDeviceOnly(manifest, source.value.resources)
+      : !!manifest.contributes.deviceDescriptions;
+    if (!deviceOnly && !host.capabilities.executablePlugins) {
+      installation.controller.abort();
+      message.error(t("plugins.executableUnsupported"));
+      return;
+    }
+    let devices:
+      | ReturnType<typeof import("../../devices/install").prepareInstall>
+      | undefined;
+    if (manifest.contributes.deviceDescriptions) {
+      try {
+        const { prepareInstall } = await import("../../devices/install");
+        if (signal.aborted) return;
+        devices = prepareInstall(
+          manifest,
+          text,
+          source.ok ? source.value.resources : undefined,
+        );
+      } catch (error) {
+        modal.error({
+          title: manifest.name,
+          content: <pre>{String(error)}</pre>,
+        });
+        return;
+      }
+    }
     const executionMode = getRequiredPluginExecution(manifest);
     const requiresSameProcess = executionMode === "same-process";
     const dialog = modal.confirm({
+      ...(devices && { width: 850 }),
       ...(requiresSameProcess && { className: "plugin-execution-confirm" }),
       title: t("plugins.installConfirmTitle"),
       content: (
@@ -45,7 +91,9 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
           <Typography.Paragraph type="secondary">
             {t("plugins.installConfirmWarning")}
           </Typography.Paragraph>
-          {requiresSameProcess ? (
+          {deviceOnly ? (
+            <Tag>JSON</Tag>
+          ) : requiresSameProcess ? (
             <Typography.Paragraph type="warning">
               {t("plugins.executionModeWarning")}
             </Typography.Paragraph>
@@ -59,26 +107,8 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
               })}
             </Typography.Paragraph>
           ) : null}
-          <Descriptions column={1} size="small" style={{ marginTop: 12 }}>
-            <Descriptions.Item label={t("plugins.name")}>
-              <Typography.Text strong>{manifest.name}</Typography.Text>
-            </Descriptions.Item>
-            <Descriptions.Item label={t("plugins.author")}>
-              {manifest.author ?? "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label={t("plugins.version")}>{manifest.version}</Descriptions.Item>
-            <Descriptions.Item label={t("plugins.permissions")}>
-              {manifest.permissions.length > 0 ? (
-                <Space size={[4, 4]} wrap>
-                  {manifest.permissions.map((permission: PermissionId) => (
-                    <Tag key={permission}>{permissionLabel(t, permission)}</Tag>
-                  ))}
-                </Space>
-              ) : (
-                "—"
-              )}
-            </Descriptions.Item>
-          </Descriptions>
+          {manifestDetails(manifest, t)}
+          {devices?.content}
         </div>
       ),
       okText: t(requiresSameProcess ? "plugins.authorizeSameProcess" : "plugins.installConfirmOk"),
@@ -92,7 +122,14 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
       },
       onOk: async () => {
         if (signal.aborted) return;
-        const result = await host.installPluginEntry(text, executionMode);
+        const run = () => host.installPluginEntry(text, executionMode);
+        const result = await (
+          devices ? devices.install(host, run) : run()
+        ).catch((error: unknown) => {
+          message.error(String(error));
+          return null;
+        });
+        if (!result) return;
         if (signal.aborted) return;
         if (!result.ok) {
           message.error(t(result.error.userMessageKey));
@@ -106,4 +143,33 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
   };
 
   return { handlePluginSourceText };
+}
+function manifestDetails(
+  manifest: import("@mamep2026/plugin-api/host").PluginManifest,
+  t: ReturnType<typeof useManagerState>["t"],
+) {
+  return (
+    <Descriptions column={1} size="small" style={{ marginTop: 12 }}>
+      <Descriptions.Item label={t("plugins.name")}>
+        <Typography.Text strong>{manifest.name}</Typography.Text>
+      </Descriptions.Item>
+      <Descriptions.Item label={t("plugins.author")}>
+        {manifest.author ?? "—"}
+      </Descriptions.Item>
+      <Descriptions.Item label={t("plugins.version")}>
+        {manifest.version}
+      </Descriptions.Item>
+      <Descriptions.Item label={t("plugins.permissions")}>
+        {manifest.permissions.length > 0 ? (
+          <Space size={[4, 4]} wrap>
+            {manifest.permissions.map((permission: PermissionId) => (
+              <Tag key={permission}>{permissionLabel(t, permission)}</Tag>
+            ))}
+          </Space>
+        ) : (
+          "—"
+        )}
+      </Descriptions.Item>
+    </Descriptions>
+  );
 }

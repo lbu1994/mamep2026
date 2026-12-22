@@ -27,6 +27,9 @@ import {
   type SheetId,
   type SheetType,
 } from "@mamep2026/domain";
+import { createDataTypeResolver } from "@mamep2026/data-conversion";
+import { refreshDeviceData, rowConfigChanged } from "../devices/binding";
+import { isBuiltinDataType } from "@mamep2026/domain";
 import { renumberRows } from "./row-operations";
 
 /** 撤销栈容量上限（丢弃最旧条目，防止无限增长）。 */
@@ -38,6 +41,7 @@ export const UNDO_LIMIT_DEFAULT = 100;
  * createdAt / updatedAt（时间戳）等运行时字段不回退。
  */
 export interface RowEditFields {
+  definition?: RegisterRow["definition"];
   name: string;
   comment: string;
   addressDraft: string;
@@ -56,6 +60,7 @@ export interface RowEditFields {
 /** 提取行的编辑字段（浅拷贝 registers / bitComments / bitNames，避免与当前行共享引用）。 */
 export function extractRowEditFields(row: RegisterRow): RowEditFields {
   return {
+    definition: row.definition,
     name: row.name,
     comment: row.comment,
     addressDraft: row.addressDraft,
@@ -85,6 +90,7 @@ export function applyRowEditFields(
 ): RegisterRow {
   const next: RegisterRow = {
     ...row,
+    definition: fields.definition,
     name: fields.name,
     comment: fields.comment,
     addressDraft: fields.addressDraft,
@@ -115,6 +121,7 @@ export interface RowSnapshot {
 
 /** 表的编辑结构快照：表配置字段 + 每行的编辑字段/完整行。 */
 export interface SheetEditSnapshot {
+  device?: RegisterSheet["device"];
   sheetId: SheetId;
   name: string;
   /** 表类型：撤销/重做携带，重建时保留插件表类型。 */
@@ -134,6 +141,7 @@ export interface SheetEditSnapshot {
 export function snapshotSheet(sheet: RegisterSheet): SheetEditSnapshot {
   return {
     sheetId: sheet.sheetId,
+    device: sheet.device,
     name: sheet.name,
     type: sheet.type,
     order: sheet.order,
@@ -168,12 +176,13 @@ export function applySheetSnapshot(
     const existing = currentRows.get(snap.rowId);
     rows.push(
       existing !== undefined
-        ? applyRowEditFields(existing, snap.edit)
+        ? restoreEdit(current, existing, snap.edit)
         : snap.full,
     );
   }
   return {
     ...current,
+    device: snapshot.device,
     name: snapshot.name,
     type: snapshot.type,
     order: snapshot.order,
@@ -192,6 +201,7 @@ export function applySheetSnapshot(
 export function sheetFromSnapshot(snapshot: SheetEditSnapshot): RegisterSheet {
   return {
     sheetId: snapshot.sheetId,
+    device: snapshot.device,
     name: snapshot.name,
     type: snapshot.type,
     order: snapshot.order,
@@ -320,4 +330,20 @@ export function pushUndo(
   entry: UndoEntry,
 ): UndoRedoState {
   return { ...state, undoStack: [...state.undoStack, entry] };
+}
+
+function restoreEdit(
+  sheet: RegisterSheet,
+  row: RegisterRow,
+  fields: RowEditFields,
+) {
+  const next = applyRowEditFields(row, fields);
+  if (
+    (row.definition || fields.definition) &&
+    rowConfigChanged(row, next) &&
+    isBuiltinDataType(next.dataType)
+  ) {
+    return refreshDeviceData(row, next, sheet, createDataTypeResolver());
+  }
+  return next;
 }

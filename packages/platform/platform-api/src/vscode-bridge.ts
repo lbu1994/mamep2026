@@ -193,14 +193,7 @@ export function createVscodeBridge(
         ...(writeVerify !== undefined ? { writeVerify } : {}),
         ...(route !== undefined ? { route } : {}),
       }),
-    sessionBatchRead: (batchId: string, rows: BatchReadRowPayload[], route) =>
-      postRequest<SessionBatchReadResponse>("session-batch-read", {
-        batchId,
-        rows,
-        route,
-      }),
-    sessionBatchCancel: (batchId: string) =>
-      postRequest<null>("session-batch-cancel", { batchId }),
+    ...batchRequests(postRequest),
     sessionUpdatePollingTargets: (rows) =>
       postRequest<null>("session-update-polling-targets", { rows }),
     sessionPollingStart: () => postRequest<null>("session-polling-start", {}),
@@ -293,5 +286,21 @@ export function createVscodeBridge(
         listeners.delete(listener);
       };
     },
+  };
+}
+
+function batchRequests(
+  postRequest: <T>(kind: HostRequestKind, payload: Record<string, unknown>) => Promise<Result<T>>,
+): Pick<VscodeHostApi, "sessionBatchRead" | "sessionBatchCancel" | "sessionRevokeRows"> {
+  return {
+    sessionBatchRead: (batchId: string, rows: BatchReadRowPayload[], route) =>
+      postRequest<SessionBatchReadResponse>("session-batch-read", {
+        batchId,
+        rows,
+        route,
+      }),
+    sessionRevokeRows: (rowIds) => postRequest<null>("session-revoke-rows", { rowIds }),
+    sessionBatchCancel: (batchId: string) =>
+      postRequest<null>("session-batch-cancel", { batchId }),
   };
 }

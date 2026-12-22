@@ -1,0 +1,16 @@
+{
+  "$schema": "../device-description.schema.json",
+  "schemaVersion": 0,
+  "publisher": "demo",
+  "id": "meter",
+  "name": "Meter",
+  "version": "1.0.0",
+  "addressSpaces": {
+    "main": {
+      "tableTypes": ["holding-register"],
+      "registers": [
+        { "id": "status", "address": 1000, "name": "Status" }
+      ]
+    }
+  }
+}

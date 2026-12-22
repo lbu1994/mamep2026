@@ -1,3 +1,6 @@
+import { useAppStore } from "../../../state/app-store";
+import { useDevices, findRow, openManager } from "../../devices/state";
+import { sameDevice } from "@mamep2026/domain";
 import Tooltip from "antd/es/tooltip";
 import type { MenuProps } from "antd/es/menu";
 import {
@@ -45,6 +48,7 @@ export function buildRowMenuItems(
   actions: RowMenuActions,
 ): NonNullable<MenuProps["items"]> {
   return [
+    ...deviceMenu(ctx.rowId),
     {
       key: "openTrace",
       icon: <LineChartOutlined aria-hidden />,
@@ -113,4 +117,56 @@ export function buildRowMenuItems(
       onClick: () => actions.onDelete(),
     },
   ];
+}
+
+function deviceMenu(rowId: RowId): NonNullable<MenuProps["items"]> {
+  const state = useAppStore.getState();
+  const info = findRow(rowId, state.workspace.sheets);
+  if (!info) return [];
+  const { sheet, row, index } = info;
+  const entry = useDevices
+    .getState()
+    .entries.find((e) => sameDevice(e, sheet.device));
+  if (!entry) return [];
+  const zh = state.workspace.preferences.language === "zh-CN";
+  const doc = index.byId.get(row.definition?.id ?? "")?.register
+    .documentationId;
+  const ids = new Set([...state.selectedRowIds, rowId]);
+  const items: NonNullable<MenuProps["items"]> = [
+    {
+      key: "match",
+      label: zh ? "匹配设备定义" : "Match Device Definition",
+      onClick: () => useDevices.setState({ request: { sheet, entry, ids } }),
+    },
+  ];
+  if (doc)
+    items.push({
+      key: "doc",
+      label: zh ? "查看寄存器文档" : "View Register Documentation",
+      onClick: () => openManager(entry.key, doc),
+    });
+  if (row.definition?.overrides?.length) {
+    for (const field of [...row.definition.overrides, undefined]) {
+      items.push({
+        key: "reset-" + field,
+        label:
+          (zh ? "恢复 " : "Restore ") + (field ?? (zh ? "整行" : "Entire row")),
+        onClick: async () => {
+          const { preview, changeSheet } =
+            await import("../../devices/changes");
+          changeSheet(
+            sheet,
+            preview(
+              sheet,
+              entry,
+              "all",
+              new Set([rowId]),
+              field ? new Map([[rowId, new Set([field])]]) : undefined,
+            ).after,
+          );
+        },
+      });
+    }
+  }
+  return items;
 }

@@ -1,0 +1,26 @@
+{
+  "$schema": "../device-description.schema.json",
+  "schemaVersion": 0,
+  "publisher": "demo",
+  "id": "shared-map",
+  "name": "Shared map",
+  "version": "1.0.0",
+  "addressSpaces": {
+    "common": {
+      "tableTypes": ["holding-register", "input-register"],
+      "registers": [{ "id": "status", "address": 1000, "name": "Status" }]
+    },
+    "settings": {
+      "tableTypes": ["holding-register"],
+      "registers": [{ "id": "limit", "address": 1001, "name": "Limit" }]
+    },
+    "measurement": {
+      "tableTypes": ["input-register"],
+      "registers": [{ "id": "voltage", "address": 1001, "name": "Voltage" }]
+    },
+    "signals": {
+      "tableTypes": ["coil", "discrete-input"],
+      "registers": [{ "id": "run", "address": 0, "name": "Run", "dataType": "bool" }]
+    }
+  }
+}

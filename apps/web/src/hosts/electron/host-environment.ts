@@ -192,6 +192,9 @@ export abstract class ElectronHostEnvironment {
           sheetId: payload.sheetId,
           address: payload.address,
           route: payload.route,
+          ...(payload.rowFormat !== undefined && {
+            rowFormat: payload.rowFormat,
+          }),
           requestGeneration: payload.requestGeneration,
           connectionGeneration: payload.connectionGeneration,
           result: fromResultPayload(payload.result),

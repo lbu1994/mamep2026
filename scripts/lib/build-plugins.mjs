@@ -5,6 +5,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -171,6 +172,24 @@ function writeGroupBundles(root, distributions) {
   }
 }
 
+function deviceResources(manifest, directory) {
+  return (manifest.contributes?.deviceDescriptions ?? []).map(({ source }) => {
+    const base = realpathSync(directory);
+    const file = realpathSync(path.resolve(base, source));
+    if (
+      path.isAbsolute(source) ||
+      !file.startsWith(base + path.sep) ||
+      source.split("/").includes("..")
+    )
+      throw Error("Invalid device resource " + source);
+    return {
+      path: source,
+      type: "json",
+      encoding: "utf-8",
+      content: readFileSync(file, "utf8"),
+    };
+  });
+}
 /** Build each discovered plugin in order; propagate the first build failure. */
 export async function buildPlugins(root, validateManifest) {
   const distributions = [];
@@ -199,11 +218,14 @@ export async function buildPlugins(root, validateManifest) {
       const manifest = JSON.parse(readFileSync(source, "utf8"));
       pluginIdOf(manifest, directory);
       validateManifest?.(manifest);
-      const distribution = {
-        format: "mamep-plugin",
-        schemaVersion: 0,
-        manifest,
-      };
+      const devices = deviceResources(manifest, directory);
+      const distribution = devices.length
+        ? packageResources(manifest, devices)
+        : {
+            format: "mamep-plugin",
+            schemaVersion: 0,
+            manifest,
+          };
       writePackage(root, directory, "manifest.json", distribution);
       distributions.push({ group, distribution });
       continue;
@@ -225,19 +247,25 @@ export async function buildPlugins(root, validateManifest) {
     );
     const pluginId = pluginIdOf(module.manifest, directory);
     validateManifest?.(module.manifest);
-    if (typeof module.activate !== "function") {
+    const devices = deviceResources(module.manifest, path.dirname(source));
+    if (typeof module.activate !== "function" && !devices.length) {
       throw new Error(`[build:plugins] ${directory}: missing activate export`);
     }
     const paths = [...new Set(Object.values(module.manifest.entry ?? {}))];
-    const distribution = packageResources(
-      module.manifest,
-      (paths.length ? paths : ["extension.js"]).map((path) => ({
+    const distribution = packageResources(module.manifest, [
+      ...devices,
+      ...(typeof module.activate !== "function"
+        ? []
+        : paths.length
+          ? paths
+          : ["extension.js"]
+      ).map((path) => ({
         path,
         type: "javascript",
         encoding: "utf-8",
         content: entrySource,
       })),
-    );
+    ]);
     writePackage(root, directory, `${pluginId}.json`, distribution);
     distributions.push({ group, distribution });
   }

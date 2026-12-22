@@ -9,13 +9,19 @@ import type {
   RequestRoute,
   Result,
 } from "@mamep2026/domain";
-import { snapshotRequestRoute } from "@mamep2026/domain";
+import {
+  createMamepError,
+  fail,
+  ok,
+  snapshotRequestRoute,
+} from "@mamep2026/domain";
 import { isRtuBroadcast } from "../session/broadcast";
 import type { Clock, TimeoutHandle } from "../scheduler/clock";
 import type { CommunicationSession } from "../session/session";
 
 export interface PollingTarget {
   key: string;
+  rowFormat?: string | undefined;
   /** 行所属表；用于结果路由和页面绑定校验。 */
   sheetId: string;
   address: number;
@@ -88,6 +94,7 @@ export class PollingCoordinator {
         target.sheetId,
         target.address,
         target.quantity ?? 1,
+        target.rowFormat,
         route.unitAddress,
         route.protocol,
         route.addressTransform,
@@ -171,22 +178,43 @@ export class PollingCoordinator {
       // 请求创建时固化完整身份；返回后与当前目标逐项比较，避免迟到结果串路由。
       const requestContext = {
         key: target.key,
+        ...(target.rowFormat !== undefined && { rowFormat: target.rowFormat }),
         sheetId: target.sheetId,
         address: target.address,
         route: { ...target.route },
         requestGeneration: target.requestGeneration,
       } satisfies PollResultContext;
       const quantity = target.quantity ?? 1;
+      const guard =
+        target.rowFormat === undefined
+          ? {}
+          : {
+              beforeSend: () =>
+                this.runningFlag &&
+                this.targetFingerprints.get(target.key)?.generation ===
+                  target.requestGeneration
+                  ? ok(undefined)
+                  : fail(
+                      createMamepError({
+                        code: "CANCELLED",
+                        category: "cancellation",
+                        userMessageKey: "errors.cancelled",
+                        technicalMessage: "Polling target changed",
+                      }),
+                    ),
+            };
       // 多寄存器行：一次 FC03 读全部，结果携带 values[]。
       const request =
         quantity > 1
           ? this.session.readRegisters(target.address, quantity, {
               source: "polling",
+              ...guard,
               priority: "polling",
               route: target.route,
             })
           : this.session.readRegister(target.address, {
               source: "polling",
+              ...guard,
               priority: "polling",
               route: target.route,
             });
