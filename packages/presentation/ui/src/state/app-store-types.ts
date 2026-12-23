@@ -200,6 +200,7 @@ export interface AppStoreState {
   setPendingBulkClose: (
     pendingBulkClose: { kind: "others" | "right" | "left"; sheetId: SheetId } | null,
   ) => void;
+  setTextSize: (size: NonNullable<Workspace["preferences"]["textSize"]>) => void;
   setTheme: (theme: "light" | "dark") => void;
   /**
    * 所选主题色预设：null=内置默认蓝；插件色 = `<pluginId>:<colorId>`（完整预设 ID）。

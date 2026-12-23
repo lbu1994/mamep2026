@@ -44,8 +44,19 @@ export function SheetTabs({
   const { toolItems, activeTool, toolWindows, t, deferStartupContent } = model.toolPagesModel;
   const { workspaceContentReady, registerTableContentReady } = model.shellStartupModel;
   const { setActiveSheetId } = model.workspaceSelectionModel;
-  const { closeSheet, tabRenamingSheetId, setTabRenamingSheetId } = model.shellLayoutModel;
+  const { closeSheet, tabRenamingSheetId, setTabRenamingSheetId, isMobileLayout } = model.shellLayoutModel;
   const { sheetMenu, startTabRename } = model.sheetNavigationModel;
+  const activeKey = activeTool ?? currentSheet?.sheetId ?? "";
+  const openSheets = sheetMeta
+    .map((sheet, index) => ({ sheet, index }))
+    .filter(({ sheet }) => sheet.open);
+  function activateTab(key: string) {
+    if (key.startsWith("tool:")) toolWindows.activate(key);
+    else {
+      toolWindows.activate(null);
+      setActiveSheetId(key as SheetId);
+    }
+  }
   return (
     <div className="register-table-wrap">
       <DeviceBridge />
@@ -58,14 +69,26 @@ export function SheetTabs({
           size="small"
           className="register-table-tabs"
           hideAdd
-          activeKey={activeTool ?? currentSheet?.sheetId ?? ""}
-          onChange={(key) => {
-            if (key.startsWith("tool:")) toolWindows.activate(key);
-            else {
-              toolWindows.activate(null);
-              setActiveSheetId(key as SheetId);
-            }
-          }}
+          activeKey={activeKey}
+          onChange={activateTab}
+          tabBarGutter={4}
+          tabBarExtraContent={isMobileLayout && openSheets.length + toolItems.length > 1 ? (
+            <label className="sheet-tab__picker">
+              <SidebarGlyph name="right" />
+              <select
+                aria-label={t("mobile.switchTab")}
+                value={activeKey}
+                onChange={(event) => activateTab(event.currentTarget.value)}
+              >
+                {openSheets.map(({ sheet }) => (
+                  <option key={sheet.sheetId} value={sheet.sheetId}>{sheet.name}</option>
+                ))}
+                {toolItems.map(({ key, title }) => (
+                  <option key={key} value={key}>{title}</option>
+                ))}
+              </select>
+            </label>
+          ) : undefined}
           onEdit={(targetKey) => {
             // 页签「×」= 非破坏性关闭（表仍保留在侧边栏，可从侧边栏重新打开）。
             // hideAdd 后不存在 add 动作，此处仅处理 remove。
@@ -75,10 +98,7 @@ export function SheetTabs({
             }
           }}
           items={[
-            ...sheetMeta
-              .map((sheet, index) => ({ sheet, index }))
-              .filter(({ sheet }) => sheet.open)
-              .map(({ sheet, index }) => ({
+            ...openSheets.map(({ sheet, index }) => ({
                 key: sheet.sheetId,
                 label: (
                   <Dropdown

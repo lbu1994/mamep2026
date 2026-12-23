@@ -18,7 +18,7 @@
 .device-browser footer,.device-manager header,.device-counts { flex-wrap:wrap; }
 .device-feedback button { color:var(--mamep-accent-ink); cursor:pointer; padding-inline:8px; border:none; background:none; }
 :is(.device-browser,.device-manager,.device-changes,.device-install){
- color:var(--ant-color-text); font:13px/1.45 var(--mamep-font-ui);
+ color:var(--ant-color-text); font:var(--ant-font-size)/1.45 var(--mamep-font-ui);
  font-variant-numeric:tabular-nums; min-width:0; overflow-wrap:anywhere;
 }
 :is(.device-browser,.device-manager,.device-changes,.device-install) :where(button:not([class*="ant-"],[role="tab"]),input[name="definition-search"],input[name="device-search"]) {
@@ -141,7 +141,7 @@
 .device-manager .device-back { display: none; }
 .device-manager .device-filter { margin-block: 12px; }
 .device-manager .ant-tabs-tabpane { padding-block-start: 6px; }
-.device-manager h3, .device-overview h3 { font-size: 13px; margin: 18px 0 6px; color: var(--mamep-text-secondary); }
+.device-manager h3, .device-overview h3 { font-size: var(--ant-font-size); margin: 18px 0 6px; color: var(--mamep-text-secondary); }
 .device-manager pre {
   padding: 12px;
   background: var(--mamep-bg-nav);
@@ -206,7 +206,7 @@
   border-radius: 10px;
   padding: 4px;
   box-sizing: border-box;
-  font: 13px/1.5 var(--mamep-font-ui);
+  font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
   font-variant-numeric: tabular-nums;
 }
 .device-candidates [role="option"] { padding: 7px 10px; cursor: pointer; border-radius: 6px; overflow-wrap: anywhere; }

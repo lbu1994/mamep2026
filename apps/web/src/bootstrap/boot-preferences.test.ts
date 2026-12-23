@@ -68,6 +68,13 @@ const throwingStorage: BootPreferencesStorage = {
 };
 
 describe("parseBootPreferences", () => {
+  it("accepts known text sizes and rejects invalid cache records", () => {
+    expect(parseBootPreferences(payload({ ...DARK_ZH, textSize: "large" }))?.textSize).toBe("large");
+    expect(parseBootPreferences(JSON.stringify({
+      version: BOOT_PREFERENCES_VERSION, ...DARK_ZH, textSize: "unknown",
+    }))).toBeNull();
+  });
+
   it("解析合法载荷", () => {
     expect(parseBootPreferences(payload(DARK_ZH))).toEqual(DARK_ZH);
   });

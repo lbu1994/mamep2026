@@ -2,7 +2,7 @@
  * 首屏偏好缓存 + 渲染前 hydrate，避免刷新时主题 / 语言首屏闪烁。
  *
  * ## 为什么需要它
- * 偏好的唯一事实源是**工作区**（`workspace.preferences.theme / themePrimary / language`），
+ * 偏好的唯一事实源是**工作区**（`workspace.preferences.theme / themePrimary / textSize / language`），
  * 而工作区由宿主仓储**异步**加载（浏览器 IndexedDB / Electron 主进程文件 + IPC / VSCode
  * 内嵌 IndexedDB / Android IndexedDB）。`main.tsx` 首屏渲染时 store 只有默认值
  * （`theme: "light"` + i18n `en-US`），要等宿主装配 + 仓储读取完成后（`setWorkspace`）才回填
@@ -22,6 +22,7 @@
  * - 四端渲染器共用本模块（浏览器 / Electron / VSCode / Android），故放在 `apps/web`（组合根）：
  * `packages/presentation/ui` 保持不接触具体存储实现的平台无关性。
  */
+import type { Workspace } from "@mamep2026/domain";
 import type { AppLanguage } from "@mamep2026/ui/runtime";
 import {
   BOOT_DEFAULT_THEME,
@@ -43,6 +44,7 @@ export type BootTheme = "light" | "dark";
 
 /** 首屏需要应用的偏好（工作区 `preferences` 的启动子集）。 */
 export interface BootPreferences {
+  textSize?: Workspace["preferences"]["textSize"];
   theme: BootTheme;
   /** 所选主题色预设：null=内置默认蓝；插件色 = `<pluginId>:<colorId>`。 */
   themePrimary: string | null;
@@ -132,7 +134,9 @@ export function parseBootPreferences(
   }
   const record = data as Record<string, unknown>;
   if (record.version !== BOOT_PREFERENCES_VERSION) return null;
-  const { theme, language, themePrimary } = record;
+  const { theme, language, themePrimary, textSize } = record;
+  if (textSize !== undefined && textSize !== "compact" &&
+      textSize !== "standard" && textSize !== "large") return null;
   if (theme !== "light" && theme !== "dark") return null;
   if (language !== "en-US" && language !== "zh-CN") return null;
   if (themePrimary !== null && typeof themePrimary !== "string") return null;
@@ -141,7 +145,7 @@ export function parseBootPreferences(
   if (themePrimarySeed !== null && typeof themePrimarySeed !== "string") {
     return null;
   }
-  return { theme, themePrimary, themePrimarySeed, language };
+  return { theme, themePrimary, themePrimarySeed, language, textSize };
 }
 
 /** 读取缓存（缺失 / 损坏 / storage 抛错 → null）。 */
@@ -168,6 +172,7 @@ export function writeBootPreferences(
       JSON.stringify({
         version: BOOT_PREFERENCES_VERSION,
         theme: preferences.theme,
+        textSize: preferences.textSize,
         themePrimary: preferences.themePrimary,
         themePrimarySeed: preferences.themePrimarySeed,
         language: preferences.language,
@@ -184,7 +189,7 @@ export interface BootPreferencesState {
   themePrimary: string | null;
   /** 上次解析出的主色种子（`MamepApp` 在插件就绪后回写）。 */
   themeColorSeed: string | null;
-  workspace: { preferences: { language: AppLanguage } };
+  workspace: { preferences: { language: AppLanguage; textSize?: BootPreferences["textSize"] } };
 }
 
 export function preferencesFromState(
@@ -192,6 +197,7 @@ export function preferencesFromState(
 ): BootPreferences {
   return {
     theme: state.theme,
+    textSize: state.workspace.preferences.textSize,
     themePrimary: state.themePrimary,
     themePrimarySeed: state.themeColorSeed,
     language: state.workspace.preferences.language,

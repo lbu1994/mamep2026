@@ -236,7 +236,7 @@ export function useSidebarTools(
   const { renderSheetMenu } = groupMenuModel;
   const { setMobileSidebarOpen } = shellLayoutModel;
   const toolsSection = sidebarMounted && (pluginGroups.length > 0 || sidebarPages.length > 0) && (
-    <div className="sheet-sidebar__tool-section">
+    <div className="sheet-sidebar__panel sheet-sidebar__tool-section">
       <div className="sheet-sidebar__section">
         <span className="sheet-sidebar__section-title">{t("sidebar.pluginFeatures")}</span>
         {pluginGroups.length > 0 && (
@@ -336,7 +336,7 @@ export function useSidebar(
     ? `${deviceName} · ${connectionStateLabel}`
     : connectionStateLabel;
   const sidebarFooter = (
-    <div className="sheet-sidebar__footer">
+    <div className="sheet-sidebar__panel sheet-sidebar__footer">
       <div className="sheet-sidebar__section-title">{t("sidebar.currentConnection")}</div>
       <Tooltip title={connectionSummary}>
         <Button
@@ -364,8 +364,10 @@ export function useSidebar(
 
   const sidebarNav = sidebarMounted && (
     <div ref={isMobileLayout ? undefined : sidebarListRef} className="sheet-sidebar__groups">
-      {tablesSection}
-      {renderSheetMenu(coreGroups, groupTables)}
+      <div className="sheet-sidebar__panel">
+        {tablesSection}
+        {renderSheetMenu(coreGroups, groupTables)}
+      </div>
       {toolsSection}
     </div>
   );

@@ -83,10 +83,12 @@ export function useToolPages(props: MamepAppProps) {
         : "data:image/png;base64," + icon.content;
     return <img alt="" width={16} height={16} src={source} />;
   }
+  const managerTitle = i18n.language.startsWith("zh") ? "设备管理" : "Device Manager";
   const toolItems = instances
     .filter((item) => toolWindows.open.includes(item.key))
     .map((item) => ({
       key: item.key,
+      title: toolTitle(item.tool),
       label: (
         <span className="sheet-tab__label" title={toolTitle(item.tool)}>
           {pageIcon(item)}
@@ -115,10 +117,11 @@ export function useToolPages(props: MamepAppProps) {
           ...toolItems,
           {
             key: managerKey,
+            title: managerTitle,
             label: (
               <span className="sheet-tab__label">
                 <SidebarGlyph name="sheet" className="sheet-item__glyph" />
-                {i18n.language.startsWith("zh") ? "设备管理" : "Device Manager"}
+                {managerTitle}
               </span>
             ),
             children: (

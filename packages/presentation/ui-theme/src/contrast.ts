@@ -112,3 +112,29 @@ export function isWhiteOnPrimaryAa(color: string): boolean {
   if (parsed === null) return false;
   return contrastRatio({ r: 255, g: 255, b: 255, a: 1 }, parsed) >= 4.5;
 }
+
+/** Keep the brand seed intact. Only darken solid button fills for white labels. */
+export function solidButtonColors(primary: string) {
+  const color = parseColor(primary);
+  if (!color) throw new Error("Invalid resolved primary color");
+  const shade = (factor: number): Color => ({
+    r: Math.round(color.r * factor),
+    g: Math.round(color.g * factor),
+    b: Math.round(color.b * factor),
+    a: 1,
+  });
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  // Leave room for hover feedback when the original fill fails AA.
+  let factor = 1;
+  if (contrastRatio(white, color) < 4.5) {
+    for (let percent = 99; percent >= 0; percent--) {
+      factor = percent / 100;
+      if (contrastRatio(white, shade(factor)) >= 6) break;
+    }
+  }
+  return {
+    colorPrimary: toRgbaString(shade(factor)),
+    colorPrimaryHover: toRgbaString(shade(factor * 0.9)),
+    colorPrimaryActive: toRgbaString(shade(factor * 0.8)),
+  };
+}

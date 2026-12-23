@@ -261,6 +261,7 @@ const workspaceObjectSchema = z.object({
   }),
   preferences: z.object({
     theme: z.enum(["light", "dark"]),
+    textSize: z.enum(["compact", "standard", "large"]).optional(),
     /** 界面语言：默认 en-US；老数据缺省时补默认值，无需迁移。 */
     language: z.enum(["en-US", "zh-CN"]).default("en-US"),
     /** 所选主题色预设：null=内置 Ant Design 默认蓝；插件色 = `<pluginId>:<colorId>`；老数据缺省补 null。 */

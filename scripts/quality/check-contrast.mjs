@@ -4,11 +4,13 @@
 // 颜色值来源：
 //   - antd 公开令牌 theme.getDesignToken({ algorithm })（品牌色 / 链接色 / 选中态，
 //随库升级自动跟随，无硬编码字面量）
-//   - packages/presentation/ui-theme/src/base.ts 的 token 覆盖（文字灰阶 / 背景）
+//   - packages/presentation/ui-theme/src/workbench.css and contrast.ts
 //
 // 用法：node scripts/quality/check-contrast.mjs
 // 输出逐项比值表；任何 AA 项不达标退出码 1。
 
+import { readFileSync } from "node:fs";
+import { parseColor, solidButtonColors } from "../../packages/presentation/ui-theme/src/contrast.ts";
 import { theme as antdTheme } from "antd";
 
 /* antd 运行时默认令牌（浅/暗算法） */
@@ -46,92 +48,65 @@ function contrast(fg, bg) {
 
 /* ---------- 主题调色板（与 theme.ts / antd 算法一致） ---------- */
 
-// 浅色：bg-container=#fff、bg-layout=#f5f7f9；alpha 已按白底合成。
-const LIGHT = {
-  bgApp: "#f5f7f9",
-  bgNav: "#fafbfd",
-  bgPanel: "#ffffff",
-  bgElevated: "#ffffff",
-  textPrimary: "#1f1f1f", // rgba(0,0,0,0.88)
-  textSecondary: "#595959", // rgba(0,0,0,0.65)
-  textTertiary: "#737373", // rgba(0,0,0,0.55)
-  textDisabled: "#949494", // rgba(0,0,0,0.42)
-  brandPrimary: lightToken.colorPrimary, // Primary 按钮/焦点（antd 运行时令牌）
-  brandBg: lightToken.colorPrimaryBg, // antd primaryBg（浅）
-  focusRing: lightToken.colorPrimary,
-  success: "#389e0d",
-  warning: "#c08a00",
-  error: "#cf1322",
-};
+const css = readFileSync(new URL("../../packages/presentation/ui-theme/src/workbench.css", import.meta.url), "utf8");
 
-// 暗色的导航、内容和浮层分别与 workbench.css 的同名表面对齐。
-// 文字 alpha 已按对应背景合成。
-const DARK = {
-  bgApp: "#10151b",
-  bgNav: "#1c222b",
-  bgPanel: "#191e25",
-  bgElevated: "#252b34",
-  textPrimary: "#dcdcdc", // rgba(255,255,255,0.85) on #141414
-  textSecondary: "#adadad", // rgba(255,255,255,0.65) on #141414
-  textTertiary: "#a6a6a6", // rgba(255,255,255,0.62) on #141414
-  textDisabled: "#6d6d6d", // rgba(255,255,255,0.38) on #141414
-  brandPrimary: darkToken.colorPrimary, // Primary 按钮/焦点（暗色主色，antd 运行时令牌）
-  brandBg: darkToken.colorPrimaryBg, // antd dark primaryBg
-  focusRing: darkToken.colorPrimary,
-  success: "#49aa19",
-  warning: "#d89614",
-  error: "#dc4446",
-};
-
-// 同 workbench.css 的默认品牌文字混色。先将半透明文字合成到底色，
-// 再按相同比例混入品牌种子，得到浏览器在该表面的实际前景。
-function accentInk(palette, background) {
-  const dark = palette === DARK;
-  const brand = Number.parseInt(palette.brandPrimary.slice(1), 16);
-  const surface = Number.parseInt(background.slice(1), 16);
-  const alpha = dark ? 0.85 : 0.88;
-  const text = dark ? 255 : 0;
-  const channels = [16, 8, 0].map((shift) => {
-    const base = (surface >> shift) & 255;
-    const accent = (brand >> shift) & 255;
-    return Math.round(
-      0.55 * accent + 0.45 * (text * alpha + base * (1 - alpha)),
-    );
-  });
-  return "#" + channels.map((v) => v.toString(16).padStart(2, "0")).join("");
+function hex({ r, g, b }) {
+  return "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 }
+
+function mix(primary, foreground, weight) {
+  const a = parseColor(primary);
+  const b = parseColor(foreground);
+  const channel = (key) => a[key] * weight + b[key] * (1 - weight);
+  return hex({ r: channel("r"), g: channel("g"), b: channel("b") });
+}
+
+function palette(selector, token) {
+  const block = css.split(selector + " {")[1].split("}")[0];
+  const value = (name) => {
+    const color = block.split("--mamep-" + name + ": ")[1]?.split(";")[0];
+    if (!color) throw new Error("Missing theme color " + name);
+    return color;
+  };
+  const primary = value("text-primary");
+  return {
+    bgApp: value("bg-app"),
+    tabBar: mix(primary, value("bg-app"), 0.14),
+    bgNav: value("bg-nav"),
+    bgPanel: value("bg-panel"),
+    bgElevated: value("bg-elevated"),
+    bgHeader: value("table-header-bg"),
+    bgStripe: value("table-row-striped-bg"),
+    textPrimary: primary,
+    textSecondary: value("text-secondary"),
+    textTertiary: value("text-tertiary"),
+    textDisabled: value("text-disabled"),
+    button: hex(parseColor(solidButtonColors(token.colorPrimary).colorPrimary)),
+    accent: mix(token.colorPrimary, primary, 0.55),
+    brandBg: token.colorPrimaryBg,
+    focusRing: mix(token.colorPrimary, primary, 0.7),
+    success: value("status-success"),
+    warning: value("status-warning"),
+    error: value("status-error"),
+  };
+}
+const LIGHT = palette(":root", lightToken);
+const DARK = palette('[data-mamep-theme="dark"]', darkToken);
 
 /* ---------- 检查项 ---------- */
 
 const REQUIREMENTS = (p) => [
-  {
-    name: "正文 / 应用背景",
-    fg: p.textPrimary,
-    bg: p.bgApp,
-    min: 4.5,
-    note: "正文",
-  },
-  {
-    name: "正文 / 导航背景",
-    fg: p.textPrimary,
-    bg: p.bgNav,
-    min: 4.5,
-    note: "正文",
-  },
-  {
-    name: "正文 / 面板背景",
-    fg: p.textPrimary,
-    bg: p.bgPanel,
-    min: 4.5,
-    note: "正文",
-  },
-  {
-    name: "正文 / 浮层背景",
-    fg: p.textPrimary,
-    bg: p.bgElevated,
-    min: 4.5,
-    note: "正文",
-  },
+  { name: "Tab label", fg: p.textPrimary, bg: p.tabBar, min: 4.5, note: "Inactive tab" },
+  { name: "Active tab", fg: p.bgPanel, bg: p.accent, min: 4.5, note: "Label and close icon" },
+  { name: "Tab selection", fg: p.accent, bg: p.tabBar, min: 3, note: "Capsule" },
+  { name: "Header", fg: p.textSecondary, bg: p.bgHeader, min: 4.5, note: "Label" },
+  { name: "Stripe", fg: p.textPrimary, bg: p.bgStripe, min: 4.5, note: "Data" },
+  ...[
+    ["App", p.bgApp],
+    ["Navigation", p.bgNav],
+    ["Panel", p.bgPanel],
+    ["Overlay", p.bgElevated],
+  ].map(([name, bg]) => ({ name, fg: p.textPrimary, bg, min: 4.5, note: "Body" })),
   {
     name: "次要文字 / 面板背景",
     fg: p.textSecondary,
@@ -163,20 +138,20 @@ const REQUIREMENTS = (p) => [
   {
     name: "主按钮文字 / 品牌色",
     fg: "#ffffff",
-    bg: p.brandPrimary,
+    bg: p.button,
     min: 4.5,
     note: "Primary 按钮",
   },
   {
     name: "品牌文字 / 面板背景",
-    fg: accentInk(p, p.bgPanel),
+    fg: p.accent,
     bg: p.bgPanel,
     min: 4.5,
     note: "链接/强调(colorLink)",
   },
   {
     name: "选中态文字 / 选中背景",
-    fg: accentInk(p, p.brandBg),
+    fg: p.accent,
     bg: p.brandBg,
     min: 4.5,
     note: "侧栏选中/页签",

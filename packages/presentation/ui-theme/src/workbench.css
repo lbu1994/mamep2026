@@ -17,49 +17,49 @@
     "PingFang SC", "Microsoft YaHei", monospace;
 
   /* 背景层级：应用 / 导航(顶栏) / 侧栏 / 内容面板 / 底部面板 / 浮层 / 悬停 / 选中（Light） */
-  --mamep-bg-app: #f5f7f9;
+  --mamep-bg-app: #e2e8ef;
   --mamep-tx-text: #305b84;
   --mamep-tx-bg: #eaf2fb;
   --mamep-rx-text: #176446;
   --mamep-rx-bg: #e3f4ed;
-  --mamep-bg-nav: #fafbfd;
-  --mamep-bg-sidebar: #edf2f6;
-  --mamep-bg-panel: #ffffff;
-  --mamep-bg-bottom: #fbfcfe;
+  --mamep-bg-nav: #e8eef4;
+  --mamep-bg-sidebar: #dbe3eb;
+  --mamep-bg-panel: #f3f6f9;
+  --mamep-bg-bottom: #ebf0f5;
   --mamep-bg-elevated: #ffffff;
   --mamep-bg-hover: rgba(20, 36, 56, 0.06);
   --mamep-bg-selected: #e5f1ff;
 
-  /* 文字灰阶（Light，AA 校准：tertiary 4.74:1、disabled 3.03:1） */
-  --mamep-text-primary: rgba(0, 0, 0, 0.88);
-  --mamep-text-secondary: rgba(0, 0, 0, 0.65);
-  --mamep-text-tertiary: rgba(0, 0, 0, 0.55);
-  --mamep-text-disabled: rgba(0, 0, 0, 0.42);
+  /* 文字灰阶（Light） */
+  --mamep-text-primary: #192737;
+  --mamep-text-secondary: #46596d;
+  --mamep-text-tertiary: #526477;
+  --mamep-text-disabled: #798797;
 
   /* 边框：弱（单元格/分割线）/ 默认（输入框） / 强（一级区域边界）（Light） */
   --mamep-border-subtle: rgba(5, 5, 5, 0.06);
   --mamep-border-default: #d9d9d9;
   --mamep-border-strong: rgba(0, 0, 0, 0.15);
-  --mamep-border-region: #dce1e7;
+  --mamep-border-region: #c6d1dc;
 
   /* 表格扫描层级（Light）：表头 > 斑马纹 < hover < 选中；子行保持从属感。 */
-  --mamep-table-border: #e7edeb;
-  --mamep-table-header-bg: #f4f7f6;
-  --mamep-table-header-hover-bg: #e7ebf1;
-  --mamep-table-row-bg: #ffffff;
-  --mamep-table-row-striped-bg: #fafbfc;
-  --mamep-table-row-hover-bg: #edf3f9;
-  --mamep-table-selection-tint: 9%;
-  --mamep-table-selection-hover-tint: 14%;
-  --mamep-table-child-bg: #f3f6f8;
-  --mamep-table-child-hover-bg: #e9eff5;
+  --mamep-table-border: #d6dfe7;
+  --mamep-table-header-bg: #d5dfe9;
+  --mamep-table-header-hover-bg: #c9d6e3;
+  --mamep-table-row-bg: #f3f6f9;
+  --mamep-table-row-striped-bg: #e8eef4;
+  --mamep-table-row-hover-bg: #dde7f1;
+  --mamep-table-selection-tint: 14%;
+  --mamep-table-selection-hover-tint: 19%;
+  --mamep-table-child-bg: #e3ebf2;
+  --mamep-table-child-hover-bg: #d8e4ed;
   --mamep-table-tree-rail: #a8b4c2;
-  --mamep-table-sticky-divider: #cbd3dc;
+  --mamep-table-sticky-divider: #b7c5d3;
   --mamep-table-sticky-shadow: rgba(27, 43, 61, 0.14);
 
   /* 状态（Light）：品牌/信息色与默认主题色由 .ant-app 作用域映射 antd cssVar */
-  --mamep-status-success: #389e0d;
-  --mamep-status-warning: #c08a00;
+  --mamep-status-success: #2e8614;
+  --mamep-status-warning: #a37300;
   --mamep-status-error: #cf1322;
   --mamep-status-danger-action: #cf1322;
 
@@ -80,42 +80,42 @@
 
 /* 暗黑模式：独立设计，不简单反色。多级深灰表面 + 低饱和选中 + 亮化文字 */
 [data-mamep-theme="dark"] {
-  --mamep-bg-app: #10151b;
+  --mamep-bg-app: #141b23;
   --mamep-tx-text: #a8d0ff;
   --mamep-tx-bg: #21364d;
   --mamep-rx-text: #96dec0;
   --mamep-rx-bg: #193c31;
-  --mamep-bg-nav: #1c222b;
-  --mamep-bg-sidebar: #151a21;
-  --mamep-bg-panel: #191e25;
-  --mamep-bg-bottom: #171d24;
+  --mamep-bg-nav: #1c252f;
+  --mamep-bg-sidebar: #141b23;
+  --mamep-bg-panel: #1c252f;
+  --mamep-bg-bottom: #19222c;
   --mamep-bg-elevated: #252b34;
   --mamep-bg-hover: rgba(255, 255, 255, 0.08);
   --mamep-bg-selected: #193454;
 
-  --mamep-text-primary: rgba(255, 255, 255, 0.85);
-  --mamep-text-secondary: rgba(255, 255, 255, 0.65);
-  --mamep-text-tertiary: rgba(255, 255, 255, 0.62);
-  --mamep-text-disabled: rgba(255, 255, 255, 0.38);
+  --mamep-text-primary: #e2eaf2;
+  --mamep-text-secondary: #b0bfce;
+  --mamep-text-tertiary: #a3b4c6;
+  --mamep-text-disabled: #78899b;
 
   --mamep-border-subtle: rgba(255, 255, 255, 0.12);
   --mamep-border-default: #424242;
   --mamep-border-strong: rgba(255, 255, 255, 0.2);
-  --mamep-border-region: #2b2d35;
+  --mamep-border-region: #394858;
 
   /* 表格扫描层级（Dark）：避免斑马纹与 hover 相近，同时保持低饱和。 */
-  --mamep-table-border: #292c34;
-  --mamep-table-header-bg: #20232a;
-  --mamep-table-header-hover-bg: #272b34;
-  --mamep-table-row-bg: #191e25;
-  --mamep-table-row-striped-bg: #1c1e25;
-  --mamep-table-row-hover-bg: #252b35;
+  --mamep-table-border: #35404f;
+  --mamep-table-header-bg: #303e4d;
+  --mamep-table-header-hover-bg: #38495b;
+  --mamep-table-row-bg: #1c252f;
+  --mamep-table-row-striped-bg: #25313d;
+  --mamep-table-row-hover-bg: #2d3b4b;
   --mamep-table-selection-tint: 18%;
   --mamep-table-selection-hover-tint: 24%;
-  --mamep-table-child-bg: #15171d;
-  --mamep-table-child-hover-bg: #222832;
+  --mamep-table-child-bg: #18212b;
+  --mamep-table-child-hover-bg: #293846;
   --mamep-table-tree-rail: #586575;
-  --mamep-table-sticky-divider: #3b3f49;
+  --mamep-table-sticky-divider: #46576a;
   --mamep-table-sticky-shadow: rgba(0, 0, 0, 0.4);
 
   --mamep-status-success: #49aa19;
@@ -135,6 +135,9 @@
    弹窗 portal 由 MamepApp 注入 effect（同源 antd 令牌）覆盖。 */
 .ant-app {
   --mamep-brand-primary: var(--ant-color-primary);
+  --mamep-tab-bar-bg: color-mix(in srgb, var(--mamep-text-primary) 14%, var(--mamep-bg-app));
+  --mamep-tab-active-bg: var(--mamep-accent-ink);
+  --mamep-tab-active-text: var(--mamep-bg-panel);
   --mamep-table-row-selected-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-tint), var(--mamep-table-row-bg));
   --mamep-table-row-selected-hover-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-hover-tint), var(--mamep-table-row-bg));
   --mamep-status-info: var(--ant-color-info);
@@ -152,7 +155,18 @@
   --mamep-bg-bottom: var(--ant-color-bg-container);
   --mamep-bg-elevated: var(--ant-color-bg-elevated);
   --mamep-table-row-bg: var(--ant-color-bg-container);
+  --mamep-text-primary: var(--ant-color-text);
+  --mamep-text-secondary: var(--ant-color-text-secondary);
+  --mamep-text-tertiary: var(--ant-color-text-tertiary);
+  --mamep-table-row-striped-bg: color-mix(in srgb, var(--ant-color-text) 5%, var(--ant-color-bg-container));
+  --mamep-table-header-bg: color-mix(in srgb, var(--ant-color-text) 10%, var(--ant-color-bg-container));
+  --mamep-table-row-hover-bg: color-mix(in srgb, var(--ant-color-text) 8%, var(--ant-color-bg-container));
   --mamep-border-region: var(--ant-color-border-secondary);
+}
+
+/* Use the panel surface and the same tint strength as selected table rows. */
+:is(.ant-app, .mamep-mobile-drawer--sidebar) {
+  --mamep-sidebar-selected-bg: color-mix(in srgb, var(--ant-color-primary) var(--mamep-table-selection-tint), var(--mamep-bg-panel));
 }
 
 /* 保留默认品牌种子；小字号前景与键盘环按各自所在表面提高对比度。 */

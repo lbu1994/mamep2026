@@ -283,7 +283,7 @@ describe("themeConfig（VSCode 完整主题注入 ConfigProvider）", () => {
     useAppStore.getState().setTheme("dark");
     render(<MamepApp />);
     // 暗色 base 的布局色来自 buildTheme(dark) 回退路径。
-    expect(document.head.innerHTML).toContain("--ant-color-bg-layout:#10151b");
+    expect(document.head.innerHTML).toContain("--ant-color-bg-layout:#141b23");
   });
 });
 

@@ -47,6 +47,10 @@ export const zhSettings = {
     language: "语言",
     tabPlugins: "插件",
     theme: "主题",
+    textSize: "字号",
+    textCompact: "紧凑",
+    textStandard: "标准",
+    textLarge: "大号",
     themeLight: "浅色",
     themeDark: "深色",
     // 主题色预设：内置默认蓝（Ant Design 默认）+ 插件注册可选色。

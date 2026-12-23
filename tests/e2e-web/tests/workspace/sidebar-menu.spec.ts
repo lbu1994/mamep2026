@@ -37,6 +37,48 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
 
 });
 
+test("sidebar panels and the active capsule follow the theme in the desktop and drawer layouts", async ({
+  page,
+}) => {
+  await openApp(page);
+  const sidebar = page.locator(".sheet-sidebar:visible");
+  const panels = sidebar.locator(".sheet-sidebar__panel");
+  const selected = sidebar.locator(".ant-menu-item-selected");
+  const marker = () => selected.evaluate((item) => {
+    const style = getComputedStyle(item, "::before");
+    return [style.width, style.height, style.backgroundColor];
+  });
+  await expect(panels).toHaveCount(2);
+  await expect(panels.first()).toHaveCSS("background-color", "rgb(243, 246, 249)");
+  await expect(panels.last()).toHaveCSS("border-radius", "18px");
+  await expect(selected).toHaveCSS("border-radius", "999px");
+  await expect(selected).toHaveCSS("height", "40px");
+  await expect(selected).toHaveCSS("color", "rgb(25, 39, 55)");
+  const lightMarker = await marker();
+  expect(lightMarker.slice(0, 2)).toEqual(["3px", "16px"]);
+  const lightFill = await selected.evaluate((item) => getComputedStyle(item).backgroundColor);
+  expect(lightFill).not.toBe("rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.locator(".settings-modal");
+  await settings.getByText("Dark", { exact: true }).click();
+  await settings.locator(".ant-modal-close").click();
+  await expect(settings).toBeHidden();
+  await expect(panels.first()).toHaveCSS("background-color", "rgb(28, 37, 47)");
+  await expect(selected).toHaveCSS("color", "rgb(226, 234, 242)");
+  const darkFill = await selected.evaluate((item) => getComputedStyle(item).backgroundColor);
+  expect(darkFill).not.toBe(lightFill);
+  expect(darkFill).not.toBe("rgba(0, 0, 0, 0)");
+  const darkMarker = await marker();
+  expect(darkMarker[2]).not.toBe(lightMarker[2]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open table list" }).click();
+  await expect(selected).toHaveCSS("height", "44px");
+  await expect(selected).toHaveCSS("background-color", darkFill);
+  await expect(panels.last()).toHaveCSS("background-color", "rgb(28, 37, 47)");
+  expect(await marker()).toEqual(darkMarker);
+});
+
 test("table list options menu stays inside a short window and keeps every item clickable", async ({
   page,
 }) => {

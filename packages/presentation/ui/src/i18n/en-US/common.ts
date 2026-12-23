@@ -36,6 +36,7 @@ export const enCommon = {
   // 移动布局：抽屉入口。
   mobile: {
     openTables: "Open table list",
+    switchTab: "Switch tab",
     openPanel: "Open panel",
     panelTitle: "Activity",
   },

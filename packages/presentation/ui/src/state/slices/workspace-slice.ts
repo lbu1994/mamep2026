@@ -164,6 +164,13 @@ export function createPreferencesSlice(set: StoreSetter) {
       set(helpModalOpen ? { settingsModalOpen: true, helpModalOpen } : { helpModalOpen }),
     setPendingDeleteSheetId: (pendingDeleteSheetId) => set({ pendingDeleteSheetId }),
     setPendingBulkClose: (pendingBulkClose) => set({ pendingBulkClose }),
+    setTextSize: (textSize) =>
+      set((state) => ({
+        workspace: {
+          ...state.workspace,
+          preferences: { ...state.workspace.preferences, textSize },
+        },
+      })),
     setTheme: (theme) =>
       set((state) => ({
         theme,

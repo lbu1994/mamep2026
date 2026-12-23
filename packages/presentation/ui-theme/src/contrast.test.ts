@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   blend,
+  solidButtonColors,
+  isWhiteOnPrimaryAa,
   contrastRatio,
   ensureContrast,
   parseColor,
@@ -83,3 +85,14 @@ describe("toRgbaString", () => {
     );
   });
 });
+
+it.each(["#1677ff", "#009e4d", "#005bb6", "#007f9f", "#1668dc", "#ffffff"])(
+  "keeps white text readable for every solid button state on %s",
+  (primary) => {
+    const colors = solidButtonColors(primary);
+    for (const fill of Object.values(colors)) expect(isWhiteOnPrimaryAa(fill)).toBe(true);
+    if (isWhiteOnPrimaryAa(primary)) {
+      expect(parseColor(colors.colorPrimary)).toEqual(parseColor(primary));
+    }
+  },
+);

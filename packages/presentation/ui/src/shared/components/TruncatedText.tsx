@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import Tooltip from "antd/es/tooltip";
+import Tooltip, { type TooltipProps } from "antd/es/tooltip";
 
 /** 单行省略所需样式；测量 scrollWidth/clientWidth 需要元素本身为块级并限制宽度。 */
 const ELLIPSIS_STYLE: CSSProperties = {
@@ -20,6 +20,7 @@ export interface TruncatedTextProps {
   text: string;
   children?: ReactNode;
   className?: string;
+  placement?: TooltipProps["placement"];
   /**
    * 可聚焦模式（如侧栏分组标题）：键盘焦点也可触发提示，并通过 aria-label
    * 暴露完整名称。非可聚焦模式（表头、下拉项）不加入 Tab 序列。
@@ -37,6 +38,7 @@ export function TruncatedText({
   text,
   children,
   className,
+  placement = "top",
   focusable = false,
 }: TruncatedTextProps): ReactNode {
   const elementRef = useRef<HTMLSpanElement>(null);
@@ -58,6 +60,7 @@ export function TruncatedText({
   return (
     <Tooltip
       title={text}
+      placement={placement}
       open={open}
       onOpenChange={(next) => {
         const element = elementRef.current;

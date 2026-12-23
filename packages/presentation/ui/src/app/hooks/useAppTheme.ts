@@ -6,13 +6,15 @@ import {
   themeConfigForColorSeed,
   type ThemeContribution,
 } from "../../features/plugin/theme-contributions";
-import { mergeThemeConfig } from "@mamep2026/ui-theme";
+import { theme as antdTheme } from "antd";
+import { mergeThemeConfig, solidButtonColors } from "@mamep2026/ui-theme";
 import { buildTheme } from "../theme";
 import { useAppStore } from "../../state/app-store";
 import type { useToolPages } from "./useToolPages";
 
 export function useAppTheme(toolPagesModel: ReturnType<typeof useToolPages>) {
   const { host } = toolPagesModel;
+  const textSize = useAppStore((s) => s.workspace.preferences.textSize ?? "standard");
   const theme = useAppStore((s) => s.theme);
   // 界面语言（持久化在 workspace.preferences.language）：同步到 <html lang>，见下方 effect。
   const language = useAppStore((s) => s.workspace.preferences.language);
@@ -43,13 +45,22 @@ export function useAppTheme(toolPagesModel: ReturnType<typeof useToolPages>) {
     pluginsReady: pluginThemeReady,
     cachedSeed: themeColorSeed,
   });
-  const effectiveThemeConfig = useMemo(
-    () =>
-      colorSeed === null
-        ? baseThemeConfig
-        : mergeThemeConfig(baseThemeConfig, themeConfigForColorSeed(colorSeed)),
-    [baseThemeConfig, colorSeed],
-  );
+  const effectiveThemeConfig = useMemo(() => {
+    const config = colorSeed === null
+      ? baseThemeConfig
+      : mergeThemeConfig(baseThemeConfig, themeConfigForColorSeed(colorSeed));
+    const { colorPrimary } = antdTheme.getDesignToken(config);
+    const fontSize = { compact: 13, standard: 14, large: 16 }[textSize];
+    return mergeThemeConfig(config, {
+      token: { fontSize },
+      components: {
+        Button: {
+          ...solidButtonColors(colorPrimary),
+          contentFontSizeSM: fontSize - 1,
+        },
+      },
+    });
+  }, [baseThemeConfig, colorSeed, textSize]);
   // 文档贡献：Help 弹窗渲染插件寄存器手册等。
   // （settings 贡献消费方已随 Settings 抽出到 SettingsDrawer 代码分割。）
 

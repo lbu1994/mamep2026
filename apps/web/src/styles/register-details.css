@@ -116,7 +116,7 @@
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 6px;
   color: var(--ant-color-text);
-  font: 500 13px/1.4 var(--mamep-font-ui);
+  font: 500 var(--ant-font-size)/1.4 var(--mamep-font-ui);
   text-align: start;
 }
 .register-table__virtual-placeholder--select,
@@ -174,7 +174,7 @@
 .register-type-menu .ant-cascader-menu-item {
   min-height: 32px;
   padding: 4px 8px;
-  font: 400 13px/1.4 var(--mamep-font-ui);
+  font: 400 var(--ant-font-size)/1.4 var(--mamep-font-ui);
   border-radius: 6px;
 }
 .register-type-menu .ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled):not([data-current]) {

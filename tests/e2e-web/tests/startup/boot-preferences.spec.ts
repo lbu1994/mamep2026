@@ -210,8 +210,8 @@ test("首次访问（无缓存）：首帧为默认明亮 + en-US", async ({ pag
 
 /** 应用模块脚本（生产构建的 `/assets/*.js`）；CSS 不在此列，保持样式可用。 */
 const APP_MODULE_URL = /\/assets\/[^?]*\.js(\?.*)?$/;
-/** `#10151b`（`--mamep-bg-app` 暗色）的 computed 形式。 */
-const DARK_APP_BACKGROUND = "rgb(16, 21, 27)";
+/** `#141b23`（`--mamep-bg-app` 暗色）的 computed 形式。 */
+const DARK_APP_BACKGROUND = "rgb(20, 27, 35)";
 
 test("模块脚本失败：前置脚本仍按缓存画出深色画布（无白帧）", async ({ page }) => {
   await openApp(page);

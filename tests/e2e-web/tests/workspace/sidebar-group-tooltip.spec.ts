@@ -38,6 +38,23 @@ test("abbreviated sidebar group title exposes its full name on hover", async ({
   await expect(tooltip).toContainText(fullName ?? "");
 });
 
+test("the full sheet name leaves its group title available for collapse", async ({ page }) => {
+  await openApp(page);
+  await groupTablesByType(page);
+  const group = page.locator(".sheet-sidebar .ant-menu-submenu").first();
+  const name = group.locator(".sheet-item__name").first();
+  const title = group.locator(".sheet-sidebar__group-title");
+  await name.click();
+  const tooltip = page.getByRole("tooltip").filter({ hasText: "HOLDING REGISTERS Sheet 1" });
+  await expect(tooltip).toBeVisible();
+  await title.click();
+  await expect(name).toBeHidden();
+  await expect(title).toHaveCSS("text-decoration-line", "underline");
+  await title.click();
+  await expect(name).toBeVisible();
+  await expect(title).toHaveCSS("text-decoration-line", "none");
+});
+
 test("abbreviated sidebar group title exposes its full name on keyboard focus", async ({
   page,
 }) => {

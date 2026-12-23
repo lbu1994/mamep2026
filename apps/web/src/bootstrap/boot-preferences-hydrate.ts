@@ -43,6 +43,7 @@ export function applyBootPreferencesToStore(
         ...state.workspace.preferences,
         theme: preferences.theme,
         language: preferences.language,
+        textSize: preferences.textSize,
         themePrimary: preferences.themePrimary,
       },
     },
@@ -84,6 +85,7 @@ export function installPreferencesCache(
     const prev = preferencesFromState(prevState);
     if (
       next.theme === prev.theme &&
+      next.textSize === prev.textSize &&
       next.themePrimary === prev.themePrimary &&
       next.themePrimarySeed === prev.themePrimarySeed &&
       next.language === prev.language

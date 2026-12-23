@@ -11,13 +11,10 @@ import { theme as antdTheme } from "antd";
  *   - MONO_FONT_STACK：数据字体（寄存器地址/Data/日志时间/原始报文/协议字段/功能码），等宽栈。
  *   全局 fontFamily 使用 UI 字体；数据区由 --mamep-font-mono / .register-table__cell--mono
  *   等列级类切换为等宽。
- * - 字号 13、控件高 28 / 小控件 24、控件圆角 7、面板圆角 12 —— 提高信息密度
+ * - Standard text uses 14 px. The workspace can select 13 or 16 px.
  * - 紧凑间距 token（padding/margin 2~16）—— 对标 Mamep2026_Demo 高密度间距体系
  * - 主色仅用于关键操作 / 选中态 / 有效反馈
  * - colorBgLayout 略低于 colorBgContainer，让页面背景与工作区形成轻微层次
- * - 文字灰阶（tertiary/quaternary/disabled/placeholder）做 WCAG 2.2 AA 方向校准，
- *   实测见 scripts/quality/check-contrast.mjs：浅色 tertiary 0.45→0.55（≈4.7:1），
- *   暗色 tertiary 0.45→0.62、quaternary 0.25→0.45，避免辅助文字低对比。
  *
  * 开启 cssVar 后 antd 输出 --ant-* CSS 变量（含 --ant-font-family），
  * 供 index.css 统一取色/取字体（浅/深主题自动适配）。
@@ -68,7 +65,7 @@ export function buildTheme(dark: boolean): ThemeConfig {
     cssVar: { key: "ant" },
     algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: {
-      fontSize: 13,
+      fontSize: 14,
       controlHeight: 28,
       controlHeightSM: 24,
       borderRadius: 7,
@@ -79,21 +76,19 @@ export function buildTheme(dark: boolean): ThemeConfig {
       // 库升级改默认色自动跟随；覆盖会造成 antd 二次派生（暗色主色被再次映射）。
       // Filled buttons inherit Ant Design's white foreground, including icons.
       // 状态色（浅色加深以保证图形对象 ≥3:1，暗色用 antd 暗色派生态）：
-      colorSuccess: dark ? "#49aa19" : "#389e0d",
-      colorWarning: dark ? "#d89614" : "#c08a00",
+      colorSuccess: dark ? "#49aa19" : "#2e8614",
+      colorWarning: dark ? "#d89614" : "#a37300",
       colorError: dark ? "#dc4446" : "#cf1322",
-      colorBgLayout: dark ? "#10151b" : "#f5f7f9",
-      colorBgContainer: dark ? "#191e25" : "#ffffff",
+      colorBgLayout: dark ? "#141b23" : "#e2e8ef",
+      colorBgContainer: dark ? "#1c252f" : "#f3f6f9",
       colorBgElevated: dark ? "#252b34" : "#ffffff",
       // 界面字体（无衬线）；数据区单独切等宽（见 index.css 字体角色规则）。
       fontFamily: UI_FONT_STACK,
-      // 文字灰阶可读性校准（辅助文字/时间/行数/版本信息等低对比风险点）。
-      colorTextTertiary: dark ? "rgba(255,255,255,0.62)" : "rgba(0,0,0,0.55)",
-      colorTextQuaternary: dark ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.35)",
-      colorTextDisabled: dark ? "rgba(255,255,255,0.38)" : "rgba(0,0,0,0.42)",
-      colorTextPlaceholder: dark
-        ? "rgba(255,255,255,0.45)"
-        : "rgba(0,0,0,0.38)",
+      colorText: dark ? "#e2eaf2" : "#192737",
+      colorTextSecondary: dark ? "#b0bfce" : "#46596d",
+      colorTextTertiary: dark ? "#a3b4c6" : "#526477",
+      colorTextDisabled: dark ? "#78899b" : "#798797",
+      colorTextPlaceholder: dark ? "#a3b4c6" : "#526477",
       // 紧凑间距体系（对标 Mamep2026_Demo）：区块 padding 12/8、元素 gap 8、紧凑 2~4
       padding: 12,
       paddingSM: 8,
@@ -132,7 +127,7 @@ export function buildTheme(dark: boolean): ThemeConfig {
       },
       Button: {
         paddingInlineSM: 9,
-        contentFontSizeSM: 12,
+        contentFontSizeSM: 13,
         onlyIconSizeSM: 12,
       },
       // Comm Log 日志列表（Listy 虚拟列表）：压缩 item 纵向 padding，使日志行更紧凑。

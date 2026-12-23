@@ -21,7 +21,7 @@
   padding: 0 9px;
   gap: 4px;
   font-family: var(--mamep-font-ui);
-  font-size: 12px;
+  font-size: calc(var(--ant-font-size) - 1px);
   font-weight: 400;
   line-height: normal;
   white-space: nowrap;
@@ -57,7 +57,7 @@
   min-inline-size: min(46px, 100%);
   padding-inline: 6px;
   border-radius: 6px;
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: none;
 }
 .register-table__row-action--read:enabled {
@@ -116,9 +116,6 @@ th.ant-table-selection-column:has(.register-table__grip-heading) { position: rel
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--mamep-border-region);
-  border-top: 0;
-  border-radius: 0 0 13px 13px;
   background: var(--mamep-table-row-bg);
   --register-text-inset: clamp(8px, 1.4vw, 22px);
   --register-control-height: 28px;

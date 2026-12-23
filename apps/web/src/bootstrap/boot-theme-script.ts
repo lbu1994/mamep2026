@@ -54,6 +54,8 @@ export function buildBootThemeScript(): string {
         data.version === ${BOOT_PREFERENCES_VERSION} &&
         (data.theme === "light" || data.theme === "dark") &&
         (data.language === "en-US" || data.language === "zh-CN") &&
+        (data.textSize === undefined || data.textSize === "compact" ||
+          data.textSize === "standard" || data.textSize === "large") &&
         (data.themePrimary === null || typeof data.themePrimary === "string") &&
         (data.themePrimarySeed === undefined ||
           data.themePrimarySeed === null ||

@@ -10,6 +10,53 @@ import {
   waitForBrowserSave,
 } from "../helpers";
 
+test("the calculator and register tables share the tab bar and content card", async ({ page }) => {
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
+  const tabs = page.locator(".register-table-tabs");
+  const bar = tabs.locator(":scope > .ant-tabs-nav");
+  const card = tabs.locator(":scope > .ant-tabs-body-holder");
+  const selected = bar.locator(".ant-tabs-tab-active");
+  const header = card.locator(".ant-tabs-content-active .ant-table-header");
+  await expect(header).toBeVisible({ timeout: 30_000 });
+  await install(page);
+  const tableName = await selected.locator(".sheet-tab__label").getAttribute("title");
+  if (!tableName) throw new Error("Missing table name");
+
+  async function appearance() {
+    return {
+      bar: await bar.boundingBox(),
+      card: await card.boundingBox(),
+      background: await bar.evaluate((node) => getComputedStyle(node).backgroundColor),
+      capsule: await selected.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return [style.backgroundColor, style.color, style.borderRadius, style.height];
+      }),
+    };
+  }
+
+  await expect(card).toHaveCSS("border-radius", "12px");
+  await expect(header).toHaveCSS("border-radius", "0px");
+  await expect(card.locator(".register-table__summary")).toHaveCSS("border-radius", "0px");
+  await expect(selected).toHaveCSS("border-radius", "999px");
+  const table = await appearance();
+  expect(table.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(table.capsule[0]).not.toBe(table.background);
+  await openCalculator(page);
+  await expect.poll(appearance).toEqual(table);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const picker = bar.getByRole("combobox", { name: "Switch tab" });
+  await expect(selected).toHaveCSS("height", "44px");
+  await picker.selectOption({ label: tableName });
+  await expect(header).toBeVisible();
+  await expect(selected).toBeInViewport({ ratio: 0.99 });
+  const narrowTable = await appearance();
+  await picker.selectOption({ label: "CRC Calculator" });
+  await expect(selected).toContainText("CRC Calculator");
+  await expect(selected).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(appearance).toEqual(narrowTable);
+});
+
 test("installed calculator keeps one tab, calculates, validates and restores input", async ({
   page,
 }) => {

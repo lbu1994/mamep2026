@@ -16,6 +16,7 @@ export {
   contrastRatio,
   ensureContrast,
   isWhiteOnPrimaryAa,
+  solidButtonColors,
   parseColor,
   relativeLuminance,
   toRgbaString,

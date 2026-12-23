@@ -78,7 +78,7 @@
     110
   ],
   "packages/presentation/ui/src/features/settings/SettingsDrawer.tsx | SettingsDrawer": [
-    383
+    310
   ],
   "packages/presentation/ui/src/features/trace/TraceWindow.tsx | TraceWindow": [
     424
@@ -94,8 +94,5 @@
   ],
   "plugins/crc-calculator/src/useCalculator.ts | useCalculator": [
     290
-  ],
-  "scripts/quality/check-contrast.mjs | REQUIREMENTS.callback": [
-    107
   ]
 }

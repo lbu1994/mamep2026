@@ -38,6 +38,17 @@
   height: 10px;
   border-radius: 2px;
 }
+.settings-appearance > .settings-field {
+  grid-template-columns: minmax(0, 1fr) min(62%, 17rem);
+}
+@container settings-fields (max-width: 380px) {
+  .settings-appearance > .settings-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-fields .settings-field--size .ant-segmented-item-label {
+    padding-inline: 2px;
+  }
+}
 @container settings-fields (max-width: 320px) {
   .settings-fields > .settings-field {
     grid-template-columns: minmax(0, 1fr);
@@ -57,7 +68,7 @@
   justify-content: space-between;
   gap: 8px 16px;
   padding-block: 9px;
-  font: 15px/1.5 var(--mamep-font-ui);
+  font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
 }
 .settings-field > :first-child {
   flex: 1 1 8rem;
@@ -71,7 +82,7 @@
   box-sizing: border-box;
   width: min(130px, 100%);
   border-radius: 6px;
-  font-size: 15px;
+  font-size: var(--ant-font-size);
 }
 .settings-field .ant-select {
   height: 34px;
@@ -81,7 +92,7 @@
 .settings-select-popup .ant-select-item-option {
   min-height: 34px;
   padding: 5px 8px;
-  font-size: 15px;
+  font-size: var(--ant-font-size);
   line-height: 22px;
 }
 .settings-field .ant-segmented-item-label {
@@ -153,7 +164,7 @@
 .plugin-manager__tags .ant-tag {
   margin: 0;
   max-width: 100%;
-  font-size: 13px;
+  font-size: var(--ant-font-size);
   line-height: 1.5;
   white-space: normal;
 }
@@ -180,7 +191,7 @@
 }
 .plugin-settings h3 {
   margin: 0 0 4px;
-  font: 600 15px/1.5 var(--mamep-font-ui);
+  font: 600 var(--ant-font-size)/1.5 var(--mamep-font-ui);
 }
 @container settings-fields (max-width: 420px) {
   .plugin-manager__record > * {
@@ -248,12 +259,12 @@
 }
 .connection-settings__protocol .ant-segmented-item-label {
   padding: 7px 12px;
-  font: 600 13px/18px var(--mamep-font-ui);
+  font: 600 var(--ant-font-size)/18px var(--mamep-font-ui);
 }
 .connection-settings section > h3 {
   margin: 16px 0 0;
   color: var(--ant-color-text-secondary);
-  font: 600 13px/1.5 var(--mamep-font-ui);
+  font: 600 var(--ant-font-size)/1.5 var(--mamep-font-ui);
 }
 .connection-settings .settings-fields + h3 {
   border-top: 1px solid var(--ant-color-split);
@@ -303,14 +314,14 @@
 .connection-settings__control :is(.ant-input, .ant-input-number) {
   min-height: 34px;
   border-radius: 6px;
-  font-size: 15px;
+  font-size: var(--ant-font-size);
 }
 .connection-settings__control .ant-input-number-input { min-height: 32px; }
 .connection-settings__control .ant-switch { display: block; margin-inline-start: auto; }
 .connection-settings__hint, .connection-settings__control [role="alert"] {
   display: block;
   margin-top: 4px;
-  font: 13px/1.5 var(--mamep-font-ui);
+  font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
 }
 .connection-settings__hint { color: var(--ant-color-text-secondary); }
 .connection-settings__port-name {

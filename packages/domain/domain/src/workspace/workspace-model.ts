@@ -388,6 +388,8 @@ export const DEFAULT_SIDEBAR_WIDTH = 0;
 export const DEFAULT_BOTTOM_PANEL_HEIGHT = 104;
 
 export interface Preferences {
+  /** Omit to use the standard display size. */
+  textSize?: "compact" | "standard" | "large" | undefined;
   theme: "light" | "dark";
   /** 界面语言（用户偏好，随工作区持久化；默认 en-US）。 */
   language: "en-US" | "zh-CN";

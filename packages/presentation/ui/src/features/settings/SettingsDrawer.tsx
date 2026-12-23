@@ -1,14 +1,12 @@
 import { useDevices } from "../devices/state";
-import { getAntdDefaultBrandColors } from "@mamep2026/ui-theme";
+import { AppearanceSettings } from "./AppearanceSettings";
 /** 应用设置按需加载。通用、插件与帮助共用一个模态框，偏好设置即时生效。 */
 import {
   lazy,
   Suspense,
-  useMemo,
   useRef,
   useState,
   type ComponentProps,
-  type ReactNode,
 } from "react";
 import type { Contribution } from "@mamep2026/plugin-api/host";
 import type { DocumentationContribution } from "../help/documentation-markdown";
@@ -32,12 +30,6 @@ import type {
   FieldPerformanceSettings,
 } from "./local-performance-settings";
 import { usePluginContributions } from "../plugin/use-contributions";
-import {
-  buildThemeColorOptions,
-  DEFAULT_THEME_COLOR_ID,
-  themeColorTitle,
-  type ThemeContribution,
-} from "../plugin/theme-contributions";
 import { PageLauncher } from "../plugin/plugin-contributions";
 import type { PageContribution } from "@mamep2026/plugin-api/host";
 import { WorkspaceFileActions } from "../workspace/WorkspaceFileActions";
@@ -92,20 +84,6 @@ function SettingsConfirmation(props: ComponentProps<typeof Popconfirm>) {
   );
 }
 
-/** 主题色选项 label：色块 + 名称。 */
-function themeColorOptionLabel(title: string, color: string): ReactNode {
-  return (
-    <span className="settings-theme-option">
-      <span
-        className="settings-theme-option__swatch"
-        aria-hidden="true"
-        style={{ backgroundColor: color }}
-      />
-      <span>{title}</span>
-    </span>
-  );
-}
-
 export function SettingsDrawer({
   host,
   documentationContributions = [],
@@ -118,30 +96,14 @@ export function SettingsDrawer({
   /** Visibility does not enable, disable, or clear sampling. */
   showPerformanceSettings?: boolean;
 }): React.ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const open = useAppStore((s) => s.settingsModalOpen);
   const helpOpen = useAppStore((s) => s.helpModalOpen);
   const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
   const [settingsPage,setSettingsPage]=useSettingsPage(open);
   const setOpen = useAppStore((s) => s.setSettingsModalOpen);
-  const theme = useAppStore((s) => s.theme);
-  const defaultBlue = useMemo(() => getAntdDefaultBrandColors(theme === "dark").colorPrimary, [theme]);
-  const setTheme = useAppStore((s) => s.setTheme);
-  // 所选主题色预设：null=内置 Ant Design 默认蓝；插件色=`<pluginId>:<colorId>`。
-  const themePrimary = useAppStore((s) => s.themePrimary);
-  const setThemePrimary = useAppStore((s) => s.setThemePrimary);
-  const setLanguage = useAppStore((s) => s.setLanguage);
   const setWorkspace = useAppStore((s) => s.setWorkspace);
   const appendMessage = useAppStore((s) => s.appendMessage);
-  // 插件主题贡献：仅需选项列表（是否应用由 MamepApp 装配；禁用/卸载后选项消失）。
-  const themeContributions = usePluginContributions<ThemeContribution>(
-    host,
-    "themes",
-  );
-  const themeColorOptions = useMemo(
-    () => buildThemeColorOptions(themeContributions),
-    [themeContributions],
-  );
   // Plugin settings pages load only after an explicit open.
   const settingsContributions = usePluginContributions<PageContribution>(
     host,
@@ -174,67 +136,6 @@ export function SettingsDrawer({
       }
     });
   };
-
-  const appearanceTab = (
-    <div className="settings-fields">
-      <div className="settings-field">
-        <Typography.Text>{t("settings.theme")}</Typography.Text>
-        <Segmented
-          aria-label={t("settings.theme")}
-          value={theme}
-          onChange={(value) => setTheme(value as "light" | "dark")}
-          options={[
-            { value: "light", label: t("settings.themeLight"), title: "" },
-            { value: "dark", label: t("settings.themeDark"), title: "" },
-          ]}
-        />
-      </div>
-      <div className="settings-field">
-        <Typography.Text>{t("settings.themeColor")}</Typography.Text>
-        <Select
-          classNames={{ popup: { root: "settings-select-popup" } }}
-          aria-label={t("settings.themeColor")}
-          value={themePrimary ?? DEFAULT_THEME_COLOR_ID}
-          onChange={(value) =>
-            setThemePrimary(value === DEFAULT_THEME_COLOR_ID ? null : value)
-          }
-          options={[
-            {
-              value: DEFAULT_THEME_COLOR_ID,
-              label: themeColorOptionLabel(t("settings.themeColorDefault"), defaultBlue),
-            },
-            ...themeColorOptions.map((option) => ({
-              value: option.id,
-              label: themeColorOptionLabel(
-                themeColorTitle(option, i18n.language, t),
-                option.colorPrimary,
-              ),
-            })),
-          ]}
-        />
-      </div>
-      <div className="settings-field">
-        <Typography.Text>{t("settings.language")}</Typography.Text>{" "}
-        <Select
-          classNames={{ popup: { root: "settings-select-popup" } }}
-          data-testid="settings-language-select"
-          aria-label={t("settings.language")}
-          title=""
-          value={i18n.language}
-          onChange={(value) => {
-            // 语言切换：立即生效 + 记入工作区偏好（随自动保存持久化）。
-            const language = value as "en-US" | "zh-CN";
-            setLanguage(language);
-            void i18n.changeLanguage(language);
-          }}
-          options={[
-            { value: "en-US", label: "English" },
-            { value: "zh-CN", label: "中文" },
-          ]}
-        />
-      </div>
-    </div>
-  );
 
   const workspaceTab = (
     <div className="settings-fields">
@@ -441,7 +342,7 @@ export function SettingsDrawer({
           {
             key: "appearance",
             label: t("settings.appearance"),
-            children: appearanceTab,
+            children: <AppearanceSettings host={host} />,
           },
           {
             key: "workspace",

@@ -47,6 +47,10 @@ export const enSettings = {
     language: "Language",
     tabPlugins: "Plugins",
     theme: "Theme",
+    textSize: "Text size",
+    textCompact: "Compact",
+    textStandard: "Standard",
+    textLarge: "Large",
     themeLight: "Light",
     themeDark: "Dark",
     // 主题色预设：内置默认蓝（Ant Design 默认）+ 插件注册可选色。

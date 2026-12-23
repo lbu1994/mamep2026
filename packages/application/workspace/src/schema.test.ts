@@ -334,3 +334,15 @@ describe("session-only TM and WP selections", () => {
     expect(legacy).toEqual(before);
   });
 });
+
+it("round-trips the text size and rejects unsupported values", () => {
+  const workspace = createEmptyWorkspace();
+  expect(parseWorkspace(workspace).ok).toBe(true);
+  workspace.preferences.textSize = "large";
+  const restored = parseWorkspace(JSON.parse(serializeWorkspace(workspace)));
+  expect(restored.ok && restored.value.preferences.textSize).toBe("large");
+  expect(parseWorkspace({
+    ...workspace,
+    preferences: { ...workspace.preferences, textSize: "giant" },
+  }).ok).toBe(false);
+});

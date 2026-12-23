@@ -22,7 +22,7 @@
   min-height: 32px;
   padding: 8px 12px;
   border-radius: 7px;
-  font-size: 13px;
+  font-size: var(--ant-font-size);
   line-height: 1.5;
   color: var(--ant-color-text-secondary);
 }
@@ -42,7 +42,7 @@
 }
 .settings-dialog .ant-modal-body,
 .settings-dialog :is(span, div, p).ant-typography {
-  font-size: 15px;
+  font-size: var(--ant-font-size);
   line-height: 1.5;
 }
 .settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only) {
@@ -50,12 +50,12 @@
   height: calc(1.5em + 16px);
   padding: 8px 12px;
   border-radius: 7px;
-  font-size: 13px;
+  font-size: var(--ant-font-size);
   line-height: 1.5;
 }
 .settings-dialog :is(span, div, p).ant-typography-secondary,
 .settings-about p {
-  font-size: 13px;
+  font-size: var(--ant-font-size);
 }
 .help-modal .ant-modal-container {
   height: min(38rem, calc(100dvh - 48px));
@@ -87,7 +87,7 @@
   padding: 8px 12px;
   border-radius: 7px;
   color: var(--ant-color-text-secondary);
-  font: 400 13px/1.5 var(--mamep-font-ui);
+  font: 400 var(--ant-font-size)/1.5 var(--mamep-font-ui);
 }
 .help-topics > .ant-tabs-nav .ant-tabs-tab:hover {
   background: var(--mamep-bg-hover);
@@ -139,7 +139,7 @@
   background: var(--ant-color-fill-tertiary);
 }
 .help-topic code, .help-topic pre {
-  font: 13px/1.6 var(--mamep-font-mono);
+  font: var(--ant-font-size)/1.6 var(--mamep-font-mono);
 }
 .help-topic .plugin-documentation__entry + .plugin-documentation__entry {
   margin-top: 18px;
@@ -148,7 +148,7 @@
 }
 .help-topic .keyboard-shortcuts__table .ant-table-cell {
   padding: 9px 12px;
-  font-size: 13px;
+  font-size: var(--ant-font-size);
 }
 .help-topic .shortcut-key__kbd { font-size: 12px; }
 @media (max-width: 640px) {
@@ -224,9 +224,6 @@
   }
 }
 @media (max-width: 600px) {
-  .register-table-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
-    min-height: 44px;
-  }
   html {
     --workbench-content-gutter: 12px;
   }
@@ -253,7 +250,7 @@
     height: 36px;
   }
 }
-@container (max-width: 315px) {
-  .register-table__summary { grid-template-columns: 1fr; }
+@container (max-width: 480px) {
+  .register-table__summary { grid-template-columns: minmax(0, 1fr); }
   .table-toolbar__group { justify-self: end; }
 }

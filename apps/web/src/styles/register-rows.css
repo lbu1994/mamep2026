@@ -37,11 +37,11 @@
 
 .register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-cell {
   height: 36px;
-  padding-block: 9px;
+  padding-block: 6px;
   color: var(--mamep-text-secondary);
   background: var(--mamep-table-header-bg);
   border-bottom: 1px solid var(--mamep-table-sticky-divider);
-  font: 550 11px/16px var(--mamep-font-ui);
+  font: 600 calc(var(--ant-font-size) - 1px)/18px var(--mamep-font-ui);
 }
 .register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.ant-table-selection-column {
   padding-block: 5px;
@@ -100,8 +100,8 @@
   flex: 1 1 auto;
   max-width: none;
   min-width: 0;
-  font-size: 12px;
-  opacity: 0.78;
+  font-size: calc(var(--ant-font-size) - 1px);
+  color: var(--ant-color-text-secondary);
 }
 
 .register-table__device-label > input ~ :is(small, strong) {
@@ -112,12 +112,20 @@
   text-align: right;
   padding-inline-end: 14px;
 }
+.register-table__context .ant-table-row > .register-table__cell--mono {
+  font-size: calc(var(--ant-font-size) + 1px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.register-table__context .ant-table-row > .register-table__cell--reading {
+  font-weight: 600;
+}
 .register-table__cell--reading .ant-input {
   text-align: right;
 }
-.register-table__context .ant-table-wrapper .ant-table-container .ant-table-thead > tr:first-child > th {
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
+/* The surrounding tab panel owns all four corners, including the fixed header. */
+.register-table__context .ant-table-wrapper .ant-table {
+  --ant-table-header-border-radius: 0px;
 }
 
 /* 行状态通过行容器上的变量下传，单元格只消费最终变量。这样普通表格、虚拟滚动和

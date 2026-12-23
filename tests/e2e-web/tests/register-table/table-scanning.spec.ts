@@ -57,9 +57,17 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
   const rowFill = (index: number) =>
     rows.nth(index).locator(".ant-table-cell").nth(3);
 
-  // 侧栏通过渐变区分区域；表格外层透明，实际面板从表头工具栏开始。
+  // The sidebar, tab bar and content card each use their own theme surface.
   await expect(page.locator(".mamep-header")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-nav"));
-  await expect(page.locator(".sheet-sidebar")).toHaveCSS("background-image", /linear-gradient/);
+  const sidebar = page.locator(".sheet-sidebar");
+  await expect(sidebar).toHaveCSS("background-image", "none");
+  await expect(sidebar).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-sidebar"));
+  const bar = page.locator(".register-table-tabs > .ant-tabs-nav");
+  const card = page.locator(".register-table-tabs > .ant-tabs-body-holder");
+  const barFill = await resolveCssColor(page, "--mamep-tab-bar-bg");
+  expect(barFill).not.toBe(await resolveCssColor(page, "--mamep-bg-app"));
+  await expect(bar).toHaveCSS("background-color", barFill);
+  await expect(card).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-panel"));
   await expect(page.locator(".register-table__summary:visible")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-table-row-bg"));
   await expect(page.locator(".bottom-panel")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-bottom"));
 
@@ -155,6 +163,10 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
   // 深色主题切换后沿用同一状态语义，且与浅色值不同。
   await switchToDarkTheme(page);
   await page.mouse.move(0, 0);
+  const darkBarFill = await resolveCssColor(page, "--mamep-tab-bar-bg");
+  expect(darkBarFill).not.toBe(barFill);
+  await expect(bar).toHaveCSS("background-color", darkBarFill);
+  await expect(card).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-panel"));
   const darkBaseFill = await resolveCssColor(page, "--mamep-table-row-bg");
   const darkStripedFill = await resolveCssColor(
     page,

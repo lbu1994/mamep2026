@@ -48,7 +48,8 @@ export function useTableControls(
   const isMobileLayout = useIsMobileLayout();
   const addressOptionHeight = isMobileLayout ? 44 : 32;
   const wideLayout = useLayoutQuery(WIDE_LAYOUT_MEDIA_QUERY);
-  const rowHeight = isMobileLayout ? 44 : wideLayout ? 45 : 39;
+  const largeText = useAppStore((s) => s.workspace.preferences.textSize === "large");
+  const rowHeight = isMobileLayout ? 44 : wideLayout || largeText ? 45 : 39;
   const flexRef = useRef<HTMLDivElement | null>(null);
   const pendingFitRef = useRef(false);
   const tableMenuTriggerRef = useRef<HTMLButtonElement>(null);

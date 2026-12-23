@@ -10,7 +10,7 @@
   padding-inline: clamp(18px, 3vw, 52px);
   border-bottom: 1px solid var(--mamep-border-region);
   background: var(--mamep-bg-nav);
-  font: 12px/1.5 var(--mamep-font-ui);
+  font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
   color: var(--ant-color-text-secondary);
 }
 
@@ -99,7 +99,7 @@
   background: var(--status-fill);
   color: var(--status-ink);
   box-shadow: none;
-  font: 550 12px/1 var(--mamep-font-ui);
+  font: 550 var(--ant-font-size)/1 var(--mamep-font-ui);
 }
 
 .mamep-header .connection-cluster__button[data-conn-state="connected"] {

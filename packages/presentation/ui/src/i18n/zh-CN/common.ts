@@ -32,6 +32,7 @@ export const zhCommon = {
   // 移动布局：抽屉入口。
   mobile: {
     openTables: "打开表列表",
+    switchTab: "切换标签页",
     openPanel: "打开面板",
     panelTitle: "活动面板",
   },

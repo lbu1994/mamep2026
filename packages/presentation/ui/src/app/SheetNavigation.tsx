@@ -206,7 +206,7 @@ export function useSheetMenuItem(
               onCancel={() => setSidebarRenamingSheetId(null)}
             />
           ) : (
-            <TruncatedText className="sheet-item__name" text={sheet.name} focusable />
+            <TruncatedText className="sheet-item__name" text={sheet.name} placement="right" focusable />
           )}
           <Dropdown
             align={SIDEBAR_MENU_ALIGN}
