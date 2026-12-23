@@ -1,0 +1,14 @@
+{
+  "id": "memobus-ga700-device",
+  "name": "Yaskawa GA700 Inverter (MEMOBUS)",
+  "version": "1.0.0",
+  "apiVersion": "0.0",
+  "description": "Yaskawa GA700 high-performance inverter MEMOBUS/Modbus holding-register dictionary.",
+  "author": "Mamep2026 Team",
+  "platform": { "web": true, "node": true },
+  "requiredCapabilities": [],
+  "permissions": [],
+  "contributes": {
+    "deviceDescriptions": [{ "source": "ga700.device.json" }]
+  }
+}

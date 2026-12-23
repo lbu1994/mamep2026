@@ -1,0 +1,24 @@
+{
+  "name": "@mamep2026/memobus-ga700-device",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts",
+    "generate:device": "node scripts/generate-device.mjs",
+    "test:e2e:web": "pnpm --filter @mamep2026/e2e-web exec playwright test --project=memobus-ga700-device",
+    "pretest:e2e:web": "pnpm -w build:plugins",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@mamep2026/data-conversion": "workspace:*",
+    "@mamep2026/domain": "workspace:*",
+    "@mamep2026/e2e-web": "workspace:*",
+    "@mamep2026/plugin-api": "workspace:*",
+    "@mamep2026/register-table": "workspace:*",
+    "@mamep2026/test-kit": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
