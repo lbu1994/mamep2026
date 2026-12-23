@@ -41,13 +41,17 @@ for (const mode of ["isolated", "same-process"] as const) {
       ...pack,
       resources: executableFixture(manifest, entrySource + " ").resources,
     });
-    await expect(
-      page
-        .getByRole("alert")
-        .getByText(
-          "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
-        ),
-    ).toBeVisible();
+    // 完整性错误由 modal.error 呈现（antd v6 同时渲染弹窗标题与确认标题，定位确认标题）。
+    const integrityError = page.locator(
+      ".ant-modal-confirm-error .ant-modal-confirm-title",
+    );
+    await expect(integrityError).toHaveText(
+      "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+    );
+    await page
+      .locator(".ant-modal-confirm-error .ant-modal-confirm-btns .ant-btn-primary")
+      .click();
+    await expect(page.locator(".ant-modal-confirm-error")).toHaveCount(0);
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
     await upload(pack);
@@ -104,12 +108,10 @@ for (const mode of ["isolated", "same-process"] as const) {
     // Reviewing a damaged record must preserve its digest and must not execute it.
     await row.getByRole("button", { name: "Review permissions" }).click();
     await expect(
-      page
-        .getByRole("alert")
-        .getByText(
-          "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
-        ),
-    ).toBeVisible();
+      page.locator(".ant-modal-confirm-error .ant-modal-confirm-title"),
+    ).toHaveText(
+      "The plugin package or source integrity check is invalid. Rebuild or obtain the original package.",
+    );
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
   });

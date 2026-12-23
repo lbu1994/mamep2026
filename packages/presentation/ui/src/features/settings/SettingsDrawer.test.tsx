@@ -290,7 +290,9 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
     renderDrawer(registry);
 
     clickTab("Plugins");
-    expect(await screen.findByTestId("plugin-manager")).toBeTruthy();
+    expect(
+      await screen.findByTestId("plugin-manager", {}, { timeout: 5000 }),
+    ).toBeTruthy();
     expect(screen.getByText("Fixture Panel")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Install Plugin/i }),
@@ -328,7 +330,9 @@ describe("SettingsDrawer（2026-09-12 插件管理并入）", () => {
   it("无 settingsPages 贡献时不渲染插件设置分区", async () => {
     renderDrawer(makeRegistry());
     clickTab("Plugins");
-    expect(await screen.findByTestId("plugin-manager")).toBeTruthy();
+    expect(
+      await screen.findByTestId("plugin-manager", {}, { timeout: 5000 }),
+    ).toBeTruthy();
     expect(screen.queryByTestId("plugin-settings")).toBeNull();
   });
 

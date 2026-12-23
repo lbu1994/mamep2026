@@ -171,6 +171,8 @@ test("Renderer 安全边界：无 Node 权限、桥仅白名单方法", async ()
       "sessionDisconnect",
       "sessionGetState",
       "sessionReadRow",
+      // 单行读请求撤销：preload 桥提供 sessionRevokeRows。
+      "sessionRevokeRows",
       // TCP Unit ID 会话内动态修改：preload 桥提供 sessionSetUnitId。
       "sessionSetUnitId",
       // 表级 Address Adjust：preload 桥提供 sessionSetAddressTransform（RTU 在 Renderer，主进程返回能力错误）。

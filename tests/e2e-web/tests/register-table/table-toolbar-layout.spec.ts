@@ -98,9 +98,12 @@ test("表格菜单可用键盘进入地址子菜单、查看当前进制并返�
   await expect(menu.getByRole("menuitem", { name: /Write Verification/ })).toBeVisible();
 
   const address = menu.getByRole("menuitem", { name: /Address/ }).first();
-  // Undo/Redo 禁用，Home 先落到「自适应列布局」，再下移到地址子菜单。
+  // Undo/Redo 禁用，Home 落到首个可用项（导入）；逐项下移直到地址子菜单。
   await page.keyboard.press("Home");
-  await page.keyboard.press("ArrowDown");
+  for (let step = 0; step < 20; step += 1) {
+    if (await address.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press("ArrowDown");
+  }
   await expect(address).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("menuitemradio", { checked: true })).toBeFocused();

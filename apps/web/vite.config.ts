@@ -219,6 +219,79 @@ function injectDevHostTheme(): Plugin {
  * chunk），评估首屏必须算「HTML + 入口 + modulepreload + CSS」。
  */
 
+/**
+ * 首屏与懒加载设备界面共用的细小模块：自动拆包会各占一个请求，合并到单个
+ * 共享块（仅浏览器构建）。模块按精确路径列出，避免把同一包内部循环依赖拆开。
+ */
+const SHARED_RUNTIME_PATTERNS: readonly RegExp[] = [
+  /\/antd\/es\/checkbox\/(?:Checkbox|Group|GroupContext|index|useBubbleLock)\.js$/,
+  /\/antd\/es\/radio\/(?:index|radio|group|radioButton|context|style\/index)\.js$/,
+  /\/antd\/es\/form\/(?:util\.js|hooks\/useForm\.js|validateMessagesContext\.js)$/,
+  /\/antd\/es\/tooltip\/(?:index|util|PurePanel|style\/index|hook\/useMergedArrow)\.js$/,
+  /\/antd\/es\/config-provider\/(?:index|MotionWrapper|PropWarning|hooks\/useConfig|hooks\/useTheme)\.js$/,
+  /\/antd\/es\/locale\/(?:en_US|context|index|useLocale)\.js$/,
+  /\/antd\/es\/modal\/locale\.js$/,
+  /\/antd\/es\/(?:date-picker|time-picker|calendar)\/locale\/en_US\.js$/,
+  /\/antd\/es\/_util\/(?:fallbackProp|placements|colors|motion|statusUtils|PurePanel|gapSize)\.js$/,
+  /\/antd\/es\/_util\/hooks\/useAllowClear\.js$/,
+  /\/antd\/es\/input\/(?:TextArea\.js|style\/textarea\.js|Input|utils|hooks\/useRemovePasswordTimeout)\.js$/,
+  /\/antd\/es\/theme\/util\/(?:useResetIconStyle|genPresetColor)\.js$/,
+  /\/antd\/es\/color-picker\/util\.js$/,
+  /\/antd\/es\/style\/placementArrow\.js$/,
+  /\/antd\/es\/style\/roundedArrow\.js$/,
+  /\/antd\/es\/table\/TableMeasureRowContext\.js$/,
+  /\/antd\/es\/form\/hooks\/useVariants\.js$/,
+  /\/antd\/es\/select\/useIcons\.js$/,
+  /\/@rc-component\/(?:checkbox|tooltip|input|tree|overflow)\/es\//,
+  /\/@rc-component\/pagination\/es\/locale\/en_US\.js$/,
+  /\/@rc-component\/picker\/es\/locale\/(?:common|en_US)\.js$/,
+  /\/@rc-component\/util\/es\/mergeProps\.js$/,
+  /\/@babel\/runtime\/helpers\/esm\/extends\.js$/,
+  /\/@ant-design\/icons(?:-svg)?\/(?:es\/icons|lib\/asn)\/(?:Swap|Control|InfoCircle|Clear)Outlined\.js$/,
+  /\/react-i18next\/dist\/es\/(?:i18nInstance|useTranslation|context|utils|defaults|unescape)\.js$/,
+  /\/use-sync-external-store\/(?:shim\/index\.js|cjs\/use-sync-external-store-shim\.production\.js)$/,
+  /\/antd\/es\/theme\/(?:getDesignToken|index)\.js$/,
+  /\/antd\/es\/theme\/themes\/(?:compact\/(?:genCompactSizeMapToken|index)|dark\/(?:colorAlgorithm|colors|index))\.js$/,
+  /\/antd\/es\/badge\//,
+  /\/antd\/es\/popover\//,
+  /\/antd\/es\/_util\/getRenderPropValue\.js$/,
+  /\/antd\/es\/checkbox\/style\/index\.js$/,
+];
+
+/** 浏览器构建的分组：先合并首屏共用模块，再输出 react-dom 独立块。 */
+function codeSplittingGroups(buildTarget: BuildTarget) {
+  return [
+    // 浏览器首屏一起使用这三个插件贡献模块，共用一次请求。
+    ...(buildTarget === "browser" ? [{
+      name: "plugin-contributions",
+      test: /[\\/]ui[\\/]src[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
+      includeDependenciesRecursively: false,
+    }, {
+      // 首屏通用图标一次下载，合并小请求与重复的压缩开销。
+      name: "workbench-icons",
+      test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Message|Minus|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
+      includeDependenciesRecursively: false,
+    }] : []),
+    // 首屏与懒加载块共用的细小依赖会被自动拆成十几个 1–6 KiB 的请求；
+    // 这里只把它们合并成一个共享块（不拆分同一包内部循环依赖，也不设
+    // maxSize）。仅浏览器构建启用，其余端产物保持原分组。
+    ...(buildTarget === "browser" ? [{
+      name: "shared-runtime",
+      test: (id: string) => {
+        const path = id.replaceAll("\\", "/");
+        return SHARED_RUNTIME_PATTERNS.some((pattern) =>
+          pattern.test(path),
+        );
+      },
+      includeDependenciesRecursively: false,
+    }] : []),
+    {
+      name: "react-dom",
+      test: /node_modules[\\/]react-dom[\\/]/,
+    },
+  ];
+}
+
 export default defineConfig(({ command, mode }) => {
   const isElectron = mode === "electron";
   // VSCode Webview 模式：产物独立目录（apps/web/dist-vscode），base "./" 供 asWebviewUri 相对解析。
@@ -289,23 +362,7 @@ export default defineConfig(({ command, mode }) => {
       rolldownOptions: {
         output: {
           codeSplitting: {
-            groups: [
-              // 浏览器首屏一起使用这三个插件贡献模块，共用一次请求。
-              ...(buildTarget === "browser" ? [{
-                name: "plugin-contributions",
-                test: /[\\/]ui[\\/]src[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
-                includeDependenciesRecursively: false,
-              }, {
-                // 首屏通用图标一次下载，合并小请求与重复的压缩开销。
-                name: "workbench-icons",
-                test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Message|Minus|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
-                includeDependenciesRecursively: false,
-              }] : []),
-              {
-                name: "react-dom",
-                test: /node_modules[\\/]react-dom[\\/]/,
-              },
-            ],
+            groups: codeSplittingGroups(buildTarget),
           },
         },
       },

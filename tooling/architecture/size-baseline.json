@@ -6,7 +6,7 @@
     114
   ],
   "apps/web/vite.config.ts | defineConfig.callback": [
-    131
+    117
   ],
   "packages/application/communication/src/codec/device-pdu.ts | devicePduParser": [
     126

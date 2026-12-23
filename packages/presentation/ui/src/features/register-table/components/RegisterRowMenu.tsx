@@ -1,4 +1,4 @@
-import {feedback} from "../../devices/feedback";
+import type { feedback } from "../../devices/feedback";
 import { useAppStore } from "../../../state/app-store";
 import { useDevices, findRow, openManager } from "../../devices/state";
 import { sameDevice } from "@mamep2026/domain";
@@ -177,7 +177,10 @@ function deviceMenu(rowId: RowId, message: RowMenuActions["message"]): NonNullab
               field ? new Map([[rowId, new Set([field])]]) : undefined,
             ).after,
           );
-          if(message)feedback(message,zh?"已恢复设备定义":"Device definition restored");
+          if(message){
+            const {feedback}=await import("../../devices/feedback");
+            feedback(message,zh?"已恢复设备定义":"Device definition restored");
+          }
           } catch(error) {
             if(!message)throw error;
             void message.error(error instanceof Error ? error.message : String(error));

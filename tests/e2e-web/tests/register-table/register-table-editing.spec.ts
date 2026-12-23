@@ -88,8 +88,8 @@ test("cell menu edits individual fields and fits a scaled type and headers", asy
     page.getByRole("button", { name: "Comm", exact: true }),
   ).toBeVisible();
   const menu = await openCommandMenu(page, "Table");
-  await expect(menu.getByRole("menuitem", { name: /Import/ })).toBeDisabled();
-  await expect(menu.getByRole("menuitem", { name: /Export/ })).toBeDisabled();
+  await expect(menu.getByRole("menuitem", { name: /Import/ })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /Export/ })).toBeEnabled();
   await menu.getByRole("menuitem", { name: /Auto-fit Columns/ }).click();
   const labels = page
     .locator(active)

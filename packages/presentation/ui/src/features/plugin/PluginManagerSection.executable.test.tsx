@@ -244,17 +244,29 @@ describe("PluginManagerSection", () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText("Failed to load the plugin entry.")).toBeTruthy();
+        // antd v6 的错误确认框同时渲染弹窗标题与确认标题两个节点。
+        expect(
+          screen.getAllByText("Failed to load the plugin entry.").length,
+        ).toBeGreaterThan(0);
       });
+      expect(screen.getByText("test stub")).toBeTruthy();
       expect(installPluginEntry).not.toHaveBeenCalled();
     });
 
-    it("executablePlugins 不支持 → 报错不预览不安装", async () => {
+    it("executablePlugins 不支持 → 普通可执行插件报错且不安装", async () => {
       const registry = new PluginRegistry();
-      const previewPluginEntry = vi.fn();
+      const installPluginEntry = vi.fn();
+      // 预览先于能力检查：需要先解析清单资源判断是否为纯 JSON 设备包。
+      const previewPluginEntry = vi.fn(
+        async (): Promise<Result<PluginManifest>> => ({
+          ok: true as const,
+          value: manifestJson,
+        }),
+      );
       setHostWithPlugin(registry, {
         capabilities: browserCaps, // executablePlugins: false
         previewPluginEntry,
+        installPluginEntry,
       });
       renderSection();
 
@@ -272,7 +284,8 @@ describe("PluginManagerSection", () => {
       await waitFor(() => {
         expect(screen.getByText(/Executable plugins are not supported/i)).toBeTruthy();
       });
-      expect(previewPluginEntry).not.toHaveBeenCalled();
+      expect(previewPluginEntry).toHaveBeenCalledOnce();
+      expect(installPluginEntry).not.toHaveBeenCalled();
       expect(registry.list()).toHaveLength(0);
     });
   });

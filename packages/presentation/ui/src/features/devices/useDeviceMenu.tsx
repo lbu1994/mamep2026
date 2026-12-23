@@ -3,7 +3,6 @@ import type { SheetId } from "@mamep2026/domain";
 import { sameDevice } from "@mamep2026/domain";
 import { useAppStore } from "../../state/app-store";
 import { type Entry, openManager, useDevices, issue } from "./state";
-import { feedback, openDeviceSettings } from "./feedback";
 import type { MenuProps } from "antd/es/menu";
 import {
   CheckOutlined,
@@ -65,6 +64,7 @@ export function useDeviceMenu(sheetId: SheetId) {
       if (!sheet || sheet.device !== binding) return;
       changeSheet(sheet, preview(sheet, undefined, "detach").after);
       useDevices.setState({ panel: undefined });
+      const { feedback } = await import("./feedback");
       feedback(
         message,
         zh
@@ -102,7 +102,7 @@ export function useDeviceMenu(sheetId: SheetId) {
     options.push({
       key: "install",
       label: zh ? "管理插件" : "Manage plugins",
-      onClick: openDeviceSettings,
+      onClick: () => void import("./feedback").then((m) => m.openDeviceSettings()),
     });
   const detail = binding
     ? binding.displayName +
