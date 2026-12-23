@@ -39,7 +39,6 @@ export const zhTable = {
     bitToggle: "切换位 {{bit}}",
     bitToggleLabel: "切换第 {{bit}} 位，第 {{row}} 行，地址 {{address}}",
     emptyAddressTooltip: "请先填写合法地址以启用该控件。",
-    connectDevice: "连接设备",
     connectBeforeCommunication: "请先连接设备，再进行读取、写入或轮询。",
     typeCountMismatchTooltip: "行范围长度与所选数据类型不匹配。",
     addRow: "新增行",

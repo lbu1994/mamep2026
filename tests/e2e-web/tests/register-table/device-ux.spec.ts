@@ -42,6 +42,31 @@ test.beforeEach(async ({ page }) => {
     .click();
   await expect(page.locator(".device-preview")).toBeHidden();
 });
+test("The linked device appears left of the address and the menu keeps its action label", async ({
+  page,
+}) => {
+  const heading = page.locator(".table-heading:visible");
+  const device = heading.getByText("Motor monitor", { exact: true });
+  const label = heading.getByText("Slave Address:", { exact: true });
+  for (const width of [1600, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(device).toBeVisible();
+    const nameBox = await device.boundingBox();
+    const addressBox = await label.boundingBox();
+    if (!nameBox || !addressBox) throw Error("Missing device or address label");
+    expect(nameBox.x + nameBox.width).toBeLessThan(addressBox.x);
+    const nameCenter = nameBox.y + nameBox.height / 2;
+    const addressCenter = addressBox.y + addressBox.height / 2;
+    expect(Math.abs(nameCenter - addressCenter)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button", { name: "Table", exact: true }).hover();
+  const picker = page.getByRole("menuitem", { name: /Select device/ });
+  await expect(picker).toHaveText("Select device");
+  await picker.hover();
+  await page.getByRole("menuitem", { name: "Unlink device", exact: true }).click();
+  await expect(device).toHaveCount(0);
+  await expect(label).toBeVisible();
+});
 test("Browser resizes from the left edge, reviews hidden items and locates the new row", async ({
   page,
 }) => {

@@ -104,22 +104,18 @@ export function useDeviceMenu(sheetId: SheetId) {
       label: zh ? "管理插件" : "Manage plugins",
       onClick: () => void import("./feedback").then((m) => m.openDeviceSettings()),
     });
-  const detail = binding
-    ? binding.displayName +
-      (current ? "" : zh ? "（不可用）" : " (Unavailable)")
-    : zh
-      ? "无"
-      : "None";
+  const selectedDevice = binding
+    ? {
+        name: binding.displayName,
+        status: current ? "" : zh ? "（不可用）" : " (Unavailable)",
+      }
+    : undefined;
   const items: NonNullable<MenuProps["items"]> = [
     {
       key: "device-picker",
       popupClassName: "register-command-submenu",
       icon: <DatabaseOutlined aria-hidden />,
-      label: (
-        <span>
-          {zh ? "选择设备" : "Select device"} <small>{detail}</small>
-        </span>
-      ),
+      label: zh ? "选择设备" : "Select device",
       children: options,
     },
     {
@@ -156,5 +152,5 @@ export function useDeviceMenu(sheetId: SheetId) {
         useDevices.setState({ panel: panel ? undefined : sheetId }),
     },
   ];
-  return { items, title: zh ? "设备" : "Device" };
+  return { items, title: zh ? "设备" : "Device", selectedDevice };
 }

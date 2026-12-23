@@ -13,6 +13,7 @@ export function TableHeading({ model }: { model: ReturnType<typeof useRegisterTa
   const { tableTypeTitle, slaveAddressInputId, t, sheetId } = model.tableContributionsModel;
   const { activeProtocol, slaveAddress, setSheetSlaveAddress } = model.tableSettingsModel;
   const { addressOptionHeight } = model.tableControlsModel;
+  const { selectedDevice } = model.actionMenuModel;
   const { selectedRowIds } = model.tableSelectionModel;
   const { rows, query, visibleRows } = model.tableSearchModel;
   return (
@@ -20,6 +21,15 @@ export function TableHeading({ model }: { model: ReturnType<typeof useRegisterTa
       <strong title={tableTypeTitle}>{tableTypeTitle}</strong>
       <div className="table-heading__details">
         <span className="table-toolbar__slave">
+          {selectedDevice && (
+            <span
+              className="table-toolbar__device"
+              title={selectedDevice.name + selectedDevice.status}
+            >
+              <span>{selectedDevice.name}</span>
+              {selectedDevice.status}
+            </span>
+          )}
           <label htmlFor={slaveAddressInputId} className="table-toolbar__slave-label">
             {activeProtocol === "tcp" ? t("table.unitIdLabel") : t("table.slaveAddressLabel")}
           </label>

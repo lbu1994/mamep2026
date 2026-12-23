@@ -40,7 +40,6 @@ export const enTable = {
     bitToggle: "Toggle bit {{bit}}",
     bitToggleLabel: "Toggle bit {{bit}}, row {{row}}, address {{address}}",
     emptyAddressTooltip: "Set a valid address first to enable this control.",
-    connectDevice: "Connect Device",
     connectBeforeCommunication: "Connect the device before reading, writing, or polling.",
     typeCountMismatchTooltip: "The row range length does not match the selected data type.",
     addRow: "Add Row",

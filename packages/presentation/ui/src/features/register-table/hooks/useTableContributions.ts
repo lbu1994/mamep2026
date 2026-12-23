@@ -66,7 +66,6 @@ export function useTableContributions(props: RegisterTableProps) {
   const communicationAvailable = isCommunicationAvailable(connectionState);
   const communicationReasonId = useId();
   const slaveAddressInputId = useId();
-  const setConnectionModalOpen = useAppStore((s) => s.setConnectionModalOpen);
 
   return {
     tableTypeTitle,
@@ -88,7 +87,6 @@ export function useTableContributions(props: RegisterTableProps) {
     sheetType,
     dataTypeResolver,
     i18n,
-    setConnectionModalOpen,
     toolbarActions,
   };
 }

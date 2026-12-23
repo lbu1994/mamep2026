@@ -225,18 +225,13 @@ describe("RegisterTable 离线通信操作门控", () => {
       readAllRows.mockClear();
       readRow.mockClear();
       writeRow.mockClear();
-      useAppStore.setState({
-        connectionState: state,
-        connectionModalOpen: false,
-      });
+      useAppStore.setState({ connectionState: state });
       await openRegisterMenu("Comm");
       expect(screen.getByRole("menuitem", { name: /Read All/ }).getAttribute("aria-disabled")).toBe(
         "true",
       );
-      const connectButton = screen.getByRole("menuitem", { name: /Connect Device/ });
-      fireEvent.click(connectButton);
-      expect(useAppStore.getState().connectionModalOpen).toBe(true);
-      useAppStore.setState({ connectionModalOpen: false });
+      expect(screen.queryByRole("menuitem", { name: /Connect Device/ })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Comm" }));
 
       const communicationControls = [
         ...screen.getAllByRole("button", { name: /^Read row / }),

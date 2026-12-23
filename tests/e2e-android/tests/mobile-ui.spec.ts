@@ -4,7 +4,7 @@
  * 覆盖手机竖屏（< 1024px 断点）下的可观察结果：
  * - 侧栏 / 底部面板由顶栏按钮打开的抽屉呈现；
  * - 表头保留从站地址选择器，表格菜单提供进制、写后回读、撤销和自适应列布局，
- *   离线通信菜单提供 Connect device，Read All 仅在通信可用后出现；
+ *   The offline Comm menu disables Read All and omits Connect Device.
  * - 硬件返回键（`@capacitor/app`）：有覆盖层时关抽屉且不离开应用，无覆盖层时最小化到后台。
  *
  * **为何不用 `document.visibilityState` 判定后台**（真机实测）：Playwright 经 CDP
@@ -79,7 +79,11 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
   const toolbar = page.locator(".register-table__summary:visible");
   await expect(toolbar.getByRole("combobox", { name: /slave address/i })).toBeVisible();
   await tapControl(page, toolbar.getByRole("button", { name: "Comm", exact: true }));
-  await expect(page.getByRole("menuitem", { name: /Connect device/i })).toBeVisible();
+  const commMenu = page.getByRole("menu", { name: "Comm", exact: true });
+  const readAll = commMenu.getByRole("menuitem", { name: /Read All/i });
+  await expect(readAll).toBeVisible();
+  await expect(readAll).toBeDisabled();
+  await expect(commMenu.getByRole("menuitem", { name: /Connect device/i })).toHaveCount(0);
   await tapControl(page, toolbar.getByRole("button", { name: "Table", exact: true }));
   const menu = page.getByRole("menu", { name: "Table", exact: true });
   for (const name of [/Undo/, /Redo/, /Auto-fit Columns/, /write verification/i, /Address.*DEC/]) {

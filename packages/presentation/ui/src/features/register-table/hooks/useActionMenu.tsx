@@ -1,10 +1,6 @@
 import {useDeviceMenu} from "../../devices/useDeviceMenu";
 import type { MenuProps } from "antd/es/menu";
-import {
-  ApiOutlined,
-  ReloadOutlined,
-  StopOutlined,
-} from "@ant-design/icons";
+import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { tableShortcut } from "../../../shared/keyboard/shortcuts";
 import { CommandLabel } from "../components/toolbar/CommandLabel";
 import type { useTableContributions } from "./useTableContributions";
@@ -24,8 +20,7 @@ export function useActionMenu(
   tableControlsModel: ReturnType<typeof useTableControls>,
   readAllModel: ReturnType<typeof useReadAll>,
 ) {
-  const { t, communicationAvailable, setConnectionModalOpen, toolbarActions, host, sheetType } =
-    tableContributionsModel;
+  const { t, communicationAvailable, toolbarActions, host, sheetType } = tableContributionsModel;
   const { visibleRows, handlePluginToolbarAction } = tableSearchModel;
   const { selectedIds } = rowActionsModel;
   const { setSelectedRowIds } = tableSelectionModel;
@@ -67,16 +62,6 @@ export function useActionMenu(
     { type: "group", label: t("topbar.settings"), children: settingsItems },
   ];
   const transferItems: NonNullable<MenuProps["items"]> = [
-    ...(!communicationAvailable && !readAllRunning
-      ? [
-          {
-            key: "connect",
-            icon: <ApiOutlined />,
-            label: t("table.connectDevice"),
-            onClick: () => setConnectionModalOpen(true),
-          },
-        ]
-      : []),
     {
       key: "read",
       icon: readAllRunning ? <StopOutlined /> : <ReloadOutlined />,
@@ -128,5 +113,11 @@ export function useActionMenu(
       ]
     : transferItems;
 
-  return { directActions, tableMenuItems, commMenuItems, selectionMenu };
+  return {
+    directActions,
+    tableMenuItems,
+    commMenuItems,
+    selectionMenu,
+    selectedDevice: devices.selectedDevice,
+  };
 }
