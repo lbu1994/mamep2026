@@ -143,7 +143,7 @@ TCP：
 - **串口选择器**：P0 门禁的人工点选步骤（见第 8 节）。
 - **真机**：RTU 真实 COM 口与真实从站设备的 TCP 通信。模拟测试不能替代真机（AGENTS.md §6）。
 
-`pnpm test:winform` 不纳入 `pnpm test`（需要 .NET SDK 8），也不纳入 `pnpm test:all`；按 [测试架构 §1.19](../../quality/testing/测试架构.md#119-winform-宿主测试) 作为专项执行。
+`pnpm test:winform` 不纳入 `pnpm test`（需要 .NET SDK 8），由 `pnpm test:all` 的固定步骤执行；分层说明见 [测试架构 §1.19](../../quality/testing/测试架构.md#119-winform-宿主测试)。
 
 ## 8. P0 验证结论（Web Serial 门禁）
 

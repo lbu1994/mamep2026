@@ -1,9 +1,17 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { discoverPrivatePluginDirectories } from "../test/private-plugin-tests.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -71,6 +79,51 @@ test("test-all executes each orchestrated suite step exactly once", async () => 
     1,
     "acceptance must run exactly once",
   );
+  const packageJson = JSON.parse(await read("package.json"));
+  for (const step of [
+    "test:plugins:private",
+    "test:winform",
+    "test:e2e:winform",
+  ]) {
+    assert.equal(
+      steps.filter((candidate) => candidate === step).length,
+      1,
+      `${step} must run exactly once in test:all`,
+    );
+    assert.ok(packageJson.scripts[step], `${step} must exist`);
+  }
+});
+
+test("private plugin tests are discovered dynamically without a plugin list", async () => {
+  const source = await read("scripts/test/private-plugin-tests.mjs");
+  assert.match(source, /plugins", "vitest\.config\.ts"/);
+  assert.doesNotMatch(source, /memobus/);
+
+  const root = mkdtempSync(path.join(os.tmpdir(), "mamep-private-plugins-"));
+  try {
+    const write = (relativePath) => {
+      const file = path.join(root, relativePath);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, "");
+    };
+    write("plugins/private-a/src/a.test.ts");
+    write("plugins/public-b/package.json");
+    write("plugins/public-b/src/b.test.ts");
+    write("plugins/group/private-c/tests/integration/c.test.ts");
+    write("plugins/group/empty/src/readme.md");
+    write("plugins/group/workspace-d/package.json");
+    write("plugins/group/workspace-d/src/d.test.ts");
+    write("plugins/node_modules/src/x.test.ts");
+
+    assert.deepEqual(
+      discoverPrivatePluginDirectories(root).map((directory) =>
+        path.relative(root, directory).replaceAll("\\", "/"),
+      ),
+      ["plugins/group/private-c", "plugins/private-a"],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("plugin integration tests belong to plugin packages and run in the unit step", async () => {

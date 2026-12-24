@@ -87,7 +87,7 @@ pnpm --filter @mamep2026/e2e-winform exec playwright test workspace.spec.ts
 pnpm test
 ```
 
-- `pnpm test:winform` 不纳入 `pnpm test`，也不纳入 `pnpm test:all`；它是独立的专项，与虚拟串口测试的组织方式相同。
+- `pnpm test:winform` 不纳入 `pnpm test`，由 `pnpm test:all` 的固定步骤执行。
 - C# 测试覆盖协议解析与校验、应答与事件的 JSON 形状、错误码（与 Android 同源），以及基于回环端口的 TCP 管道。
 - Framework 连接取消适配还覆盖连接等待期间取消、超时关闭、迟到错误、成功后解除取消监听和原始连接错误保留。本地关闭测试等待读循环实际结束后再检查回调，不使用固定观察延迟。
 - 页面侧测试覆盖桥的乱序应答、超时、迟到应答，以及宿主 TCP 路由写出的 Modbus FC03 字节帧。
@@ -96,7 +96,7 @@ pnpm test
 
 在可交互的 Windows 桌面运行。专项命令先执行 `build:plugins` 和 `build:winform`，
 再运行 [主程序用例](../../tests/e2e-winform/tests) 和各插件的 `tests/e2e/winform/`。
-测试期间窗口会自动打开和关闭，请勿手动操作。此专项独立于 `pnpm test` 和 `pnpm test:all`。
+测试期间窗口会自动打开和关闭，请勿手动操作。此专项不纳入 `pnpm test`，由 `pnpm test:all` 的固定步骤执行。
 根命令将日志写入 `test-reports/run-<时间戳>/e2e-winform.log`。
 
 [启动脚本](../../tests/e2e-fixtures/src/winform.ts) 为每个用例创建临时 WebView2 用户目录，

@@ -1,7 +1,7 @@
 {
   "name": "mamep2026",
   "private": true,
-  "version": "0.33.2",
+  "version": "0.33.3",
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "main": "dist-electron/main.js",
@@ -57,7 +57,8 @@
     "preview": "pnpm --filter @mamep2026/web preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:plugins": "node scripts/lib/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" --filter \"./plugins/*/*\" test"
+    "test:plugins": "node scripts/lib/run-logged.mjs plugins -- pnpm --filter \"./plugins/*\" --filter \"./plugins/*/*\" test",
+    "test:plugins:private": "node scripts/lib/run-logged.mjs plugins-private -- node scripts/test/private-plugin-tests.mjs"
   },
   "devDependencies": {
     "@mamep2026/plugin-ui": "workspace:*",

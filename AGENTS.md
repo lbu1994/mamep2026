@@ -177,7 +177,8 @@ Windows 下优先用 PowerShell 7（`pwsh`）和 UTF-8。按实际终端选择�
 - 串口、TCP、Android 和真实设备行为：模拟测试不能替代相应真机或虚拟端口验证。
 
 - 测试命令见[开发指南](docs/DEVELOPMENT_GUIDE.md#常用命令)。`pnpm test:all` 自行编排服务和从站，
-  执行前检查进程冲突。它不含需要已授权真机的 `pnpm test:e2e:android` 和宿主测试 `pnpm test:winform`。
+  执行前检查进程冲突。它包含 WinForm 宿主单测与 WebView2 集成测试（需要可交互 Windows 桌面、.NET SDK 8 和 WebView2 Runtime）
+  以及私有插件测试，仅不含需要已授权真机的 `pnpm test:e2e:android`。
 - Playwright 使用系统 Edge，不额外下载 Chromium。
 - Turborepo 输出被 TUI 吞掉时，可先执行 `$env:TURBO_UI = "0"`。
 - 不得通过删除、跳过、弱化测试，或修改断言来制造通过结果。

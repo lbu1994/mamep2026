@@ -77,9 +77,9 @@ Mamep2026 是一款面向嵌入式开发和设备调试的跨平台 Modbus 工�
 - `pnpm test:e2e:real`：编排 Web、Electron 和 VSCode 的实际端口联调，默认使用 com0com 串口对和仓库软件从站；缺少环境时输出跳过原因，不代表真实硬件通过。
 - `pnpm test:serial:virtual`：运行虚拟串口验证。
 - `pnpm test:perf:production`：构建浏览器生产产物，运行系统 Edge 下的性能门禁。
-- `pnpm test:winform`：运行 C# 宿主专项测试，需要 .NET SDK 8。
-- `pnpm test:e2e:winform` 在 Windows 桌面启动生产版 `Mamep2026.exe`，由 Playwright 操作 WebView2。使用本机 TCP 回环和模拟 Web Serial，无需连接设备。该专项需单独执行。
-- `pnpm test:all`：依次运行三端实际端口联调、包测试、验收、Web E2E、生产 Web 性能门禁、Electron/VSCode E2E、虚拟串口、lint 和类型检查；失败即停止，不包含 Android 真机 E2E 或 C# 宿主专项。
+- `pnpm test:winform`：运行 C# 宿主单元测试，需要 .NET SDK 8。
+- `pnpm test:e2e:winform` 在 Windows 桌面启动生产版 `Mamep2026.exe`，由 Playwright 操作 WebView2。使用本机 TCP 回环和模拟 Web Serial，无需连接设备，需要可交互的 Windows 桌面。
+- `pnpm test:all`：依次运行三端实际端口联调、包测试、私有插件测试、验收、WinForm 宿主单测、Web E2E、生产 Web 性能门禁、Electron/VSCode/WinForm E2E、虚拟串口、lint 和类型检查；失败即停止，仅不包含 Android 真机 E2E。
 - `pnpm lint`、`pnpm typecheck`：运行全仓库 ESLint 与 TypeScript 检查。
 - `pnpm format`、`pnpm format:check`：格式化或检查格式。
 
