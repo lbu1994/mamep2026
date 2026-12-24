@@ -13,9 +13,9 @@
 
 生产模式从 `dist/media/` 加载静态资源，所有资源 URI 经 `asWebviewUri()` 重写，`localResourceRoots` 只允许 media 目录。构建期 CSP 使用 `webview.cspSource`，禁止远程脚本与 `'unsafe-inline'` 脚本，只为 Ant Design CSS-in-JS 放行 `style-src 'unsafe-inline'`。唯一的内联脚本是两条经精确 SHA-256 哈希授权的脚本：插件沙箱引导脚本，以及首屏主题前置脚本；后者的哈希由 bundled CSP 原样保留到 Webview CSP。
 
-首屏主题：扩展生成 HTML 时把 `activeColorTheme` 映射后的 `light` / `dark` 写入根 `<html data-mamep-host-theme>`（`webview/host-theme.ts`）。前置脚本据此在共享 UI 模块加载前着色，且优先于 Webview 启动缓存，使 VSCode 首帧与编辑器主题一致。主题变化后的事件仍经 `color-theme-changed` 推送，只影响面板重建时的首帧。
+[扩展生成 HTML](../../../../apps/vscode-extension/src/webview-html.ts) 时，将编辑器明暗模式写入根元素的 `data-mamep-host-theme`，将 `vscode.env.language` 解析为 `zh-CN` 或 `en-US` 后写入 `data-mamep-language`。原先编辑器主题优先于缓存。现在固定主题优先，自动模式才跟随编辑器。收到 `color-theme-changed` 后只更新运行时颜色，不修改工作区偏好。已有语言选择优先于编辑器语言。
 
-开发模式仅在 `MAMEP_DEV_URL` 存在时用 iframe 加载 Vite dev server，以复用热更新；iframe 地址携带 `mamepHostTheme=light|dark` 查询参数，由 dev 变换写入根 `<html data-mamep-host-theme>`，与生产注入等价；生产构建不得依赖 dev server，e2e 必须验证本地资源路径、bridge 注入和 CSP 不含 dev 地址。
+开发模式仅在 `MAMEP_DEV_URL` 存在时用 iframe 加载 Vite dev server。iframe 查询参数 `mamepHostTheme` 和 `mamepLanguage` 经白名单校验后写入相同的根元素属性。生产构建不依赖 dev server。
 
 ### Webview RPC 与生命周期
 
@@ -71,7 +71,7 @@ Promise，等待会话释放；宿主插件在扩展停用时注销。完整规�
 
 - request `get-color-theme` 查询当前浅/深主题；
 - event `color-theme-changed` 在编辑器主题变化或面板重新可见时推送；
-- VSCode 高对比度主题先映射到 dark 基础模式，再由完整主题令牌层覆盖中性色。
+- 自动模式下，高对比度浅色和深色分别映射到 `light` 和 `dark`，再使用编辑器的中性色。
 
 主面板采用单实例：重复执行命令只 reveal 现有面板；注册 Webview panel serializer 以支持 VSCode 重载恢复。主题订阅、消息订阅、面板 dispose 和通信释放都必须进入扩展订阅或显式释放路径。恢复工作区后保持离线，不自动发送设备请求。
 

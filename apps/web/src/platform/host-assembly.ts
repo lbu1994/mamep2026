@@ -18,9 +18,11 @@
  *   表现为通信日志一条变两条（已修 bug 的回归防护）。
  * - 释放由本模块的 abort 监听统一负责（退订 visibilitychange + `host.dispose()`）。
  */
+import { watchSystemTheme } from "../bootstrap/environment";
 import type {
   RegisterRow,
   RegisterSheet,
+  ResolvedTheme,
   Result,
   RowId,
   Workspace,
@@ -95,6 +97,7 @@ export const loadPlatformHostFactory: PlatformHostFactoryLoader =
 
 /** 装配编排写入 UI 的唯一端口（由 composition root 用 store 动作实现，见 `store-sinks.ts`）。 */
 export interface HostAssemblySinks {
+  setSystemTheme(theme: ResolvedTheme): void;
   /** 置 Host 装配状态（`"ready"` / `"failed"`；启动骨架据此切换）。
    *  起 `"ready"` 的含义是「宿主装配 + 工作区加载 + 插件就绪」（见 `wireHost` 的就绪门）：
    * 外壳的侧栏 / 底部面板 / 已打开 Tab / 表与行全部派生自工作区，必须等它就位再渲染，否则首屏闪烁。 */
@@ -245,6 +248,7 @@ function wireHost(
   backgroundCleanups.add(bindPluginTranslations(host.pluginRegistry));
   sinks.setHost(host);
   sinks.setActiveHost(host);
+  if (host.platform !== "vscode") watchSystemTheme(signal, sinks.setSystemTheme);
 
   // 首屏必需接线：消息、保存状态和连接状态。通信日志与轮询结果不影响初始界面，
   // 在首屏绘制后再订阅（恢复工作区保持离线，期间不会产生设备请求）。

@@ -26,6 +26,7 @@ export function createStoreSinks(deps: StoreSinksDeps): HostAssemblySinks {
     },
     setHost: (host) => store().setHost(host),
     setActiveHost: deps.setActiveHost,
+    setSystemTheme: (theme) => store().setSystemTheme(theme),
     setDataTypeResolver: (resolver) => {
       store().setDataTypeResolver(resolver);
       reconcile();

@@ -18,7 +18,6 @@ import {
   parseBootPreferences,
   readBootPreferences,
   readHostTheme,
-  resolveBootPreferences,
   writeBootPreferences,
   type BootPreferences,
   type BootPreferencesStorage,
@@ -236,7 +235,7 @@ describe("hydrateBootPreferences", () => {
   });
 });
 
-describe("宿主主题标记（VSCode 编辑器主题优先于缓存）", () => {
+describe("Editor theme and cached preferences", () => {
   it("readHostTheme：仅 light / dark 有效，其余返回 null", () => {
     const element = (value: string | undefined) => ({
       lang: "en",
@@ -249,22 +248,21 @@ describe("宿主主题标记（VSCode 编辑器主题优先于缓存）", () => 
     expect(readHostTheme(null)).toBeNull();
   });
 
-  it("resolveBootPreferences：宿主主题只覆盖主题，其余字段保留缓存", () => {
-    expect(resolveBootPreferences(DARK_ZH, "light")).toEqual({
-      ...DARK_ZH,
-      theme: "light",
-    });
-    expect(resolveBootPreferences(DARK_ZH, null)).toEqual(DARK_ZH);
-    expect(resolveBootPreferences(null, "dark")).toEqual({
-      ...DEFAULT_BOOT_PREFERENCES,
-      theme: "dark",
-    });
-    expect(resolveBootPreferences(null, null)).toEqual(
-      DEFAULT_BOOT_PREFERENCES,
-    );
+  it("keeps automatic mode while resolving editor colors and the initial language", () => {
+    const documentElement = { lang: "", dataset: {
+      mamepHostTheme: "dark", mamepLanguage: "zh-CN", mamepTheme: "",
+    } };
+    const applied = hydrateBootPreferences({ storage: null, documentElement, initI18n: vi.fn() });
+    expect(applied).toEqual({ ...DEFAULT_BOOT_PREFERENCES, theme: "auto", language: "zh-CN" });
+    expect(documentElement.dataset.mamepTheme).toBe("dark");
+    expect(useAppStore.getState().systemTheme).toBe("dark");
+    expect(useAppStore.getState().theme).toBe("dark");
+    expect(documentElement.lang).toBe("zh-CN");
+    useAppStore.getState().setSystemTheme("light");
+    useAppStore.getState().setLanguage("en-US");
   });
 
-  it("hydrateBootPreferences：宿主主题覆盖缓存主题并写入 <html>（语言仍取缓存）", () => {
+  it("keeps both fixed colors and language when the editor differs", () => {
     const { storage } = makeStorage({
       [BOOT_PREFERENCES_KEY]: payload(DARK_ZH),
     });
@@ -284,10 +282,10 @@ describe("宿主主题标记（VSCode 编辑器主题优先于缓存）", () => 
       documentElement,
     });
 
-    expect(applied).toEqual({ ...DARK_ZH, theme: "light" });
-    expect(setPreferences).toHaveBeenCalledWith({ ...DARK_ZH, theme: "light" });
+    expect(applied).toEqual(DARK_ZH);
+    expect(setPreferences).toHaveBeenCalledWith(DARK_ZH);
     expect(initI18n).toHaveBeenCalledWith("zh-CN");
-    expect(documentElement.dataset.mamepTheme).toBe("light");
+    expect(documentElement.dataset.mamepTheme).toBe("dark");
   });
 
   it("宿主属性名与前置脚本 / VSCode 扩展约定一致", () => {
@@ -334,6 +332,25 @@ describe("installPreferencesCache", () => {
       });
     } finally {
       unsubscribe();
+    }
+  });
+
+  it("seeds the cache on first load but does not write when only system colors change", () => {
+    const { storage } = makeStorage();
+    const setItem = vi.spyOn(storage, "setItem");
+    const state = useAppStore.getState();
+    state.setTheme("auto");
+    const off = installPreferencesCache(storage);
+    try {
+      state.setLoaded();
+      const workspace = useAppStore.getState().workspace;
+      state.setSystemTheme("dark");
+      expect(useAppStore.getState().workspace).toBe(workspace);
+      expect(readBootPreferences(storage)?.theme).toBe("auto");
+      expect(setItem).toHaveBeenCalledOnce();
+    } finally {
+      off();
+      useAppStore.setState({ loaded: false, systemTheme: "light" });
     }
   });
 

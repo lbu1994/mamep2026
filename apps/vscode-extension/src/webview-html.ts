@@ -1,3 +1,4 @@
+import { initialLanguage } from "@mamep2026/domain";
 import * as fs from "node:fs";
 import * as vscode from "vscode";
 import { type ColorThemeKind } from "@mamep2026/platform-api";
@@ -14,7 +15,7 @@ export function getWebviewHtml(
   if (devUrl === undefined) return getProdHtml(webview, extensionUri, theme);
   // dev 模式：主 frame 以 iframe 加载 dev server + 中继脚本桥接 window.mamepHost
   // （详见 webview/html.ts；iframe 内应用用 postMessage 桥，主 frame 中继到扩展宿主）。
-  return getDevHtml({ devUrl, theme });
+  return getDevHtml({ devUrl, theme, language: initialLanguage(vscode.env.language) });
 }
 
 /**
@@ -38,6 +39,7 @@ function getProdHtml(
   const indexHtml = withHostThemeAttribute(
     fs.readFileSync(vscode.Uri.joinPath(mediaUri, "index.html").fsPath, "utf8"),
     theme,
+    initialLanguage(vscode.env.language),
   );
   const bridgeUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaUri, "vscode-bridge.js"));
   const toWebviewUri = (mediaPath: string): string =>

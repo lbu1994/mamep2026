@@ -1,5 +1,5 @@
 import { useToolWindows } from "../../features/plugin/tool-windows";
-import type { RowId, SheetId } from "@mamep2026/domain";
+import { resolveTheme, type RowId, type SheetId } from "@mamep2026/domain";
 import type { RegisterAddressLayout } from "@mamep2026/domain";
 import { applyLanguage } from "../../i18n";
 import { initializeSheetNameCounters } from "../../features/sheet/sheet-naming";
@@ -41,7 +41,7 @@ export function createWorkspaceSlice(set: StoreSetter, get: StoreReader) {
         // 会话态活动表让位给新加载的工作区（否则导入后可能残留指向旧表的 id）。
         activeSheetId: null,
         // 加载工作区时回填持久化的主题，避免刷新后恒为浅色。
-        theme: workspace.preferences.theme ?? state.theme,
+        theme: resolveTheme(workspace.preferences.theme, state.systemTheme),
         // 加载工作区时回填用户自定义主题主色（null=默认品牌蓝）。
         themePrimary: workspace.preferences.themePrimary ?? null,
         // 加载/重置工作区后撤销历史无意义（新上下文），清空（会话状态不持久化，§24.4）。
@@ -171,9 +171,14 @@ export function createPreferencesSlice(set: StoreSetter) {
           preferences: { ...state.workspace.preferences, textSize },
         },
       })),
+    setSystemTheme: (systemTheme) =>
+      set((state) => ({
+        systemTheme,
+        theme: resolveTheme(state.workspace.preferences.theme, systemTheme),
+      })),
     setTheme: (theme) =>
       set((state) => ({
-        theme,
+        theme: resolveTheme(theme, state.systemTheme),
         workspace: {
           ...state.workspace,
           preferences: { ...state.workspace.preferences, theme },

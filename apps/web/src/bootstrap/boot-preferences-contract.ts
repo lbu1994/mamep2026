@@ -15,13 +15,9 @@ export const BOOT_PREFERENCES_KEY = "mamep:preferences";
 /** 载荷版本：结构变更时递增，旧版本一律视为无效（退回默认值）。 */
 export const BOOT_PREFERENCES_VERSION = 0;
 
-/** 缓存缺失 / 无效、且没有宿主标记时使用的首屏主题。 */
-export const BOOT_DEFAULT_THEME = "light";
+export const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
-/**
- * 宿主主题标记（`<html data-mamep-host-theme="light|dark">`）。
- * 仅 VSCode 生产 Webview 写入（编辑器主题），存在且合法时优先于启动缓存。
- */
+/** The editor supplies the system theme in automatic mode. */
 export const HOST_THEME_ATTRIBUTE = "data-mamep-host-theme";
 
 /** `HOST_THEME_ATTRIBUTE` 对应的 `dataset` 键（驼峰形式）。 */

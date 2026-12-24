@@ -278,6 +278,22 @@ describe("themeConfig（VSCode 完整主题注入 ConfigProvider）", () => {
     );
   });
 
+  it("uses editor colors only in automatic mode, including same-brightness switches", () => {
+    const state = useAppStore.getState();
+    state.setSystemTheme("dark");
+    state.setThemeConfig(buildTheme(true));
+    render(<MamepApp />);
+    const root = document.documentElement;
+    expect(root.hasAttribute("data-mamep-editor-colors")).toBe(true);
+    act(() => state.setTheme("dark"));
+    expect(root.hasAttribute("data-mamep-editor-colors")).toBe(false);
+    act(() => state.setSystemTheme("light"));
+    expect(root.dataset.mamepTheme).toBe("dark");
+    act(() => state.setTheme("auto"));
+    expect(root.dataset.mamepTheme).toBe("light");
+    expect(root.hasAttribute("data-mamep-editor-colors")).toBe(true);
+  });
+
   it("store.themeConfig 为 null 时回退 buildTheme 两态（浏览器/Electron 路径）", () => {
     useAppStore.getState().setThemeConfig(null);
     useAppStore.getState().setTheme("dark");

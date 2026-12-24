@@ -36,6 +36,8 @@ import type { MamepHostEvent, HostDebugState } from "./host-message";
 export interface MamepHostApi {
   /** 渲染进程据此识别运行于 Electron。 */
   readonly platform: "electron";
+  /** Initial UI language, available before the first workspace request. */
+  readonly bootstrap?: { readonly version: 0; readonly language: "zh-CN" | "en-US" };
   getCapabilities(): Promise<Result<PlatformCapabilities>>;
   getAppVersion(): Promise<Result<string>>;
   copyTextToClipboard(text: string): Promise<Result<void>>;

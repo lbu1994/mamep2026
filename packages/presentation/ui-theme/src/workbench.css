@@ -147,7 +147,7 @@
 }
 
 /* 编辑器提供的中性色同样作用于表格、导航和浮层。 */
-[data-mamep-host-theme] :is(.ant-app, .mamep-mobile-drawer--sidebar) {
+[data-mamep-editor-colors] :is(.ant-app, .mamep-mobile-drawer--sidebar) {
   --mamep-bg-app: var(--ant-color-bg-layout);
   --mamep-bg-sidebar: var(--ant-color-bg-layout);
   --mamep-bg-nav: var(--ant-color-bg-container);

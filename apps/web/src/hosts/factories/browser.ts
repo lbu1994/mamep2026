@@ -11,6 +11,7 @@ import {
 } from "@mamep2026/platform-web";
 import { BrowserAppHost } from "../browser/AppHost";
 import type { PlatformHostFactory } from "../../platform/host-assembly";
+import { environmentLanguage } from "../../bootstrap/environment";
 import { IndexedDBPluginStore } from "../../plugins/indexeddb-plugin-store";
 
 export const createBrowserHost: PlatformHostFactory = ({ context }) => {
@@ -25,7 +26,7 @@ export const createBrowserHost: PlatformHostFactory = ({ context }) => {
     platform: platformHost,
     // 浏览器兼容性检测（PRD §8.3 / §15.7）：输入由组合根计算（含 ?compatMiss=1 强制缺失）。
     compatibilityEnv: context.compatibilityEnv,
-    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__),
+    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__, environmentLanguage()),
     mockTransport: context.mockTransport,
     // 插件持久化：IndexedDB 独立 key。
     pluginStore: new IndexedDBPluginStore(kv, __APP_VERSION__),

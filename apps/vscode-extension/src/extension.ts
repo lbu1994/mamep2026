@@ -31,6 +31,7 @@ import { DevFakeSerialFactory } from "./dev-fake-serial";
 import { createDevFakeTcpServer, type DevFakeTcpServer } from "./dev-fake-tcp";
 import type { PluginStorePort } from "@mamep2026/plugin-api/host";
 import { GlobalStatePluginStore } from "./plugin-store";
+import { initialLanguage } from "@mamep2026/domain";
 import { VscodeWorkspaceRepository } from "./workspace-repository";
 import { changeWorkspaceStorage, type WorkspaceStorageAction } from "./workspace-commands";
 import { errorEnvelope, extractMessageId, handleVscodeInvoke, type IpcDeps } from "./ipc";
@@ -343,6 +344,7 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showWarningMessage(message);
     },
     appVersion,
+    initialLanguage(vscode.env.language),
   );
 
   const activeDeps = createDeps(context, isDev, postEvent, hostPlugins, pluginStore, workspace);

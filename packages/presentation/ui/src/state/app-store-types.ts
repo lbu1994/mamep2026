@@ -11,6 +11,8 @@ import type {
   RowId,
   SheetId,
   SheetType,
+  ResolvedTheme,
+  ThemePreference,
   Workspace,
   WorkspaceRecoveryInfo,
 } from "@mamep2026/domain";
@@ -112,7 +114,8 @@ export interface AppStoreState {
   pendingDeleteSheetId: SheetId | null;
   /** 批量关闭（其他、左侧或右侧）确认弹窗状态；null 表示未在确认。 */
   pendingBulkClose: { kind: "others" | "right" | "left"; sheetId: SheetId } | null;
-  theme: "light" | "dark";
+  theme: ResolvedTheme;
+  systemTheme: ResolvedTheme;
   /** 所选主题色预设：null=内置 Ant Design 默认蓝；插件色=`<pluginId>:<colorId>`；随工作区持久化。 */
   themePrimary: string | null;
   /**
@@ -201,7 +204,8 @@ export interface AppStoreState {
     pendingBulkClose: { kind: "others" | "right" | "left"; sheetId: SheetId } | null,
   ) => void;
   setTextSize: (size: NonNullable<Workspace["preferences"]["textSize"]>) => void;
-  setTheme: (theme: "light" | "dark") => void;
+  setTheme: (theme: ThemePreference) => void;
+  setSystemTheme: (theme: ResolvedTheme) => void;
   /**
    * 所选主题色预设：null=内置默认蓝；插件色 = `<pluginId>:<colorId>`（完整预设 ID）。
    * 持久化到 workspace.preferences.themePrimary（随自动保存）。

@@ -82,8 +82,10 @@ async function invoke<T>(
   return { ok: true, value: response.payload as T };
 }
 
+const language = process.argv.find((arg) => arg.startsWith("--mamep-language="))?.split("=")[1];
 const api: MamepHostApi = {
   platform: "electron",
+  bootstrap: { version: 0, language: language === "zh-CN" ? "zh-CN" : "en-US" },
   getCapabilities(): Promise<Result<PlatformCapabilities>> {
     return invoke<PlatformCapabilities>("get-capabilities", {});
   },

@@ -80,6 +80,8 @@ export abstract class VscodeHostEnvironment {
 
   /** 主题 CSS 变量读取源（惰性委托 getComputedStyle；测试注入 fake）。 */
   private readonly cssVarSource: CssVarSource;
+  private themeRevision = 0;
+  private disposed = false;
 
   /** 帧调度（主题事件后延迟重读 CSS 变量）。 */
   private readonly scheduleFrame: (cb: () => void) => void;
@@ -135,9 +137,13 @@ export abstract class VscodeHostEnvironment {
     void this.applyColorThemeFromHost();
     this.scheduleApplyHostTheme();
     // 桥事件订阅：dispose 时退订（StrictMode 双挂载下避免旧 host 残留订阅重复投递）。
-    this.disposeBridgeEvents = bridge.onEvent((event: MamepHostEvent) => {
+    const unsubscribe = bridge.onEvent((event: MamepHostEvent) => {
       this.handleHostEvent(event);
     });
+    this.disposeBridgeEvents = () => {
+      this.disposed = true;
+      unsubscribe();
+    };
   }
 
   /** 宿主事件分发：会话事件 → 本地缓存 + 订阅者（payload 形状由 kind 契约保证，Zod 已校验）。 */
@@ -148,7 +154,8 @@ export abstract class VscodeHostEnvironment {
         break;
       case "color-theme-changed": {
         const { theme } = event.payload as { theme: ColorThemeKind };
-        useAppStore.getState().setTheme(theme);
+        this.themeRevision++;
+        useAppStore.getState().setSystemTheme(theme);
         // 主题变化后重读 CSS 变量并重建完整令牌（生产变量更新可能晚于事件，延迟一帧）。
         this.scheduleApplyHostTheme();
         break;
@@ -208,10 +215,10 @@ export abstract class VscodeHostEnvironment {
   }
 
   private async applyColorThemeFromHost(): Promise<void> {
+    const revision = this.themeRevision;
     const result = await this.bridge.getColorTheme();
-    if (result.ok) {
-      useAppStore.getState().setTheme(result.value);
-      // getColorTheme 就绪后再装配一次完整令牌（此时 store.theme 已反映宿主主题）。
+    if (result.ok && !this.disposed && revision === this.themeRevision) {
+      useAppStore.getState().setSystemTheme(result.value);
       this.scheduleApplyHostTheme();
     }
   }
@@ -228,8 +235,9 @@ export abstract class VscodeHostEnvironment {
   }
 
   private applyHostTheme(): void {
+    if (this.disposed) return;
     const colors = readVscodeCssVars(this.cssVarSource);
-    const dark = useAppStore.getState().theme === "dark";
+    const dark = useAppStore.getState().systemTheme === "dark";
     useAppStore.getState().setThemeConfig(buildVscodeTheme(colors, dark));
   }
 

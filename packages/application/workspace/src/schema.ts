@@ -260,7 +260,7 @@ const workspaceObjectSchema = z.object({
     activeBottomTab: z.string(),
   }),
   preferences: z.object({
-    theme: z.enum(["light", "dark"]),
+    theme: z.enum(["auto", "light", "dark"]),
     textSize: z.enum(["compact", "standard", "large"]).optional(),
     /** 界面语言：默认 en-US；老数据缺省时补默认值，无需迁移。 */
     language: z.enum(["en-US", "zh-CN"]).default("en-US"),

@@ -21,9 +21,12 @@ export function applyDevHostThemeQuery(
   html: string,
   originalUrl: string | undefined,
 ): string {
-  const theme = new URL(originalUrl ?? "/", "http://localhost").searchParams.get(
-    DEV_HOST_THEME_QUERY,
-  );
+  const params = new URL(originalUrl ?? "/", "http://localhost").searchParams;
+  const theme = params.get(DEV_HOST_THEME_QUERY);
+  const language = params.get("mamepLanguage");
+  if (language === "en-US" || language === "zh-CN") {
+    html = html.replace(/<html(?=[\s>])/, `<html data-mamep-language="${language}"`);
+  }
   if (theme !== "light" && theme !== "dark") return html;
   return html.replace(/<html(?=[\s>])/, `<html ${HOST_THEME_ATTRIBUTE}="${theme}"`);
 }

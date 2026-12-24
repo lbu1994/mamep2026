@@ -112,7 +112,14 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
 
   private readonly discardLegacy: boolean;
 
-  constructor(store: KeyValueStore, version?: string) {
+  private readonly language: Workspace["preferences"]["language"];
+
+  constructor(
+    store: KeyValueStore,
+    version?: string,
+    language: Workspace["preferences"]["language"] = "en-US",
+  ) {
+    this.language = language;
     this.discardLegacy = discardLegacyStorage(version);
     this.store = store;
   }
@@ -216,7 +223,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
           backupTimestamp: null,
           errorCode: null,
         };
-        return parsed ?? ok(createEmptyWorkspace());
+        return parsed ?? ok(createEmptyWorkspace(undefined, this.language));
       }
       this.original = structuredClone(raw);
       this.recoveryInfo = {
@@ -249,7 +256,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
           this.recoveryInfo.preview = recoveryPreview(backup.value);
         }
       }
-      return ok(createEmptyWorkspace());
+      return ok(createEmptyWorkspace(undefined, this.language));
     } catch {
       this.recoveryInfo = {
         ...this.recoveryInfo,
@@ -260,7 +267,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
         backupTimestamp: null,
         errorCode: "PERSISTENCE_RECOVERY_PREPARE_FAILED",
       };
-      return ok(createEmptyWorkspace());
+      return ok(createEmptyWorkspace(undefined, this.language));
     }
   }
 
@@ -416,7 +423,7 @@ export class IndexedDBWorkspaceRepository implements WorkspaceRepositoryPort {
       const raw = await this.store.get(MAIN_KEY);
       const workspace =
         raw === undefined
-          ? ok(createEmptyWorkspace())
+          ? ok(createEmptyWorkspace(undefined, this.language))
           : await parseWorkspaceOffMainThread(raw);
       if (!workspace.ok) return workspace;
       const serialized = await serializeWorkspaceOffMainThread(workspace.value);

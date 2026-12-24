@@ -93,12 +93,16 @@ export function split(workspace: Workspace): { shared: string; local: string } {
   };
 }
 
-export function join(sharedText: string, localText: string | null): Workspace {
+export function join(
+  sharedText: string,
+  localText: string | null,
+  language: Workspace["preferences"]["language"] = "en-US",
+): Workspace {
   const shared: unknown = JSON.parse(sharedText);
   const local: unknown = localText === null ? {} : JSON.parse(localText);
   if (!record(shared) || shared.storageVersion !== 0 || !record(shared.workspace) || !record(local))
     throw new Error("Invalid shared workspace format");
-  const defaults = JSON.parse(serializeWorkspace(createEmptyWorkspace())) as WorkspaceData;
+  const defaults = JSON.parse(serializeWorkspace(createEmptyWorkspace(undefined, language))) as WorkspaceData;
   if (localText !== null && !Array.isArray(local.sheetLayouts))
     throw new Error("Invalid local sheet layouts");
   const layouts = Array.isArray(local.sheetLayouts) ? local.sheetLayouts : [];

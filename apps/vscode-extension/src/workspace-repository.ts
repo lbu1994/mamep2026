@@ -54,13 +54,17 @@ export class VscodeWorkspaceRepository {
   private readonly reportError: (message: string) => void;
   private reportedError: string | null = null;
 
+  private readonly language: Workspace["preferences"]["language"];
+
   constructor(
     store: KeyValueMemento,
     files: WorkspaceFiles = workspaceFiles,
     trusted: () => boolean = () => true,
     reportError: (message: string) => void = () => {},
     version?: string,
+    language: Workspace["preferences"]["language"] = "en-US",
   ) {
+    this.language = language;
     this.discardLegacy = discardLegacyStorage(version);
     this.store = store;
     this.files = files;
@@ -150,7 +154,7 @@ export class VscodeWorkspaceRepository {
         if (stored === undefined) {
           await this.publish({
             storageVersion: 0,
-            main: serializeWorkspace(createEmptyWorkspace()),
+            main: serializeWorkspace(createEmptyWorkspace(undefined, this.language)),
             backup: null,
             file: null,
             local: null,
@@ -194,7 +198,7 @@ export class VscodeWorkspaceRepository {
           const discardMain = legacySharedWorkspace(this.original);
           const discardBackup = legacySharedWorkspace(backup);
           if (discardMain || discardBackup) {
-            const empty = split(createEmptyWorkspace());
+            const empty = split(createEmptyWorkspace(undefined, this.language));
             const replacement = discardMain
               ? backup === null || discardBackup
                 ? encodeText(empty.shared)
@@ -229,7 +233,7 @@ export class VscodeWorkspaceRepository {
   ): Promise<WorkspaceLoadResponse> {
     try {
       if (this.original !== null) return this.response(this.decode(this.original, state));
-      if (state.file === null && backup === null) return this.response(createEmptyWorkspace());
+      if (state.file === null && backup === null) return this.response(createEmptyWorkspace(undefined, this.language));
     } catch {
       /* Preserve the source and expose a preview before any replacement. */
     }
@@ -278,11 +282,11 @@ export class VscodeWorkspaceRepository {
     } catch {
       this.recovery.errorCode = "PERSISTENCE_RECOVERY_PREPARE_FAILED";
     }
-    return this.response(createEmptyWorkspace());
+    return this.response(createEmptyWorkspace(undefined, this.language));
   }
 
   private decode(raw: string, state: StoredWorkspace): Workspace {
-    return state.file === null ? parse(raw) : join(decodeText(raw), state.local);
+    return state.file === null ? parse(raw) : join(decodeText(raw), state.local, this.language);
   }
 
   private async verifySource(): Promise<StoredWorkspace> {
@@ -358,7 +362,7 @@ export class VscodeWorkspaceRepository {
         ? await this.verifyRecovery()
         : await this.verifySource();
       // A bound reset writes a valid empty shared document; it does not delete the user's file.
-      const empty = createEmptyWorkspace();
+      const empty = createEmptyWorkspace(undefined, this.language);
       const parts = split(empty);
       if (state.file !== null) {
         const main = encodeText(parts.shared);
@@ -427,7 +431,7 @@ export class VscodeWorkspaceRepository {
         throw new Error("Resolve workspace recovery before switching storage");
       const state = await this.verifySource();
       const current =
-        this.original === null ? createEmptyWorkspace() : this.decode(this.original, state);
+        this.original === null ? createEmptyWorkspace(undefined, this.language) : this.decode(this.original, state);
       const parts = split(current);
       const target = await this.files.read(file);
       if (create) {

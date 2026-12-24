@@ -70,12 +70,15 @@ internal sealed class MainForm : Form
         await _webView.EnsureCoreWebView2Async(environment).ConfigureAwait(true);
 
         var core = _webView.CoreWebView2;
+        core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
 
         // 平台标记：页面据此识别 WinForm 宿主（不依赖 WebView2 的通用 chrome.webview）。
+        var locale = System.Text.Json.JsonSerializer.Serialize(System.Globalization.CultureInfo.CurrentUICulture.Name);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(
-            "window.mamepWinForm = Object.freeze({ platform: 'winform', bridgeVersion: 0 });").ConfigureAwait(true);
+            "window.mamepWinForm = Object.freeze({ platform: 'winform', bridgeVersion: 0, locale: " +
+            locale + " });").ConfigureAwait(true);
 
 
         var devUrl = Environment.GetEnvironmentVariable("MAMEP_WINFORM_DEV_URL");

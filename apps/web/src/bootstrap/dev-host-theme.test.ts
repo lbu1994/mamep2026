@@ -13,6 +13,12 @@ describe("applyDevHostThemeQuery（开发模式宿主主题标记）", () => {
     ).toContain('<html data-mamep-host-theme="light" lang="en">');
   });
 
+  it("accepts only supported language values from the dev frame", () => {
+    expect(applyDevHostThemeQuery(PAGE, "/?mamepLanguage=zh-CN&mamepHostTheme=dark"))
+      .toContain('<html data-mamep-host-theme="dark" data-mamep-language="zh-CN" lang="en">');
+    expect(applyDevHostThemeQuery(PAGE, "/?mamepLanguage=unknown")).toBe(PAGE);
+  });
+
   it("缺失或非法值原样返回（回退到启动缓存）", () => {
     expect(applyDevHostThemeQuery(PAGE, "/?mamepVscode=1")).toBe(PAGE);
     expect(applyDevHostThemeQuery(PAGE, "/?mamepHostTheme=blue")).toBe(PAGE);

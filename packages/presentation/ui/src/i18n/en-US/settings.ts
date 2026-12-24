@@ -51,6 +51,7 @@ export const enSettings = {
     textCompact: "Compact",
     textStandard: "Standard",
     textLarge: "Large",
+    themeAuto: "Auto",
     themeLight: "Light",
     themeDark: "Dark",
     // 主题色预设：内置默认蓝（Ant Design 默认）+ 插件注册可选色。

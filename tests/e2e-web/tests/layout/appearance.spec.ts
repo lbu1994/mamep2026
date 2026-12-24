@@ -1,6 +1,8 @@
 import { expect, test } from "../helpers/test";
 import { waitForAutosave } from "../helpers/autosave";
 
+test.use({ locale: "en-US", colorScheme: "light" });
+
 test("text size, row height and theme survive workspace restore", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("http://localhost:5173/?mockTransport=1");
@@ -40,6 +42,9 @@ test("text size, row height and theme survive workspace restore", async ({ page 
     .toBeGreaterThan(220);
   await expect(data).toHaveCSS("font-size", "17px");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const modes = modal.locator(".settings-appearance .ant-segmented").first();
+  await expect(modes.locator(".ant-segmented-item-label")).toHaveText(["Auto", "Light", "Dark"]);
+  expect(await modes.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const labels = modal.locator(".settings-field--size .ant-segmented-item-label");
   await expect(labels).toHaveCount(3);
   expect(await labels.evaluateAll((items) => items.every((el) => el.scrollWidth <= el.clientWidth))).toBe(true);

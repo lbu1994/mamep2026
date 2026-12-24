@@ -53,6 +53,7 @@ const fixture = vi.hoisted(() => {
 });
 
 vi.mock("vscode", () => ({
+  env: { language: "zh-cn" },
   ExtensionMode: { Production: 1 },
   ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 },
   ViewColumn: { One: 1 },
@@ -151,6 +152,7 @@ function start() {
 describe("VSCode panel lifecycle wiring", () => {
   it("retains the session while hidden and releases panel subscriptions on close", async () => {
     const panel = start();
+    expect(panel.webview.html).toContain("mamepLanguage=zh-CN");
     panel.visibility.fire({ webviewPanel: { visible: false } });
     expect(fixture.sessionDispose).not.toHaveBeenCalled();
     panel.visibility.fire({ webviewPanel: { visible: true } });

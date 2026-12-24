@@ -22,6 +22,8 @@ import { AndroidAppHost } from "../android/android-app-host";
 import { resolveAndroidHostCapabilities } from "../android/android-capabilities-probe";
 import type { AppHost } from "@mamep2026/ui";
 import type { PlatformHostFactory } from "../../platform/host-assembly";
+import { useAppStore } from "@mamep2026/ui/runtime";
+import { environmentLanguage, systemTheme } from "../../bootstrap/environment";
 import { IndexedDBPluginStore } from "../../plugins/indexeddb-plugin-store";
 
 export const createAndroidHost: PlatformHostFactory = async ({
@@ -39,7 +41,7 @@ export const createAndroidHost: PlatformHostFactory = async ({
     fileBridge: createCapacitorFileBridge(),
     appLifecycle,
     capabilities,
-    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__),
+    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__, environmentLanguage()),
     pluginStore: new IndexedDBPluginStore(kv, __APP_VERSION__),
     codecRegistry: context.codecRegistry,
     syncRegistries: context.syncRegistries,
@@ -76,6 +78,8 @@ function subscribeAppStateChange(
   );
   void appLifecycle
     .onAppStateChange((isActive) => {
+      if (disposed) return;
+      if (isActive) useAppStore.getState().setSystemTheme(systemTheme());
       host.setBackgroundSuspended?.(!isActive);
     })
     .then((off) => {

@@ -50,6 +50,19 @@ afterEach(async () => {
   dirs = [];
 });
 
+it("uses the host language only when creating a workspace", async () => {
+  const repo = new WorkspaceFileRepository((await makeRepo()).dir, undefined, "zh-CN");
+  expect(await repo.load()).toMatchObject({
+    ok: true, value: { preferences: { language: "zh-CN", theme: "auto" } },
+  });
+  const manual = createEmptyWorkspace();
+  manual.preferences.theme = "light";
+  expect((await repo.save(manual)).ok).toBe(true);
+  expect(await repo.load()).toMatchObject({
+    ok: true, value: { preferences: { language: "en-US", theme: "light" } },
+  });
+});
+
 describe("WorkspaceFileRepository", () => {
   it("rejects exporting or rotating an obsolete primary over a valid backup", async () => {
     const { repo, dir } = await makeRepo();

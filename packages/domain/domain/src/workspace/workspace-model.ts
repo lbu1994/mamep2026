@@ -387,11 +387,30 @@ export const DEFAULT_SIDEBAR_WIDTH = 0;
 /** 桌面底部面板：边框 2、页签 38、消息列表留白 8、两行消息各 28px。 */
 export const DEFAULT_BOTTOM_PANEL_HEIGHT = 104;
 
+export type ResolvedTheme = "light" | "dark";
+export type ThemePreference = "auto" | ResolvedTheme;
+
+export function resolveTheme(preference: ThemePreference, system: ResolvedTheme): ResolvedTheme {
+  return preference === "auto" ? system : preference;
+}
+
+/** Match the primary locale only. An explicit script takes precedence over the region. */
+export function initialLanguage(locale: string | undefined): Preferences["language"] {
+  if (!locale) return "en-US";
+  try {
+    const { language, script, region } = new Intl.Locale(locale.replaceAll("_", "-"));
+    if (language === "zh" && (script === "Hans" ||
+      (script === undefined && (region === "CN" || region === "SG")))) return "zh-CN";
+  } catch {
+    // Invalid locale tags use the same fallback as an unavailable preference.
+  }
+  return "en-US";
+}
+
 export interface Preferences {
   /** Omit to use the standard display size. */
   textSize?: "compact" | "standard" | "large" | undefined;
-  theme: "light" | "dark";
-  /** 界面语言（用户偏好，随工作区持久化；默认 en-US）。 */
+  theme: ThemePreference;
   language: "en-US" | "zh-CN";
   /**
    * 所选主题色预设（逆转任意取色；随工作区持久化）。
@@ -618,6 +637,7 @@ export function createRegisterSheet(
  */
 export function createEmptyWorkspace(
   initialSheetName = "HOLDING REGISTERS Sheet 1",
+  language: Preferences["language"] = "en-US",
 ): Workspace {
   const now = Date.now();
   const profile = createDefaultRtuProfile();
@@ -644,7 +664,7 @@ export function createEmptyWorkspace(
       bottomPanelHeight: DEFAULT_BOTTOM_PANEL_HEIGHT,
       activeBottomTab: "messages",
     },
-    preferences: { theme: "light", language: "en-US", themePrimary: null },
+    preferences: { theme: "auto", language, themePrimary: null },
     notes: "",
     pluginStates: [],
     migrationHistory: [],

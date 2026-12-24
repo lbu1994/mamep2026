@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { deriveAppliedPrimary } from "../../features/plugin/theme-contributions";
 import { useAppStore } from "../../state/app-store";
 import type { useToolPages } from "./useToolPages";
@@ -20,6 +20,7 @@ export function useShellEffects(
   const { activeSheetSlaveAddress, currentSheet } = sheetGroupsModel;
   const {
     theme,
+    useEditorColors,
     colorSeed,
     language,
     pluginThemeReady,
@@ -55,14 +56,16 @@ export function useShellEffects(
 
   // 主题同步到 <html data-mamep-theme>：index.css 的 --mamep-* 暗色令牌依赖该属性，
   // 与 antd ConfigProvider 的暗色算法一起切换（组件内不得散落主题判断）。
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.mamepTheme = theme;
+    document.documentElement.toggleAttribute("data-mamep-editor-colors", useEditorColors);
     document.documentElement.toggleAttribute("data-mamep-default-accent", colorSeed === null);
     return () => {
       delete document.documentElement.dataset.mamepTheme;
+      document.documentElement.removeAttribute("data-mamep-editor-colors");
       document.documentElement.removeAttribute("data-mamep-default-accent");
     };
-  }, [theme, colorSeed]);
+  }, [theme, colorSeed, useEditorColors]);
 
   // 界面语言同步到 <html lang>（无障碍：屏幕阅读器据此选择发音；同时是「首屏偏好」的可观测
   // 标记——首帧渲染前由组合根 hydrate，见 apps/web/src/bootstrap/boot-preferences.ts）。

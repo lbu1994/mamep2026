@@ -73,6 +73,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   pendingDeleteSheetId: null,
   pendingBulkClose: null,
   theme: "light",
+  systemTheme: "light",
   themePrimary: null,
   themeColorSeed: null,
   pluginsReady: false,

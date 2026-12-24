@@ -1,10 +1,12 @@
+import { resolveTheme, type ResolvedTheme } from "@mamep2026/domain";
+import { environmentLanguage, systemTheme } from "./environment";
 import { initI18n, useAppStore } from "@mamep2026/ui/runtime";
 import {
   applyBootPreferencesToDocument,
   preferencesFromState,
   readBootPreferences,
   readHostTheme,
-  resolveBootPreferences,
+  DEFAULT_BOOT_PREFERENCES,
   resolveBootStorage,
   resolveDocumentElement,
   writeBootPreferences,
@@ -32,9 +34,11 @@ export interface HydrateBootPreferencesDeps {
  */
 export function applyBootPreferencesToStore(
   preferences: BootPreferences,
+  system: ResolvedTheme,
 ): void {
   useAppStore.setState((state) => ({
-    theme: preferences.theme,
+    theme: resolveTheme(preferences.theme, system),
+    systemTheme: system,
     themePrimary: preferences.themePrimary,
     themeColorSeed: preferences.themePrimarySeed,
     workspace: {
@@ -50,12 +54,7 @@ export function applyBootPreferencesToStore(
   }));
 }
 
-/**
- * 在完整 App 首次 render 前把首屏偏好同步到 Store、i18n 与 `<html>`。
- *
- * 主题优先级：宿主标记（VSCode 编辑器主题）> 启动缓存 > 默认值。与 `<head>` 中的前置脚本
- * （`boot-theme-script.ts`）保持一致，避免前置脚本画出的主题在 React 首次提交时被改写。
- */
+/** Apply the saved choice using the current system colors before React renders. */
 export function hydrateBootPreferences(
   deps: HydrateBootPreferencesDeps = {},
 ): BootPreferences {
@@ -65,14 +64,15 @@ export function hydrateBootPreferences(
     deps.documentElement === undefined
       ? resolveDocumentElement()
       : deps.documentElement;
-  const preferences = resolveBootPreferences(
-    readBootPreferences(storage),
-    readHostTheme(documentElement),
-  );
-
-  (deps.setPreferences ?? applyBootPreferencesToStore)(preferences);
+  const system = readHostTheme(documentElement) ?? systemTheme();
+  const preferences = readBootPreferences(storage) ?? {
+    ...DEFAULT_BOOT_PREFERENCES,
+    language: environmentLanguage(documentElement?.dataset),
+  };
+  if (deps.setPreferences) deps.setPreferences(preferences);
+  else applyBootPreferencesToStore(preferences, system);
   (deps.initI18n ?? initI18n)(preferences.language);
-  applyBootPreferencesToDocument(preferences, documentElement);
+  applyBootPreferencesToDocument(preferences, system, documentElement);
   return preferences;
 }
 
@@ -84,6 +84,7 @@ export function installPreferencesCache(
     const next = preferencesFromState(state);
     const prev = preferencesFromState(prevState);
     if (
+      !(state.loaded && !prevState.loaded) &&
       next.theme === prev.theme &&
       next.textSize === prev.textSize &&
       next.themePrimary === prev.themePrimary &&

@@ -24,7 +24,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import path from "node:path";
 import { writeFile, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { createMamepError, fail, ok } from "@mamep2026/domain";
+import { createMamepError, fail, initialLanguage, ok } from "@mamep2026/domain";
 import type { ConnectionState } from "@mamep2026/communication";
 import { NodeTcpPlatformHost } from "@mamep2026/platform-node/tcp";
 import {
@@ -92,7 +92,9 @@ let workspaceRepository: WorkspaceFileRepository | null = null;
 
 function ensureWorkspaceRepository(): WorkspaceFileRepository {
   if (workspaceRepository === null) {
-    workspaceRepository = new WorkspaceFileRepository(app.getPath("userData"), __APP_VERSION__);
+    workspaceRepository = new WorkspaceFileRepository(
+      app.getPath("userData"), __APP_VERSION__, initialLanguage(app.getPreferredSystemLanguages()[0]),
+    );
   }
   return workspaceRepository;
 }
@@ -354,6 +356,7 @@ function createWindow(): void {
     height: 800,
     title: "mamep2026",
     webPreferences: {
+      additionalArguments: [`--mamep-language=${initialLanguage(app.getPreferredSystemLanguages()[0])}`],
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,

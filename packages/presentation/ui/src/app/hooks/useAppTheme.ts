@@ -21,7 +21,9 @@ export function useAppTheme(toolPagesModel: ReturnType<typeof useToolPages>) {
   // 所选主题色预设：null=内置 Ant Design 默认蓝；插件色=`<pluginId>:<colorId>`；随工作区持久化。
   const themePrimary = useAppStore((s) => s.themePrimary);
   // 宿主完整主题（VSCode ui-theme 装配）；null=回退 buildTheme 两态。
-  const themeConfig = useAppStore((s) => s.themeConfig);
+  const themeConfig = useAppStore((s) =>
+    s.workspace.preferences.theme === "auto" ? s.themeConfig : null,
+  );
   // 插件主题贡献：此处仅用于解析所选预设（选项列表由 SettingsDrawer
   // 自行读取）；**不再自动应用**（插件层最高优先已移除）。
   const themeContributions = usePluginContributions<ThemeContribution>(host, "themes");
@@ -66,6 +68,7 @@ export function useAppTheme(toolPagesModel: ReturnType<typeof useToolPages>) {
 
   return {
     effectiveThemeConfig,
+    useEditorColors: themeConfig !== null,
     theme,
     colorSeed,
     language,

@@ -63,6 +63,23 @@ async function fixture(files: WorkspaceFiles = workspaceFiles) {
   return { directory, file, state, repository };
 }
 
+it("persists the editor language on first load and keeps manual preferences", async () => {
+  const state = new State();
+  const repository = new VscodeWorkspaceRepository(
+    state, undefined, undefined, undefined, undefined, "zh-CN",
+  );
+  const initial = value(await repository.load());
+  expect(JSON.parse(initial.content)).toMatchObject({
+    preferences: { language: "zh-CN", theme: "auto" },
+  });
+  const manual = createEmptyWorkspace();
+  manual.preferences.theme = "dark";
+  value(await repository.save(serializeWorkspace(manual)));
+  expect(JSON.parse(value(await repository.load()).content)).toMatchObject({
+    preferences: { language: "en-US", theme: "dark" },
+  });
+});
+
 describe("VSCode workspace storage", () => {
   it("initializes absent host state and reuses it on restart", async () => {
     const state = new State();

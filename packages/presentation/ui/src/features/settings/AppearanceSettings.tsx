@@ -32,6 +32,7 @@ export function AppearanceSettings({ host }: { host: AppHost | null }) {
   const textSize = useAppStore((s) => s.workspace.preferences.textSize ?? "standard");
   const setTextSize = useAppStore((s) => s.setTextSize);
   const theme = useAppStore((s) => s.theme);
+  const preference = useAppStore((s) => s.workspace.preferences.theme);
   const defaultBlue = useMemo(() => getAntdDefaultBrandColors(theme === "dark").colorPrimary, [theme]);
   const setTheme = useAppStore((s) => s.setTheme);
   const themePrimary = useAppStore((s) => s.themePrimary);
@@ -50,11 +51,12 @@ export function AppearanceSettings({ host }: { host: AppHost | null }) {
     <div className="settings-fields settings-appearance">
       <div className="settings-field">
         <Typography.Text>{t("settings.theme")}</Typography.Text>
-        <Segmented<typeof theme>
+        <Segmented<typeof preference>
           aria-label={t("settings.theme")}
-          value={theme}
+          value={preference}
           onChange={setTheme}
           options={[
+            { value: "auto", label: t("settings.themeAuto"), title: "" },
             { value: "light", label: t("settings.themeLight"), title: "" },
             { value: "dark", label: t("settings.themeDark"), title: "" },
           ]}

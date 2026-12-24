@@ -48,6 +48,7 @@ describe("preload 白名单桥", () => {
     const names = exposeInMainWorld.mock.calls.map((call) => call[0]);
     expect(names).toEqual(["mamepHost"]);
     expect(Object.keys(bridge).sort()).toEqual([
+      "bootstrap",
       "copyTextToClipboard",
       "deviceTransfer",
       "getAppVersion",
@@ -91,6 +92,7 @@ describe("preload 白名单桥", () => {
       "workspaceSave",
     ]);
     expect(bridge.platform).toBe("electron");
+    expect(bridge.bootstrap).toEqual({ version: 0, language: "en-US" });
   });
 
   it("getCapabilities 通过 invoke 发送合法 Envelope 并映射结果", async () => {

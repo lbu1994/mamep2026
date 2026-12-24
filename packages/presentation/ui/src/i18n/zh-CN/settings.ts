@@ -51,6 +51,7 @@ export const zhSettings = {
     textCompact: "紧凑",
     textStandard: "标准",
     textLarge: "大号",
+    themeAuto: "自动适配",
     themeLight: "浅色",
     themeDark: "深色",
     // 主题色预设：内置默认蓝（Ant Design 默认）+ 插件注册可选色。

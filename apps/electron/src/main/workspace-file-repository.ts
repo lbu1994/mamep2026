@@ -83,7 +83,14 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
 
   private readonly discardLegacy: boolean;
 
-  constructor(dir: string, version?: string) {
+  private readonly language: Workspace["preferences"]["language"];
+
+  constructor(
+    dir: string,
+    version?: string,
+    language: Workspace["preferences"]["language"] = "en-US",
+  ) {
+    this.language = language;
     this.discardLegacy = discardLegacyStorage(version);
     this.dir = dir;
   }
@@ -194,7 +201,7 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
           backupTimestamp: null,
           errorCode: null,
         };
-        return parsed ?? ok(createEmptyWorkspace());
+        return parsed ?? ok(createEmptyWorkspace(undefined, this.language));
       }
 
       // Block every write before archiving or inspecting a backup.
@@ -230,7 +237,7 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
         if (!isNodeError(cause) || cause.code !== "ENOENT") throw cause;
       }
       // Keep the backup out of the live workspace until the user confirms.
-      return ok(createEmptyWorkspace());
+      return ok(createEmptyWorkspace(undefined, this.language));
     } catch {
       this.recoveryInfo = {
         ...this.recoveryInfo,
@@ -241,7 +248,7 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
         backupTimestamp: null,
         errorCode: "PERSISTENCE_RECOVERY_PREPARE_FAILED",
       };
-      return ok(createEmptyWorkspace());
+      return ok(createEmptyWorkspace(undefined, this.language));
     }
   }
 
@@ -418,7 +425,7 @@ export class WorkspaceFileRepository implements WorkspaceRepositoryPort {
         return parsed.ok ? ok(serializeWorkspace(parsed.value)) : parsed;
       } catch (cause) {
         if (isNodeError(cause) && cause.code === "ENOENT") {
-          return ok(serializeWorkspace(createEmptyWorkspace()));
+          return ok(serializeWorkspace(createEmptyWorkspace(undefined, this.language)));
         }
         throw cause;
       }

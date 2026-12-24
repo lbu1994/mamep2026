@@ -7,6 +7,7 @@
 import { createWebView2TransportBridge, resolveWebView2Messaging } from "@mamep2026/platform-winform";
 import { BrowserPlatformHost, IndexedDBWorkspaceRepository } from "@mamep2026/platform-web";
 import type { PlatformHostFactory } from "../../platform/host-assembly";
+import { environmentLanguage } from "../../bootstrap/environment";
 import { IndexedDBPluginStore } from "../../plugins/indexeddb-plugin-store";
 import { WinFormAppHost } from "../winform/winform-app-host";
 
@@ -27,7 +28,7 @@ export const createWinFormHost: PlatformHostFactory = ({ context }) => {
     bridge: createWebView2TransportBridge({ messaging }),
     platform: platformHost,
     compatibilityEnv: context.compatibilityEnv,
-    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__),
+    repository: new IndexedDBWorkspaceRepository(kv, __APP_VERSION__, environmentLanguage()),
     mockTransport: context.mockTransport,
     pluginStore: new IndexedDBPluginStore(kv, __APP_VERSION__),
     codecRegistry: context.codecRegistry,

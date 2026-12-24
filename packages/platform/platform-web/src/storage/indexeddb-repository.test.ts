@@ -21,6 +21,19 @@ function memoryStore(): KeyValueStore {
   };
 }
 
+it("uses the host language only when creating a workspace", async () => {
+  const repo = new IndexedDBWorkspaceRepository(memoryStore(), undefined, "zh-CN");
+  expect(await repo.load()).toMatchObject({
+    ok: true, value: { preferences: { language: "zh-CN", theme: "auto" } },
+  });
+  const manual = createEmptyWorkspace();
+  manual.preferences.theme = "light";
+  expect((await repo.save(manual)).ok).toBe(true);
+  expect(await repo.load()).toMatchObject({
+    ok: true, value: { preferences: { language: "en-US", theme: "light" } },
+  });
+});
+
 describe("IndexedDBWorkspaceRepository", () => {
   it.each(["0.20.0", "1.0.0"])(
     "handles historical main and backup independently at %s",

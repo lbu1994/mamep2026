@@ -21,6 +21,8 @@ const BASE_URL = "http://localhost:5173/?mockTransport=1";
 const CACHE_KEY = "mamep:preferences";
 
 /** 记录器写入 `window.__mamepBoot` 的结构。 */
+test.use({ locale: "en-US", colorScheme: "light" });
+
 interface BootRecord {
   marked: boolean;
   themeAtFirstRender: string | null;
@@ -189,7 +191,7 @@ test("刷新后首帧渲染即已保存的主题 / 语言（无 FOUC）", async 
   expect(errors).toEqual([]);
 });
 
-test("首次访问（无缓存）：首帧为默认明亮 + en-US", async ({ page }) => {
+test("first visit uses the browser locale and color scheme", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));
   page.on("console", (message) => {
@@ -205,6 +207,78 @@ test("首次访问（无缓存）：首帧为默认明亮 + en-US", async ({ pag
   // 无缓存时同样在首屏渲染前应用默认偏好（而非留空 / 沿用 index.html 的 en）。
   expect(record.themeAtFirstRender).toBe("light");
   expect(record.langAtFirstRender).toBe("en-US");
+  expect(errors).toEqual([]);
+});
+
+test.describe("first visit in Simplified Chinese", () => {
+  test.use({ locale: "zh-CN", colorScheme: "dark" });
+
+  test("keeps Auto through a system switch and reload", async ({ page }) => {
+    await installBootRecorder(page);
+    await page.goto(BASE_URL);
+    await expect(page.locator(".mamep-header")).toContainText("已连接");
+    const first = await readBootRecord(page);
+    expect(first.themeAtFirstRender).toBe("dark");
+    expect(first.langAtFirstRender).toBe("zh-CN");
+    expect(first.themeSequence).not.toContain("light");
+    await waitForAutosave(page);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "light");
+    const cache = await page.evaluate((key) => localStorage.getItem(key), CACHE_KEY);
+    expect(JSON.parse(String(cache))).toMatchObject({ theme: "auto", language: "zh-CN" });
+    await page.reload();
+    await expect(page.locator(".mamep-header")).toContainText("已连接");
+    expect((await readBootRecord(page)).themeAtFirstRender).toBe("light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
+  });
+});
+
+test("fixed mode ignores system changes and Auto restores the current scheme", async ({ page }) => {
+  const errors = await openApp(page);
+  const html = page.locator("html");
+  await page.keyboard.press("Control+Alt+t");
+  await expect(html).toHaveAttribute("data-mamep-theme", "dark");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await openSettings(page);
+  await expect(html).toHaveAttribute("data-mamep-theme", "dark");
+  const modal = page.locator(".settings-modal");
+  await modal.getByText("Auto", { exact: true }).click();
+  await expect(html).toHaveAttribute("data-mamep-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-mamep-theme", "dark");
+  await modal.getByText("Light", { exact: true }).click();
+  await expect(html).toHaveAttribute("data-mamep-theme", "light");
+  expect(errors).toEqual([]);
+});
+
+test("a saved workspace survives a locale change until explicit reset", async ({ page }) => {
+  const errors = await openApp(page);
+  await openSettings(page);
+  await selectDarkTheme(page);
+  await waitForAutosave(page);
+  await page.evaluate((key) => localStorage.removeItem(key), CACHE_KEY);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "language", { get: () => "zh-SG" });
+  });
+  await page.reload();
+  const html = page.locator("html");
+  await expect(page.locator(".mamep-header")).toContainText("Online", { timeout: 15000 });
+  await expect(html).toHaveAttribute("lang", "en-US");
+  await expect(html).toHaveAttribute("data-mamep-theme", "dark");
+  await openSettings(page);
+  const modal = page.locator(".settings-modal");
+  await modal.getByRole("tab", { name: "Workspace", exact: true }).click();
+  await modal.getByRole("button", { name: "Reset Workspace", exact: true }).click();
+  await modal.locator(".ant-popconfirm").getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(html).toHaveAttribute("lang", "zh-CN");
+  await expect(html).toHaveAttribute("data-mamep-theme", "light");
+  await waitForAutosave(page);
+  await page.reload();
+  await expect(page.locator(".mamep-header")).toContainText("已连接");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-mamep-theme", "dark");
   expect(errors).toEqual([]);
 });
 

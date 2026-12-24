@@ -33,14 +33,16 @@ export interface DevHtmlOptions {
    * apps/web 的 dev 变换写入根 `<html data-mamep-host-theme>`（与生产注入等价）。
    */
   theme?: HostThemeKind;
+  language?: "en-US" | "zh-CN";
 }
 
-export function getDevHtml({ devUrl, theme }: DevHtmlOptions): string {
+export function getDevHtml({ devUrl, theme, language }: DevHtmlOptions): string {
   const devOrigin = devUrl.replace(/\/+$/, "");
-  const frameQuery =
+  let frameQuery =
     theme === undefined
       ? "mamepVscode=1"
       : `mamepVscode=1&mamepHostTheme=${theme}`;
+  if (language) frameQuery += `&mamepLanguage=${language}`;
   // 主 frame 只承载 iframe + 内联中继脚本（acquireVsCodeApi 仅在 Webview 主 frame 可用）；
   // 应用在 iframe 内（Vite index.html 自带 CSP 场景），主 frame 无需放行 dev server 脚本源。
   const csp = [

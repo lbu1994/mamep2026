@@ -37,7 +37,8 @@ describe("VscodeAppHost", () => {
   });
   beforeEach(() => {
     // 重置共享 store 主题与主题令牌，避免跨测试污染。
-    useAppStore.getState().setTheme("light");
+    useAppStore.getState().setSystemTheme("light");
+    useAppStore.getState().setTheme("auto");
     useAppStore.getState().setThemeConfig(null);
   });
 
@@ -51,6 +52,21 @@ describe("VscodeAppHost", () => {
     expect(host.capabilities.serialPorts).toBe("enumerated");
     expect(host.capabilities.filesystem).toBe("unsupported");
     expect(host.isMockMode).toBe(false);
+  });
+
+  it("keeps a fixed theme and ignores a late initial result after an editor event", async () => {
+    const { bridge, emit } = createFakeBridge();
+    const host = makeHost(bridge);
+    const state = useAppStore.getState();
+    state.setTheme("dark");
+    const workspace = useAppStore.getState().workspace;
+    emit({ kind: "color-theme-changed", payload: { theme: "light" } });
+    await Promise.resolve();
+    expect(useAppStore.getState().workspace).toBe(workspace);
+    expect(useAppStore.getState().theme).toBe("dark");
+    state.setTheme("auto");
+    expect(useAppStore.getState().theme).toBe("light");
+    await host.dispose();
   });
 
   it("构造时经 get-color-theme 初始化共享 store 主题", async () => {

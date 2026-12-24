@@ -1,3 +1,4 @@
+import { environmentLanguage } from "../../bootstrap/environment";
 import { openBrowserBinaryFile } from "@mamep2026/platform-web";
 import type { Result, Workspace, WorkspaceRecoveryInfo } from "@mamep2026/domain";
 import { createEmptyWorkspace, createMamepError, defaultConfig, fail, ok } from "@mamep2026/domain";
@@ -80,7 +81,7 @@ export abstract class BrowserWorkspaceHost extends BrowserPluginHost {
 
   /** mock 模式下创建预填分类寄存器的全新工作区；非 mock 返回普通空工作区。 */
   createFreshWorkspace(): Workspace {
-    return this.seedMockDefaultSheet(createEmptyWorkspace());
+    return this.seedMockDefaultSheet(createEmptyWorkspace(undefined, environmentLanguage()));
   }
 
   /**

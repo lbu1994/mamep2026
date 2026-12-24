@@ -98,6 +98,7 @@ function makeSinks(): HostAssemblySinks {
     setPluginsReady: vi.fn(),
     setHost: vi.fn(),
     setActiveHost: vi.fn(),
+    setSystemTheme: vi.fn(),
     setDataTypeResolver: vi.fn(),
     setAddressAliasResolver: vi.fn(),
     setWorkspace: vi.fn(),
