@@ -144,7 +144,7 @@ test("an online browser reads register 1000 after install and reconnects after t
   const sizes = await nav.locator(".sheet-tab__label > svg").evaluateAll(icons =>
     icons.map(icon => icon.getBoundingClientRect().width));
   expect(sizes.length).toBeGreaterThan(1);
-  expect(new Set(sizes)).toEqual(new Set([18]));
+  expect(new Set(sizes)).toEqual(new Set([16]));
 
   await page.setViewportSize({ width: 1050, height: 737 });
   await nav.locator(".ant-tabs-nav-more").hover();

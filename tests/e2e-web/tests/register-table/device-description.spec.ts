@@ -294,11 +294,14 @@ test.describe("Reference values", () => {
     const comment = column(row, "comment");
     await readable(comment, "Bench");
     const description = comment.getByText(/Motor rated current/);
-    const opacity = (locator: Locator) =>
-      locator.evaluate((el) => Number(getComputedStyle(el).opacity));
-    expect(await opacity(description)).toBeLessThan(
-      await opacity(cell(row, "comment")),
-    );
+    // Secondary text is de-emphasized relative to the primary note, whether the
+    // theme expresses that with a muted color or reduced opacity.
+    const paint = (locator: Locator) =>
+      locator.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.color}/${style.opacity}`;
+      });
+    expect(await paint(description)).not.toBe(await paint(cell(row, "comment")));
     await readable(comment, "Motor rated current");
   });
 

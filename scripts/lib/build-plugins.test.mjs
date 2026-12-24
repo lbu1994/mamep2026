@@ -67,8 +67,17 @@ describe("plugin distribution build", () => {
         const id = distribution.manifest.id;
         const executable = distribution.resources !== undefined;
         if (build.kind !== "custom") {
-          assert.equal(executable, build.kind === "executable");
-          assert.equal(file, executable ? `${id}.json` : "manifest.json");
+          const deviceOnly =
+            build.kind === "manifest" &&
+            Array.isArray(distribution.manifest.contributes?.deviceDescriptions);
+          assert.equal(
+            executable,
+            build.kind === "executable" || deviceOnly,
+          );
+          assert.equal(
+            file,
+            build.kind === "executable" ? `${id}.json` : "manifest.json",
+          );
           assert.ok(
             output.includes(path.relative(ROOT, path.join(release, file))),
           );
@@ -91,6 +100,8 @@ describe("plugin distribution build", () => {
         } else {
           assert.equal(Object.hasOwn(distribution, "entrySource"), false);
           assert.equal(Object.hasOwn(distribution, "integrity"), false);
+        }
+        if (build.kind === "manifest") {
           assert.deepEqual(
             distribution.manifest,
             JSON.parse(

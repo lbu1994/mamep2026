@@ -174,11 +174,13 @@ test("device-only installation keeps its exchange across an unrelated install, c
     .filter({ hasText: "Neutral inspector" })
     .getByRole("button", { name: "Uninstall" })
     .click();
-  await page
+  const uninstall = page
     .locator(".ant-modal-container")
     .filter({ hasText: "Uninstall this plugin?" })
-    .getByRole("button", { name: "Uninstall", exact: true })
-    .click();
+    .getByRole("button", { name: "Uninstall", exact: true });
+  await expect(uninstall).toBeEnabled();
+  // Same scale-in animation as install; DOM click avoids coordinate drift.
+  await uninstall.evaluate((el) => (el as HTMLElement).click());
   await closeSettings(page);
   await expect(open).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Neutral device" })).toHaveCount(

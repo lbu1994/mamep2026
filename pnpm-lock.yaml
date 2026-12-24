@@ -1196,58 +1196,6 @@ importers:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0)(yaml@2.9.1))
 
-  plugins/ocu2-web:
-    dependencies:
-      '@ant-design/icons':
-        specifier: 'catalog:'
-        version: 6.3.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@mamep2026/plugin-api':
-        specifier: workspace:*
-        version: link:../../packages/plugin/plugin-api
-      '@mamep2026/plugin-sdk':
-        specifier: workspace:*
-        version: link:../../packages/plugin/plugin-sdk
-      '@mamep2026/plugin-ui':
-        specifier: workspace:*
-        version: link:../../packages/plugin/plugin-ui
-      antd:
-        specifier: 'catalog:'
-        version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      react:
-        specifier: 'catalog:'
-        version: 19.2.8
-      zod:
-        specifier: 'catalog:'
-        version: 4.4.3
-    devDependencies:
-      '@playwright/test':
-        specifier: 'catalog:'
-        version: 1.62.1
-      '@testing-library/react':
-        specifier: ^16.3.2
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@types/node':
-        specifier: ^24.13.3
-        version: 24.13.3
-      '@types/react':
-        specifier: ^19.2.17
-        version: 19.2.18
-      '@types/react-dom':
-        specifier: ^19.2.3
-        version: 19.2.4(@types/react@19.2.18)
-      esbuild:
-        specifier: ^0.25.0
-        version: 0.25.0
-      serialport:
-        specifier: ^13.0.0
-        version: 13.0.0(supports-color@10.2.2)
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0)(yaml@2.9.1))
-
   plugins/schneider-green-theme:
     dependencies:
       '@mamep2026/plugin-api':

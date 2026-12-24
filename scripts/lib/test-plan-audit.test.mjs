@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
@@ -8,6 +9,30 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 
 async function read(relativePath) {
   return await readFile(path.join(ROOT, relativePath), "utf8");
+}
+
+async function assertE2eProjects(base, manifest) {
+  for (const entry of await readdir(path.join(ROOT, base, "tests/e2e"), {
+    withFileTypes: true,
+  })) {
+    if (!entry.isDirectory()) continue;
+    const platform = entry.name;
+    assert.ok(manifest.scripts[`test:e2e:${platform}`]);
+    assert.ok(
+      (await readdir(path.join(ROOT, base, "tests/e2e", platform))).some(
+        (file) => file.endsWith(".spec.ts"),
+      ),
+    );
+    const runner =
+      platform === "vscode"
+        ? "playwright.storage.config.ts"
+        : "playwright.config.ts";
+    assert.ok(
+      (await read(`tests/e2e-${platform}/${runner}`)).includes(
+        `discoverPluginProjects("${platform}",`,
+      ),
+    );
+  }
 }
 
 test("unit test plan excludes every separately orchestrated suite", async () => {
@@ -93,27 +118,7 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
       assert.match(config, /src\/\*\*/);
       assert.match(config, /tests\/integration/);
       assert.doesNotMatch(config, /tests\/e2e/);
-      for (const entry of await readdir(path.join(ROOT, base, "tests/e2e"), {
-        withFileTypes: true,
-      })) {
-        if (!entry.isDirectory()) continue;
-        const platform = entry.name;
-        assert.ok(manifest.scripts[`test:e2e:${platform}`]);
-        assert.ok(
-          (await readdir(path.join(ROOT, base, "tests/e2e", platform))).some(
-            (file) => file.endsWith(".spec.ts"),
-          ),
-        );
-        const runner =
-          platform === "vscode"
-            ? "playwright.storage.config.ts"
-            : "playwright.config.ts";
-        assert.ok(
-          (await read(`tests/e2e-${platform}/${runner}`)).includes(
-            `discoverPluginProjects("${platform}",`,
-          ),
-        );
-      }
+      await assertE2eProjects(base, manifest);
       assert.ok(
         (await readdir(path.join(ROOT, base, "tests/integration"))).some(
           (name) => name.endsWith(".test.ts"),
@@ -131,10 +136,29 @@ test("plugin integration tests belong to plugin packages and run in the unit ste
       expectedTest,
       `${base} must collect its source tests`,
     );
-    const files = await readdir(path.join(ROOT, base, "src"));
     const integration = await readdir(
       path.join(ROOT, base, "tests/integration"),
     );
+    const pluginManifestPath = path.join(ROOT, base, "manifest.json");
+    const pluginManifest = existsSync(pluginManifestPath)
+      ? JSON.parse(await read(`${base}/manifest.json`))
+      : null;
+    if (
+      !existsSync(path.join(ROOT, base, "src")) &&
+      Array.isArray(pluginManifest?.contributes?.deviceDescriptions)
+    ) {
+      assert.ok(
+        integration.some((name) => name.endsWith(".test.ts")),
+        `${base} needs integration coverage`,
+      );
+      assert.ok(
+        integration.every((file) => !file.endsWith(".spec.ts")),
+        `${base} must not mix Playwright with Vitest`,
+      );
+      await assertE2eProjects(base, manifest);
+      continue;
+    }
+    const files = await readdir(path.join(ROOT, base, "src"));
     assert.ok(
       integration.includes("lifecycle-integration.test.ts"),
       `${base} needs lifecycle coverage`,
