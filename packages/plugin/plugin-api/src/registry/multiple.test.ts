@@ -31,6 +31,7 @@ it("publishes multiple protocols, shared tables, transforms and types in a revoc
     id,
     protocolId: i === 3 ? "missing" : i === 2 ? "second" : "first",
     titleKey: id,
+    definitionMode: "value",
   }));
   let context: SyncContributionContext | undefined;
   const manifest = {
@@ -52,6 +53,7 @@ it("publishes multiple protocols, shared tables, transforms and types in a revoc
           id: "no-type",
           titleKey: "missing",
           protocolId: "first",
+          definitionMode: "value",
           addressLayout: {
             bits: 16,
             stride: 1,

@@ -70,8 +70,12 @@ describe("Device files", () => {
     const d = parseDevice(sample("vendor-meter"));
     expect(deviceIssues(d, { units: () => 2 })[0]?.message).toContain("width");
     expect(
-      deviceIssues(d, { table: () => ({ allowedTypeOptions: ["bool"] }) })[0]
-        ?.message,
+      deviceIssues(d, {
+        table: () => ({
+          allowedTypeOptions: ["bool"],
+          definitionMode: "value",
+        }),
+      })[0]?.message,
     ).toContain("Incompatible");
   });
   it("rejects version, unknown property and invalid identity", () => {
@@ -84,5 +88,45 @@ describe("Device files", () => {
       expect(() =>
         parseDevice(JSON.stringify({ ...source, ...update })),
       ).toThrow();
+  });
+  it("skips value compatibility checks for identity tables but keeps address checks", () => {
+    const source = {
+      schemaVersion: 0,
+      publisher: "demo",
+      id: "identity-test",
+      name: "Identity test",
+      version: "1.0.0",
+      addressSpaces: {
+        main: {
+          tableTypes: ["demo:identity"],
+          registers: [
+            { id: "a", address: 1, name: "A", dataType: "int16" },
+            { id: "b", address: 2, name: "B", dataType: "uint16", scale: 0.1 },
+          ],
+        },
+      },
+    };
+    const env = {
+      table: () => ({
+        definitionMode: "identity" as const,
+        layout: { bits: 16 as const, stride: 1 as const },
+        allowedTypeOptions: ["bool"],
+        hiddenTypeOptions: ["unsigned"],
+      }),
+      units: () => null,
+    };
+    expect(deviceIssues(parseDevice(JSON.stringify(source)), env)).toEqual([]);
+    const bad = structuredClone(source);
+    bad.addressSpaces.main.registers.push(
+      { id: "c", address: 2, name: "C", dataType: "hex" },
+      { id: "d", address: 70000, name: "D", dataType: "hex" },
+    );
+    const issues = deviceIssues(parseDevice(JSON.stringify(bad)), env).map(
+      (issue) => issue.message,
+    );
+    expect(issues.some((message) => message.includes("overlap"))).toBe(true);
+    expect(issues.some((message) => message.includes("Address outside"))).toBe(
+      true,
+    );
   });
 });

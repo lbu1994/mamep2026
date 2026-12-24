@@ -58,6 +58,7 @@ function setup() {
               id: "words",
               protocolId: "vendor",
               titleKey: "v",
+              definitionMode: "value",
               addressAlias: { id: "alias", titleKey: "alias" },
             },
           ],

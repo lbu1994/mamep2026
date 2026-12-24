@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buildTreeRows } from "../rows/tree-rows";
+import { buildTreeRows, isVirtualRow, type TreeRow } from "../rows/tree-rows";
 import { searchRegisterRows } from "../components/register-search";
 import { useAppStore } from "../../../state/app-store";
 import { useAfterFirstPaint } from "../../../app/after-first-paint";
@@ -13,7 +13,14 @@ import { VIRTUAL_SCROLL_THRESHOLD, DIRECT_RENDER_VIRTUAL_THRESHOLD } from "../sh
 import type { useTableContributions } from "./useTableContributions";
 
 export function useTableSearch(tableContributionsModel: ReturnType<typeof useTableContributions>) {
-  const { sheetId, deferBody, host, sheetWritable } = tableContributionsModel;
+  const {
+    sheetId,
+    deferBody,
+    host,
+    sheetWritable,
+    pluginAlias,
+    addressAliasHandlers,
+  } = tableContributionsModel;
   const cellValidationErrors = useAppStore((s) => s.cellValidationErrors);
   const rows = useAppStore(
     (s) => s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.rows ?? [],
@@ -32,9 +39,29 @@ export function useTableSearch(tableContributionsModel: ReturnType<typeof useTab
   const treeRows = useMemo(() => buildTreeRows(rows, addressLayout), [rows, addressLayout]);
   const [searchText, setSearchText] = useState("");
   const query = searchText.trim().toLowerCase();
+  const aliasText = useCallback(
+    (row: TreeRow): string | undefined => {
+      if (
+        pluginAlias === undefined ||
+        addressAliasHandlers === null ||
+        isVirtualRow(row) ||
+        row.registerCount !== 1 ||
+        row.addressValue === null
+      )
+        return undefined;
+      const result = addressAliasHandlers.format(row.addressValue.value, {
+        bits: addressLayout?.bits ?? 16,
+      });
+      return result.ok ? result.value : undefined;
+    },
+    [pluginAlias, addressAliasHandlers, addressLayout],
+  );
   const searchResult = useMemo(
-    () => (query && treeRows.ok ? searchRegisterRows(treeRows.value, query) : null),
-    [treeRows, query],
+    () =>
+      query && treeRows.ok
+        ? searchRegisterRows(treeRows.value, query, aliasText)
+        : null,
+    [treeRows, query, aliasText],
   );
   const visibleRows = searchResult?.rows ?? (treeRows.ok ? treeRows.value : []);
   const [expandedKeys, setExpandedKeys] = useState<readonly React.Key[]>([]);

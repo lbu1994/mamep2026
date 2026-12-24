@@ -93,6 +93,19 @@ function loadTranslations() {
   );
 }
 
+const PARAMETER_CODE = /^([A-Z])([0-9A-F])-([0-9]{2})$/;
+
+function parameterNewNumber(code) {
+  const match = PARAMETER_CODE.exec(code?.trim().toUpperCase() ?? "");
+  if (!match) return undefined;
+  const letter = match[1].charCodeAt(0) - 64;
+  const second = match[2];
+  const suffix = Number(match[3]);
+  return second >= "0" && second <= "9"
+    ? 1000 * letter + 100 * Number(second) + suffix
+    : 30000 + 1000 * letter + 100 * (second.charCodeAt(0) - 65) + suffix;
+}
+
 function buildRegisters(allEntries, translations) {
   const registers = [];
   for (const entry of allEntries) {
@@ -105,7 +118,12 @@ function buildRegisters(allEntries, translations) {
     register.aliases = entry.commKind
       ? ["0x" + entry.hex.toUpperCase(), entry.hex.toUpperCase() + "H"]
       : [code];
-    registers.push({ entry, register, address: parseInt(entry.hex, 16) });
+    registers.push({
+      entry,
+      register,
+      address: parseInt(entry.hex, 16),
+      newNumber: entry.commKind ? undefined : parameterNewNumber(entry.code),
+    });
   }
   return registers.sort((a, b) => a.address - b.address);
 }
@@ -183,7 +201,7 @@ export function buildGa700Device(sourceDir) {
     publisher: "yaskawa",
     id: "ga700",
     name: { "zh-CN": "安川 GA700 变频器", "en-US": "Yaskawa GA700 Inverter" },
-    version: "1.0.0",
+    version: "1.44.1",
     vendor: translations.device.vendor,
     model: translations.device.model,
     defaultLanguage: "zh-CN",
@@ -202,8 +220,29 @@ export function buildGa700Device(sourceDir) {
     documentation,
     addressSpaces: {
       memobus: {
-        tableTypes: ["holding-register"],
+        tableTypes: [
+          "holding-register",
+          "memobus-reg-non-contiguous-rw:holding-register",
+        ],
         registers: registers.map((item) => item.register),
+      },
+      "memobus-parameter": {
+        tableTypes: [
+          "memobus-new-reg-contiguous-rw:new-register",
+          "memobus-new-reg-non-contiguous-rw:parameter-register",
+          "memobus-new-reg-default-r:default-register",
+          "memobus-new-reg-llim-r:llim-register",
+          "memobus-new-reg-ulim-r:ulim-register",
+          "memobus-new-reg-dec-point-pos-r:decpt-register",
+        ],
+        registers: registers
+          .filter((item) => item.newNumber !== undefined)
+          .map((item) => ({
+            ...structuredClone(item.register),
+            id: "prm-" + item.register.id,
+            address:
+              "0x" + item.newNumber.toString(16).toUpperCase().padStart(4, "0"),
+          })),
       },
     },
   };

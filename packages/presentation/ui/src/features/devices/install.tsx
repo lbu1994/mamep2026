@@ -57,6 +57,7 @@ function candidates(
               layout: table.addressLayout,
               allowedTypeOptions: table.allowedTypeOptions,
               hiddenTypeOptions: table.hiddenTypeOptions,
+              definitionMode: table.definitionMode,
             }
           : undefined;
       },
@@ -78,10 +79,13 @@ function plan(
   table?: TableTypeContribution,
 ): Change {
   const state = useAppStore.getState();
+  const definitionMode =
+    coreTableTypeMeta(sheet.type)?.definitionMode ?? table?.definitionMode;
+  if (!definitionMode) throw Error("Unknown table type " + sheet.type);
   const index = buildDeviceIndex(
     device,
     pluginId,
-    sheet,
+    { type: sheet.type, addressLayout: sheet.addressLayout, definitionMode },
     state.workspace.preferences.language,
     !table?.hiddenTypeOptions?.includes("binary") &&
       (!table?.allowedTypeOptions ||

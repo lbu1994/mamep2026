@@ -2,14 +2,16 @@
  * 地址别名列（插件表类型）测试。
  * 使用中性示例别名（P<address>），不包含任何厂商协议或参数号规则。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import {
   createEmptyWorkspace,
   createMamepError,
   fail,
   ok,
+  type DeviceDescription,
 } from "@mamep2026/domain";
+import { buildDeviceIndex } from "@mamep2026/register-table";
 import { createCodecRegistry } from "@mamep2026/communication";
 import {
   BUILTIN_CONTRIBUTION_POINTS,
@@ -21,6 +23,7 @@ import {
 import { initI18n } from "../../../i18n";
 import { useAppStore } from "../../../state/app-store";
 import type { AppHost } from "../../../host/host";
+import { useDevices } from "../../devices/state";
 import { writeRowById } from "../rows/row-io";
 import { RegisterTable } from "./RegisterTable";
 
@@ -74,6 +77,7 @@ function makeHost(
             id: "register",
             protocolId: PROTOCOL,
             titleKey: "Demo alias table",
+            definitionMode: "value",
             addressLayout: { bits: 16, stride: 1 },
             hiddenTypeOptions: ["string", "bool", "float", "unix-timestamp"],
             addressAlias: {
@@ -161,9 +165,77 @@ function makeHost(
   return { host, aliases };
 }
 
+function demoDevice(): DeviceDescription {
+  return {
+    schemaVersion: 0,
+    publisher: "demo",
+    id: "params",
+    name: "Demo Parameters",
+    version: "1.0.0",
+    addressSpaces: {
+      main: {
+        tableTypes: [TABLE_TYPE],
+        registers: [
+          {
+            id: "alpha",
+            address: 1101,
+            name: "Alpha Parameter",
+            description: "Alpha description",
+            dataType: "uint16",
+            unit: "V",
+            min: 0,
+            max: 10,
+            default: 5,
+            aliases: ["A1-01"],
+          },
+          {
+            id: "beta",
+            address: 1102,
+            name: "Beta Parameter",
+            description: "Beta description",
+            dataType: "uint16",
+            scale: 0.1,
+            unit: "s",
+            min: 0,
+            max: 100,
+            default: 10,
+            aliases: ["B2-02"],
+          },
+          {
+            id: "gamma",
+            address: 1200,
+            name: "Gamma Parameter",
+            dataType: "hex",
+          },
+        ],
+      },
+    },
+  };
+}
+
+function demoIndex(mode: "value" | "identity" = "value") {
+  return buildDeviceIndex(
+    demoDevice(),
+    "demo-device",
+    {
+      type: TABLE_TYPE,
+      addressLayout:
+        mode === "identity"
+          ? { bits: 16, stride: 1, defaultDataType: "unsigned" }
+          : { bits: 16, stride: 1 },
+      definitionMode: mode,
+    },
+    "en-US",
+  );
+}
+
 function setup(
   type: string,
-  options: { writeDisabled?: boolean; hiddenColumns?: string[] } = {},
+  options: {
+    writeDisabled?: boolean;
+    hiddenColumns?: string[];
+    index?: ReturnType<typeof demoIndex>;
+  } = {},
 ) {
   const { host, aliases } = makeHost(options);
   const workspace = createEmptyWorkspace();
@@ -175,6 +247,7 @@ function setup(
   const row = sheet.rows[0];
   if (row === undefined) throw new Error("missing row");
   row.dataType = "unsigned";
+  if (options.index) sheet.device = options.index.binding;
   initI18n();
   useAppStore.setState({
     host,
@@ -185,6 +258,13 @@ function setup(
     rowDirty: {},
     rowSuccess: {},
     cellValidationErrors: {},
+  });
+  useDevices.setState({
+    entries: [],
+    indexes: options.index
+      ? new Map([[sheet.sheetId, options.index]])
+      : new Map(),
+    error: undefined,
   });
   return { host, sheet, row, aliases };
 }
@@ -198,6 +278,9 @@ function columnKeys(): string[] {
 describe("插件表地址别名列", () => {
   beforeEach(() => {
     initI18n();
+  });
+  afterEach(() => {
+    useDevices.setState({ entries: [], indexes: new Map(), error: undefined });
   });
 
   it("does not change the existing holding-register column layout", () => {
@@ -365,5 +448,145 @@ describe("插件表地址别名列", () => {
       "write",
     );
     useAppStore.setState({ host: null });
+  });
+
+  it("参数列触发设备候选并在选中后绑定设备定义", async () => {
+    const index = demoIndex("value");
+    const { sheet } = setup(TABLE_TYPE, { index });
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      const aliasCell = document.querySelector<HTMLElement>(
+        '[data-column-key="addressAlias"] [role="button"]',
+      );
+      if (aliasCell === null) throw new Error("missing alias cell");
+      fireEvent.click(aliasCell);
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-register-cell="addressAlias"]',
+      );
+      if (input === null) throw new Error("missing alias input");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "P110" } });
+      let options: Element[] = [];
+      await waitFor(() => {
+        options = Array.from(
+          document.querySelectorAll(".device-candidates [role='option']"),
+        );
+        expect(options.length).toBeGreaterThanOrEqual(2);
+      });
+      const beta = options.find((option) =>
+        option.textContent?.includes("P1102"),
+      );
+      expect(beta?.textContent).toContain("Beta Parameter");
+      expect(beta?.textContent).toContain("unsigned-0.1");
+      expect(beta?.textContent).toContain("Min: 0");
+      if (beta === undefined) throw new Error("missing beta option");
+      fireEvent.click(beta);
+      await waitFor(() => {
+        const row = useAppStore.getState().workspace.sheets[0]?.rows[0];
+        expect(row?.addressValue?.value).toBe(1102);
+        expect(row?.name).toBe("Beta Parameter");
+        expect(row?.dataType).toBe("unsigned-0.1");
+        expect(row?.definition).toMatchObject({ id: "beta", unit: "s" });
+      });
+      await waitFor(() => {
+        expect(
+          document.querySelector(
+            '[data-column-key="addressAlias"] .register-table__editable-cell-value-wrap__text',
+          )?.textContent,
+        ).toBe("P1102");
+      });
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
+  });
+
+  it("identity 模式的参数列候选只显示身份信息与表默认类型", async () => {
+    const index = demoIndex("identity");
+    const { sheet } = setup(TABLE_TYPE, { index });
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      const aliasCell = document.querySelector<HTMLElement>(
+        '[data-column-key="addressAlias"] [role="button"]',
+      );
+      if (aliasCell === null) throw new Error("missing alias cell");
+      fireEvent.click(aliasCell);
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-register-cell="addressAlias"]',
+      );
+      if (input === null) throw new Error("missing alias input");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "P1102" } });
+      let beta: Element | undefined;
+      await waitFor(() => {
+        beta = Array.from(
+          document.querySelectorAll(".device-candidates [role='option']"),
+        ).find((option) => option.textContent?.includes("P1102"));
+        expect(beta).toBeDefined();
+      });
+      expect(beta?.textContent).toBe("P1102 · Beta Parameter · unsigned");
+      if (beta === undefined) throw new Error("missing beta option");
+      fireEvent.click(beta);
+      await waitFor(() => {
+        const row = useAppStore.getState().workspace.sheets[0]?.rows[0];
+        expect(row?.addressValue?.value).toBe(1102);
+        expect(row?.name).toBe("Beta Parameter");
+        expect(row?.dataType).toBe("unsigned");
+        expect(row?.definition).toMatchObject({ id: "beta" });
+        expect(row?.definition?.unit).toBeUndefined();
+      });
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
+  });
+
+  it("表格顶部搜索框可按参数号筛选行", async () => {
+    const index = demoIndex("value");
+    const { sheet } = setup(TABLE_TYPE, { index });
+    useAppStore.getState().addRow(sheet.sheetId);
+    const rows =
+      useAppStore
+        .getState()
+        .workspace.sheets.find((item) => item.sheetId === sheet.sheetId)
+        ?.rows ?? [];
+    const first = rows[0];
+    const second = rows[1];
+    if (first === undefined || second === undefined)
+      throw new Error("missing rows");
+    useAppStore.getState().commitRowAddress(first.rowId, "1101");
+    useAppStore.getState().commitRowAddress(second.rowId, "1102");
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      expect(document.body.textContent).toContain("Alpha Parameter");
+      expect(document.body.textContent).toContain("Beta Parameter");
+      const search = document.querySelector<HTMLInputElement>(
+        'input[role="searchbox"]',
+      );
+      if (search === null) throw new Error("missing search box");
+      fireEvent.change(search, { target: { value: "P1102" } });
+      await waitFor(() => {
+        expect(document.body.textContent).toContain("Beta Parameter");
+        expect(document.body.textContent).not.toContain("Alpha Parameter");
+      });
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
+  });
+
+  it("范围行的参数列保持禁用且不出现候选", () => {
+    const index = demoIndex("value");
+    const { sheet, row } = setup(TABLE_TYPE, { index });
+    row.registerCount = 2;
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    try {
+      expect(
+        document.querySelector('[data-column-key="addressAlias"] [role="button"]'),
+      ).toBeNull();
+    } finally {
+      view.unmount();
+      useAppStore.setState({ host: null });
+    }
   });
 });

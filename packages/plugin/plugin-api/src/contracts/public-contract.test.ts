@@ -81,7 +81,12 @@ describe("公开插件契约", () => {
     expect(
       storedPluginSchema.safeParse({ manifest, enabled: true }).success,
     ).toBe(true);
-    const table = { id: "sheet", protocolId: "wire", titleKey: "t" };
+    const table = {
+      id: "sheet",
+      protocolId: "wire",
+      titleKey: "t",
+      definitionMode: "value",
+    };
     for (const invalid of [
       ...["Bad", "1test", "a.b", "a:b", "a".repeat(81)].map((id) => ({
         ...manifest,
@@ -93,6 +98,8 @@ describe("公开插件契约", () => {
         { tableTypes: table },
         { tableTypes: [{ ...table, columns: [] }] },
         { tableTypes: [{ ...table, rowActions: [] }] },
+        { tableTypes: [{ id: "sheet", protocolId: "wire", titleKey: "t" }] },
+        { tableTypes: [{ ...table, definitionMode: "unknown" }] },
         { tableTypes: [table, table] },
       ].map((contributes) => ({ ...manifest, contributes })),
     ]) {

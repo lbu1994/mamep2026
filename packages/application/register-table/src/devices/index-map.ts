@@ -3,6 +3,7 @@ import {
   definitionCount,
   definitionType,
   deviceText,
+  type DeviceDefinitionMode,
   type DeviceDescription,
   type DeviceCategory,
   type DeviceRegisterDefinition,
@@ -13,6 +14,28 @@ import {
 } from "@mamep2026/domain";
 function hasDeviceBits(register: DeviceRegisterDefinition) {
   return !!(register.bits?.length || register.bitFields?.length);
+}
+function identityRegister(
+  register: DeviceRegisterDefinition,
+): DeviceRegisterDefinition {
+  return {
+    id: register.id,
+    address: register.address,
+    name: register.name,
+    ...(register.description !== undefined
+      ? { description: register.description }
+      : {}),
+    ...(register.aliases !== undefined ? { aliases: register.aliases } : {}),
+    ...(register.categories !== undefined
+      ? { categories: register.categories }
+      : {}),
+    ...(register.documentationId !== undefined
+      ? { documentationId: register.documentationId }
+      : {}),
+  };
+}
+function defaultTypeWidth(type: string) {
+  return type.endsWith("64") ? 4 : type.endsWith("32") ? 2 : 1;
 }
 export interface DeviceItem {
   binaryWords?: boolean;
@@ -27,6 +50,7 @@ export interface DeviceIndex {
   allowHex?: boolean;
   device: DeviceDescription;
   binding: DeviceBinding;
+  definitionMode: DeviceDefinitionMode;
   language: string;
   stride: number;
   items: DeviceItem[];
@@ -83,7 +107,9 @@ export function categoryNames(
 export function buildDeviceIndex(
   device: DeviceDescription,
   pluginId: string,
-  sheet: Pick<RegisterSheet, "type" | "addressLayout">,
+  sheet: Pick<RegisterSheet, "type" | "addressLayout"> & {
+    definitionMode: DeviceDefinitionMode;
+  },
   language: string,
   allowBinary = true,
 ): DeviceIndex {
@@ -116,6 +142,7 @@ export function buildDeviceIndex(
   return {
     device,
     language,
+    definitionMode: sheet.definitionMode,
     stride,
     items,
     byId,
@@ -190,7 +217,9 @@ export function bitInfo(
 
 function collectItems(
   device: DeviceDescription,
-  sheet: Pick<RegisterSheet, "type" | "addressLayout">,
+  sheet: Pick<RegisterSheet, "type" | "addressLayout"> & {
+    definitionMode: DeviceDefinitionMode;
+  },
   language: string,
   allowBinary: boolean,
 ) {
@@ -200,28 +229,45 @@ function collectItems(
     sheet.addressLayout?.defaultDataType ??
     coreTableTypeMeta(sheet.type)?.defaultDataType ??
     "hex";
+  const identity = sheet.definitionMode === "identity";
   const items: DeviceItem[] = Object.values(device.addressSpaces)
     .filter((s) => s.tableTypes.includes(sheet.type))
     .flatMap((s) =>
-      s.registers.map((register) => ({
-        register,
-        name: translate(register.name),
-        address: Number(register.address),
-        count: definitionCount(register),
-        dataType:
-          allowBinary &&
-          !sheet.addressLayout?.scalarTypes &&
-          hasDeviceBits(register)
-            ? definitionCount(register) > 4
-              ? "hex"
-              : "binary"
-            : definitionType(register, defaultType),
-        binaryWords:
-          allowBinary &&
-          !sheet.addressLayout?.scalarTypes &&
-          hasDeviceBits(register),
-        description: describe(device, register, language),
-      })),
+      s.registers.map((register) => {
+        const address = Number(register.address);
+        if (identity)
+          return {
+            register: identityRegister(register),
+            name: translate(register.name),
+            address,
+            count: defaultTypeWidth(defaultType),
+            dataType: defaultType,
+            description: deviceText(
+              register.description,
+              language,
+              device.defaultLanguage,
+            ),
+          };
+        return {
+          register,
+          name: translate(register.name),
+          address,
+          count: definitionCount(register),
+          dataType:
+            allowBinary &&
+            !sheet.addressLayout?.scalarTypes &&
+            hasDeviceBits(register)
+              ? definitionCount(register) > 4
+                ? "hex"
+                : "binary"
+              : definitionType(register, defaultType),
+          binaryWords:
+            allowBinary &&
+            !sheet.addressLayout?.scalarTypes &&
+            hasDeviceBits(register),
+          description: describe(device, register, language),
+        };
+      }),
     );
   return items;
 }

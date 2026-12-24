@@ -35,6 +35,7 @@ function setup(web = true) {
             id: "registers",
             protocolId: "vendor-codec",
             titleKey: "Vendor",
+            definitionMode: "value",
           },
         ],
         addressTransforms: [{ id: "vendor-address", protocol: "rtu" }],

@@ -27,6 +27,8 @@ import type { EditableCellColumnKey } from "../cells/cell-labels";
 const Candidates = lazy(() => import("../../devices/Candidates"));
 interface EditableCellValueProps {
   deviceRowId?: RowId;
+  /** 地址别名列的表类型别名 ID：供设备候选按当前表别名格式化/解析。 */
+  addressAliasId?: string | undefined;
   timestampRegisterCount?: number | undefined;
   /** Subscribe to equal-value reads only while editing this row. */
   readRowId?: RowId | undefined;
@@ -215,6 +217,7 @@ export function EditableCellValue(
   const [anchor, attach] = useState<HTMLInputElement | null>(null);
   const {
     value,
+    addressAliasId,
     timestampRegisterCount,
     columnKey,
     ariaLabel,
@@ -285,6 +288,7 @@ export function EditableCellValue(
             <Candidates
               id={deviceId}
               field={columnKey}
+              addressAliasId={addressAliasId}
               text={draft}
               input={anchor}
               finish={(value) => {

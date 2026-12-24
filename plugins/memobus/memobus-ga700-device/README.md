@@ -6,7 +6,7 @@
 
 - 插件 ID：`memobus-ga700-device`
 - 插件显示名：`Yaskawa GA700 Inverter (MEMOBUS)`
-- 设备身份：`publisher: "yaskawa"`、`id: "ga700"`、`version: "1.0.0"`
+- 设备身份：`publisher: "yaskawa"`、`id: "ga700"`、`version: "1.44.1"`
 - 资源：`ga700.device.json`（`contributes.deviceDescriptions` 唯一来源）
 - 数据来源：`C:\1_Project\pait_spec_gen\CN_GA700` 下的中文技术手册与补充说明 Markdown；
   英文名称/说明来自安川英文技术手册 **SIEP C710617 06E**（用户提供的 PDF），缺失条目由
@@ -23,7 +23,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | `manifest.json` | 插件清单：声明 `deviceDescriptions` 资源，无代码、无权限 |
-| `ga700.device.json` | 生成的设备描述文件（约 1.63 MiB，1,339 个保持寄存器，中/英双语元数据） |
+| `ga700.device.json` | 生成的设备描述文件（约 2.70 MiB；`memobus` 空间 1,339 条 + `memobus-parameter` 空间 1,253 条，中/英双语元数据） |
 | `scripts/source.mjs` | 读取 md 源、HTML 表格解析、受限 Markdown 转换 |
 | `scripts/metadata.mjs` | 控制模式前缀、量程/倍率/单位、枚举、监视单位推导 |
 | `scripts/device-entries.mjs` | 参数/通信表解析、去重校正、分类与寄存器构建 |
@@ -43,8 +43,28 @@
 | 参数 | 1,049 | 主手册 1,013 + 5 份补充新增 36 |
 | U 监视 | 204 | 主手册 191 + 补充新增 13（U1~U6、U8、Ud） |
 | 通信指令/监视数据 | 86 | 表 6.15 指令 21 + 表 6.16 监视 65 |
-| **寄存器总数** | **1,339** | 全部位于 `holding-register` 的 `memobus` 地址空间 |
+| **寄存器总数** | **1,339** | 全部位于 `memobus` 地址空间，适用于 `holding-register` 表与 `memobus-reg-non-contiguous-rw:holding-register` 表 |
+| 新编号地址空间 | 1,253 | `memobus-parameter` 空间：参数 1,049 + U 监视 204；86 条通信寄存器无参数号，不收录 |
 | 内嵌文档 | 781 | 776 个寄存器文档 + 5 份补充说明全文 |
+
+**地址空间与适用表类型**：
+
+- `memobus`（1,339 条）：旧 MEMOBUS 寄存器号，适用于核心 `holding-register` 表与
+  `memobus-reg-non-contiguous-rw:holding-register` 表（后者需安装
+  `memobus-reg-non-contiguous-rw` 插件）。
+- `memobus-parameter`（1,253 条）：PAIT 新编号，适用于
+  `memobus-new-reg-contiguous-rw:new-register`（需安装 `memobus-new-reg-contiguous-rw`
+  插件）、`memobus-new-reg-non-contiguous-rw:parameter-register`（需安装
+  `memobus-new-reg-non-contiguous-rw` 插件）、`memobus-new-reg-default-r:default-register`
+  （读参数初期值，只读）、`memobus-new-reg-llim-r:llim-register`（读参数下限，只读）、
+  `memobus-new-reg-ulim-r:ulim-register`（读参数上限，只读）和
+  `memobus-new-reg-dec-point-pos-r:decpt-register`（读参数小数位数，只读；表类型
+  声明 `definitionMode: "identity"`，只套用名称/说明/别名/分类/文档，不套用参数值的
+  类型/倍率/单位/枚举/Bit/范围）。各表插件按对应表类型前缀安装。新编号由参数号换算：
+  `A1-01 → 1101`、`C1-01 → 3101`、`nA-04 → 44004`；
+  寄存器 ID 加 `prm-` 前缀（如 `prm-a1-02`，仅内部标识），地址写作 `0x` + 4 位大写 Hex
+  （如 `0x044E`），其余名称/说明/枚举/Bit/倍率/单位/范围/别名/分类/文档与 `memobus`
+  空间一致。
 
 字段覆盖（生成结果统计）：`uint16` 802、`int16` 56、其余 481 保持默认 HEX；
 带倍率 378、带单位 451；有数值范围 764；有参考默认值 762；带枚举 210；
@@ -70,6 +90,21 @@
 3. 在寄存器表的 **Table** 菜单选择 `Select device` → `安川 GA700 变频器`（英文界面
    `Yaskawa GA700 Inverter`）→ 按预览确认关联；之后可输入地址/名称匹配、打开
    `Device Manager` 查阅完整定义与文档，或用 `Register Browser` 批量添加行。
+   安装 `memobus-reg-non-contiguous-rw` 插件后，「Memobus寄存器 · 非连续读写」表
+   （表类型 `memobus-reg-non-contiguous-rw:holding-register`）也会列出该设备；
+   安装 `memobus-new-reg-contiguous-rw` 插件后，「MEMOBUS 新编号连续读写」表
+   （表类型 `memobus-new-reg-contiguous-rw:new-register`）也会列出该设备，并按新编号匹配；
+   安装 `memobus-new-reg-non-contiguous-rw` 插件后，「MEMOBUS 新编号非连续读写」表
+   （表类型 `memobus-new-reg-non-contiguous-rw:parameter-register`）同样会列出该设备；
+   安装 `memobus-new-reg-default-r` 插件后，「MEMOBUS 新编号参数初期值读取」表
+   （表类型 `memobus-new-reg-default-r:default-register`，只读）也会列出该设备；
+   安装 `memobus-new-reg-llim-r` 插件后，「MEMOBUS 新编号参数下限读取」表
+   （表类型 `memobus-new-reg-llim-r:llim-register`，只读）同样会列出该设备；
+   安装 `memobus-new-reg-ulim-r` 插件后，「MEMOBUS 新编号参数上限读取」表
+   （表类型 `memobus-new-reg-ulim-r:ulim-register`，只读）也会列出该设备；
+   安装 `memobus-new-reg-dec-point-pos-r` 插件后，「MEMOBUS 新编号参数小数位数读取」表
+   （表类型 `memobus-new-reg-dec-point-pos-r:decpt-register`，只读）同样会列出该设备，
+   且按身份模式绑定：只显示参数名称/说明/文档，不显示倍率、单位、枚举、范围或 Bit；
    界面切换为英文时，设备说明、分类、寄存器名称/说明、枚举与 Bit 名称显示英文；
    Documentation 页签的详细文档仍显示中文。
 4. 地址按表当前进制输入：默认十进制，HEX 模式下输入 `0102` 等价于十进制 `258`。
@@ -111,7 +146,9 @@ pnpm --filter @mamep2026/memobus-ga700-device lint
 
 覆盖：清单/资源校验与包完整性、插件注册与启停贡献、`parseDevice`/`deviceIssues`
 全量校验、关键寄存器（枚举/倍率/单位/bit/补充新增/去重/文档链接）、构造真实
-`holding-register` 表的索引、搜索、地址提交与 `matchSheet`/`applyDefinition` 绑定；
+`holding-register` 表的索引、搜索、地址提交与 `matchSheet`/`applyDefinition` 绑定、
+`memobus-parameter` 空间的新编号换算与表类型校验（含 `decpt-register` 的
+`definitionMode: "identity"` 投影与绑定）；
 以及 `zh-CN` 与 `en-US` 两种语言下的名称、说明、枚举、Bit 与分类完整性/索引/匹配；
 全程不建立通信会话。
 

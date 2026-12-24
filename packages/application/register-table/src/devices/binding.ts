@@ -78,6 +78,11 @@ function meta(
   item: DeviceItem,
   offset?: number,
 ): RowDefinition {
+  if (index.definitionMode === "identity")
+    return {
+      id: item.register.id,
+      ...(offset !== undefined ? { offset } : {}),
+    };
   return {
     id: item.register.id,
     offset,
@@ -174,6 +179,7 @@ export function applyDefinition(
   fields?: ReadonlySet<DeviceOverride>,
 ): RegisterRow {
   const next = meta(index, item);
+  const identity = index.definitionMode === "identity";
   const keep = (key: DeviceOverride) =>
     mode === "upgrade"
       ? !!row.definition?.overrides?.includes(key)
@@ -185,11 +191,16 @@ export function applyDefinition(
             : key === "dataType"
               ? row.dataType
               : row.definition?.[key]);
-  for (const key of ["unit", "byteOrder", "wordOrder"] as const)
-    if (keep(key)) Object.assign(next, { [key]: row.definition?.[key] });
+  if (!identity)
+    for (const key of ["unit", "byteOrder", "wordOrder"] as const)
+      if (keep(key)) Object.assign(next, { [key]: row.definition?.[key] });
   const name = keep("name") ? row.name : item.name;
   let dataType = keep("dataType") ? row.dataType : item.dataType;
-  if (!resolver.isKnown(dataType) && !isBuiltinDataType(dataType)) {
+  if (
+    !identity &&
+    !resolver.isKnown(dataType) &&
+    !isBuiltinDataType(dataType)
+  ) {
     next.originalType = dataType;
     if (
       !sheet.addressLayout?.scalarTypes &&
@@ -202,8 +213,9 @@ export function applyDefinition(
   if (name !== item.name) overrides.push("name");
   if (!next.originalType && dataType !== item.dataType)
     overrides.push("dataType");
-  for (const key of ["unit", "byteOrder", "wordOrder"] as const)
-    if (keep(key) && next[key] !== meta(index, item)[key]) overrides.push(key);
+  if (!identity)
+    for (const key of ["unit", "byteOrder", "wordOrder"] as const)
+      if (keep(key) && next[key] !== meta(index, item)[key]) overrides.push(key);
   next.overrides = overrides;
   const draft = formatRegisterAddressRange(
     item.address,

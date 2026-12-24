@@ -78,7 +78,16 @@ describe("memobus-ga700-device package", () => {
     const devices = packageDevices(parsed.manifest, parsed.resources ?? []);
     expect([...devices.keys()]).toEqual(["ga700"]);
     expect(devices.get("ga700")?.source).toBe(deviceText);
-    expect(deviceSummary(resources[0]!).types).toEqual(["holding-register"]);
+    expect(deviceSummary(resources[0]!).types).toEqual([
+      "holding-register",
+      "memobus-reg-non-contiguous-rw:holding-register",
+      "memobus-new-reg-contiguous-rw:new-register",
+      "memobus-new-reg-non-contiguous-rw:parameter-register",
+      "memobus-new-reg-default-r:default-register",
+      "memobus-new-reg-llim-r:llim-register",
+      "memobus-new-reg-ulim-r:ulim-register",
+      "memobus-new-reg-dec-point-pos-r:decpt-register",
+    ]);
   });
 
   it("registers, enables and disables its device contribution", async () => {
@@ -126,7 +135,7 @@ describe("ga700 device content", () => {
     expect(deviceIssues(device)).toEqual([]);
     expect(device.publisher).toBe("yaskawa");
     expect(device.id).toBe("ga700");
-    expect(device.version).toBe("1.0.0");
+    expect(device.version).toBe("1.44.1");
     const registers = device.addressSpaces.memobus?.registers ?? [];
     expect(registers.length).toBeGreaterThan(1300);
     expect(new Set(registers.map((item) => item.id)).size).toBe(
@@ -150,6 +159,117 @@ describe("ga700 device content", () => {
       expect(ids.has(id), id).toBe(true);
     expect(ids.has("q1-01")).toBe(false);
     expect(ids.has("r1-01")).toBe(false);
+  });
+
+  it("derives the memobus-parameter space with the new numbering", () => {
+    const space = device.addressSpaces["memobus-parameter"];
+    expect(space?.tableTypes).toEqual([
+      "memobus-new-reg-contiguous-rw:new-register",
+      "memobus-new-reg-non-contiguous-rw:parameter-register",
+      "memobus-new-reg-default-r:default-register",
+      "memobus-new-reg-llim-r:llim-register",
+      "memobus-new-reg-ulim-r:ulim-register",
+      "memobus-new-reg-dec-point-pos-r:decpt-register",
+    ]);
+    const registers = space?.registers ?? [];
+    expect(registers).toHaveLength(1253);
+    const byId = new Map(registers.map((item) => [item.id, item]));
+    expect(byId.get("prm-a1-01")?.address).toBe("0x044D");
+    expect(byId.get("prm-a1-02")?.address).toBe("0x044E");
+    expect(byId.get("prm-c1-01")?.address).toBe("0x0C1D");
+    expect(byId.get("prm-na-04")?.address).toBe("0xABE4");
+    expect(byId.get("prm-u1-01")?.address).toBe("0x526D");
+    expect(byId.get("prm-a1-02")?.name).toEqual({
+      "zh-CN": "A1-02: 控制模式的选择",
+      "en-US": "A1-02: Control Method Selection",
+    });
+    expect(
+      registers.some(
+        (item) =>
+          item.id.startsWith("prm-cmd-") || item.id.startsWith("prm-mon-"),
+      ),
+    ).toBe(false);
+    const allIds = Object.values(device.addressSpaces).flatMap((s) =>
+      s.registers.map((item) => item.id),
+    );
+    expect(new Set(allIds).size).toBe(allIds.length);
+    const tableModes: Record<
+      string,
+      {
+        definitionMode: "value" | "identity";
+        layout: { bits: 16; stride: 1; defaultDataType?: string };
+      }
+    > = {};
+    for (const key of space?.tableTypes ?? [])
+      tableModes[key] =
+        key === "memobus-new-reg-dec-point-pos-r:decpt-register"
+          ? {
+              definitionMode: "identity",
+              layout: { bits: 16, stride: 1, defaultDataType: "unsigned" },
+            }
+          : {
+              definitionMode: "value",
+              layout: { bits: 16, stride: 1 },
+            };
+    for (const [key, table] of Object.entries(tableModes))
+      expect(
+        deviceIssues(device, {
+          table: (id) =>
+            id === key
+              ? {
+                  layout: table.layout,
+                  hiddenTypeOptions: [
+                    "string",
+                    "bool",
+                    "float",
+                    "unix-timestamp",
+                  ],
+                  definitionMode: table.definitionMode,
+                }
+              : undefined,
+        }),
+      ).toEqual([]);
+    const index = buildDeviceIndex(
+      device,
+      "memobus-ga700-device",
+      {
+        type: "memobus-new-reg-contiguous-rw:new-register",
+        definitionMode: "value",
+      },
+      "zh-CN",
+    );
+    expect(index.items).toHaveLength(1253);
+    expect(index.byAddress.get(0x044e)?.name).toBe("A1-02: 控制模式的选择");
+    expect(index.byAddress.get(0x0c1d)).toMatchObject({
+      name: "C1-01: 加速时间1",
+      dataType: "unsigned-0.1",
+    });
+    const decptIndex = buildDeviceIndex(
+      device,
+      "memobus-ga700-device",
+      {
+        type: "memobus-new-reg-dec-point-pos-r:decpt-register",
+        addressLayout: { bits: 16, stride: 1, defaultDataType: "unsigned" },
+        definitionMode: "identity",
+      },
+      "zh-CN",
+    );
+    expect(decptIndex.items).toHaveLength(1253);
+    const decptItem = decptIndex.byAddress.get(0x044e);
+    expect(decptItem).toMatchObject({
+      name: "A1-02: 控制模式的选择",
+      dataType: "unsigned",
+      count: 1,
+    });
+    expect(decptItem?.register.unit).toBeUndefined();
+    expect(decptItem?.register.scale).toBeUndefined();
+    expect(decptItem?.register.enum).toBeUndefined();
+    expect(decptItem?.register.min).toBeUndefined();
+    expect(decptItem?.register.bits).toBeUndefined();
+    expect(decptItem?.register.documentationId).toBe("doc-a1-02");
+    expect(decptIndex.search("C1-01").some((item) => item.register.id === "prm-c1-01")).toBe(
+      true,
+    );
   });
 
   it("reconciles manual errors and extracts typed references", () => {
@@ -304,7 +424,7 @@ describe("ga700 device binding", () => {
   const index = buildDeviceIndex(
     device,
     "memobus-ga700-device",
-    { type: "holding-register" },
+    { type: "holding-register", definitionMode: "value" },
     "zh-CN",
   );
 
@@ -374,7 +494,7 @@ describe("ga700 device English localization binding", () => {
   const index = buildDeviceIndex(
     device,
     "memobus-ga700-device",
-    { type: "holding-register" },
+    { type: "holding-register", definitionMode: "value" },
     "en-US",
   );
 

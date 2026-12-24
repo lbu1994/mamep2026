@@ -12,6 +12,8 @@ export interface DeviceBinding {
   version: string;
   displayName: string;
 }
+/** How a table type consumes register definitions: full value semantics or identity only. */
+export type DeviceDefinitionMode = "value" | "identity";
 export type DeviceOverride =
   "name" | "dataType" | "unit" | "byteOrder" | "wordOrder";
 export interface RowDefinition extends DeviceOrder {

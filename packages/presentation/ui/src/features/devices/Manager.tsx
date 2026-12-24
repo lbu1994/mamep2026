@@ -276,7 +276,7 @@ function Definitions({
     return buildDeviceIndex(
       { ...device, addressSpaces: { [space]: info } },
       "",
-      { type: info.tableTypes[0] ?? "" },
+      { type: info.tableTypes[0] ?? "", definitionMode: "value" },
       lang,
     );
   }, [space, device, lang]);

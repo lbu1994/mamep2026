@@ -65,6 +65,7 @@ export const customFunctionManifest = definePlugin({
         id: "holding-register",
         protocolId: "standard",
         titleKey: "plugin-custom-function-code:customFunctionTitle",
+        definitionMode: "value",
       },
     ],
     dataTypes: [

@@ -146,6 +146,8 @@ function AddressAliasControl({
   return (
     <EditableCellValue
       value={activeRejection?.text ?? value}
+      deviceRowId={rowId}
+      addressAliasId={aliasId}
       columnKey="addressAlias"
       ariaLabel={ariaLabel}
       disabled={disabled}

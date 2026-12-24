@@ -17,6 +17,7 @@ it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
     id: "registers",
     protocolId: "test",
     titleKey: "test.registers",
+    definitionMode: "value",
   };
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(table)).toEqual(table);
   const filtered = { ...table, hiddenTypeOptions: ["bool", "custom:word"] };
@@ -29,11 +30,33 @@ it("表类型声明可按选项 ID 隐藏类型菜单项", () => {
   ).toBe(false);
 });
 
+it("表类型必须声明 definitionMode", () => {
+  const table = {
+    id: "registers",
+    protocolId: "test",
+    titleKey: "test.registers",
+  };
+  expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse(table).success).toBe(false);
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      definitionMode: "identity",
+    }).success,
+  ).toBe(true);
+  expect(
+    TABLE_TYPE_CONTRIBUTION_SCHEMA.safeParse({
+      ...table,
+      definitionMode: "other",
+    }).success,
+  ).toBe(false);
+});
+
 it("表类型可声明类型菜单白名单", () => {
   const table = {
     id: "registers",
     protocolId: "test",
     titleKey: "test.registers",
+    definitionMode: "value",
   };
   const allowed = { ...table, allowedTypeOptions: ["hex", "unsigned"] };
   expect(TABLE_TYPE_CONTRIBUTION_SCHEMA.parse(allowed)).toEqual(allowed);
@@ -55,6 +78,7 @@ it("表类型可声明禁用写入", () => {
     id: "registers",
     protocolId: "test",
     titleKey: "test.registers",
+    definitionMode: "value",
   };
   expect(
     TABLE_TYPE_CONTRIBUTION_SCHEMA.parse({ ...table, writeDisabled: true }),
@@ -75,6 +99,7 @@ it("表类型可隐藏核心列并声明新行默认类型", () => {
     id: "registers",
     protocolId: "test",
     titleKey: "test.registers",
+    definitionMode: "value",
   };
   expect(
     TABLE_TYPE_CONTRIBUTION_SCHEMA.parse({

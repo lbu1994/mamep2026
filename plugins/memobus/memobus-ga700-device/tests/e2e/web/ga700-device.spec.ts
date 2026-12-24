@@ -69,7 +69,7 @@ test("installs the GA700 dictionary and exposes it in Device Manager", async ({
   const entry = manager.getByRole("button", {
     name: /Yaskawa GA700 Inverter/,
   });
-  await expect(entry).toContainText("1.0.0");
+  await expect(entry).toContainText("1.44.1");
   await entry.click();
   await expect(manager).toContainText("memobus-ga700-device");
   await expect(manager).toContainText("yaskawa");
@@ -109,7 +109,7 @@ test("binds the device, matches typed rows and browses registers without communi
   await page.getByRole("menuitem", { name: /Select device/ }).hover();
   await page
     .getByRole("menuitem", {
-      name: "Yaskawa GA700 Inverter · 1.0.0",
+      name: "Yaskawa GA700 Inverter · 1.44.1",
       exact: true,
     })
     .click();

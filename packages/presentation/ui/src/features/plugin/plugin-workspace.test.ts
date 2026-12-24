@@ -78,6 +78,7 @@ it("retains hidden rows across reload and preserves incompatible tables without 
               id: type,
               protocolId: "separate-protocol",
               titleKey: "Table",
+              definitionMode: "value",
               ...(layout && {
                 addressLayout: {
                   ...layout,

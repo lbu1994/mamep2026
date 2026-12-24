@@ -18,7 +18,11 @@ export type ConnectionProfileId = string & {
 export type PluginId = string & { readonly __brand: "PluginId" };
 
 /** Built-in types; floats have fixed widths and Unix timestamps use two or four words. */
-import type { DeviceBinding, RowDefinition } from "../device-description/model";
+import type {
+  DeviceBinding,
+  DeviceDefinitionMode,
+  RowDefinition,
+} from "../device-description/model";
 export type BuiltinDataType =
   | "hex"
   | "unsigned"
@@ -257,6 +261,8 @@ export interface CoreTableTypeMeta {
   defaultDataType: DataType;
   /** 值语义为 0/1 位（bool）：coil/discrete-input 读/写为位值。 */
   bitValue: boolean;
+  /** 设备定义消费方式；核心表均按完整值语义绑定。 */
+  definitionMode: DeviceDefinitionMode;
 }
 
 /** 核心表类型元数据表（单一事实源）：UI 只读守卫、新建表、协议映射共用。 */
@@ -268,6 +274,7 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     writable: true,
     defaultDataType: "hex",
     bitValue: false,
+    definitionMode: "value",
   },
   {
     id: "coil",
@@ -276,6 +283,7 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     writable: true,
     defaultDataType: "bool",
     bitValue: true,
+    definitionMode: "value",
   },
   {
     id: "discrete-input",
@@ -284,6 +292,7 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     writable: false,
     defaultDataType: "bool",
     bitValue: true,
+    definitionMode: "value",
   },
   {
     id: "input-register",
@@ -292,6 +301,7 @@ export const CORE_TABLE_TYPES: readonly CoreTableTypeMeta[] = [
     writable: false,
     defaultDataType: "hex",
     bitValue: false,
+    definitionMode: "value",
   },
 ];
 

@@ -646,6 +646,7 @@ describe("PluginRegistry 同进程运行时（手动安装 + 用户授权）", (
               id: "words",
               protocolId: "custom",
               titleKey: "words",
+              definitionMode: "value",
               addressAlias: { id: "a1", titleKey: "alias" },
             },
           ],

@@ -67,6 +67,7 @@ export const yaskawaMemobusManifest = definePlugin({
         hiddenTypeOptions: ["bool"],
         protocolId: "standard",
         titleKey: "plugin-memobus-reg-non-contiguous-rw:yaskawaTableTypeTitle",
+        definitionMode: "value",
       },
     ],
     // 寄存器手册：documentation 贡献点，Help 弹窗轻量渲染。

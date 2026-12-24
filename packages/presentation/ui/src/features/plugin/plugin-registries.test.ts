@@ -47,6 +47,7 @@ describe("protocolForSheetType", () => {
           id: "holding-register",
           protocolId: "example-plugin",
           titleKey: "plugins.exampleTableTypeTitle",
+          definitionMode: "value",
         },
       },
     ];
@@ -67,6 +68,7 @@ describe("protocolForSheetType", () => {
           id: "holding-register",
           protocolId: "example-plugin",
           titleKey: "plugins.exampleTableTypeTitle",
+          definitionMode: "value",
         },
       },
     ];
@@ -93,6 +95,7 @@ describe("tableTypeContributionForSheet", () => {
         protocolId: "example-plugin",
         titleKey: "plugins.exampleTableTypeTitle",
         writeDisabled: true,
+        definitionMode: "value",
       },
     },
   ];

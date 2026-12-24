@@ -76,13 +76,18 @@ function catalog() {
             sheet.type,
             tables,
           )?.payload;
+          const definitionMode =
+            coreTableTypeMeta(sheet.type)?.definitionMode ??
+            table?.definitionMode;
+          if (!definitionMode) throw Error("Unknown table type " + sheet.type);
           const problems = deviceIssues(value, {
             table: (id) =>
-              id === sheet.type
+              id === sheet.type && table
                 ? {
                     layout: sheet.addressLayout,
-                    allowedTypeOptions: table?.allowedTypeOptions,
-                    hiddenTypeOptions: table?.hiddenTypeOptions,
+                    allowedTypeOptions: table.allowedTypeOptions,
+                    hiddenTypeOptions: table.hiddenTypeOptions,
+                    definitionMode,
                   }
                 : undefined,
             units: (type) =>
@@ -97,7 +102,7 @@ function catalog() {
           const result = buildDeviceIndex(
             value,
             pluginId,
-            sheet,
+            { type: sheet.type, addressLayout: sheet.addressLayout, definitionMode },
             language,
             !table?.hiddenTypeOptions?.includes("binary") &&
               (!table?.allowedTypeOptions ||

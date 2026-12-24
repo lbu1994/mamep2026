@@ -18,7 +18,10 @@ import { applyReadValuesToRow } from "../operations/row-operations";
 import { commitCellText } from "../validation/cell-text";
 import { commitAddress } from "../validation/address";
 const resolver = createDataTypeResolver();
-const sheet = createRegisterSheet("Meter", 1);
+const sheet = {
+  ...createRegisterSheet("Meter", 1),
+  definitionMode: "value" as const,
+};
 function index(order: DeviceOrder = {}, address = 100, id = "voltage") {
   const d: DeviceDescription = {
     schemaVersion: 0,
@@ -193,5 +196,149 @@ describe("Bit definition display defaults", () => {
       "binary",
     ]);
     expect(updated?.bitNames?.[1]?.[2]).toBe("Mode [0]");
+  });
+});
+
+describe("Identity definition mode", () => {
+  const device: DeviceDescription = {
+    schemaVersion: 0,
+    publisher: "demo",
+    id: "identity-device",
+    name: "Identity device",
+    version: "1.0.0",
+    byteOrder: "little",
+    wordOrder: "low-first",
+    categories: [{ id: "cat", name: "Category" }],
+    documentation: [{ id: "doc", title: "Doc", markdown: "Body" }],
+    addressSpaces: {
+      main: {
+        tableTypes: ["demo:identity"],
+        registers: [
+          {
+            id: "param",
+            address: 258,
+            name: "Param",
+            description: "Parameter description",
+            dataType: "uint16",
+            scale: 0.1,
+            unit: "s",
+            min: 0,
+            max: 100,
+            default: 5,
+            aliases: ["P1"],
+            categories: ["cat"],
+            documentationId: "doc",
+          },
+          {
+            id: "mode",
+            address: 259,
+            name: "Mode",
+            description: "Mode description",
+            dataType: "uint16",
+            enum: { "0": "Off", "1": "On" },
+          },
+          {
+            id: "flags",
+            address: 260,
+            name: "Flags",
+            dataType: "uint16",
+            bits: [{ bit: 0, name: "Flag" }],
+          },
+        ],
+      },
+    },
+  };
+  const context = (definitionMode: "value" | "identity") => ({
+    ...sheet,
+    type: "demo:identity",
+    addressLayout: { bits: 16 as const, stride: 1 as const, defaultDataType: "unsigned" },
+    definitionMode,
+  });
+  it("projects identity-only fields and uses the table default type", () => {
+    const idx = buildDeviceIndex(device, "demo", context("identity"), "en-US");
+    expect(idx.definitionMode).toBe("identity");
+    const item = idx.byAddress.get(258);
+    if (!item) throw Error();
+    expect(item).toMatchObject({
+      name: "Param",
+      dataType: "unsigned",
+      count: 1,
+      description: "Parameter description",
+    });
+    expect(Object.keys(item.register).sort()).toEqual([
+      "address",
+      "aliases",
+      "categories",
+      "description",
+      "documentationId",
+      "id",
+      "name",
+    ]);
+    expect(item.register).toMatchObject({
+      id: "param",
+      address: 258,
+      name: "Param",
+      description: "Parameter description",
+      aliases: ["P1"],
+      categories: ["cat"],
+      documentationId: "doc",
+    });
+    expect(idx.byAddress.get(259)?.description).toBe("Mode description");
+    expect(idx.byId.get("flags")?.register).toMatchObject({
+      id: "flags",
+      address: 260,
+      name: "Flags",
+    });
+    expect(idx.byId.get("flags")?.register.bits).toBeUndefined();
+    expect(idx.search("P1")).toHaveLength(1);
+    expect(idx.search("Mode description").map((i) => i.register.id)).toEqual([
+      "mode",
+    ]);
+    expect(idx.search("Off")).toEqual([]);
+
+    const row = applyDefinition(
+      sheet,
+      createEmptyRow(),
+      item,
+      idx,
+      resolver,
+    );
+    expect(row).toMatchObject({
+      name: "Param",
+      dataType: "unsigned",
+      registerCount: 1,
+      definition: { id: "param", overrides: [] },
+    });
+    expect(row.definition?.unit).toBeUndefined();
+    expect(row.definition?.byteOrder).toBeUndefined();
+    expect(row.definition?.wordOrder).toBeUndefined();
+    expect(row.bitNames).toBeNull();
+  });
+  it("keeps value semantics for value-mode tables", () => {
+    const idx = buildDeviceIndex(device, "demo", context("value"), "en-US");
+    const item = idx.byAddress.get(258);
+    if (!item) throw Error();
+    expect(item).toMatchObject({
+      dataType: "unsigned-0.1",
+      description:
+        "Parameter description · Min: 0 · Max: 100 · Default: 5",
+    });
+    expect(item.register).toMatchObject({
+      unit: "s",
+      scale: 0.1,
+      min: 0,
+      max: 100,
+      default: 5,
+    });
+    const row = applyDefinition(sheet, createEmptyRow(), item, idx, resolver);
+    expect(row.dataType).toBe("unsigned-0.1");
+    expect(row.definition?.unit).toBe("s");
+    expect(row.definition?.byteOrder).toBe("little");
+    expect(row.definition?.wordOrder).toBe("low-first");
+    const flags = idx.byId.get("flags");
+    if (!flags) throw Error();
+    expect(
+      applyDefinition(sheet, createEmptyRow(), flags, idx, resolver).bitNames?.[0]?.[0],
+    ).toBe("Flag");
   });
 });

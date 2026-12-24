@@ -8,6 +8,7 @@ import {
   validPluginUnitCount,
   type DefinitionValue,
   type DeviceCategory,
+  type DeviceDefinitionMode,
   type DeviceDescription,
   type DeviceRegisterDefinition,
   type RegisterAddressLayout,
@@ -20,6 +21,7 @@ export interface DeviceTable {
   layout?: RegisterAddressLayout | undefined;
   allowedTypeOptions?: string[] | undefined;
   hiddenTypeOptions?: string[] | undefined;
+  definitionMode: DeviceDefinitionMode;
 }
 export interface DeviceEnvironment {
   table?: (id: string) => DeviceTable | undefined;
@@ -130,14 +132,18 @@ function interval(
     custom = env.table?.(table);
   if (!core && !custom) return;
   const layout = custom?.layout;
+  const mode = custom?.definitionMode ?? core?.definitionMode ?? "value";
+  const widthType =
+    layout?.scalarTypes?.[0]?.type ?? layout?.defaultDataType ?? "hex";
   const type = definitionType(
     r,
-    core?.defaultDataType ??
-      layout?.scalarTypes?.[0]?.type ??
-      layout?.defaultDataType ??
-      "hex",
+    core?.defaultDataType ?? widthType,
   );
-  const count = definitionCount(r),
+  const count =
+    mode === "identity"
+      ? env.units?.(widthType) ??
+        definitionCount({ ...r, dataType: widthType, count: undefined })
+      : definitionCount(r),
     units = env.units?.(type);
   const start = Number(r.address),
     stride = layout?.stride ?? 1;
@@ -146,15 +152,16 @@ function interval(
   if (end > 2 ** (layout?.bits ?? 16) - 1)
     error(path, "Address outside " + table);
   if (
-    !isTableDataTypeSupported(table, type) ||
-    (type === "bool" && count !== 1) ||
-    (core?.bitValue &&
-      (r.bits?.length || r.bitFields?.length || r.enum || r.enumRef)) ||
-    (type.includes(":") &&
-      ((!!core && count !== 1) || (units != null && units !== count))) ||
-    (layout?.scalarTypes && !layout.scalarTypes.some((x) => x.type === type)) ||
-    custom?.hiddenTypeOptions?.includes(type) ||
-    (custom?.allowedTypeOptions && !custom.allowedTypeOptions.includes(type))
+    mode === "value" &&
+    (!isTableDataTypeSupported(table, type) ||
+      (type === "bool" && count !== 1) ||
+      (core?.bitValue &&
+        (r.bits?.length || r.bitFields?.length || r.enum || r.enumRef)) ||
+      (type.includes(":") &&
+        ((!!core && count !== 1) || (units != null && units !== count))) ||
+      (layout?.scalarTypes && !layout.scalarTypes.some((x) => x.type === type)) ||
+      custom?.hiddenTypeOptions?.includes(type) ||
+      (custom?.allowedTypeOptions && !custom.allowedTypeOptions.includes(type)))
   )
     error(path, "Incompatible type or width for " + table);
   return { start: base, end, id: r.id, path };

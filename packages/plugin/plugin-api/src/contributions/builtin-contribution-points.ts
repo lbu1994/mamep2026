@@ -160,6 +160,8 @@ export const TABLE_TYPE_CONTRIBUTION_SCHEMA = z
       .optional(),
     /** 该表对应协议不支持写入：宿主隐藏写入入口；codec 仍须自行拒绝写入。 */
     writeDisabled: z.boolean().optional(),
+    /** 设备定义消费方式：value=完整值语义；identity=只取名称/说明/别名/分类/文档等身份信息。 */
+    definitionMode: z.enum(["value", "identity"]),
   })
   .strict();
 

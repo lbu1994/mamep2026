@@ -277,6 +277,7 @@ describe("startAppHost", () => {
               id: "memory",
               protocolId: "scalar-table",
               titleKey: "scalar.table",
+              definitionMode: "value",
               addressLayout: {
                 bits: 32,
                 stride: 1,

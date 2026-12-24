@@ -45,7 +45,7 @@ async function fixture() {
     const index = buildDeviceIndex(
       parseDevice(file(100)),
       manifest.id,
-      sheet,
+      { ...sheet, definitionMode: "value" },
       "en-US",
     );
     const item = index.items[0];
@@ -109,7 +109,7 @@ describe("Device replacement", () => {
     const index = buildDeviceIndex(
       parseDevice(file(100)),
       "demo",
-      { type: "input-register" },
+      { type: "input-register", definitionMode: "value" },
       "en-US",
     );
     const tree = categoryTree(index, "");
@@ -121,5 +121,96 @@ describe("Device replacement", () => {
     );
     expect(results.lines.filter((l) => l.item)).toHaveLength(2);
     expect(results.items).toHaveLength(1);
+  });
+  it("keeps identity-mode bindings free of value metadata during replacement", async () => {
+    const { host } = makeHost();
+    const registered = host.pluginRegistry.register({
+      id: "demo-table",
+      name: "Demo table",
+      version: "1.0.0",
+      apiVersion: "0.0",
+      description: "",
+      platform: { web: true, node: false },
+      permissions: [],
+      contributes: {
+        tableTypes: [
+          {
+            id: "meta",
+            protocolId: "standard",
+            titleKey: "Meta",
+            definitionMode: "identity",
+            addressLayout: { bits: 16, stride: 1, defaultDataType: "unsigned" },
+          },
+        ],
+      },
+    });
+    expect(registered.ok).toBe(true);
+    const text = JSON.stringify({
+      schemaVersion: 0,
+      publisher: "demo",
+      id: "meter",
+      name: "Meter",
+      version: "1.0.0",
+      addressSpaces: {
+        main: {
+          tableTypes: ["demo-table:meta"],
+          registers: [
+            {
+              id: "v",
+              address: 100,
+              name: "Voltage",
+              dataType: "uint16",
+              scale: 0.1,
+              unit: "V",
+              min: 0,
+              max: 100,
+              default: 5,
+            },
+          ],
+        },
+      },
+    });
+    const { manifest } = await devicePackage(text, async () => "0".repeat(64));
+    const resolver = useAppStore.getState().dataTypeResolver;
+    const sheet = createRegisterSheet("Meta", 1, "demo-table:meta");
+    const index = buildDeviceIndex(
+      parseDevice(text),
+      manifest.id,
+      {
+        type: sheet.type,
+        addressLayout: { bits: 16, stride: 1, defaultDataType: "unsigned" },
+        definitionMode: "identity",
+      },
+      "en-US",
+    );
+    const item = index.items[0];
+    if (!item) throw Error();
+    const row = applyDefinition(
+      sheet,
+      createEmptyRow(),
+      item,
+      index,
+      resolver,
+    );
+    const workspace = {
+      ...createEmptyWorkspace(),
+      sheets: [{ ...sheet, device: index.binding, rows: [row] }],
+    };
+    useAppStore.setState({
+      ...useAppStore.getInitialState(),
+      host,
+      workspace,
+    });
+    const preview = prepareInstall(manifest, text);
+    await preview.install(host, async () => ({ ok: true }));
+    const saved = useAppStore.getState().workspace.sheets[0]?.rows[0];
+    expect(saved).toMatchObject({
+      name: "Voltage",
+      dataType: "unsigned",
+      addressValue: { value: 100 },
+      definition: { id: "v" },
+    });
+    expect(saved?.definition?.unit).toBeUndefined();
+    expect(saved?.definition?.byteOrder).toBeUndefined();
   });
 });
