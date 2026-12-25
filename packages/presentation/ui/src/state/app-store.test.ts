@@ -90,9 +90,9 @@ describe("moveSheetTo", () => {
     store.addSheet(); // Sheet 3
     useAppStore.getState().moveSheetTo(firstSheetId(), 2);
     expect(sheetNames()).toEqual([
-      "HOLDING REGISTERS Sheet 2",
-      "HOLDING REGISTERS Sheet 3",
-      "HOLDING REGISTERS Sheet 1",
+      "HOLDING REGISTERS 2",
+      "HOLDING REGISTERS 3",
+      "HOLDING REGISTERS 1",
     ]);
     expect(useAppStore.getState().workspace.sheets.map((s) => s.order)).toEqual([0, 1, 2]);
   });
@@ -104,14 +104,14 @@ describe("moveSheetTo", () => {
     const last = sheets[sheets.length - 1];
     if (last === undefined) throw new Error("missing sheet");
     useAppStore.getState().moveSheetTo(last.sheetId, 99);
-    expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 1", "HOLDING REGISTERS Sheet 2"]);
+    expect(sheetNames()).toEqual(["HOLDING REGISTERS 1", "HOLDING REGISTERS 2"]);
     useAppStore.getState().moveSheetTo(last.sheetId, -3);
-    expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 2", "HOLDING REGISTERS Sheet 1"]);
+    expect(sheetNames()).toEqual(["HOLDING REGISTERS 2", "HOLDING REGISTERS 1"]);
   });
 
   it("无效 sheetId 不改变状态", () => {
     useAppStore.getState().moveSheetTo("missing" as SheetId, 0);
-    expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 1"]);
+    expect(sheetNames()).toEqual(["HOLDING REGISTERS 1"]);
   });
 });
 
@@ -123,9 +123,9 @@ describe("duplicateSheet", () => {
     useAppStore.getState().duplicateSheet(sourceId);
     const after = useAppStore.getState();
     expect(after.workspace.sheets.map((s) => s.name)).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "HOLDING REGISTERS Sheet 1 Copy",
-      "HOLDING REGISTERS Sheet 2",
+      "HOLDING REGISTERS 1",
+      "HOLDING REGISTERS 1 Copy",
+      "HOLDING REGISTERS 2",
     ]);
     expect(after.activeSheetId).toBe(after.workspace.sheets[1]?.sheetId);
     expect(after.workspace.activeSheetId).toBe(after.workspace.sheets[1]?.sheetId);
@@ -248,21 +248,17 @@ describe("deleteSheet", () => {
     const first = firstSheetId();
     useAppStore.getState().deleteSheet(first);
     const after = useAppStore.getState();
-    expect(after.workspace.sheets.map((s) => s.name)).toEqual(["HOLDING REGISTERS Sheet 2"]);
+    expect(after.workspace.sheets.map((s) => s.name)).toEqual(["HOLDING REGISTERS 2"]);
     expect(after.activeSheetId).toBe(after.workspace.sheets[0]?.sheetId);
   });
 
-  it("删除唯一表后重建默认空表", () => {
+  it("deletes the only table and clears the active selection", () => {
     const store = useAppStore.getState();
     store.deleteSheet(firstSheetId());
     const after = useAppStore.getState();
-    expect(after.workspace.sheets).toHaveLength(1);
-    expect(after.workspace.sheets[0]?.name).toBe("HOLDING REGISTERS Sheet 2");
-    expect(after.workspace.sheets[0]?.rows).toHaveLength(
-      defaultConfig.registerTable.defaultRowCount,
-    );
-    expect(after.workspace.sheets[0]?.open).toBe(true);
-    expect(after.activeSheetId).toBe(after.workspace.sheets[0]?.sheetId);
+    expect(after.workspace.sheets).toEqual([]);
+    expect(after.workspace.activeSheetId).toBeNull();
+    expect(after.activeSheetId).toBeNull();
   });
 });
 
@@ -290,7 +286,7 @@ describe("closeOtherSheets", () => {
     useAppStore.getState().closeOtherSheets(firstSheetId());
     const after = useAppStore.getState();
     expect(after.workspace.sheets).toHaveLength(1);
-    expect(after.workspace.sheets[0]?.name).toBe("HOLDING REGISTERS Sheet 1");
+    expect(after.workspace.sheets[0]?.name).toBe("HOLDING REGISTERS 1");
     expect(after.workspace.sheets[0]?.open).toBe(true);
     expect(after.activeSheetId).toBeNull();
     expect(after.workspace.updatedAt).toBe(before);
@@ -364,8 +360,8 @@ describe("closeSheetsToRight", () => {
     useAppStore.getState().closeSheetsToRight(last.sheetId);
     const after = useAppStore.getState();
     expect(after.workspace.sheets.map((s) => s.name)).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "HOLDING REGISTERS Sheet 2",
+      "HOLDING REGISTERS 1",
+      "HOLDING REGISTERS 2",
     ]);
     expect(after.workspace.updatedAt).toBe(before);
   });

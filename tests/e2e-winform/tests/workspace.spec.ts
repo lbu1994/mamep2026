@@ -15,7 +15,7 @@ test("IndexedDB autosave restores the new table after closing and reopening the 
 }) => {
   await dismissConnection(app);
   await addHoldingTable(app);
-  const title = "HOLDING REGISTERS Sheet 2";
+  const title = "HOLDING REGISTERS 2";
   await expect(
     app.locator(".register-table-tabs .ant-tabs-tab-active"),
   ).toContainText(title);

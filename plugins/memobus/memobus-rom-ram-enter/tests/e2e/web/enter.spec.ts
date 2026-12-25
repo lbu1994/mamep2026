@@ -77,7 +77,7 @@ async function openPluginTable(page: Page): Promise<void> {
   await section.getByRole("button", { name: "Plugin table options" }).click();
   await page.getByRole("menuitem", { name: table, exact: true }).click();
   await expect(
-    page.getByRole("tab", { name: `${table} Sheet 1` }),
+    page.getByRole("tab", { name: `${table.toUpperCase()} 1` }),
   ).toHaveAttribute("aria-selected", "true");
 }
 
@@ -158,7 +158,7 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
     visibleToolbar.getByRole("button", { name: "Enter RAM", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("tab", { name: `${table} Sheet 1` }),
+    page.getByRole("tab", { name: `${table.toUpperCase()} 1` }),
   ).toBeVisible();
   await expect
     .poll(async () => storedPluginIds(await readPluginStore(page)))
@@ -169,7 +169,7 @@ test("安装两个插件后刷新仍存在，可卸载且不残留入口", async
   await expect(
     page.getByRole("button", { name: table, exact: true }),
   ).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: `${table} Sheet 1` })).toHaveCount(
+  await expect(page.getByRole("tab", { name: `${table.toUpperCase()} 1` })).toHaveCount(
     0,
   );
   await expect
@@ -213,7 +213,7 @@ test("ROM/RAM Enter plugin adds actions to Memobus and core holding-register tab
   await page.setViewportSize({ width: 1600, height: 900 });
 
   // 目标表还包含核心保持寄存器表；动作按表类型出现，不需要插件表。
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
   await expect(enterRom).toBeEnabled();
   await expect(enterRam).toBeEnabled();
 
@@ -227,7 +227,7 @@ test("ROM/RAM Enter plugin adds actions to Memobus and core holding-register tab
     page.getByRole("button", { name: "Enter RAM", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("tab", { name: `${table} Sheet 1` }),
+    page.getByRole("tab", { name: `${table.toUpperCase()} 1` }),
   ).toBeVisible();
 });
 
@@ -267,7 +267,7 @@ test("Enter ROM/RAM 在所有表类型上发送标准 FC10 帧", async ({
   await expect(log).toContainText("01 10 09 10 00 01 02 00 00");
 
   // 核心保持寄存器表：标准 FC10 写 0900H=0。
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
   await clearCommLog(page);
   await expect(enterRom).toBeEnabled();
   await enterRom.click();

@@ -5,6 +5,9 @@ import { useDevices } from "../features/devices/state";
 import { DeviceBridge } from "../features/devices/Bridge";
 import { lazy, Suspense, type ReactNode } from "react";
 import Dropdown from "antd/es/dropdown";
+import Button from "antd/es/button";
+import { useTranslation } from "react-i18next";
+import { useAppStore } from "../state/app-store";
 import Empty from "antd/es/empty";
 import Tabs from "antd/es/tabs";
 import Typography from "antd/es/typography";
@@ -31,6 +34,30 @@ export function TabName({ name }: { name: string }): ReactNode {
       <span className="sheet-tab__stem">{name.slice(0, name.length - suffix.length)}</span>
       {suffix && <span className="sheet-tab__suffix">{suffix}</span>}
     </>
+  );
+}
+
+function EmptyTables() {
+  const { t } = useTranslation();
+  const addSheet = useAppStore((state) => state.addSheet);
+  const undo = useAppStore((state) => state.undo);
+  const redo = useAppStore((state) => state.redo);
+  const canUndo = useAppStore((state) => state.undoStack.length > 0);
+  const canRedo = useAppStore((state) => state.redoStack.length > 0);
+  const hasSheets = useAppStore((state) => state.workspace.sheets.length > 0);
+  return (
+    <div className="register-table-empty">
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("table.noOpenSheets")}>
+        <Typography.Text type="secondary">
+          {t(hasSheets ? "table.noOpenSheetsHint" : "table.noSheetsHint")}
+        </Typography.Text>
+        <div className="register-table-empty__actions">
+          <Button type="primary" onClick={() => addSheet()}>{t("table.newHoldingTable")}</Button>
+          {canUndo && <Button onClick={undo}>{t("table.undo")}</Button>}
+          {canRedo && <Button onClick={redo}>{t("table.redo")}</Button>}
+        </div>
+      </Empty>
+    </div>
   );
 }
 
@@ -161,12 +188,8 @@ export function SheetTabs({
             ...toolItems,
           ]}
         />
-      ) : currentSheet === undefined ? (
-        <div className="register-table-empty">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("table.noOpenSheets")}>
-            <Typography.Text type="secondary">{t("table.noOpenSheetsHint")}</Typography.Text>
-          </Empty>
-        </div>
+      ) : currentSheet === undefined && workspaceContentReady ? (
+        <EmptyTables />
       ) : (
         <div className="register-table-startup" role="status" aria-label={t("app.loading")}>
           <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>

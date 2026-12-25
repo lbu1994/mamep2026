@@ -507,9 +507,9 @@ describe("RegisterTable No 列宽度自适应（2026-08-27）", () => {
     return { ...workspace, sheets: [{ ...sheet, rows }] };
   }
 
-  it("默认 50 行（maxOrder=50，2 位）：No 列宽 = computeNoColumnWidth(50)", () => {
+  it("sizes the row number column for five default rows", () => {
     render(<RegisterTable sheetId={sheetId()} />);
-    expect(noColumnWidth()).toBe(computeNoColumnWidth(50));
+    expect(noColumnWidth()).toBe(computeNoColumnWidth(5));
   });
 
   it("范围行场景：No 单元格 = 行号 + antd 展开图标（加号）共存，td 带 nowrap 类", () => {
@@ -542,7 +542,7 @@ describe("RegisterTable No 列宽度自适应（2026-08-27）", () => {
 
   it("行号位数增长到 3 位：No 列宽随 maxOrder 增大（rerender 响应）", () => {
     const { rerender } = render(<RegisterTable sheetId={sheetId()} />);
-    expect(noColumnWidth()).toBe(50);
+    expect(noColumnWidth()).toBe(computeNoColumnWidth(5));
     useAppStore.setState({ workspace: workspaceWithMaxOrder(1000) });
     rerender(<RegisterTable sheetId={sheetId()} />);
     expect(noColumnWidth()).toBe(computeNoColumnWidth(1000));

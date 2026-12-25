@@ -48,6 +48,14 @@
   border-radius: var(--mamep-radius-panel);
 }
 
+.register-table-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 /* antd v6 Tabs：body 需要被 holder 高度约束（否则被内容撑开，表格区无限高）。 */
 .register-table-tabs > .ant-tabs-body-holder > .ant-tabs-body {
   height: 100%;

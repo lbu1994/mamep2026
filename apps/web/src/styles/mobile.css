@@ -100,7 +100,11 @@
   .mamep-header__device { padding-inline-end: 7px; }
 }
 
+@media (max-width: 900px) {
+  .mamep-header__workspace, .mamep-header__section, .mamep-header__separator { display: none; }
+}
+
 @media (max-width: 460px) {
-  .mamep-header__workspace, .mamep-header__separator { display: none; }
   .mamep-header__group { justify-content: flex-end; max-width: 78%; }
+  .mamep-header__location:has(.mamep-header__section) + .mamep-header__group { max-width: 67%; }
 }

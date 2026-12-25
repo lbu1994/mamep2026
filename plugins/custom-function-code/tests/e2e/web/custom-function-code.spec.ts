@@ -63,7 +63,7 @@ test("installed custom function plugin contributes a table and selectable data t
     .click();
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("Custom FC 65H/66H (example plugin) Sheet 1");
+  ).toContainText("CUSTOM FC 65H/66H (EXAMPLE PLUGIN) 1");
   const first = page
     .locator(
       ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]",
@@ -80,7 +80,7 @@ test("installed custom function plugin contributes a table and selectable data t
   const saved = await storedTable(page);
   expect(saved?.open).toBe(true);
   expect(saved?.rows.length).toBeGreaterThan(0);
-  const tab = page.getByRole("tab", { name: /Custom FC.*Sheet 1/ });
+  const tab = page.getByRole("tab", { name: /CUSTOM FC.* 1/ });
   const manager = await openPluginsSection(page);
   await manager.getByRole("button", { name: "Uninstall" }).click();
   await page

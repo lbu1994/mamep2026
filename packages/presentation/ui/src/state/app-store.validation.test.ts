@@ -281,11 +281,11 @@ describe("commitCellText（Data 单元格提交校验）", () => {
       const store = useAppStore.getState();
       const before = sheetNames();
       store.addSheet();
-      expect(sheetNames()).toContain("HOLDING REGISTERS Sheet 2");
+      expect(sheetNames()).toContain("HOLDING REGISTERS 2");
       store.undo();
       expect(sheetNames()).toEqual(before);
       store.redo();
-      expect(sheetNames()).toContain("HOLDING REGISTERS Sheet 2");
+      expect(sheetNames()).toContain("HOLDING REGISTERS 2");
     });
 
     it("重命名表可撤销/重做", () => {
@@ -294,7 +294,7 @@ describe("commitCellText（Data 单元格提交校验）", () => {
       store.renameSheet(sheetId, "Renamed");
       expect(sheetNames()).toEqual(["Renamed"]);
       store.undo();
-      expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 1"]);
+      expect(sheetNames()).toEqual(["HOLDING REGISTERS 1"]);
       store.redo();
       expect(sheetNames()).toEqual(["Renamed"]);
     });
@@ -304,24 +304,22 @@ describe("commitCellText（Data 单元格提交校验）", () => {
       const sheetId = firstSheetId();
       store.addSheet();
       store.deleteSheet(sheetId);
-      expect(sheetNames()).not.toContain("HOLDING REGISTERS Sheet 1");
+      expect(sheetNames()).not.toContain("HOLDING REGISTERS 1");
       store.undo();
-      expect(sheetNames()).toContain("HOLDING REGISTERS Sheet 1");
+      expect(sheetNames()).toContain("HOLDING REGISTERS 1");
       store.redo();
-      expect(sheetNames()).not.toContain("HOLDING REGISTERS Sheet 1");
+      expect(sheetNames()).not.toContain("HOLDING REGISTERS 1");
     });
 
-    it("删除唯一表后撤销恢复原表并移除保底默认表", () => {
+    it("restores the original sheet after deleting the only table", () => {
       const store = useAppStore.getState();
       const sheetId = firstSheetId();
-      expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 1"]);
+      expect(sheetNames()).toEqual(["HOLDING REGISTERS 1"]);
       store.deleteSheet(sheetId);
-      // The fallback keeps the next allocated number.
-      expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 2"]);
+      expect(sheetNames()).toEqual([]);
       store.undo();
-      // 撤销后应只有被恢复的原表（默认空表被移除）；原表带默认行。
-      expect(sheetNames()).toEqual(["HOLDING REGISTERS Sheet 1"]);
-      expect(store.workspace.sheets[0]?.rows.length).toBeGreaterThan(0);
+      expect(sheetNames()).toEqual(["HOLDING REGISTERS 1"]);
+      expect(useAppStore.getState().workspace.sheets[0]?.rows).toHaveLength(5);
     });
 
     it("移动表顺序可撤销/重做", () => {
@@ -330,21 +328,21 @@ describe("commitCellText（Data 单元格提交校验）", () => {
       store.addSheet(); // Sheet 3
       store.moveSheetTo(firstSheetId(), 2);
       expect(sheetNames()).toEqual([
-        "HOLDING REGISTERS Sheet 2",
-        "HOLDING REGISTERS Sheet 3",
-        "HOLDING REGISTERS Sheet 1",
+        "HOLDING REGISTERS 2",
+        "HOLDING REGISTERS 3",
+        "HOLDING REGISTERS 1",
       ]);
       store.undo();
       expect(sheetNames()).toEqual([
-        "HOLDING REGISTERS Sheet 1",
-        "HOLDING REGISTERS Sheet 2",
-        "HOLDING REGISTERS Sheet 3",
+        "HOLDING REGISTERS 1",
+        "HOLDING REGISTERS 2",
+        "HOLDING REGISTERS 3",
       ]);
       store.redo();
       expect(sheetNames()).toEqual([
-        "HOLDING REGISTERS Sheet 2",
-        "HOLDING REGISTERS Sheet 3",
-        "HOLDING REGISTERS Sheet 1",
+        "HOLDING REGISTERS 2",
+        "HOLDING REGISTERS 3",
+        "HOLDING REGISTERS 1",
       ]);
     });
 

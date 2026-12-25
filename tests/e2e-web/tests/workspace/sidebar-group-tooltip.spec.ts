@@ -45,7 +45,7 @@ test("the full sheet name leaves its group title available for collapse", async 
   const name = group.locator(".sheet-item__name").first();
   const title = group.locator(".sheet-sidebar__group-title");
   await name.click();
-  const tooltip = page.getByRole("tooltip").filter({ hasText: "HOLDING REGISTERS Sheet 1" });
+  const tooltip = page.getByRole("tooltip").filter({ hasText: "HOLDING REGISTERS 1" });
   await expect(tooltip).toBeVisible();
   await title.click();
   await expect(name).toBeHidden();

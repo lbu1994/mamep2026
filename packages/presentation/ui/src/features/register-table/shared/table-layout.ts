@@ -7,7 +7,7 @@ export interface RegisterTableProps {
 }
 
 /**
- * 虚拟滚动启用阈值：默认工作区为 50 行，若沿用 500 行阈值会在启动时一次性提交
+ * 虚拟滚动启用阈值：恢复较大的工作区时，若沿用 500 行阈值会在启动时一次性提交
  * 全部可编辑单元格，形成数百毫秒 Long Task。20 行以上统一虚拟渲染；小表仍走普通表格。
  */
 export const VIRTUAL_SCROLL_THRESHOLD = 20;

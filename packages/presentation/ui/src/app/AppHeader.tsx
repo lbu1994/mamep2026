@@ -10,6 +10,7 @@ import {
   loadConnectionSettingsModalModule,
   loadSettingsDrawerModule,
 } from "../shared/overlay/overlay-modules";
+import { TabName } from "./SheetTabs";
 import type { useSidebar } from "./AppSidebar";
 import type { useToolPages } from "./hooks/useToolPages";
 import type { useShellStartup } from "./hooks/useShellStartup";
@@ -55,6 +56,7 @@ export function useHeader(
       ? "sidebar.pluginFeatures"
       : "sidebar.registerTables",
   );
+  const sheetName = activeTool === null ? currentSheet?.name : undefined;
   const header = (
     <Layout.Header className="mamep-header">
       <div className="mamep-header__location">
@@ -74,8 +76,14 @@ export function useHeader(
         />
         <span className="mamep-header__workspace">{t("sidebar.workspace")}</span>
         <SidebarGlyph name="right" className="mamep-header__separator" />
-        <strong className="mamep-header__page" title={headerSection}>
-          {headerSection}
+        {sheetName && (
+          <>
+            <span className="mamep-header__section">{headerSection}</span>
+            <SidebarGlyph name="right" className="mamep-header__separator" />
+          </>
+        )}
+        <strong className="mamep-header__page" title={sheetName || headerSection}>
+          {sheetName ? <TabName name={sheetName} /> : headerSection}
         </strong>
       </div>
       {shellBodyReady && (

@@ -646,7 +646,7 @@ export function createRegisterSheet(
  * Host callers use the same default name without importing UI resources.
  */
 export function createEmptyWorkspace(
-  initialSheetName = "HOLDING REGISTERS Sheet 1",
+  initialSheetName = "HOLDING REGISTERS 1",
   language: Preferences["language"] = "en-US",
 ): Workspace {
   const now = Date.now();

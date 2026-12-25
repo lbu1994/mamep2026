@@ -138,10 +138,8 @@ test("failed clipboard writes retain the source and invalid type pastes retain t
 test("auto-fit includes the address caption and sort arrow on a coil table", async ({
   page,
 }) => {
-  await page
-    .locator(".sheet-sidebar .sheet-item")
-    .filter({ hasText: /^COILS Sheet 1/ })
-    .click();
+  await page.getByRole("button", { name: "COILS (R/W)", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "COILS 1", exact: true })).toBeVisible();
   const menu = await openCommandMenu(page, "Table");
   await menu.getByRole("menuitem", { name: /Auto-fit Columns/ }).click();
   const title = page

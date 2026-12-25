@@ -1,6 +1,6 @@
 {
   "apps/web/src/app/App.tsx | App": [
-    204
+    200
   ],
   "apps/web/src/platform/host-assembly.ts | startDeferredServices": [
     114

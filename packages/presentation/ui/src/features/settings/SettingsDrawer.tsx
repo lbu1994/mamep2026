@@ -24,7 +24,6 @@ import Tabs from "antd/es/tabs";
 import Typography from "antd/es/typography";
 import type { AppHost } from "../../host/host";
 import { useAppStore } from "../../state/app-store";
-import { ensureCoreSheets } from "../sheet/sheet-naming";
 import type {
   FieldPerformanceNetworkProfile,
   FieldPerformanceSettings,
@@ -115,7 +114,7 @@ export function SettingsDrawer({
     void host.resetWorkspace().then((result) => {
       if (result.ok) {
         // Publish the reset workspace with all core types in one update.
-        setWorkspace(ensureCoreSheets(result.value));
+        setWorkspace(result.value);
         useAppStore
           .getState()
           .setWorkspaceRecovery(host.getWorkspaceRecoveryInfo());

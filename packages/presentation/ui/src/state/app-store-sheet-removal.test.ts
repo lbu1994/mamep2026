@@ -3,7 +3,6 @@ import {
   CORE_TABLE_TYPES,
   createEmptyWorkspace,
   createRegisterSheet,
-  defaultConfig,
   type RegisterSheet,
 } from "@mamep2026/domain";
 import { useAppStore } from "./app-store";
@@ -24,8 +23,8 @@ function loadSheets(sheets: RegisterSheet[], active = sheets[0]): void {
 
 describe("core sheet removal history", () => {
   it.each(CORE_TABLE_TYPES)(
-    "replaces the last $id sheet and restores the complete original in one step",
-    ({ id, defaultDataType }) => {
+    "removes the last $id sheet and restores the complete original in one step",
+    ({ id }) => {
       const other = createRegisterSheet("Other", 0, "vendor:registers");
       const source = createRegisterSheet("Custom", 1, id);
       const row = source.rows[0];
@@ -55,28 +54,10 @@ describe("core sheet removal history", () => {
       unsubscribe();
       expect(changes).toEqual([1]);
       const deleted = useAppStore.getState();
-      const replacement = deleted.workspace.sheets[1];
-      if (replacement === undefined) throw new Error("Missing replacement.");
-      expect(replacement.sheetId).not.toBe(original.sheetId);
-      expect(replacement.type).toBe(id);
-      expect(replacement.order).toBe(1);
-      expect(replacement.open).toBe(true);
-      expect(replacement.rows).toHaveLength(
-        defaultConfig.registerTable.defaultRowCount,
-      );
-      expect(
-        replacement.rows.every(
-          (entry) =>
-            entry.dataType === defaultDataType &&
-            entry.name === "" &&
-            entry.cellText === "" &&
-            !entry.pollingEnabled,
-        ),
-      ).toBe(true);
-      expect(deleted.activeSheetId).toBe(replacement.sheetId);
-      expect(deleted.workspace.activeSheetId).toBe(replacement.sheetId);
-      expect(deleted.workspace.sheets[0]).toBe(other);
-      expect(deleted.workspace.sheets[2]).toBe(tail);
+      expect(deleted.workspace.sheets).toEqual([other, tail]);
+      expect(deleted.activeSheetId).toBe(other.sheetId);
+      expect(deleted.workspace.activeSheetId).toBe(other.sheetId);
+      expect(deleted.workspace.sheetNameCounters).toEqual(store.workspace.sheetNameCounters);
 
       for (let cycle = 0; cycle < 3; cycle += 1) {
         store.undo();
@@ -94,15 +75,15 @@ describe("core sheet removal history", () => {
           deleted.workspace.sheetNameCounters,
         );
         expect(useAppStore.getState().workspace.activeSheetId).toBe(
-          replacement.sheetId,
+          other.sheetId,
         );
-        expect(useAppStore.getState().activeSheetId).toBe(replacement.sheetId);
+        expect(useAppStore.getState().activeSheetId).toBe(other.sheetId);
       }
     },
   );
 
   it.each(CORE_TABLE_TYPES)(
-    "counts closed $id sheets before allocating a replacement",
+    "leaves closed $id sheets untouched",
     ({ id }) => {
       const first = createRegisterSheet("First", 0, id);
       const closed = { ...createRegisterSheet("Closed", 1, id), open: false };
@@ -123,7 +104,7 @@ describe("core sheet removal history", () => {
     },
   );
 
-  it("does not replace a plugin type and keeps the empty-workspace holding fallback", () => {
+  it("allows deletion of the last plugin table even when no other table remains", () => {
     const plugin = createRegisterSheet("Plugin", 0, "vendor:registers");
     const holding = createRegisterSheet("Holding", 1);
     loadSheets([plugin, holding]);
@@ -132,32 +113,28 @@ describe("core sheet removal history", () => {
     expect(useAppStore.getState().workspace.sheets).toEqual([holding]);
     loadSheets([plugin]);
     store.deleteSheet(plugin.sheetId);
-    const replacement = useAppStore.getState().workspace.sheets[0];
-    expect(replacement?.type).toBe("holding-register");
+    expect(useAppStore.getState().workspace.sheets).toEqual([]);
+    expect(useAppStore.getState().activeSheetId).toBeNull();
     store.undo();
     expect(useAppStore.getState().workspace.sheets).toEqual([plugin]);
     store.redo();
-    expect(useAppStore.getState().workspace.sheets).toEqual([replacement]);
+    expect(useAppStore.getState().workspace.sheets).toEqual([]);
   });
 
-  it("reuses the replacement when undoing creation of the first sheet of a core type", () => {
+  it("leaves the type empty when undoing its first sheet", () => {
     const store = useAppStore.getState();
     store.addSheet("coil");
     const created = useAppStore.getState().workspace.sheets;
     store.undo();
     const undone = useAppStore.getState().workspace.sheets;
-    expect(undone.map((sheet) => sheet.type)).toEqual([
-      "holding-register",
-      "coil",
-    ]);
-    expect(undone[1]?.sheetId).not.toBe(created[1]?.sheetId);
+    expect(undone).toEqual([created[0]]);
     store.redo();
     expect(useAppStore.getState().workspace.sheets).toEqual(created);
     store.undo();
     expect(useAppStore.getState().workspace.sheets).toEqual(undone);
   });
 
-  it("leaves sheets and history unchanged if replacement naming fails", () => {
+  it("deletes without allocating a name even if the counter is exhausted", () => {
     const store = useAppStore.getState();
     store.setWorkspace({
       ...store.workspace,
@@ -166,9 +143,12 @@ describe("core sheet removal history", () => {
     const before = useAppStore.getState();
     const first = before.workspace.sheets[0];
     if (first === undefined) throw new Error("Missing sheet.");
-    expect(() => store.deleteSheet(first.sheetId)).toThrow(
-      "Sheet name counter is exhausted.",
-    );
-    expect(useAppStore.getState()).toBe(before);
+    store.deleteSheet(first.sheetId);
+    expect(useAppStore.getState().workspace.sheets).toEqual([]);
+    store.undo();
+    expect(useAppStore.getState().workspace).toMatchObject({
+      sheets: [first],
+      sheetNameCounters: before.workspace.sheetNameCounters,
+    });
   });
 });

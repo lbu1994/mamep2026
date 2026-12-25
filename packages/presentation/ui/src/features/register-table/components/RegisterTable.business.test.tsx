@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import {
+  CORE_TABLE_TYPES,
+  createRegisterSheet,
   createEmptyWorkspace,
   createMamepError,
   fail,
@@ -17,12 +19,16 @@ import {
 import { useAppStore } from "../../../state/app-store";
 import { initI18n } from "../../../i18n";
 import { makeHost } from "../../../test/make-app-host";
-import { ensureCoreSheets } from "../../sheet/sheet-naming";
 import { RegisterTable } from "./RegisterTable";
 
 beforeEach(() => {
   initI18n();
-  const workspace = ensureCoreSheets(createEmptyWorkspace());
+  const workspace = createEmptyWorkspace();
+  for (const { id } of CORE_TABLE_TYPES) {
+    if (id !== "holding-register") {
+      workspace.sheets.push(createRegisterSheet(id, workspace.sheets.length, id));
+    }
+  }
   for (const sheet of workspace.sheets) sheet.rows = sheet.rows.slice(0, 3);
   useAppStore.setState({
     ...useAppStore.getInitialState(),

@@ -28,7 +28,7 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
 
   const sider = page.locator(".ant-layout-sider");
   await expect(sider).toContainText("Register tables");
-  await expect(sider).toContainText("HOLDING REGISTERS Sheet 1");
+  await expect(sider).toContainText("HOLDING REGISTERS 1");
   await expect(sider.getByRole("button", { name: "Connection settings" })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
@@ -134,10 +134,10 @@ test("register table tab bar shows the active sheet tab", async ({ page }) => {
 
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("HOLDING REGISTERS Sheet 1");
+  ).toContainText("HOLDING REGISTERS 1");
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab").first(),
-  ).toContainText("HOLDING REGISTERS Sheet 1");
+  ).toContainText("HOLDING REGISTERS 1");
 });
 
 test("sidebar context menu duplicates, moves and deletes sheets", async ({
@@ -146,11 +146,11 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   await openApp(page);
   await addSheet(page);
   await expect(page.locator(".ant-layout-sider")).toContainText(
-    "HOLDING REGISTERS Sheet 2",
+    "HOLDING REGISTERS 2",
   );
 
-  // 右键 "HOLDING REGISTERS Sheet 1"：菜单包含全部五项。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
+  // 右键 "HOLDING REGISTERS 1"：菜单包含全部五项。
+  await sidebarItem(page, "HOLDING REGISTERS 1").click({
     button: "right",
   });
   const menu = page.locator(".ant-dropdown:visible");
@@ -167,23 +167,23 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   await expect(menu).toHaveCount(0);
 
   // Duplicate：副本插入源表之后并激活，标题栏跟随。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
+  await sidebarItem(page, "HOLDING REGISTERS 1").click({
     button: "right",
   });
   await menu.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(menu).toHaveCount(0);
   await expect(page.locator(".ant-layout-sider")).toContainText(
-    "HOLDING REGISTERS Sheet 1 Copy",
+    "HOLDING REGISTERS 1 Copy",
   );
   await expect(page.locator("li.sheet-item--active")).toContainText(
-    "HOLDING REGISTERS Sheet 1 Copy",
+    "HOLDING REGISTERS 1 Copy",
   );
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("HOLDING REGISTERS Sheet 1 Copy");
+  ).toContainText("HOLDING REGISTERS 1 Copy");
 
-  // Move Down：HOLDING REGISTERS Sheet 1 → 第二位。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
+  // Move Down：HOLDING REGISTERS 1 → 第二位。
+  await sidebarItem(page, "HOLDING REGISTERS 1").click({
     button: "right",
   });
   await menu.getByRole("menuitem", { name: "Move Down" }).click();
@@ -191,11 +191,11 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   const names = page.locator(
     ".ant-layout-sider li.sheet-item .sheet-item__name",
   );
-  await expect(names.nth(0)).toHaveText("HOLDING REGISTERS Sheet 1 Copy");
-  await expect(names.nth(1)).toHaveText("HOLDING REGISTERS Sheet 1");
+  await expect(names.nth(0)).toHaveText("HOLDING REGISTERS 1 Copy");
+  await expect(names.nth(1)).toHaveText("HOLDING REGISTERS 1");
 
-  // Delete "HOLDING REGISTERS Sheet 2"：确认弹窗后删除。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 2").click({
+  // Delete "HOLDING REGISTERS 2"：确认弹窗后删除。
+  await sidebarItem(page, "HOLDING REGISTERS 2").click({
     button: "right",
   });
   await menu.getByRole("menuitem", { name: "Delete" }).click();
@@ -207,7 +207,7 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
   await expect(
     page
       .locator(".ant-layout-sider li.sheet-item")
-      .filter({ hasText: "HOLDING REGISTERS Sheet 2" }),
+      .filter({ hasText: "HOLDING REGISTERS 2" }),
   ).toHaveCount(0);
 });
 
@@ -218,11 +218,11 @@ test("Close Others confirm cancels without effect and applies on OK", async ({
   await addSheet(page);
   await addSheet(page);
   await expect(page.locator(".ant-layout-sider")).toContainText(
-    "HOLDING REGISTERS Sheet 3",
+    "HOLDING REGISTERS 3",
   );
 
   // Cancel：不生效。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 2").click({
+  await sidebarItem(page, "HOLDING REGISTERS 2").click({
     button: "right",
   });
   await page
@@ -234,10 +234,10 @@ test("Close Others confirm cancels without effect and applies on OK", async ({
     .getByRole("button", { name: "Cancel" })
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
-  await expect(page.locator(".ant-layout-sider li.sheet-item")).toHaveCount(6);
+  await expect(page.locator(".ant-layout-sider li.sheet-item")).toHaveCount(3);
 
   // OK：生效。
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 2").click({
+  await sidebarItem(page, "HOLDING REGISTERS 2").click({
     button: "right",
   });
   await page
@@ -248,11 +248,11 @@ test("Close Others confirm cancels without effect and applies on OK", async ({
   await confirm
     .locator(".ant-btn-primary")
     .evaluate((el) => (el as HTMLElement).click());
-  // 非破坏性：侧边栏仍保留全部 6 张表，其他 5 张表变为关闭态。
-  await expect(page.locator(".ant-layout-sider li.sheet-item")).toHaveCount(6);
+  // 非破坏性：侧边栏仍保留全部 3 张表，其他 2 张表变为关闭态。
+  await expect(page.locator(".ant-layout-sider li.sheet-item")).toHaveCount(3);
   await expect(
     page.locator(".ant-layout-sider li.sheet-item--closed"),
-  ).toHaveCount(5);
+  ).toHaveCount(2);
 });
 
 test("menu rename enters inline edit and updates title bar", async ({
@@ -260,7 +260,7 @@ test("menu rename enters inline edit and updates title bar", async ({
 }) => {
   await openApp(page);
 
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 1").click({
+  await sidebarItem(page, "HOLDING REGISTERS 1").click({
     button: "right",
   });
   await page
@@ -271,6 +271,7 @@ test("menu rename enters inline edit and updates title bar", async ({
   await input.fill("Inverter A");
   await input.press("Enter");
   await expect(page.locator(".ant-layout-sider")).toContainText("Inverter A");
+  await expect(page.locator(".mamep-header__page")).toHaveText("Inverter A");
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
   ).toContainText("Inverter A");
@@ -281,7 +282,7 @@ test("tab bar context menu opens the sheet menu", async ({ page }) => {
 
   // 右键标签页：打开与侧栏相同的表格菜单（标题栏无三点按钮）。
   await page
-    .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" })
+    .getByRole("tab", { name: "HOLDING REGISTERS 1" })
     .click({ button: "right" });
   const menu = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
   await expect(menu).toContainText("Rename");
@@ -297,9 +298,9 @@ test("tab bar context menu opens the sheet menu", async ({ page }) => {
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("HOLDING REGISTERS Sheet 1 Copy");
+  ).toContainText("HOLDING REGISTERS 1 Copy");
   await expect(page.locator("li.sheet-item--active")).toContainText(
-    "HOLDING REGISTERS Sheet 1 Copy",
+    "HOLDING REGISTERS 1 Copy",
   );
 });
 
@@ -308,7 +309,7 @@ test("sidebar items can be reordered by drag and drop", async ({ page }) => {
   await groupTablesByType(page);
   await addSheet(page);
   await expect(page.locator(".ant-layout-sider")).toContainText(
-    "HOLDING REGISTERS Sheet 2",
+    "HOLDING REGISTERS 2",
   );
 
   await page.evaluate(() => {
@@ -343,8 +344,8 @@ test("sidebar items can be reordered by drag and drop", async ({ page }) => {
   const names = page.locator(
     ".ant-layout-sider li.sheet-item .sheet-item__name",
   );
-  await expect(names.nth(0)).toHaveText("HOLDING REGISTERS Sheet 2");
-  await expect(names.nth(1)).toHaveText("HOLDING REGISTERS Sheet 1");
+  await expect(names.nth(0)).toHaveText("HOLDING REGISTERS 2");
+  await expect(names.nth(1)).toHaveText("HOLDING REGISTERS 1");
 });
 
 test("tabs add, switch and close register table sheets", async ({ page }) => {
@@ -352,7 +353,7 @@ test("tabs add, switch and close register table sheets", async ({ page }) => {
 
   // 每个 Sheet 一个页签，初始激活 Sheet 1。
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 1" }),
   ).toHaveAttribute("aria-selected", "true");
 
   // 页签栏不提供 "+" 新建入口（新建走侧边栏，避免与未来多表类型添加入口冲突）。
@@ -363,39 +364,39 @@ test("tabs add, switch and close register table sheets", async ({ page }) => {
   // 侧边栏 "+" 新建 Sheet 2 并自动激活。
   await addHoldingTable(page);
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 2" }),
   ).toHaveAttribute("aria-selected", "true");
 
   // 点击页签切换回 Sheet 1。
   await page
-    .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" })
+    .getByRole("tab", { name: "HOLDING REGISTERS 1" })
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 1" }),
   ).toHaveAttribute("aria-selected", "true");
 
   // 页签 "×" 关闭 Sheet 2：非破坏性关闭，无确认弹窗。
   await page
     .locator(".register-table-tabs .ant-tabs-tab", {
-      hasText: "HOLDING REGISTERS Sheet 2",
+      hasText: "HOLDING REGISTERS 2",
     })
     .locator(".ant-tabs-tab-remove")
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 2" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 1" }),
   ).toHaveCount(1);
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
 
   // 侧边栏仍保留 Sheet 2（关闭态），点击后重新打开并激活。
   await expect(
     page.locator(".ant-layout-sider li.sheet-item.sheet-item--closed"),
-  ).toContainText("HOLDING REGISTERS Sheet 2");
-  await sidebarItem(page, "HOLDING REGISTERS Sheet 2").click();
+  ).toContainText("HOLDING REGISTERS 2");
+  await sidebarItem(page, "HOLDING REGISTERS 2").click();
   await expect(
-    page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }),
+    page.getByRole("tab", { name: "HOLDING REGISTERS 2" }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.locator(".ant-layout-sider li.sheet-item--closed"),

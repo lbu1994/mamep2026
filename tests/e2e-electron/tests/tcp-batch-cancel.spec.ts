@@ -178,11 +178,17 @@ test("TCP 全表读取取消：Read All → 取消 → 汇总 cancelledCount > 0
   });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
 
-  // 2. 前 8 行填入地址（默认表 50 行空地址；Read All 跳过空地址）。
+  // Keep eight requests in the cancellation scenario with a five-row initial table.
   const rowCount = 8;
+  const addresses = page.locator('[data-register-cell="address"]');
+  await expect(addresses).toHaveCount(5);
+  for (let count = 5; count < rowCount; count++) {
+    await page.keyboard.press("Control+i");
+    await expect(addresses).toHaveCount(count + 1);
+  }
   for (let i = 0; i < rowCount; i++) {
     const address = (0x0100 + i).toString(16).padStart(4, "0");
-    const input = page.locator('[data-register-cell="address"]').nth(i);
+    const input = addresses.nth(i);
     await input.click();
     await input.fill(address);
     await input.press("Enter");

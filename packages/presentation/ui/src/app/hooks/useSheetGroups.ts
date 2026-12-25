@@ -90,7 +90,7 @@ export function useSheetGroups(
   // 不用 defaultOpenKeys——插件贡献晚于 Menu 挂载加载时，新组会默认折叠、
   // 用户看不到「67H 组」入口；这里对未手动折叠的组恒展开（新组加入即展开）。
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
-  const [groupTables, setGroupTables] = useState(false);
+  const [groupTables, setGroupTables] = useState(true);
   // 插件区首次单独选择前，沿用原有的侧栏分组设置。
   const [pluginGroupingOverride, setPluginGroupingOverride] = useState<boolean | null>(null);
   const groupPluginTables = pluginGroupingOverride ?? groupTables;

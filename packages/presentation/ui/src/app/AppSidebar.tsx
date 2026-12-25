@@ -39,7 +39,8 @@ export function useTableGroups(
   const { shellBodyReady } = shellStartupModel;
   const createSidebarTable = (group: (typeof sheetGroupsModel.sheetGroups)[number]) => {
     toolWindows.activate(null);
-    addSheet(group.sheetType, t(group.titleKey, { lng: "en-US" }), group.addressLayout);
+    const title = t(group.titleKey, { lng: "en-US", defaultValue: group.sheetType });
+    addSheet(group.sheetType, title, group.addressLayout);
     if (isMobileLayout) setMobileSidebarOpen(false);
   };
   // 分组视图沿用按表类型新建及同组拖拽；平铺视图直接列出可用表。

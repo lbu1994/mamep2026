@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultConfig, RegisterAddress } from "@mamep2026/domain";
+import { RegisterAddress } from "@mamep2026/domain";
 import {
   createMockScenarioRows,
   DEFAULT_MOCK_BASIC_TABLE_SCENARIOS,
@@ -31,14 +31,10 @@ describe("DEFAULT_MOCK_SCENARIOS 默认场景定义", () => {
     }
   });
 
-  it("总预填行数不超过默认表行数（defaultRowCount）", () => {
-    const total = DEFAULT_MOCK_SCENARIOS.reduce(
-      (sum, scenario) => sum + scenario.seedRows,
-      0,
-    );
-    expect(total).toBeLessThanOrEqual(
-      defaultConfig.registerTable.defaultRowCount,
-    );
+  it("seeds all 25 scenario rows independently of the size of a new table", () => {
+    const rows = createMockScenarioRows();
+    expect(rows).toHaveLength(25);
+    expect(rows.map((row) => row.order)).toEqual(Array.from({ length: 25 }, (_, index) => index + 1));
   });
 
   it("DEFAULT_MOCK_RULES 与场景的地址/行为一一对应", () => {

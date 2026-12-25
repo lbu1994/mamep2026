@@ -222,9 +222,7 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
   page,
 }) => {
   const errors = await openApp(page);
-  // 非默认：HOLDING REGISTERS Sheet 1 加两行 → 新建 Sheet 2 → 新建 Sheet 3
-  // （活动表）并再加两行，使「活动面板行数」既能区分默认工作区（50 行），
-  // 也能验证行数据已就位。启动自带 4 个核心表，新建 2 张后共 6 个页签。
+  // Add two holding tables and leave the third active with seven rows.
   await addRow(page);
   await addRow(page);
   await addHoldingSheet(page);
@@ -232,13 +230,13 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
   await addRow(page);
   await addRow(page);
   await expect(page.locator(".register-table-tabs .ant-tabs-tab")).toHaveCount(
-    6,
+    3,
   );
 
   // 等自动保存（IndexedDB 防抖 500ms）落盘后取「稳定态」快照。
   await waitForAutosave(page);
   const settled = await readShellSnapshot(page);
-  expect(settled.tabCount).toBe(6);
+  expect(settled.tabCount).toBe(3);
   expect(settled.rows).toBeGreaterThan(0);
 
   await page.addInitScript(RECORDER_SCRIPT);
@@ -270,7 +268,7 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
     ignoreVirtualRowCount: true,
   });
   // 显式复核（避免「两边都错成一样」的假绿）。
-  expect(record.shellAtFirstAppearance?.tabCount).toBe(6);
+  expect(record.shellAtFirstAppearance?.tabCount).toBe(3);
   expect(record.shellAtFirstAppearance?.activeTabLabel).toBe(
     settled.activeTabLabel,
   );
@@ -314,8 +312,8 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
   // 显式复核（避免「两边都错成一样」的假绿）。
   expect(record.shellAtFirstAppearance?.sidebarCollapsed).toBe(true);
   expect(record.shellAtFirstAppearance?.bottomCollapsed).toBe(true);
-  // 启动自带 4 个核心表，本用例再新建 1 张 HOLDING REGISTERS 表。
-  expect(record.shellAtFirstAppearance?.tabCount).toBe(5);
+  // The initial holding table and the newly added table both remain open.
+  expect(record.shellAtFirstAppearance?.tabCount).toBe(2);
   expect(record.shellAtFirstAppearance?.activeBottomTabLabel).toContain(
     "Comm Log",
   );

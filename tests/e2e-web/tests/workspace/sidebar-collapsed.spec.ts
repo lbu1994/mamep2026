@@ -30,15 +30,15 @@ test("隐藏侧栏后仍可切换表，恢复侧栏后活动表同步", async ({
   await addSheet(page);
   const sidebar = page.locator(".sheet-sidebar");
   const toggle = page.getByRole("button", { name: "Toggle sidebar" });
-  await expect(sidebar).toContainText("HOLDING REGISTERS Sheet 2");
+  await expect(sidebar).toContainText("HOLDING REGISTERS 2");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(sidebar).toHaveCount(0);
-  const tab = page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1", exact: true });
+  const tab = page.getByRole("tab", { name: "HOLDING REGISTERS 1", exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await toggle.click();
-  await expect(sidebar.locator(".ant-menu-item-selected")).toContainText("HOLDING REGISTERS Sheet 1");
+  await expect(sidebar.locator(".ant-menu-item-selected")).toContainText("HOLDING REGISTERS 1");
   expect(errors).toEqual([]);
 });
 

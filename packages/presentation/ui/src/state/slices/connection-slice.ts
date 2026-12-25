@@ -1,6 +1,5 @@
 import { createDefaultRtuProfile, createDefaultTcpProfile } from "@mamep2026/domain";
 import type { PersistedConnectionSettings } from "../../features/connection/connection-settings-model";
-import { ensureCoreSheets } from "../../features/sheet/sheet-naming";
 import type { AppStoreState, StoreSetter } from "../app-store-types";
 
 /**
@@ -44,11 +43,7 @@ function isPersistedConnectionSettings(value: PersistedConnectionSettings): bool
 
 export function createConnectionSlice(set: StoreSetter) {
   return {
-    setLoaded: () =>
-      set((state) => ({
-        workspace: ensureCoreSheets(state.workspace),
-        loaded: true,
-      })),
+    setLoaded: () => set({ loaded: true }),
     setConnectionState: (connectionState) =>
       set((state) => ({
         connectionState,

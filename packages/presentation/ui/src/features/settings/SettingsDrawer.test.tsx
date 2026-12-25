@@ -124,7 +124,7 @@ describe("SettingsDrawer workspace reset", () => {
     });
   });
 
-  it("publishes four empty core types once and clears history after reset succeeds", async () => {
+  it("publishes one holding table once and clears history after reset succeeds", async () => {
     const { host } = makeCompleteHost();
     const fresh = createEmptyWorkspace();
     host.resetWorkspace = vi.fn(async () => ok(fresh));
@@ -156,19 +156,9 @@ describe("SettingsDrawer workspace reset", () => {
     }
     const state = useAppStore.getState();
     expect(host.resetWorkspace).toHaveBeenCalledTimes(1);
-    expect(updates).toEqual([4]);
-    expect(state.workspace.sheets.map((sheet) => sheet.type)).toEqual([
-      "holding-register",
-      "coil",
-      "discrete-input",
-      "input-register",
-    ]);
-    expect(state.workspace.sheets.map((sheet) => sheet.name)).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "COILS Sheet 1",
-      "DISCRETE INPUTS Sheet 1",
-      "INPUT REGISTERS Sheet 1",
-    ]);
+    expect(updates).toEqual([1]);
+    expect(state.workspace.sheets.map((sheet) => sheet.type)).toEqual(["holding-register"]);
+    expect(state.workspace.sheets.map((sheet) => sheet.name)).toEqual(["HOLDING REGISTERS 1"]);
     for (const sheet of state.workspace.sheets) {
       expect(previousIds).not.toContain(sheet.sheetId);
       expect(sheet.rows).toHaveLength(

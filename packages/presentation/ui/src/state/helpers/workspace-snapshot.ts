@@ -1,6 +1,5 @@
 import { declaresScalarType } from "@mamep2026/domain";
 import type { RegisterSheet, SheetId, Workspace } from "@mamep2026/domain";
-import { isCoreSheetType } from "@mamep2026/domain";
 import type { DataTypeResolver } from "@mamep2026/data-conversion";
 import { retargetRowDataType, retargetScalarRow } from "@mamep2026/register-table";
 import {
@@ -9,7 +8,6 @@ import {
   type SheetEditSnapshot,
   type UndoEntry,
 } from "@mamep2026/register-table";
-import { createNamedSheet, initializeSheetNameCounters } from "../../features/sheet/sheet-naming";
 import { findSheetById } from "./row-edit";
 
 /** 活动表修复：activeSheetId 指向**不存在或未打开**的表时回退到首个打开的表。
@@ -22,7 +20,7 @@ export function fixActiveSheetId(
   if (activeSheetId !== null && sheets.some((s) => s.sheetId === activeSheetId && s.open)) {
     return activeSheetId;
   }
-  return sheets.find((s) => s.open)?.sheetId ?? sheets[0]?.sheetId ?? null;
+  return sheets.find((s) => s.open)?.sheetId ?? null;
 }
 
 /**
@@ -86,7 +84,7 @@ export function applySheetSnapshotToWorkspace(
 
 type SheetRemoval = NonNullable<Extract<UndoEntry, { kind: "sheet" }>["removal"]>;
 
-/** Remove a sheet, retaining one sheet of its core type and recording the result. */
+/** Record the removed sheet and selection so undo can restore even the last sheet. */
 export function removeSheetFromWorkspace(
   workspace: Workspace,
   sheetId: SheetId,
@@ -96,40 +94,22 @@ export function removeSheetFromWorkspace(
   activeSheetId: SheetId | null;
   removal: SheetRemoval;
 } {
-  const initialized = initializeSheetNameCounters(workspace);
-  const original = findSheetById(initialized, sheetId);
+  const original = findSheetById(workspace, sheetId);
   if (original === undefined) throw new Error("Cannot remove a missing sheet.");
-  const without = initialized.sheets.filter((s) => s.sheetId !== sheetId);
-  const lastOfCoreType =
-    isCoreSheetType(original.type) && !without.some((sheet) => sheet.type === original.type);
-  // Allocate only on the first removal. Keep the existing empty-workspace fallback for plugins.
-  const fallback =
-    saved === undefined && (lastOfCoreType || without.length === 0)
-      ? createNamedSheet(initialized, lastOfCoreType ? original.type : "holding-register")
-      : null;
-  const replacement =
-    saved !== undefined
-      ? saved.replacement
-      : fallback === null
-        ? null
-        : { ...fallback.sheet, order: original.order };
-  const index = saved?.index ?? initialized.sheets.findIndex((sheet) => sheet.sheetId === sheetId);
-  const sheets = [...without];
-  if (replacement !== null) sheets.splice(index, 0, replacement);
-  const activeSheetId =
-    saved !== undefined
-      ? saved.activeAfter
-      : (replacement?.sheetId ?? fixActiveSheetId(sheets, workspace.activeSheetId));
+  const sheets = workspace.sheets.filter((sheet) => sheet.sheetId !== sheetId);
+  const activeSheetId = fixActiveSheetId(
+    sheets,
+    saved === undefined ? workspace.activeSheetId : saved.activeAfter,
+  );
   const removal = saved ?? {
     original,
-    replacement,
-    index,
+    index: workspace.sheets.indexOf(original),
     activeBefore: workspace.activeSheetId,
     activeAfter: activeSheetId,
   };
   return {
     workspace: {
-      ...(fallback?.workspace ?? initialized),
+      ...workspace,
       sheets,
       activeSheetId,
       updatedAt: Date.now(),
@@ -139,14 +119,13 @@ export function removeSheetFromWorkspace(
   };
 }
 
-/** Restore the complete removed sheet and remove only its recorded replacement. */
+/** Restore the original sheet at its previous position. */
 export function restoreRemovedSheet(
   workspace: Workspace,
   removal: SheetRemoval,
 ): { workspace: Workspace; activeSheetId: SheetId | null } {
   const sheets = workspace.sheets.filter(
-    (sheet) =>
-      sheet.sheetId !== removal.replacement?.sheetId && sheet.sheetId !== removal.original.sheetId,
+    (sheet) => sheet.sheetId !== removal.original.sheetId,
   );
   sheets.splice(removal.index, 0, removal.original);
   const activeSheetId =

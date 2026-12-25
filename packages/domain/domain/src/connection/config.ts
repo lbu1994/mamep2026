@@ -33,7 +33,7 @@ export const defaultConfig = {
     /** Slave Address 默认值：1（按表独立设置） */
     slaveAddress: 1,
     /** 新建寄存器表默认填充的行数 */
-    defaultRowCount: 50,
+    defaultRowCount: 5,
   },
   polling: {
     /** 每行最多一个等待中的轮询任务（内部值，不提供用户配置） */

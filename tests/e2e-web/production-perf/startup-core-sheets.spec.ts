@@ -18,7 +18,7 @@ test.use({
 });
 
 for (const scenario of ["fresh", "restore"] as const) {
-  test(`startup fills core sheets within budget: ${scenario}`, async ({
+  test(`startup retains one holding table within budget: ${scenario}`, async ({
     page,
   }, testInfo) => {
     let originalId: string | undefined;
@@ -27,7 +27,7 @@ for (const scenario of ["fresh", "restore"] as const) {
       const original = workspace.sheets[0];
       if (original === undefined) throw new Error("Missing seeded sheet.");
       originalId = original.sheetId;
-      // Restore a legacy workspace containing only a 1000-row holding sheet.
+      // Restore a workspace containing only a 1000-row holding sheet.
       workspace.sheets = [original];
       await writeWorkspace(page, workspace);
     }
@@ -42,7 +42,7 @@ for (const scenario of ["fresh", "restore"] as const) {
         timeout: 15_000,
       });
       await expect(page.locator(".register-table-tabs [role=tab]")).toHaveCount(
-        4,
+        1,
       );
       await expect
         .poll(async () => {
@@ -52,14 +52,12 @@ for (const scenario of ["fresh", "restore"] as const) {
             return 0;
           }
         })
-        .toBe(4);
+        .toBe(1);
       const saved = await readWorkspace(page);
-      expect(saved.sheets.map((sheet) => sheet.type)).toEqual([
-        "holding-register",
-        "coil",
-        "discrete-input",
-        "input-register",
-      ]);
+      expect(saved.sheets.map((sheet) => sheet.type)).toEqual(["holding-register"]);
+      if (scenario === "fresh") {
+        expect(saved.sheets[0]?.rows).toHaveLength(5);
+      }
       if (originalId !== undefined) {
         expect(saved.activeSheetId).toBe(originalId);
         expect(saved.sheets[0]?.rows).toHaveLength(ROW_COUNT);

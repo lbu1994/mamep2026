@@ -151,6 +151,8 @@ export const enTable = {
     writeVerifyOn: "ON",
     writeVerifyOnDelay: "ON {{ms}} ms",
     noOpenSheets: "No tables are open",
+    newHoldingTable: "New Holding Register Table",
+    noSheetsHint: "This workspace has no tables. You can also create a table of any available type from the sidebar.",
     noOpenSheetsHint: "Select a table from the sidebar to open it.",
     batchSummary:
       "Read All: {{success}} Succeeded, {{failure}} Failed, {{skipped}} Skipped, {{cancelled}} Cancelled",

@@ -28,7 +28,7 @@ beforeEach(() => {
 describe("default sheet names", () => {
   it("uses the same initial name in UI and host-created workspaces", () => {
     const hostWorkspace = createEmptyWorkspace();
-    expect(names()).toEqual(["HOLDING REGISTERS Sheet 1"]);
+    expect(names()).toEqual(["HOLDING REGISTERS 1"]);
     expect(hostWorkspace.sheets[0]?.name).toBe(names()[0]);
     expect(hostWorkspace.sheetNameCounters).toEqual({ "holding-register": 2 });
   });
@@ -42,12 +42,12 @@ describe("default sheet names", () => {
     store.addSheet("coil");
     store.addSheet();
     expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "COILS Sheet 1",
-      "INPUT REGISTERS Sheet 1",
-      "DISCRETE INPUTS Sheet 1",
-      "COILS Sheet 2",
-      "HOLDING REGISTERS Sheet 2",
+      "HOLDING REGISTERS 1",
+      "COILS 1",
+      "INPUT REGISTERS 1",
+      "DISCRETE INPUTS 1",
+      "COILS 2",
+      "HOLDING REGISTERS 2",
     ]);
   });
 
@@ -64,9 +64,9 @@ describe("default sheet names", () => {
     store.setWorkspace(parsed.value);
     store.addSheet("coil");
     expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 1",
+      "HOLDING REGISTERS 1",
       "Motor",
-      "COILS Sheet 3",
+      "COILS 3",
     ]);
   });
 
@@ -91,20 +91,19 @@ describe("default sheet names", () => {
     store.addSheet();
     expect(names()).toEqual([
       "Old registers",
-      "COILS Sheet 13",
       "Keep this name",
-      "COILS Sheet 14",
-      "HOLDING REGISTERS Sheet 10",
+      "COILS 13",
+      "HOLDING REGISTERS 10",
     ]);
   });
 
   it("skips names occupied by closed sheets of another type", () => {
     const store = useAppStore.getState();
     const original = activeId();
-    store.renameSheet(original, "COILS Sheet 1");
+    store.renameSheet(original, "COILS 1");
     store.closeSheet(original);
     store.addSheet("coil");
-    expect(names()).toEqual(["COILS Sheet 1", "COILS Sheet 2"]);
+    expect(names()).toEqual(["COILS 1", "COILS 2"]);
   });
 
   it("does not reuse numbers after undo and retains the same name on redo", () => {
@@ -117,30 +116,41 @@ describe("default sheet names", () => {
       useAppStore
         .getState()
         .workspace.sheets.find((sheet) => sheet.sheetId === id)?.name,
-    ).toBe("COILS Sheet 1");
+    ).toBe("COILS 1");
     store.undo();
     store.addSheet("coil");
     expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "COILS Sheet 2",
-      "COILS Sheet 3",
+      "HOLDING REGISTERS 1",
+      "COILS 2",
     ]);
   });
 
-  it("uses the next number for fallback sheets without renaming restored sheets", () => {
+  it("round-trips an empty workspace and preserves the next number", () => {
     const store = useAppStore.getState();
-    const original = activeId();
-    store.deleteSheet(original);
-    expect(names()).toEqual(["HOLDING REGISTERS Sheet 2"]);
+    store.deleteSheet(activeId());
+    expect(names()).toEqual([]);
     store.undo();
-    expect(names()).toEqual(["HOLDING REGISTERS Sheet 1"]);
+    expect(names()).toEqual(["HOLDING REGISTERS 1"]);
     store.redo();
-    expect(names()).toEqual(["HOLDING REGISTERS Sheet 2"]);
+    expect(names()).toEqual([]);
+    const parsed = parseWorkspace(JSON.parse(serializeWorkspace(useAppStore.getState().workspace)));
+    if (!parsed.ok) throw new Error("Cannot restore empty workspace.");
+    store.setWorkspace(parsed.value);
+    expect(names()).toEqual([]);
     store.addSheet();
-    expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 2",
-      "HOLDING REGISTERS Sheet 3",
-    ]);
+    expect(names()).toEqual(["HOLDING REGISTERS 2"]);
+  });
+
+  it("recovers generated numbers but ignores unrelated custom suffixes", () => {
+    const store = useAppStore.getState();
+    const workspace = createEmptyWorkspace("HOLDING REGISTERS 8");
+    delete workspace.sheetNameCounters;
+    workspace.sheets.push(createRegisterSheet("Motor 99", 1));
+    workspace.sheets.push(createRegisterSheet("VENDOR REGISTERS 7", 2, "vendor:registers"));
+    store.setWorkspace(workspace);
+    store.addSheet();
+    store.addSheet("vendor:registers", "Vendor Registers (R/W)");
+    expect(names().slice(-2)).toEqual(["HOLDING REGISTERS 9", "VENDOR REGISTERS 8"]);
   });
 
   it("checks duplicate names and preserves the source type", () => {
@@ -151,10 +161,10 @@ describe("default sheet names", () => {
     store.closeSheet(activeId());
     store.duplicateSheet(source);
     expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "COILS Sheet 1",
-      "COILS Sheet 1 Copy 2",
-      "COILS Sheet 1 Copy",
+      "HOLDING REGISTERS 1",
+      "COILS 1",
+      "COILS 1 Copy 2",
+      "COILS 1 Copy",
     ]);
     expect(
       useAppStore
@@ -163,7 +173,7 @@ describe("default sheet names", () => {
         .every((sheet) => sheet.type === "coil"),
     ).toBe(true);
     store.addSheet("coil");
-    expect(names().at(-1)).toBe("COILS Sheet 2");
+    expect(names().at(-1)).toBe("COILS 2");
   });
 
   it("uses plugin English titles and keeps plugin counters separate", () => {
@@ -172,11 +182,24 @@ describe("default sheet names", () => {
     store.addSheet("other:registers", "Vendor Registers (R/W)");
     store.addSheet("vendor:registers", "Vendor Registers (R/W)");
     expect(names()).toEqual([
-      "HOLDING REGISTERS Sheet 1",
-      "Vendor Registers Sheet 1",
-      "Vendor Registers Sheet 2",
-      "Vendor Registers Sheet 3",
+      "HOLDING REGISTERS 1",
+      "VENDOR REGISTERS 1",
+      "VENDOR REGISTERS 2",
+      "VENDOR REGISTERS 3",
     ]);
+  });
+
+  it("keeps plugin punctuation and uses the type ID if the title is absent", () => {
+    const store = useAppStore.getState();
+    store.addSheet("vendor:custom", "Memobus registers · Non-Contiguous R/W");
+    store.addSheet("vendor:other");
+    expect(names().slice(-2)).toEqual([
+      "MEMOBUS REGISTERS · NON-CONTIGUOUS R/W 1",
+      "VENDOR:OTHER 1",
+    ]);
+    for (const sheet of useAppStore.getState().workspace.sheets) {
+      expect(sheet.rows).toHaveLength(5);
+    }
   });
 
   it("rejects exhausted legacy counters without changing the workspace", () => {

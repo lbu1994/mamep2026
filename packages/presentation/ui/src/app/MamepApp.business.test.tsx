@@ -7,7 +7,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { createEmptyWorkspace } from "@mamep2026/domain";
-import { ensureCoreSheets } from "../features/sheet/sheet-naming";
 import { MamepApp } from "./MamepApp";
 import { useAppStore } from "../state/app-store";
 import { initI18n } from "../i18n";
@@ -15,7 +14,7 @@ import { makeHost } from "../test/make-app-host";
 
 beforeEach(() => {
   initI18n();
-  const workspace = ensureCoreSheets(createEmptyWorkspace());
+  const workspace = createEmptyWorkspace();
   for (const sheet of workspace.sheets) sheet.rows = sheet.rows.slice(0, 1);
   useAppStore.setState({
     ...useAppStore.getInitialState(),

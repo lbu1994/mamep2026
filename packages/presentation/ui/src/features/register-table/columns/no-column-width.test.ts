@@ -37,7 +37,7 @@ describe("computeNoColumnWidth", () => {
     expect(computeNoColumnWidth(9)).toBe(41);
   });
 
-  it("2 位行号（默认 50 行场景）：宽度 50，图标 + 两位数单行放得下", () => {
+  it("2 位行号（50 行场景）：宽度 50，图标 + 两位数单行放得下", () => {
     expect(computeNoColumnWidth(10)).toBe(50);
     expect(computeNoColumnWidth(50)).toBe(50);
     expect(computeNoColumnWidth(99)).toBe(50);

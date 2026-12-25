@@ -273,13 +273,8 @@ export default function App(): React.ReactNode {
           fieldPerformanceWorkspaceContext(state.workspace),
         );
       }
-      if (
-        (workspaceChanged || loadCompleted) &&
-        state.loaded &&
-        state.workspace.sheets.length > 0
-      ) {
-        // `loaded=false` 时对应启动工作区首次写入，不把尚未完成的恢复结果自动保存。
-        // `loadCompleted` 时工作区已完整校验，再落盘一次以保留首次启动默认工作区。
+      if (state.loaded && (workspaceChanged || loadCompleted)) {
+        // Persist the initial workspace and later edits, including deletion of the last table.
         host.scheduleSave(state.workspace);
       }
       if (

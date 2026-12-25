@@ -120,7 +120,7 @@ test("an online browser reads register 1000 after install and reconnects after t
   await page.getByRole("menuitem", { name: table, exact: true }).click();
   const pluginSheet = pluginSection
     .locator("li[data-sheet-id]")
-    .filter({ hasText: table });
+    .filter({ hasText: table.toUpperCase() });
   await expect(pluginSheet).toBeVisible();
   await expect(page.locator(".mamep-header__location")).toContainText(
     "Plugin features",
@@ -215,7 +215,7 @@ test("an online browser reads register 1000 after install and reconnects after t
     .toMatchObject({ plugins: [] });
   await page.reload();
   await expect(online).toBeVisible();
-  await expect(page.getByRole("tab", { name: `${table} Sheet 1` })).toHaveCount(
+  await expect(page.getByRole("tab", { name: `${table.toUpperCase()} 1` })).toHaveCount(
     0,
   );
   await page
@@ -226,7 +226,7 @@ test("an online browser reads register 1000 after install and reconnects after t
   await settings.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(settings).toBeHidden();
   await expect(online).toBeVisible();
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
   await page
     .getByRole("button", { name: "Read row 1, address 0", exact: true })
     .click();
@@ -249,10 +249,6 @@ test("multiple plugin tables can be grouped independently in Plugin features", a
   const type = "Memobus registers · Non-Contiguous R/W";
   const section = page.locator(".sheet-sidebar__tool-section");
   const options = section.getByRole("button", { name: "Plugin table options" });
-  await options.click();
-  await page
-    .getByRole("menuitem", { name: "Group by Table Type", exact: true })
-    .click();
   const group = section
     .locator(".ant-menu-submenu")
     .filter({ has: page.getByRole("button", { name: type, exact: true }) });
@@ -260,25 +256,26 @@ test("multiple plugin tables can be grouped independently in Plugin features", a
   await add.click();
   await add.click();
   const instances = group.locator("li[data-sheet-id]");
-  await expect(instances).toHaveText([`${type} Sheet 1`, `${type} Sheet 2`]);
+  await expect(instances).toHaveText([`${type.toUpperCase()} 1`, `${type.toUpperCase()} 2`]);
+  await expect(page.locator(".mamep-header__page")).toHaveText("MEMOBUS REGISTERS · NON-CONTIGUOUS R/W 2");
+  await expect(page.locator(".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]")).toHaveCount(5);
   const title = group.locator(".sheet-sidebar__group-title");
   await title.click();
   await expect(instances.first()).toBeHidden();
   await title.click();
   await instances.first().click();
   await expect(
-    page.getByRole("tab", { name: `${type} Sheet 1` }),
+    page.getByRole("tab", { name: `${type.toUpperCase()} 1` }),
   ).toHaveAttribute("aria-selected", "true");
-  // 插件区切换分组时，核心表仍可单独从平铺切换到分组。
-  await groupTablesByType(page);
+  // Change the plugin view independently of the grouped core tables.
   await options.click();
   await page
     .getByRole("menuitem", { name: "Show Flat List", exact: true })
     .click();
   await expect(section.locator(".sheet-sidebar__group-title")).toHaveCount(0);
   await expect(section.locator("li[data-sheet-id]")).toHaveText([
-    `${type} Sheet 1`,
-    `${type} Sheet 2`,
+    `${type.toUpperCase()} 1`,
+    `${type.toUpperCase()} 2`,
   ]);
   await expect(
     page.getByRole("button", { name: "New Table", exact: true }),

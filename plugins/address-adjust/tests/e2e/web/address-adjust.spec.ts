@@ -125,7 +125,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   await waitForAutosave(page);
   await expect(
     page.locator(".register-table-tabs .ant-tabs-tab-active"),
-  ).toContainText("Sheet 2");
+  ).toContainText("HOLDING REGISTERS 2");
   const container2 = await adjustControl(page);
   await expect(container2.locator(".ant-select-content")).toHaveText("OFF");
 
@@ -141,7 +141,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
 
   await closeAdjust(page);
   // 切回第一张表，仍使用它自己的变换。
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
   await expect(
     (await adjustControl(page)).locator(".ant-select-content"),
   ).toHaveText("Address Adjust");
@@ -155,7 +155,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
     (await adjustControl(page)).locator(".ant-select-content"),
   ).toHaveText("Address Adjust");
   await closeAdjust(page);
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 2" }).click();
   await expect(
     (await adjustControl(page)).locator(".ant-select-content"),
   ).toHaveText("Offset mapping");

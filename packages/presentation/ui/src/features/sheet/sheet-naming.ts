@@ -17,17 +17,28 @@ export function sheetTypeName(type: SheetType, englishTitle?: string): string {
       : (Object.entries(en.table.tableType).find(
           ([key]) => `table.tableType.${key}` === meta.titleKey,
         )?.[1] ?? type);
-  return title.replace(/\s*\((?:R\/W|R|W)\)\s*$/, "").trim();
+  return title.replace(/\s*\((?:R\/W|R|W)\)\s*$/i, "").trim().toUpperCase() || type.toUpperCase();
 }
 
 /** Preserve allocated numbers and recover missing counters from existing names. */
-export function initializeSheetNameCounters(workspace: Workspace): Workspace {
+export function initializeSheetNameCounters(
+  workspace: Workspace,
+  creating?: { type: SheetType; englishTitle: string },
+): Workspace {
   const counters = { ...workspace.sheetNameCounters };
+  const prefixes = new Map<SheetType, string>();
   let changed = workspace.sheetNameCounters === undefined;
   for (const sheet of workspace.sheets) {
-    // Accept both legacy "Sheet N" and typed "<title> Sheet N" names.
-    const match = /(?:^| )Sheet ([1-9]\d*)$/.exec(sheet.name);
-    const suffix = match === null ? 0 : Number(match[1]);
+    // Keep previous allocations and recover numbers only from generated names.
+    const legacy = /(?:^| )Sheet ([1-9]\d*)$/.exec(sheet.name);
+    let prefix = prefixes.get(sheet.type);
+    if (prefix === undefined) {
+      const title = creating?.type === sheet.type ? creating.englishTitle : undefined;
+      prefix = sheetTypeName(sheet.type, title) + " ";
+      prefixes.set(sheet.type, prefix);
+    }
+    const number = sheet.name.startsWith(prefix) ? sheet.name.slice(prefix.length) : "";
+    const suffix = Number(legacy?.[1] ?? (/^[1-9]\d*$/.test(number) ? number : 0));
     const next = Number.isSafeInteger(suffix)
       ? Math.min(suffix + 1, Number.MAX_SAFE_INTEGER)
       : 1;
@@ -42,7 +53,7 @@ export function initializeSheetNameCounters(workspace: Workspace): Workspace {
   return changed ? { ...workspace, sheetNameCounters: counters } : workspace;
 }
 
-/** Allocate against shared metadata without scanning sheets again for each new type. */
+/** Skip names used by any open or closed sheet. */
 function allocateSheetName(
   type: SheetType,
   counters: Record<string, number>,
@@ -50,7 +61,7 @@ function allocateSheetName(
   englishTitle?: string,
 ): string {
   let number = Object.hasOwn(counters, type) ? (counters[type] ?? 1) : 1;
-  const prefix = `${sheetTypeName(type, englishTitle)} Sheet `;
+  const prefix = `${sheetTypeName(type, englishTitle)} `;
   while (names.has(`${prefix}${number}`) && number < Number.MAX_SAFE_INTEGER) {
     number += 1;
   }
@@ -58,7 +69,6 @@ function allocateSheetName(
     throw new RangeError("Sheet name counter is exhausted.");
   }
   const name = `${prefix}${number}`;
-  names.add(name);
   counters[type] = number + 1;
   return name;
 }
@@ -69,7 +79,10 @@ export function createNamedSheet(
   type: SheetType = "holding-register",
   englishTitle?: string,
 ): { sheet: RegisterSheet; workspace: Workspace } {
-  const initialized = initializeSheetNameCounters(workspace);
+  const initialized = initializeSheetNameCounters(
+    workspace,
+    englishTitle ? { type, englishTitle } : undefined,
+  );
   const counters = { ...initialized.sheetNameCounters };
   const names = new Set(workspace.sheets.map((sheet) => sheet.name));
   return {
@@ -85,40 +98,9 @@ export function createNamedSheet(
   };
 }
 
-/** Fill missing core types at startup or reset; never inspect existing rows. */
-export function ensureCoreSheets(workspace: Workspace): Workspace {
-  const present = new Set(workspace.sheets.map((sheet) => sheet.type));
-  const missing = CORE_TABLE_TYPES.filter((type) => !present.has(type.id));
-  if (missing.length === 0) return workspace;
-
-  // Share name lookup and counters across the bounded set of missing core types.
-  const initialized = initializeSheetNameCounters(workspace);
-  const counters = { ...initialized.sheetNameCounters };
-  const names = new Set<string>();
-  let nextOrder = 0;
-  for (const sheet of workspace.sheets) {
-    names.add(sheet.name);
-    nextOrder = Math.max(nextOrder, sheet.order + 1);
-  }
-  const added = missing.map(({ id }) =>
-    createRegisterSheet(
-      allocateSheetName(id, counters, names),
-      nextOrder++,
-      id,
-    ),
-  );
-  return {
-    ...initialized,
-    sheets: [...workspace.sheets, ...added],
-    sheetNameCounters: counters,
-    activeSheetId: workspace.activeSheetId ?? added[0]?.sheetId ?? null,
-    updatedAt: Date.now(),
-  };
-}
-
 /** Keep fresh UI workspaces aligned with the English table-type resources. */
 export function createNamedWorkspace(): Workspace {
-  return createEmptyWorkspace(`${sheetTypeName("holding-register")} Sheet 1`);
+  return createEmptyWorkspace(`${sheetTypeName("holding-register")} 1`);
 }
 
 /** Keep the Copy suffix while avoiding names on both open and closed sheets. */

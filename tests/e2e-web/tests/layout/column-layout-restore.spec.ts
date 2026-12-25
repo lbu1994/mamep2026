@@ -188,9 +188,9 @@ test("fitting one sheet leaves the other sheet's widths and order intact", async
   expect(secondOrder.indexOf("Data")).toBeGreaterThan(
     secondOrder.indexOf("Write"),
   );
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
   await (await fitButton(page)).click();
-  await page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" }).click();
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 2" }).click();
   expect(await columnHeaders(page)).toEqual(secondOrder);
   expect(await columnWidth(page, "Type")).toBe(secondWidth);
 });
@@ -199,12 +199,12 @@ test("close left counts open tabs, supports cancellation and keeps sheets in the
   page,
 }) => {
   await openApp(page);
-  const first = page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1" });
+  const first = page.getByRole("tab", { name: "HOLDING REGISTERS 1" });
   const openLeftCount = await page
     .locator(".register-table-tabs > .ant-tabs-nav [role=tab]")
     .count();
   await addHoldingTable(page);
-  const second = page.getByRole("tab", { name: "HOLDING REGISTERS Sheet 2" });
+  const second = page.getByRole("tab", { name: "HOLDING REGISTERS 2" });
   async function closeLeft() {
     await second.click({ button: "right" });
     await page.getByRole("menuitem", { name: /Close to the Left/ }).click();
@@ -225,7 +225,7 @@ test("close left counts open tabs, supports cancellation and keeps sheets in the
   await page.keyboard.press("Escape");
   await page
     .locator(".sheet-sidebar .sheet-item")
-    .filter({ hasText: /Sheet 1$/ })
+    .filter({ hasText: /^HOLDING REGISTERS 1$/ })
     .first()
     .click();
   await expect(first).toBeVisible();

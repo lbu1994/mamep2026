@@ -53,9 +53,7 @@ describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 
 
   it("新建表默认生成 defaultRowCount 个空行", () => {
     const sheet = createRegisterSheet("S", 0);
-    expect(sheet.rows).toHaveLength(
-      defaultConfig.registerTable.defaultRowCount,
-    );
+    expect(sheet.rows).toHaveLength(5);
   });
 
   it("默认行等价于 createEmptyRow()：关键字段为空、无默认地址/数值/名称", () => {
@@ -108,7 +106,7 @@ describe("createRegisterSheet 默认行（新建表默认填充 defaultRowCount 
 });
 
 describe("createEmptyWorkspace 初始表", () => {
-  it("首启默认 Sheet 1 同样为 defaultRowCount 行", () => {
+  it("starts with five rows on the initial holding table", () => {
     const workspace = createEmptyWorkspace();
     expect(workspace.sheets).toHaveLength(1);
     expect(workspace.sheets[0]?.rows).toHaveLength(

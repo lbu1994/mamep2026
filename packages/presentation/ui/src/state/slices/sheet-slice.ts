@@ -139,7 +139,7 @@ export function createSheetVisibilitySlice(set: StoreSetter, get: StoreReader) {
           removal: removed.removal,
         },
       );
-      // Publish deletion, replacement, selection and history as one state change.
+      // Publish deletion, selection and history as one state change.
       const rowReadCompletions = { ...state.rowReadCompletions };
       for (const row of before.rows) delete rowReadCompletions[row.rowId];
       set({

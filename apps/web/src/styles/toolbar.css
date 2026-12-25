@@ -26,13 +26,24 @@
 .mamep-header__location > .ant-btn { margin-inline: -6px 6px; }
 .mamep-header__separator { width: 11px; flex: none; }
 
+.mamep-header__section,
+.mamep-header__workspace { flex: none; white-space: nowrap; }
+
 .mamep-header__page {
+  display: flex;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ant-color-text);
   font-weight: 550;
 }
+
+.mamep-header__page .sheet-tab__stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mamep-header__page .sheet-tab__suffix { flex: none; white-space: pre; }
 
 .mamep-header__connection {
   display: flex;

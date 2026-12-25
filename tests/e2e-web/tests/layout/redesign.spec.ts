@@ -68,7 +68,7 @@ test("桌面与窄屏按视口切换侧栏和真实行高", async ({ page }) => 
     [1600, 45, 256],
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(activeTab).toHaveAccessibleName("HOLDING REGISTERS Sheet 1");
+    await expect(activeTab).toHaveAccessibleName("HOLDING REGISTERS 1");
     await expect(row).toHaveCSS("height", rowHeight + "px");
     const navigation = page.locator(".sheet-sidebar.ant-layout-sider");
     if (sidebar === 0) {

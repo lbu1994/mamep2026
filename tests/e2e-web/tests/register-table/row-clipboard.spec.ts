@@ -61,11 +61,11 @@ for (const entry of ["keyboard", "menu"] as const) {
     await addHoldingTable(page);
     await expect(
       page.locator(".register-table-tabs .ant-tabs-tab-active"),
-    ).toContainText("Sheet 2");
+    ).toContainText("HOLDING REGISTERS 2");
     await resetRows(page, 1);
     const targetIds = await rowIds(page);
     await page
-      .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1", exact: true })
+      .getByRole("tab", { name: "HOLDING REGISTERS 1", exact: true })
       .click();
     await expect(rows(page)).toHaveCount(5);
     const sourceRows = rows(page);
@@ -101,7 +101,7 @@ for (const entry of ["keyboard", "menu"] as const) {
       })
       .toBe(4);
     await page
-      .getByRole("tab", { name: "HOLDING REGISTERS Sheet 2", exact: true })
+      .getByRole("tab", { name: "HOLDING REGISTERS 2", exact: true })
       .click();
     await expect(rows(page)).toHaveCount(1);
     for (const repetition of [1, 2]) {
@@ -151,7 +151,7 @@ for (const entry of ["keyboard", "menu"] as const) {
     await expect(rows(page)).toHaveCount(7);
     expect(await rowIds(page)).toEqual(pastedIds);
     await page
-      .getByRole("tab", { name: "HOLDING REGISTERS Sheet 1", exact: true })
+      .getByRole("tab", { name: "HOLDING REGISTERS 1", exact: true })
       .click();
     await expect(rows(page)).toHaveCount(5);
     expect(await rowIds(page)).toEqual(sourceIds);

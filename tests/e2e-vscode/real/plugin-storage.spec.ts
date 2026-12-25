@@ -193,7 +193,7 @@ storageTest(
       frame = await run.launch();
       await closeDrawer(frame);
       await connectDesktopTcp(frame, endpoint.port);
-      await frame.getByRole("tab", { name: "HOLDING REGISTERS Sheet 1", exact: true }).click();
+      await frame.getByRole("tab", { name: "HOLDING REGISTERS 1", exact: true }).click();
       const address = /^Address.*row 1,/;
       await frame.getByRole("button", { name: address }).click();
       const input = frame.getByRole("textbox", { name: address });

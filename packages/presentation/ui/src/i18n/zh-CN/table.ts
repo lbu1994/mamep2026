@@ -145,6 +145,8 @@ export const zhTable = {
     writeVerifyOn: "开启",
     writeVerifyOnDelay: "开启 {{ms}} ms",
     noOpenSheets: "没有打开的表",
+    newHoldingTable: "新建保持寄存器表",
+    noSheetsHint: "工作区中没有表。也可以从侧边栏选择表类型并新建。",
     noOpenSheetsHint: "从侧边栏选择一张表以打开。",
     batchSummary:
       "读取全表：成功 {{success}}，失败 {{failure}}，跳过 {{skipped}}，取消 {{cancelled}}",

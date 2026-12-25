@@ -1,0 +1,60 @@
+import { expect, test, type Page } from "../helpers/test";
+import { waitForAutosave } from "../helpers/autosave";
+
+const url = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/`;
+
+const activeRows = ".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]";
+
+async function openWorkspace(page: Page) {
+  await page.goto(url);
+  const settings = page.getByRole("dialog", { name: "Connection Settings" });
+  await settings.getByRole("button", { name: "Cancel" }).click();
+  await expect(settings).toBeHidden();
+}
+
+async function deleteOnlyTable(page: Page) {
+  await page.locator(".sheet-sidebar li.sheet-item").click({ button: "right" });
+  await page.locator(".ant-dropdown:visible").getByRole("menuitem", { name: "Delete" }).click();
+  await page.locator(".ant-modal-container:visible .ant-btn-dangerous").click();
+  await expect(page.locator(".register-table-empty")).toBeVisible();
+}
+
+test("an empty workspace supports undo, reload and creation without reusing numbers", async ({ page }) => {
+  await openWorkspace(page);
+  const items = page.locator(".sheet-sidebar li.sheet-item");
+  const header = page.locator(".mamep-header__page");
+  await expect(items).toHaveText(["HOLDING REGISTERS 1"]);
+  await expect(page.locator(".sheet-sidebar__group-head")).toHaveCount(4);
+  await expect(page.locator(".mamep-header__section")).toHaveText("Register tables");
+  await expect(header).toHaveText("HOLDING REGISTERS 1");
+  await expect(page.locator(activeRows)).toHaveCount(5);
+  await deleteOnlyTable(page);
+  await expect(header).toHaveText("Register tables");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(items).toHaveText(["HOLDING REGISTERS 1"]);
+  await deleteOnlyTable(page);
+  await waitForAutosave(page);
+  await openWorkspace(page);
+  await expect(page.locator(".register-table-empty")).toBeVisible();
+  await expect(items).toHaveCount(0);
+  await page.getByRole("button", { name: "New Holding Register Table" }).click();
+  await expect(header).toHaveText("HOLDING REGISTERS 2");
+  await expect(page.locator(activeRows)).toHaveCount(5);
+});
+
+test("empty groups create five rows and the header follows selection in both views", async ({ page }) => {
+  await openWorkspace(page);
+  const header = page.locator(".mamep-header__page");
+  await page.getByRole("button", { name: "COILS (R/W)", exact: true }).click();
+  await expect(header).toHaveText("COILS 1");
+  await expect(page.locator(activeRows)).toHaveCount(5);
+  await page.getByRole("button", { name: "Table list options" }).click();
+  await page.getByRole("menuitem", { name: "Show Flat List" }).click();
+  await expect(page.locator(".sheet-sidebar__group-head")).toHaveCount(0);
+  await page.getByRole("tab", { name: "HOLDING REGISTERS 1" }).click();
+  await expect(header).toHaveText("HOLDING REGISTERS 1");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(header.locator(".sheet-tab__suffix")).toBeVisible();
+  await expect(page.locator(".mamep-header__section")).toBeHidden();
+  await expect(header).toHaveAttribute("title", "HOLDING REGISTERS 1");
+});
