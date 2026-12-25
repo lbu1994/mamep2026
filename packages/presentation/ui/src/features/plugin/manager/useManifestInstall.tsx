@@ -18,13 +18,16 @@ export function useManifestInstall(managerStateModel: ReturnType<typeof useManag
       return;
     }
     void modal.confirm({
+      centered: true,
+      width: 600,
+      className: "plugin-install",
       title: t("plugins.installConfirmTitle"),
       content: (
-        <div>
+        <div className="plugin-install__summary">
           <Typography.Paragraph type="secondary">
             {t("plugins.installConfirmWarning")}
           </Typography.Paragraph>
-          <Descriptions column={1} size="small">
+          <Descriptions className="plugin-install__card" column={1} size="small">
             <Descriptions.Item label={t("plugins.name")}>
               <Typography.Text strong>{manifest.name}</Typography.Text>
             </Descriptions.Item>
@@ -48,7 +51,7 @@ export function useManifestInstall(managerStateModel: ReturnType<typeof useManag
             </Descriptions.Item>
             <Descriptions.Item label={t("plugins.entry")}>
               {manifest.entry !== undefined ? (
-                <Space size={4}>
+                <Space size={4} wrap>
                   {manifest.entry.web !== undefined ? <Tag>{t("plugins.entryWeb")}</Tag> : null}
                   {manifest.entry.node !== undefined ? <Tag>{t("plugins.entryNode")}</Tag> : null}
                   <Typography.Text type="secondary">

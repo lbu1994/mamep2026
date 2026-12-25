@@ -253,25 +253,41 @@
 @media (prefers-reduced-transparency: reduce) {
   .settings-overlay .ant-modal-mask { backdrop-filter: none; }
 }
-.settings-dialog.ant-modal {
+:is(.settings-dialog, .plugin-install).ant-modal {
   padding-bottom: 0;
 }
-.settings-dialog .ant-modal-container {
+:is(.settings-dialog, .plugin-install) .ant-modal-container {
   max-height: calc(100dvh - 48px);
   padding: 24px;
+  border-radius: 22px;
+  background: var(--ant-color-bg-container);
+  --dialog-inset: clamp(12px, 3vw, 18px);
+  --dialog-accent: color-mix(in srgb, var(--ant-color-primary) 48%, var(--ant-color-text));
+  --mamep-focus-ink: var(--dialog-accent);
+  --mamep-accent-ink: var(--dialog-accent);
+}
+.settings-dialog :is(.settings-fields, .settings-about, .local-performance-settings),
+.settings-plugins .plugin-settings > div,
+.help-modal .help-topics,
+.plugin-install__card {
+  min-width: 0;
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 16px;
+  padding: 6px var(--dialog-inset);
   background: var(--ant-color-bg-elevated);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--ant-color-bg-mask) 9%, transparent);
 }
 .settings-dialog .ant-modal-header {
   margin: 0;
   padding-inline-end: 42px;
   background: transparent;
 }
-.settings-dialog .ant-modal-title {
+.settings-dialog .ant-modal-title,
+.plugin-install .ant-modal-confirm-title {
   display: flex;
   align-items: center;
   min-height: 32px;
-  font: 650 17px/1.5 var(--mamep-font-ui);
+  font: 650 calc(var(--ant-font-size) + 5px)/1.4 var(--mamep-font-ui);
   letter-spacing: -0.025em;
 }
 .settings-dialog .ant-modal-close {

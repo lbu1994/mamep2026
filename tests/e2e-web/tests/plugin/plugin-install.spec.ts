@@ -167,6 +167,49 @@ test("合并包：一次确认安装全部插件", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("bundle review scrolls as one list and keeps both actions visible", async ({ page }) => {
+  await openApp(page);
+  const manager = await openPluginManager(page);
+  await manager.getByRole("button", { name: "Install Plugin" }).click();
+  const plugins = Array.from({ length: 6 }, (_, index) => ({
+    format: "mamep-plugin",
+    schemaVersion: 0,
+    manifest: { ...manifest, id: `review-${index}`, name: `Installation preview ${index}` },
+  }));
+  await pickManifestFile(
+    page,
+    "review.json",
+    JSON.stringify({ format: "mamep-plugin-bundle", schemaVersion: 0, plugins }),
+  );
+  const dialog = page.locator(".plugin-install");
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const install = dialog.getByRole("button", { name: "Install all" });
+  await expect(cancel).toBeFocused();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 600 });
+    const body = dialog.locator(".ant-modal-confirm-content");
+    await expect.poll(() => body.evaluate((element) => {
+      const scrollers = [element, ...element.querySelectorAll("*")].filter(
+        (node) => node.scrollHeight > node.clientHeight &&
+          ["auto", "scroll"].includes(getComputedStyle(node).overflowY),
+      );
+      return scrollers.length === 1 && scrollers[0] === element &&
+        element.scrollWidth <= element.clientWidth;
+    })).toBe(true);
+    for (const index of [0, 5]) {
+      const name = dialog.getByText(`Installation preview ${index}`);
+      await name.scrollIntoViewIfNeeded();
+      await expect(name).toBeInViewport({ ratio: 1 });
+      await expect(dialog.locator(".ant-modal-confirm-title")).toBeInViewport({ ratio: 1 });
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await expect(install).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(manager).not.toContainText("Installation preview");
+});
+
 test("坏文件：非法 JSON 报错且不注册", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));

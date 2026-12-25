@@ -1,0 +1,225 @@
+/* Keep the title and consent buttons outside the scrolling review area. */
+.plugin-install .ant-modal-body,
+.plugin-install .ant-modal-confirm-body-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.plugin-install .ant-modal-confirm-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 0;
+}
+.plugin-install .ant-modal-confirm-body > .anticon {
+  margin: 0 10px 0 0;
+}
+.plugin-install .ant-modal-confirm-paragraph {
+  display: contents;
+}
+.plugin-install .ant-modal-confirm-content {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  margin-top: 12px;
+  padding: 0 4px 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font: var(--ant-font-size)/1.55 var(--mamep-font-ui);
+}
+.plugin-install .ant-modal-confirm-btns {
+  flex: none;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ant-color-split);
+}
+.plugin-install:not(.plugin-execution-confirm) .ant-modal-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.plugin-install.ant-modal-confirm .ant-modal-confirm-btns .ant-btn {
+  margin-inline: 0;
+  min-width: 6em;
+}
+.plugin-install__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.plugin-install__summary > .ant-typography {
+  margin: 0;
+  line-height: 1.6;
+}
+.plugin-install__summary > .ant-typography-warning {
+  border-radius: 12px;
+  background: var(--ant-color-warning-bg);
+  color: var(--ant-color-text);
+  border: 1px solid var(--ant-color-warning-border);
+  padding: 10px 14px;
+}
+.plugin-install__card {
+  padding-block: 14px;
+}
+section.plugin-install__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-install__card :is(dl, .device-install) {
+  grid-column: 1 / -1;
+}
+.plugin-install__card header,
+.plugin-install__platforms,
+.device-install__counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.plugin-install__card header strong {
+  font-size: calc(var(--ant-font-size) + 1px);
+  font-weight: 650;
+}
+.plugin-install__platforms {
+  grid-area: 1 / 2;
+}
+.plugin-install .ant-tag,
+.device-install__counts span {
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: normal;
+  font: 500 max(13px, var(--ant-font-size-sm))/1.5 var(--mamep-font-ui);
+}
+.plugin-install__summary > .ant-tag {
+  justify-self: start;
+}
+.plugin-install__permissions {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 5px 16px;
+  margin: 0;
+}
+.plugin-install__permissions dd {
+  margin: 0;
+}
+.plugin-install__permissions dt,
+.plugin-install__card header > span,
+.plugin-install .ant-descriptions-item-label {
+  color: var(--ant-color-text-secondary);
+}
+.plugin-install .ant-descriptions-item-label {
+  flex: 0 0 min(38%, 10em);
+  padding-inline-end: 10px;
+  white-space: normal;
+}
+.plugin-install .ant-descriptions-item-content,
+.plugin-install .ant-space-item {
+  min-width: 0;
+  max-width: 100%;
+}
+.device-install {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.device-install > details {
+  border-top: 1px solid var(--ant-color-split);
+  padding-top: 6px;
+}
+.device-install > details + details {
+  margin-top: 6px;
+}
+.device-install > details > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--dialog-accent);
+  font-weight: 600;
+}
+.device-install summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.device-install details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.device-install summary:hover {
+  background: var(--mamep-bg-hover);
+}
+.device-install__counts span {
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-tertiary);
+}
+.device-install__counts span:first-child {
+  color: var(--mamep-rx-text);
+  background: var(--mamep-rx-bg);
+}
+.device-install .device-overview {
+  padding: 14px;
+  margin: 4px 0 10px;
+  border-radius: 12px;
+  background: var(--ant-color-bg-container);
+}
+.device-install .device-counts {
+  margin-bottom: 0;
+}
+.device-install .device-diff-scroll {
+  max-height: none;
+  overscroll-behavior-y: auto;
+}
+.device-install :is(dt, .device-counts) {
+  font-size: max(13px, var(--ant-font-size-sm));
+}
+@media (max-width: 560px) {
+  .plugin-install .ant-descriptions-item-container {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .plugin-install .ant-descriptions-item-label {
+    flex-basis: auto;
+  }
+  .plugin-install .ant-descriptions-item-label::after {
+    content: none;
+  }
+  section.plugin-install__card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plugin-install__platforms {
+    grid-area: 2 / 1;
+  }
+  .plugin-install__card header > span {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 600px), (max-height: 520px) {
+  .plugin-install.ant-modal .ant-modal-container {
+    max-height: calc(100dvh - 24px);
+    padding: 14px 12px;
+  }
+  .plugin-install .ant-modal-confirm-btns {
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+  .device-install > details > summary {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: 10px;
+  }
+  .device-install__counts {
+    grid-column: 2;
+  }
+}

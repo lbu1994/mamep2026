@@ -1,4 +1,3 @@
-import Space from "antd/es/space";
 import Typography from "antd/es/typography";
 import {
   isDeviceOnly,
@@ -81,7 +80,7 @@ export function useBundleInstall(managerStateModel: ReturnType<typeof useManager
     pending: PluginPackage[],
     skipped: number,
     sameProcessCount: number,
-    details: React.ReactNode[] = [],
+    details: ReadonlyMap<string, React.ReactNode>,
   ) => {
     const requiresSameProcess = sameProcessCount > 0;
     const executionLabel = (plugin: PluginPackage): string =>
@@ -92,10 +91,7 @@ export function useBundleInstall(managerStateModel: ReturnType<typeof useManager
           : t("plugins.entryIsolated");
 
     return (
-      <div>
-        {details.map((item, i) => (
-          <div key={i}>{item}</div>
-        ))}
+      <div className="plugin-install__summary">
         <Typography.Paragraph type="secondary">
           {t("plugins.bundleInstallConfirmWarning")}
         </Typography.Paragraph>
@@ -111,35 +107,37 @@ export function useBundleInstall(managerStateModel: ReturnType<typeof useManager
             {t("plugins.bundleInstallConfirmSkipped", { skipped })}
           </Typography.Paragraph>
         ) : null}
-        <div style={{ maxHeight: 260, overflowY: "auto" }}>
-          {pending.map((plugin) => (
-            <div key={plugin.manifest.id} style={{ marginBottom: 10 }}>
-              <Typography.Text strong>{plugin.manifest.name}</Typography.Text>{" "}
-              <Typography.Text type="secondary">{plugin.manifest.version}</Typography.Text>
-              <div>
-                <Typography.Text type="secondary">
-                  {t("plugins.permissions")}:{" "}
-                  {plugin.manifest.permissions.length > 0
-                    ? plugin.manifest.permissions
-                        .map((permission: PermissionId) => permissionLabel(t, permission))
-                        .join(", ")
-                    : "—"}{" "}
-                  · {t("plugins.executionMode")}: {executionLabel(plugin)}
-                </Typography.Text>
-              </div>
-              <Space size={4}>
-                <PlatformTag
-                  name={t("plugins.platformWeb")}
-                  supported={plugin.manifest.platform.web}
-                />
-                <PlatformTag
-                  name={t("plugins.platformNode")}
-                  supported={plugin.manifest.platform.node}
-                />
-              </Space>
+        {pending.map((plugin) => (
+          <section className="plugin-install__card" key={plugin.manifest.id}>
+            <header>
+              <strong>{plugin.manifest.name}</strong>
+              <span>{plugin.manifest.version}</span>
+            </header>
+            <dl className="plugin-install__permissions">
+              <dt>{t("plugins.permissions")}</dt>
+              <dd>
+                {plugin.manifest.permissions.length > 0
+                  ? plugin.manifest.permissions
+                      .map((permission: PermissionId) => permissionLabel(t, permission))
+                      .join(", ")
+                  : "—"}
+              </dd>
+              <dt>{t("plugins.executionMode")}</dt>
+              <dd>{executionLabel(plugin)}</dd>
+            </dl>
+            <div className="plugin-install__platforms">
+              <PlatformTag
+                name={t("plugins.platformWeb")}
+                supported={plugin.manifest.platform.web}
+              />
+              <PlatformTag
+                name={t("plugins.platformNode")}
+                supported={plugin.manifest.platform.node}
+              />
             </div>
-          ))}
-        </div>
+            {details.get(plugin.manifest.id)}
+          </section>
+        ))}
       </div>
     );
   };

@@ -79,7 +79,7 @@
   padding-block: 10px;
   border-top: 1px solid var(--mamep-border-region);
 }
-.device-tree, .device-manager nav, .device-manager article, .device-install, .device-diff-scroll {
+.device-tree, .device-manager nav, .device-manager article, .device-diff-scroll {
   overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
@@ -151,9 +151,9 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.device-manager details, .device-install details { border-bottom: 1px solid var(--mamep-border-region); }
-.device-manager summary, .device-install summary { padding: 10px 4px; cursor: pointer; }
-.device-manager summary:hover, .device-install summary:hover { background: var(--mamep-bg-hover); }
+.device-manager details { border-bottom: 1px solid var(--mamep-border-region); }
+.device-manager summary { padding: 10px 4px; cursor: pointer; }
+.device-manager summary:hover { background: var(--mamep-bg-hover); }
 .device-definition > summary { display: flex; align-items: baseline; gap: 6px; }
 .device-definition > summary::before { content: "›"; font: 16px/1 var(--mamep-font-ui); width: 12px; color: var(--mamep-text-secondary); }
 .device-definition[open] > summary::before { transform: rotate(90deg); }
@@ -174,8 +174,6 @@
 .device-space { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding-block: 9px; border-block: 1px solid var(--mamep-border-region); }
 .device-space span { flex: 1 1 140px; }
 .device-counts { gap: 16px; }
-.device-install { max-height: 50vh; padding-inline-end: 4px; }
-.device-install > details > summary { color: var(--mamep-accent-ink); font-weight: 600; }
 .device-preview .ant-radio-group { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 6px; }
 .device-changes { margin-top: 12px; }
 .device-changes header { justify-content: space-between; }

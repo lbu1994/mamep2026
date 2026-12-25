@@ -137,12 +137,13 @@ export function prepareInstall(
     const before = prior ? ids(prior) : new Set<string>(),
       after = ids(device);
     return (
-      <details key={device.id} open>
+      <details key={device.id} open={devices.length === 1 || updates.length > 0}>
         <summary>
-          {device.id} · {zh ? "新增" : "Added"}{" "}
-          {[...after].filter((id) => !before.has(id)).length} ·{" "}
-          {zh ? "移除" : "Removed"}{" "}
-          {[...before].filter((id) => !after.has(id)).length}
+          <span>{device.id}</span>
+          <span className="device-install__counts">
+            <span>{zh ? "新增" : "Added"} {[...after].filter((id) => !before.has(id)).length}</span>
+            <span>{zh ? "移除" : "Removed"} {[...before].filter((id) => !after.has(id)).length}</span>
+          </span>
         </summary>
         <Overview device={device} types={types} />
         {updates.map((c) => (

@@ -88,11 +88,12 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
     const executionMode = getRequiredPluginExecution(manifest);
     const requiresSameProcess = executionMode === "same-process";
     const dialog = modal.confirm({
-      ...(devices && { width: 850 }),
-      ...(requiresSameProcess && { className: "plugin-execution-confirm" }),
+      centered: true,
+      width: devices ? 850 : 600,
+      className: requiresSameProcess ? "plugin-install plugin-execution-confirm" : "plugin-install",
       title: t("plugins.installConfirmTitle"),
       content: (
-        <div>
+        <div className="plugin-install__summary">
           <Typography.Paragraph type="secondary">
             {t("plugins.installConfirmWarning")}
           </Typography.Paragraph>
@@ -112,8 +113,10 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
               })}
             </Typography.Paragraph>
           ) : null}
-          {manifestDetails(manifest, t)}
-          {devices?.content}
+          <div className="plugin-install__card">
+            {manifestDetails(manifest, t)}
+            {devices?.content}
+          </div>
         </div>
       ),
       okText: t(requiresSameProcess ? "plugins.authorizeSameProcess" : "plugins.installConfirmOk"),
@@ -157,7 +160,7 @@ function manifestDetails(
   t: ReturnType<typeof useManagerState>["t"],
 ) {
   return (
-    <Descriptions column={1} size="small" style={{ marginTop: 12 }}>
+    <Descriptions column={1} size="small">
       <Descriptions.Item label={t("plugins.name")}>
         <Typography.Text strong>{manifest.name}</Typography.Text>
       </Descriptions.Item>

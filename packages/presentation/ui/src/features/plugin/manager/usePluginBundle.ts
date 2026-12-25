@@ -69,12 +69,13 @@ export function usePluginBundle(
       }
     }
 
-    const details = [];
+    const details = new Map<string, React.ReactNode>();
     for (const plugin of pending) {
       if (!plugin.manifest.contributes.deviceDescriptions) continue;
       try {
         const { prepareInstall } = await import("../../devices/install");
-        details.push(
+        details.set(
+          plugin.manifest.id,
           prepareInstall(
             plugin.manifest,
             JSON.stringify(plugin),
@@ -92,7 +93,9 @@ export function usePluginBundle(
     ).length;
     const requiresSameProcess = sameProcessCount > 0;
     const dialog = modal.confirm({
-      ...(requiresSameProcess && { className: "plugin-execution-confirm" }),
+      centered: true,
+      width: 740,
+      className: requiresSameProcess ? "plugin-install plugin-execution-confirm" : "plugin-install",
       title: t("plugins.bundleInstallConfirmTitle", {
         total: pending.length,
       }),

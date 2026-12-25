@@ -4,16 +4,18 @@
 .settings-modal__tabs > .ant-tabs-nav {
   flex: none;
   margin: 14px 0 0;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--ant-color-fill-tertiary);
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--ant-color-fill-secondary);
 }
 .settings-modal__tabs > .ant-tabs-nav::before,
 .settings-modal__tabs > .ant-tabs-nav .ant-tabs-ink-bar {
   display: none;
 }
 .settings-modal__tabs > .ant-tabs-nav .ant-tabs-nav-list {
-  min-width: 100%;
+  width: 100%;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab {
   flex: 1 0 0;
@@ -21,35 +23,49 @@
   justify-content: center;
   min-height: 32px;
   padding: 8px 12px;
-  border-radius: 7px;
+  border-radius: 999px;
   font-size: var(--ant-font-size);
   line-height: 1.5;
   color: var(--ant-color-text-secondary);
 }
-.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab-active {
-  background: var(--mamep-bg-panel);
-  box-shadow: inset 0 0 0 1px var(--ant-color-border-secondary), 0 1px 3px var(--ant-color-fill-secondary);
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab:not(.ant-tabs-tab-active):hover {
+  background: var(--mamep-bg-hover);
+}
+.settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab-active,
+.settings-dialog .ant-segmented :is(.ant-segmented-item-selected, .ant-segmented-thumb) {
+  background: var(--dialog-accent);
+  color: var(--ant-color-bg-elevated);
   font-weight: 600;
 }
+.settings-dialog .settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: inherit;
+}
+.settings-dialog .ant-segmented-item-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab:focus-within:has(:focus-visible) {
-  outline: 2px solid var(--mamep-focus-ink);
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 .settings-modal__tabs > .ant-tabs-body-holder {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 18px 3px 0;
+  padding: 16px 3px 4px;
 }
 .settings-dialog .ant-modal-body,
 .settings-dialog :is(span, div, p).ant-typography {
   font-size: var(--ant-font-size);
   line-height: 1.5;
 }
-.settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only) {
+.settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only),
+.plugin-install .ant-modal-confirm-btns .ant-btn {
   box-sizing: border-box;
-  height: calc(1.5em + 16px);
-  padding: 8px 12px;
-  border-radius: 7px;
+  height: auto;
+  min-height: calc(1.5em + 16px);
+  white-space: normal;
+  padding: 8px 16px;
+  border-radius: 999px;
   font-size: var(--ant-font-size);
   line-height: 1.5;
 }
@@ -77,9 +93,17 @@
 .help-topics > .ant-tabs-nav {
   margin: 0;
 }
+.help-modal .help-topics {
+  padding: 12px;
+}
 .help-topics:is(.ant-tabs-left, .ant-tabs-right) > .ant-tabs-nav {
-  width: 164px;
+  width: 186px;
   padding-inline-end: 12px;
+}
+.help-topics:is(.ant-tabs-left, .ant-tabs-right) > .ant-tabs-nav .ant-tabs-tab-btn {
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 .help-topics > .ant-tabs-nav .ant-tabs-tab {
   justify-content: flex-start;
@@ -152,6 +176,7 @@
 }
 .help-topic .shortcut-key__kbd { font-size: 12px; }
 @media (max-width: 640px) {
+  .settings-modal__tabs > .ant-tabs-nav .ant-tabs-tab { padding-inline: 8px; }
   .help-modal .settings-modal__tabs > .ant-tabs-body-holder { padding-top: 9px; }
   .help-topics > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; }
   .help-modal .help-topic { padding: 14px 2px 12px; }
@@ -187,6 +212,7 @@
     min-height: 44px;
   }
   .settings-field .ant-select,
+  .plugin-install .ant-modal-confirm-btns .ant-btn,
   .settings-dialog :is(.ant-modal-body, .ant-modal-footer) .ant-btn:not(.ant-btn-icon-only) {
     min-height: 44px;
   }
