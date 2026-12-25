@@ -9,15 +9,17 @@ test("Memobus table availability follows installation, disabling, enabling and r
   await dismissConnection(app);
   await groupTablesByType(app);
   const table = app.getByRole("button", {
-    name: "Memobus registers · Non-Contiguous R/W",
+    name: /^(Memobus registers · Non-Contiguous R\/W|Memobus寄存器 · 非连续读写)$/,
     exact: true,
   });
   await expect(table).toHaveCount(0);
   const open = async () => {
-    await app.getByRole("button", { name: "Settings", exact: true }).click();
+    await app
+      .getByRole("button", { name: /^(Settings|设置)$/, exact: true })
+      .click();
     await app
       .locator(".settings-modal")
-      .getByRole("tab", { name: "Plugins" })
+      .getByRole("tab", { name: /^(Plugins|插件)$/ })
       .click();
   };
   const close = async () => {
@@ -35,14 +37,14 @@ test("Memobus table availability follows installation, disabling, enabling and r
     );
   await app
     .getByRole("button", {
-      name: "Authorize same-process execution and install",
+      name: /^(Authorize same-process execution and install|授权同进程执行并安装)$/,
       exact: true,
     })
     .click();
   const row = app
     .getByTestId("plugin-manager")
     .locator(".ant-listy-item")
-    .filter({ hasText: "Memobus Register Non-contiguous R/W" });
+    .filter({ hasText: /Memobus Register Non-contiguous R\/W|Memobus寄存器/ });
   const toggle = row.getByRole("switch");
   await expect(toggle).toBeChecked();
   await close();
@@ -58,11 +60,13 @@ test("Memobus table availability follows installation, disabling, enabling and r
   await close();
   await expect(table).toBeVisible();
   await open();
-  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await row
+    .getByRole("button", { name: /Uninstall|卸\s*载/ })
+    .click();
   await app
     .locator(".ant-modal-container")
-    .filter({ hasText: "Uninstall this plugin?" })
-    .getByRole("button", { name: "Uninstall", exact: true })
+    .filter({ hasText: /Uninstall this plugin\?|卸载此插件？/ })
+    .getByRole("button", { name: /Uninstall|卸\s*载/ })
     .click();
   await expect(row).toHaveCount(0);
   await close();

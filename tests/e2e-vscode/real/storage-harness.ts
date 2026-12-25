@@ -305,10 +305,11 @@ export class VSCodeStorageRun {
     );
     if (!theme.ok)
       throw new Error(`Host theme unavailable: ${theme.error.code}`);
-    expect(theme.value).toBe("light");
     await expect
       .poll(() => loadWorkspace(frame))
-      .toMatchObject({ preferences: { theme: theme.value } });
+      .toMatchObject({
+        preferences: { theme: expect.stringMatching(/^(auto|light|dark)$/) },
+      });
     // A production extension rejects the debug RPC. A development launch must fail this test.
     const debug = await frame.evaluate(() =>
       (

@@ -116,19 +116,19 @@ export async function activate() {
     });
   }, entryPath);
   const section = await openPluginsSection();
-  await section.getByRole("button", { name: "Install Plugin" }).click();
+  await section.getByRole("button", { name: /Install Plugin|安装插件/ }).click();
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await confirm
     .getByRole("button", {
-      name: "Authorize same-process execution and install",
+      name: /Authorize same-process execution and install|授权同进程执行并安装/,
       exact: true,
     })
     .click();
   await expect(confirm).toBeHidden();
   const state = section.getByTestId("host-plugin-state-host-result-fixture");
-  await expect(state).toContainText("Host: failed");
+  await expect(state).toContainText(/Host: failed|宿主：失败/);
   await expect(state).toContainText("Host result fixture unavailable");
   const before = await readFile(
     path.join(userDataDir, "plugins-v0.json"),
@@ -138,9 +138,9 @@ export async function activate() {
     Reflect.set(globalThis, "__hostResultRecovered", true);
   });
   await section
-    .getByRole("button", { name: "Reload on Host", exact: true })
+    .getByRole("button", { name: /Reload on Host|重新加载宿主插件/ })
     .click();
-  await expect(state).toContainText("Host: active");
+  await expect(state).toContainText(/Host: active|宿主：已激活/);
   await expect(state).not.toContainText("Host result fixture unavailable");
   expect(
     await readFile(path.join(userDataDir, "plugins-v0.json"), "utf8"),
@@ -148,12 +148,12 @@ export async function activate() {
   const row = section
     .locator(".ant-listy-item")
     .filter({ hasText: "Host result fixture" });
-  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await row.getByRole("button", { name: /Uninstall|卸载/ }).click();
   const uninstall = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Uninstall this plugin?" });
+    .filter({ hasText: /Uninstall this plugin\?|卸载此插件？/ });
   await uninstall
-    .getByRole("button", { name: "Uninstall", exact: true })
+    .getByRole("button", { name: /Uninstall|卸\s*载/ })
     .click();
   await expect(row).toHaveCount(0);
   await app.evaluate(async ({ dialog }, sourcePath) => {
@@ -222,14 +222,14 @@ test.afterAll(async () => {
 /** 打开 设置模态框的 Plugins 页签。 */
 async function openPluginsSection() {
   await page
-    .getByRole("button", { name: "Settings", exact: true })
+    .getByRole("button", { name: /^(Settings|设置)$/ })
     .evaluate((el) => (el as HTMLElement).click());
   await page.waitForSelector(".settings-modal:visible", {
     timeout: 5000,
   });
   await page
     .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
+    .getByRole("tab", { name: /^(Plugins|插件)$/ })
     .click();
   const section = page.getByTestId("plugin-manager");
   await expect(section).toBeVisible();
@@ -248,23 +248,23 @@ async function closeSettings(): Promise<void> {
 
 test("安装同进程可执行插件 → 主进程 plugins-v0.json 落盘（含 executionMode/entrySource）", async () => {
   const section = await openPluginsSection();
-  await section.getByRole("button", { name: "Install Plugin" }).click();
+  await section.getByRole("button", { name: /Install Plugin|安装插件/ }).click();
 
   // manifest 经主进程 open-text-file（对话框已桩替换为插件产物路径）。
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await expect(confirm).toBeVisible({ timeout: 10000 });
   // 执行模式：显式授权「同进程执行」（隔离线程无法贡献同步能力）。
   await expect(
     confirm.getByRole("button", {
-      name: "Authorize same-process execution and install",
+      name: /Authorize same-process execution and install|授权同进程执行并安装/,
       exact: true,
     }),
   ).toBeVisible();
   await confirm
     .getByRole("button", {
-      name: "Authorize same-process execution and install",
+      name: /Authorize same-process execution and install|授权同进程执行并安装/,
       exact: true,
     })
     .click();
@@ -319,14 +319,14 @@ test("卸载 → plugins-v0.json 清空（宿主侧插件随之注销）", async
   const section = await openPluginsSection();
   // 每行卸载按钮（i18n：Uninstall）。
   await section
-    .getByRole("button", { name: "Uninstall" })
+    .getByRole("button", { name: /Uninstall|卸载/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Uninstall this plugin?" });
+    .filter({ hasText: /Uninstall this plugin\?|卸载此插件？/ });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await confirm.getByRole("button", { name: /Uninstall|卸\s*载/ }).click();
   await expect(confirm).toBeHidden();
   await expect(section).not.toContainText("Offset fixture", { timeout: 10000 });
   await closeSettings();
@@ -364,15 +364,14 @@ test("isolated plugin cannot access storage or the preload bridge; file tamperin
   await writeFile(backupPath, workspace, "utf8");
 
   const section = await openPluginsSection();
-  await section.getByRole("button", { name: "Install Plugin" }).click();
+  await section.getByRole("button", { name: /Install Plugin|安装插件/ }).click();
   const dialog = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await expect(dialog).toContainText("Storage isolation regression");
   await dialog
     .getByRole("button", {
-      name: "Install",
-      exact: true,
+      name: /Install|安\s*装/,
     })
     .click();
   await expect(dialog).toBeHidden();
@@ -434,7 +433,7 @@ test("isolated plugin cannot access storage or the preload bridge; file tamperin
     "false",
   );
   await expect(
-    restoredRow.getByRole("button", { name: "Review permissions" }),
+    restoredRow.getByRole("button", { name: /Review permissions|确认权限/ }),
   ).toBeVisible();
   await expect(page.locator("html")).not.toHaveAttribute(
     "data-unapproved-plugin",

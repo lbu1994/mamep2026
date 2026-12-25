@@ -20,7 +20,7 @@ test("the installed calculator restores its input after WinForm restarts", async
   await dismissConnection(next);
   await openCalculator(next);
   await expect(
-    calculatorView(next).getByLabel("Input data", { exact: true }),
+    calculatorView(next).getByLabel(/^(Input data|输入数据)$/, { exact: true }),
   ).toHaveValue("31 32 33 34 35 36 37 38 39");
   await checkCalculation(next);
 });

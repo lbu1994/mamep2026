@@ -173,8 +173,8 @@ async function setRtuTimeoutSelect(
   timeoutMs: number,
 ): Promise<void> {
   const select = modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Timeout" })
+    .locator(".connection-settings__field")
+    .filter({ hasText: /^(Timeout \(ms\)|超时（毫秒）)/ })
     .locator(".ant-select")
     .first();
   await select.click();
@@ -210,7 +210,7 @@ async function setRowAddress(p: Page, addressHex: string): Promise<void> {
 /** 首行点击 Read。 */
 async function readRow(p: Page): Promise<void> {
   await p
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
 }
@@ -239,7 +239,7 @@ async function writeRow(p: Page, valueHex: string): Promise<void> {
   await expect(data).toHaveValue(valueHex);
   await data.press("Enter");
   await p
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
 }
@@ -524,8 +524,8 @@ test("扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正常", 
 });
 
 test("通信日志：请求/响应/异常帧字节", async () => {
-  await page.getByRole("tab", { name: "Comm Log" }).click();
-  await page.getByRole("button", { name: /Clear/i }).click();
+  await page.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
+  await page.getByRole("button", { name: /Clear|清空/i }).click();
   // 虚拟列表只渲染当前视口。每次操作后就核对对应帧，避免后续日志将它挤出视口。
   const requests = page.locator('.comm-log .comm-frame[data-direction="request"]');
   const responses = page.locator(

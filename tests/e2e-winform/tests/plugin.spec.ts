@@ -33,16 +33,16 @@ async function install(
   });
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await expect(confirm).toContainText(manifest.name);
   if (mode === "isolated")
-    await expect(confirm).toContainText("Isolated worker");
+    await expect(confirm).toContainText(/Isolated worker|隔离线程/);
   await confirm
     .getByRole("button", {
       name:
         mode === "isolated"
-          ? "Install"
-          : "Authorize same-process execution and install",
+          ? /Install|安\s*装/
+          : /^(Authorize same-process execution and install|授权同进程执行并安装)$/,
       exact: true,
     })
     .click();
@@ -80,11 +80,13 @@ test("isolated plugin cannot access application storage or the WinForm bridge an
   const row = pluginRow(next, probeManifest.name);
   await expect(row.getByRole("switch")).toBeChecked();
   await expect(next.locator('iframe[title="Plugin runtime"]')).toHaveCount(1);
-  await row.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await row
+    .getByRole("button", { name: /Uninstall|卸\s*载/ })
+    .click();
   await next
     .locator(".ant-modal-container")
-    .filter({ hasText: "Uninstall this plugin?" })
-    .getByRole("button", { name: "Uninstall", exact: true })
+    .filter({ hasText: /Uninstall this plugin\?|卸载此插件？/ })
+    .getByRole("button", { name: /Uninstall|卸\s*载/ })
     .click();
   await expect(row).toHaveCount(0);
   await expect(next.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
@@ -120,7 +122,7 @@ test("stored approval cannot authorize changed plugin source on restart", async 
   const row = pluginRow(next, manifest.name);
   await expect(row.getByRole("switch")).not.toBeChecked();
   await expect(
-    row.getByRole("button", { name: "Review permissions" }),
+    row.getByRole("button", { name: /^(Review permissions|确认权限)$/ }),
   ).toBeVisible();
   await expect(next.locator("html")).not.toHaveAttribute(
     "data-unapproved-plugin",
@@ -136,22 +138,26 @@ async function adjust(page: Page, offset: number) {
   await (
     await openCommandMenu(page, "Table")
   )
-    .getByRole("menuitem", { name: "Address Adjust" })
+    .getByRole("menuitem", { name: /Address Adjust|地址调整/ })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Address Adjust" });
+  const dialog = page.getByRole("dialog", { name: /^(Address Adjust|地址调整)$/ });
   if (offset === 5) {
-    await dialog.getByRole("combobox", { name: "Address Adjust" }).click();
+    await dialog
+      .getByRole("combobox", { name: /^(Address Adjust|地址调整)$/ })
+      .click();
     await page
       .getByText("tcp-routing-fixture:offset", { exact: true })
       .last()
       .click();
   } else {
-    await dialog.getByLabel("offset", { exact: true }).fill(String(offset));
+    await dialog
+      .getByLabel(/^(offset|偏移量)$/i, { exact: true })
+      .fill(String(offset));
   }
-  await expect(dialog.getByLabel("offset", { exact: true })).toHaveValue(
+  await expect(dialog.getByLabel(/^(offset|偏移量)$/i, { exact: true })).toHaveValue(
     String(offset),
   );
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: /^(Close|关闭)$/ }).click();
   await expect(dialog).toBeHidden();
 }
 

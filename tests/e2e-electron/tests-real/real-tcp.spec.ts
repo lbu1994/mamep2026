@@ -65,6 +65,16 @@ let page: Page;
 let userDataDir: string | undefined;
 const consoleErrors: string[] = [];
 
+/** 打开底部通信日志；桌面端默认可能折叠，移动端则由布局自行展开。 */
+async function openCommLog(p: Page): Promise<void> {
+  await p.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
+  const clear = p.getByRole("button", { name: /Clear|清空/i });
+  if (!(await clear.isVisible())) {
+    await p.locator(".bottom-panel__actions button").click();
+  }
+  await expect(clear).toBeVisible();
+}
+
 
 /** 在弹窗内按 Form.Item 标签定位并填写 InputNumber（TCP Port / Unit ID 等）。 */
 async function fillNumber(
@@ -72,8 +82,9 @@ async function fillNumber(
   label: string,
   value: string,
 ): Promise<void> {
-  const item = modal.locator(".ant-form-item").filter({ hasText: label });
-  const input = item.locator(".ant-input-number-input").first();
+  const labelPattern =
+    label === "TCP Port" ? /^(TCP Port|TCP 端口)$/ : /^(Unit ID|单元 ID)$/;
+  const input = modal.getByRole("spinbutton", { name: labelPattern });
   await input.click();
   await input.fill(value);
 }
@@ -94,14 +105,14 @@ async function setRowAddress(p: Page, addressHex: string): Promise<void> {
   await expect(input).toHaveValue(addressHex);
   await input.press("Enter");
   await expect(
-    p.getByRole("button", { name: /^Read row / }).first(),
+    p.getByRole("button", { name: /^(Read row |读取第 )/ }).first(),
   ).toBeEnabled({ timeout: 5000 });
 }
 
 /** 首行点击 Read。 */
 async function readRow(p: Page): Promise<void> {
   await p
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
 }
@@ -126,7 +137,7 @@ async function writeRow(p: Page, valueHex: string): Promise<void> {
     ).toBeVisible({ timeout: 5000 });
   }
   await p
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
 }
@@ -188,10 +199,13 @@ test("TCP 连接：按 config tcp-local-slave 填 host/port/unitId → Connect �
   await fillNumber(modal, "Unit ID", String(tcp.unitId));
 
   // Connect → Online。
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: CONNECTED_TIMEOUT,
-  });
+  await modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ })
+    .click();
+  await expect(
+    page.locator(".connection-cluster__button[data-conn-state='connected']"),
+  ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
   // 主进程 TCP 会话已连接是实际选择 TCP 的运行时证据；RTU 连接不会打开该会话。
   const sessionState = await page.evaluate(async () => {
@@ -247,7 +261,10 @@ test("TCP：写值门控 0x0400：写 0x8000 被拒（异常 0x03），写 0x123
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
   await expect(
     page.locator(".register-table__status-dot").first(),
-  ).toHaveAttribute("aria-label", "The device returned a Modbus exception.");
+  ).toHaveAttribute(
+    "aria-label",
+    /^(The device returned a Modbus exception\.|设备返回 Modbus 异常。)$/,
+  );
   await writeRow(page, "1234");
   await expect(
     page.locator(".register-table__status-dot--success").first(),
@@ -297,7 +314,7 @@ test("TCP：no-response 0x0600：读超时错误，且不破坏后续请求", as
     page.locator(".register-table__status-dot").first(),
   ).toHaveAttribute(
     "aria-label",
-    "No response from the device within the timeout.",
+    /^(No response from the device within the timeout\.|设备在超时时间内未响应。)$/,
   );
   await setRowAddress(page, "0000");
   await readRow(page);
@@ -371,8 +388,8 @@ test("TCP：扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正
 });
 
 test("TCP：通信日志：请求/响应/异常帧字节", async () => {
-  await page.getByRole("tab", { name: "Comm Log" }).click();
-  await page.getByRole("button", { name: /Clear/i }).click();
+  await openCommLog(page);
+  await page.getByRole("button", { name: /Clear|清空/i }).click();
 
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
@@ -422,7 +439,7 @@ test("TCP：写后回读 Verify：默认 OFF，显式 ON 后写忽略区 0x0900 
 });
 
 test("断开连接 → Offline，重连 → Online（稳定性）", async () => {
-  await page.getByRole("button", { name: /Disconnect/i }).click();
+  await page.getByRole("button", { name: /Disconnect|断开/i }).click();
   // Header 连接按钮已整合，断开后显示 Connect 态、无 "Offline" 文本；以 data-conn-state 判定。
   await expect(
     page.locator(".connection-cluster__button[data-conn-state='disconnected']"),
@@ -430,7 +447,7 @@ test("断开连接 → Offline，重连 → Online（稳定性）", async () => 
 
   // 重连：重新打开 Connection Settings，切 TCP 并重填（值仍来自 config）。
   await page
-    .getByRole("button", { name: "Connection settings" })
+    .getByRole("button", { name: /^(Connection settings|连接设置)$/ })
     .evaluate((el) => (el as HTMLElement).click());
   await page.waitForSelector(".ant-modal-container:visible", {
     timeout: 8000,
@@ -447,10 +464,13 @@ test("断开连接 → Offline，重连 → Online（稳定性）", async () => 
   await hostInput.fill(tcp.host);
   await fillNumber(modal, "TCP Port", String(tcp.port));
   await fillNumber(modal, "Unit ID", String(tcp.unitId));
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: CONNECTED_TIMEOUT,
-  });
+  await modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ })
+    .click();
+  await expect(
+    page.locator(".connection-cluster__button[data-conn-state='connected']"),
+  ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
   const sessionState = await page.evaluate(async () => {
     const bridge = (
       window as unknown as {

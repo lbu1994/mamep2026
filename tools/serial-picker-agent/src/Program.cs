@@ -104,6 +104,26 @@ if (options.Select || options.ConfirmOnly)
     // Chromium 的 MdTextButton 暴露 InvokePattern，但 UIA Invoke 不一定驱动真实按钮动作；
     // 使用 FlaUI 的中心点点击，让 Edge 收到与用户点击一致的输入事件。
     confirmTarget.Click();
+    // 某些 Edge 版本的中心点点击会命中按钮但不触发 WebView 的事件；
+    // 若按钮仍在树中，再用 InvokePattern 补一次语义化点击。
+    if (IsConfirmTargetPresent(root, options.ConfirmPattern))
+    {
+        confirmTarget.Patterns.Invoke.PatternOrDefault?.Invoke();
+    }
+    // 只有选择器窗口真正关闭，Web Serial 的 requestPort 承诺才会向页面
+    // 返回。点击事件本身可能先返回，因此等待窗口消失，避免把“已点击”
+    // 误报成“已选择”。
+    var closeDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+    while (DateTime.UtcNow < closeDeadline &&
+        IsConfirmTargetPresent(root, options.ConfirmPattern))
+    {
+        Thread.Sleep(100);
+    }
+    if (IsConfirmTargetPresent(root, options.ConfirmPattern))
+    {
+        Console.Error.WriteLine("Serial picker confirmation did not close the window.");
+        return 5;
+    }
 
     Console.WriteLine(
         $"Selected: {(target is null ? "(existing selection)" : Describe(target).Name)}; "
@@ -111,6 +131,19 @@ if (options.Select || options.ConfirmOnly)
 }
 
 return 0;
+
+static bool IsConfirmTargetPresent(AutomationElement root, Regex confirmPattern)
+{
+    return root
+        .FindAllDescendants()
+        .Any(candidate =>
+            Safe(() => candidate.ControlType) == ControlType.Button &&
+            Safe(() => candidate.IsEnabled) &&
+            !Safe(() => candidate.IsOffscreen) &&
+            (Safe(() => candidate.ClassName) ?? string.Empty)
+                .Contains("MdTextButton", StringComparison.Ordinal) &&
+            confirmPattern.IsMatch(Safe(() => candidate.Name) ?? string.Empty));
+}
 
 static AutomationElement? FindPortTarget(
     AutomationElement root,

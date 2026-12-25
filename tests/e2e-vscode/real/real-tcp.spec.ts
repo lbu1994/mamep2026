@@ -159,7 +159,7 @@ async function closeBottomPanel(frame: Frame): Promise<void> {
 /** 展开底部面板（移动布局）并切到通信日志页签；桌面布局等价于点页签。 */
 async function openCommLog(frame: Frame): Promise<void> {
   await openBottomPanel(frame);
-  await frame.getByRole("tab", { name: "Comm Log" }).click();
+  await frame.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
 }
 
 
@@ -170,8 +170,9 @@ async function fillNumber(
   label: string,
   value: string,
 ): Promise<void> {
-  const item = modal.locator(".ant-form-item").filter({ hasText: label });
-  const input = item.locator(".ant-input-number-input").first();
+  const labelPattern =
+    label === "TCP Port" ? /^(TCP Port|TCP 端口)$/ : /^(Unit ID|单元 ID)$/;
+  const input = modal.getByRole("spinbutton", { name: labelPattern });
   await input.click();
   await input.fill(value);
 }
@@ -260,7 +261,9 @@ async function setRowAddress(frame: Frame, addressHex: string): Promise<void> {
  * 这里改在 DOM 上触发按钮 click，与行操作按钮同一处理方式。
  */
 async function clickConnect(modal: Locator): Promise<void> {
-  const connect = modal.locator(".ant-btn").filter({ hasText: "Connect" });
+  const connect = modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ });
   await expect(connect).toBeEnabled({ timeout: 10_000 });
   await connect.evaluate((el) => (el as HTMLElement).click());
 }
@@ -269,7 +272,7 @@ async function clickConnect(modal: Locator): Promise<void> {
 async function readRow(frame: Frame): Promise<void> {
   const button = frame
     .locator(".register-table-tabs .ant-tabs-content-active")
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first();
   await expect(button).toBeEnabled({ timeout: 5000 });
   // VSCode 窄视口启用虚拟滚动 + 粘性表头：Playwright 的滚动定位会把虚拟容器
@@ -297,7 +300,7 @@ async function writeRow(frame: Frame, valueHex: string): Promise<void> {
     table.locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", valueHex);
   const writeButton = table
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first();
   await expect(writeButton).toBeEnabled({ timeout: 5000 });
   // 同 readRow：避免滚动定位卸载虚拟行。
@@ -513,7 +516,7 @@ test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
 
   await test.step("通信日志：请求/响应/异常帧字节", async () => {
     await openCommLog(frame);
-    await frame.getByRole("button", { name: /Clear/i }).click();
+    await frame.getByRole("button", { name: /Clear|清空/i }).click();
     await closeBottomPanel(frame);
 
     await setRowAddress(frame, "0400");
@@ -568,7 +571,7 @@ test("真实 Modbus TCP（UI 级）：连接 + 全场景矩阵", async ({
   });
 
   await test.step("断开连接 → Offline，重连 → Online（稳定性）", async () => {
-    await frame.getByRole("button", { name: /Disconnect/i }).click();
+    await frame.getByRole("button", { name: /Disconnect|断开/i }).click();
     // Header 连接按钮已整合，断开后显示 Connect 态、无 "Offline" 文本；以 data-conn-state 判定。
     await expect(
       frame.locator(

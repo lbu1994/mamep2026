@@ -115,8 +115,8 @@ async function setRtuTimeoutSelect(
   timeoutMs: number,
 ): Promise<void> {
   const select = modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Timeout" })
+    .locator(".connection-settings__field")
+    .filter({ hasText: /^(Timeout \(ms\)|超时（毫秒）)/ })
     .locator(".ant-select")
     .first();
   await select.click();
@@ -137,6 +137,16 @@ async function setRtuTimeoutSelect(
  */
 const activeTable = (p: Page) =>
   p.locator(".register-table-tabs .ant-tabs-content-active");
+
+/** 打开底部通信日志；桌面端默认可能折叠，移动端则由布局自行展开。 */
+async function openCommLog(p: Page): Promise<void> {
+  await p.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
+  const clear = p.getByRole("button", { name: /Clear|清空/i });
+  if (!(await clear.isVisible())) {
+    await p.locator(".bottom-panel__actions button").click();
+  }
+  await expect(clear).toBeVisible();
+}
 
 /** 首行填入地址（HEX 4 位）并提交。 */
 async function setRowAddress(p: Page, addressHex: string): Promise<void> {
@@ -168,7 +178,7 @@ async function setRowAddress(p: Page, addressHex: string): Promise<void> {
 /** 首行点击 Read。 */
 async function readRow(p: Page): Promise<void> {
   const button = activeTable(p)
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first();
   // Enter 提交到 Store/轮询目标映射是异步宏任务；按钮变为 enabled 才表示首行地址与
   // 连接路由均已就绪，避免在提交完成前点击禁用按钮。
@@ -179,9 +189,10 @@ async function readRow(p: Page): Promise<void> {
 /** 把活动表首行 Type（进制列）切到指定选项（antd Select 选项按 title 定位）。 */
 async function setRowType(p: Page, optionName: string): Promise<void> {
   await activeTable(p).locator('[data-register-cell="type"]').first().click();
+  const optionPattern = optionName === "String" ? /^(String|字符串)$/ : new RegExp(`^${optionName}$`);
   await p
     .locator(".ant-select-dropdown:visible")
-    .getByText(optionName, { exact: true })
+    .getByText(optionPattern)
     .click();
 }
 
@@ -206,7 +217,7 @@ async function writeRow(p: Page, valueHex: string): Promise<void> {
     activeTable(p).locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", valueHex);
   const writeButton = activeTable(p)
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first();
   await expect(writeButton).toBeEnabled({ timeout: 5000 });
   await writeButton.click();
@@ -214,8 +225,14 @@ async function writeRow(p: Page, valueHex: string): Promise<void> {
 
 /** 通过侧边栏分组「+」按钮新建基础表/自定义表（aria-label = 组标题）。 */
 async function addBasicSheet(p: Page, groupTitle: string): Promise<void> {
+  const groupPattern =
+    groupTitle === "COILS (R/W)"
+      ? /^(COILS \(R\/W\)|多个线圈（读\/写）)$/
+      : groupTitle === "DISCRETE INPUTS (R)"
+        ? /^(DISCRETE INPUTS \(R\)|离散输入（只读）)$/
+        : /^(INPUT REGISTERS \(R\)|输入寄存器（只读）)$/;
   await p
-    .getByRole("button", { name: groupTitle, exact: true })
+    .getByRole("button", { name: groupPattern, exact: true })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
 }
@@ -269,12 +286,9 @@ test("RTU 自动选择 COM4（来自 config/connections.json）+ 连接 Online",
   const modal = page.locator(".ant-modal-container:visible");
 
   // 打开端口下拉框（用户手势触发枚举 → 主进程转发端口列表 → 选项出现）。
-  // 按 Port Form.Item 限定定位端口下拉（连接对象配置分组已移除）。
+  // 连接设置支持中英文界面，按可访问名称定位串口下拉。
   await modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Port" })
-    .locator(".ant-select")
-    .first()
+    .getByRole("combobox", { name: /^(Port|串口)$/ })
     .click();
   const option = page
     .locator(".ant-select-dropdown:visible .ant-select-item-option")
@@ -289,10 +303,13 @@ test("RTU 自动选择 COM4（来自 config/connections.json）+ 连接 Online",
   await setRtuTimeoutSelect(page, modal, 500);
 
   // Connect → Online，弹窗关闭。
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: CONNECTED_TIMEOUT,
-  });
+  await modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ })
+    .click();
+  await expect(
+    page.locator(".connection-cluster__button[data-conn-state='connected']"),
+  ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
 
   // 地址进制切到 HEX，便于按从站规则地址操作。
@@ -333,7 +350,10 @@ test("RTU：写值门控 0x0400：写 0x8000 被拒（异常 0x03），写 0x123
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
   await expect(
     page.locator(".register-table__status-dot").first(),
-  ).toHaveAttribute("aria-label", "The device returned a Modbus exception.");
+  ).toHaveAttribute(
+    "aria-label",
+    /^(The device returned a Modbus exception\.|设备返回 Modbus 异常。)$/,
+  );
   await writeRow(page, "1234");
   await expect(
     page.locator(".register-table__status-dot--success").first(),
@@ -383,7 +403,7 @@ test("RTU：no-response 0x0600：读超时错误，且不破坏后续请求", as
     page.locator(".register-table__status-dot").first(),
   ).toHaveAttribute(
     "aria-label",
-    "No response from the device within the timeout.",
+    /^(No response from the device within the timeout\.|设备在超时时间内未响应。)$/,
   );
   await setRowAddress(page, "0000");
   await readRow(page);
@@ -464,8 +484,8 @@ test("RTU：扩展：延迟响应 0x0700 读超时（迟到丢弃），后续正
 });
 
 test("RTU：通信日志：请求/响应/异常帧字节", async () => {
-  await page.getByRole("tab", { name: "Comm Log" }).click();
-  await page.getByRole("button", { name: /Clear/i }).click();
+  await openCommLog(page);
+  await page.getByRole("button", { name: /Clear|清空/i }).click();
 
   await setRowAddress(page, "0400");
   await writeRow(page, "8000");
@@ -576,14 +596,14 @@ test("基础表（真实端口）：FC01/FC02/FC04/FC0F", async () => {
 
 test("断开连接 → Offline，可重连 → Online（稳定性）", async () => {
   // 断开（Header 连接按钮已整合，断开后显示 Connect 态、无 "Offline" 文本；以 data-conn-state 判定）。
-  await page.getByRole("button", { name: /Disconnect/i }).click();
+  await page.getByRole("button", { name: /Disconnect|断开/i }).click();
   await expect(
     page.locator(".connection-cluster__button[data-conn-state='disconnected']"),
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 
   // 重连：打开 Connection Settings → 串口下拉已可复用授权快照（enumerated 自动匹配 COM4）。
   await page
-    .getByRole("button", { name: "Connection settings" })
+    .getByRole("button", { name: /^(Connection settings|连接设置)$/ })
     .evaluate((el) => (el as HTMLElement).click());
   await page.waitForSelector(".ant-modal-container:visible", {
     timeout: 8000,
@@ -591,20 +611,20 @@ test("断开连接 → Offline，可重连 → Online（稳定性）", async () 
   const modal = page.locator(".ant-modal-container:visible");
   const rtu = rtuConfig();
   // 打开下拉触发枚举（用户手势），等待 COM4 选项后选择。
-  // 按 Port Form.Item 限定定位端口下拉（连接对象配置分组已移除）。
+  // 连接设置支持中英文界面，按可访问名称定位串口下拉。
   await modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Port" })
-    .locator(".ant-select")
-    .first()
+    .getByRole("combobox", { name: /^(Port|串口)$/ })
     .click();
   const option = page
     .locator(".ant-select-dropdown:visible .ant-select-item-option")
     .filter({ hasText: rtu.port });
   await option.waitFor({ state: "visible", timeout: 15_000 });
   await option.click();
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: CONNECTED_TIMEOUT,
-  });
+  await modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ })
+    .click();
+  await expect(
+    page.locator(".connection-cluster__button[data-conn-state='connected']"),
+  ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 });

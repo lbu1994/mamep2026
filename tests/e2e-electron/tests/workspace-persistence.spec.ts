@@ -81,7 +81,7 @@ async function closeConnectionModal(page: Page): Promise<void> {
   // 连接弹窗已改为按需加载：先等它真正出现，避免在 lazy chunk 尚未挂载时提前返回。
   const modal = page.locator(".ant-modal-container").filter({ visible: true });
   await expect(modal).toBeVisible({ timeout: 15_000 });
-  const cancel = modal.getByRole("button", { name: "Cancel" });
+  const cancel = modal.getByRole("button", { name: /Cancel|取\s*消/ });
   if ((await cancel.count()) > 0) {
     await cancel.click();
     await expect(modal).toBeHidden({ timeout: 15_000 });
@@ -242,9 +242,11 @@ test("损坏主文件 + 合法备份 → 启动预览并确认恢复", async () 
   try {
     await closeConnectionModal(page);
     const banner = page.getByTestId("recovery-banner");
-    await expect(banner).toContainText("Changes are not being saved");
+    await expect(banner).toContainText(/Changes are not being saved|尚未保存/);
     expect(await readFile(mainPath, "utf8")).toBe("{ broken json !!!");
-    await page.getByRole("button", { name: "Review recovery" }).click();
+    await page
+      .getByRole("button", { name: /Review recovery|查看恢复预览/ })
+      .click();
     await expect(page.getByRole("dialog")).toContainText("RecoveredWorkspace");
     const exported = await callBridge<{
       ok: boolean;
@@ -256,17 +258,21 @@ test("损坏主文件 + 合法备份 → 启动预览并确认恢复", async () 
         "utf8",
       ),
     ).toBe("{ broken json !!!");
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: /Cancel|取\s*消/ }).click();
     expect(await readFile(mainPath, "utf8")).toBe("{ broken json !!!");
-    await page.getByRole("button", { name: "Review recovery" }).click();
-    await page.getByRole("button", { name: "Restore this backup" }).click();
+    await page
+      .getByRole("button", { name: /Review recovery|查看恢复预览/ })
+      .click();
+    await page
+      .getByRole("button", { name: /Restore this backup|恢复此备份/ })
+      .click();
     await expect(page.locator(".ant-layout-sider")).toContainText(
       "RecoveredSheet",
       { timeout: 5000 },
     );
     // Confirmation succeeded; the banner now reports the persisted backup.
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText("recovered from backup");
+    await expect(banner).toContainText(/recovered from backup|已从备份恢复/);
     // Only the confirmed backup is written to the main file.
     await waitForWorkspaceFile(userDataDir, '"RecoveredSheet"');
     const mainContent = await readFile(mainPath, "utf8");

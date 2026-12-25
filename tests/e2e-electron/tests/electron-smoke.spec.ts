@@ -138,6 +138,7 @@ test("Renderer 安全边界：无 Node 权限、桥仅白名单方法", async ()
   expect(keys.sort()).toEqual(
     [
       "platform",
+      "bootstrap",
       "getCapabilities",
       "getAppVersion",
       "copyTextToClipboard",

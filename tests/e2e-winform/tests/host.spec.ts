@@ -18,12 +18,16 @@ test("loads the production WebView2 page with Web Serial and no Node or Electron
   ).toEqual({
     secure: true,
     serial: true,
-    marker: { platform: "winform", bridgeVersion: 0 },
+    marker: {
+      platform: "winform",
+      bridgeVersion: 0,
+      locale: expect.any(String),
+    },
     frozen: true,
     exposed: [],
   });
-  const dialog = app.getByRole("dialog", { name: "Connection Settings" });
-  await expect(dialog.getByText("Click to select serial port")).toBeVisible();
+  const dialog = app.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ });
+  await expect(dialog.getByText(/^(Click to select serial port|点击选择串口)$/)).toBeVisible();
   await expect(dialog.getByText("Modbus TCP")).toBeVisible();
 });
 

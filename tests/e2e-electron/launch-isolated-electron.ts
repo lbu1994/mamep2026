@@ -24,9 +24,10 @@ export async function launchIsolatedElectron(options: {
       if (value !== undefined && key !== "ELECTRON_RUN_AS_NODE")
         env[key] = value;
     }
+    env.MAMEP_USER_DATA_DIR = userDataDir;
     const app = await _electron.launch({
       executablePath: options.executablePath,
-      args: [options.mainEntry, `--user-data-dir=${userDataDir}`],
+      args: [options.mainEntry],
       cwd: options.cwd,
       env,
     });

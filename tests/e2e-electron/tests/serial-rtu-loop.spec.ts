@@ -169,17 +169,10 @@ test.beforeAll(async () => {
   });
   page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
-  // 注入 fake navigator.serial（init script 早于页面脚本 / React host 构造），
-  // 并清理 IndexedDB 避免跨运行残留工作区，随后重载生效。
+  // 注入 fake navigator.serial（init script 早于页面脚本 / React host 构造），随后重载生效。
   await page.addInitScript(FAKE_SERIAL_SOURCE);
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name !== undefined) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
-  // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
+  await page.waitForLoadState("domcontentloaded");
+  // 工作区持久化使用文件仓储，删除 userData 下 workspace.json(.bak)，避免跨运行污染。
   await clearWorkspaceFile(app);
   await page.reload();
   await page.waitForLoadState("domcontentloaded");
@@ -203,9 +196,9 @@ test.afterAll(async () => {
 test("取消/无可用端口：下拉框空态、无端口标签、无错误", async () => {
   const modal = page.locator(".ant-modal-container:visible");
   // 端口控件须限定在 Port 表单项内（连接对象配置分组已移除）。
-  const portField = modal.locator(".ant-form-item").filter({ hasText: "Port" });
+  const portField = modal.locator(".connection-settings__field").filter({ hasText: /^(Port|串口)/ });
   const portSelect = portField.locator(".ant-select");
-  const portRefresh = portField.locator('button[title="Refresh"]');
+  const portRefresh = portField.locator('button[title="Refresh"], button[title="刷新"]');
   // 触发刷新重新枚举，并拒绝请求（模拟无可用端口 / 用户取消）。
   // `force: true`：`click()` 的稳定性检查要求元素连续两帧包围盒一致，高负载（`pnpm test:all`
   // 串行跑完全量套件后）会因重排/重渲染判定 not stable 并重试到超时（实测）；
@@ -228,12 +221,12 @@ test("取消/无可用端口：下拉框空态、无端口标签、无错误", a
   // 不能用 DOM `.click()`（不触发 mousedown → 下拉框不开），故用 `force: true` 跳过稳定性检查。
   await portSelect.click({ force: true });
   const dropdown = page.locator(".ant-select-dropdown:visible");
-  await expect(dropdown).toContainText("No serial ports found");
+  await expect(dropdown).toContainText(/No serial ports found|未找到可用串口/);
   await expect(page.getByRole("option", { name: "USB 1234:5678" })).toHaveCount(
     0,
   );
   await expect(modal).not.toContainText("USB 1234:5678");
-  await expect(modal).not.toContainText(/select device first/i);
+  await expect(modal).not.toContainText(/select device first|请先选择串口/i);
   // 清理：打开下拉框会再次触发枚举（挂起），settle 掉避免残留请求影响下一用例。
   await page.evaluate(() => {
     (
@@ -253,9 +246,9 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
 
   const modal = page.locator(".ant-modal-container:visible");
   // 端口刷新须限定在 Port 表单项内（连接对象配置分组已移除）。
-  const portField = modal.locator(".ant-form-item").filter({ hasText: "Port" });
+  const portField = modal.locator(".connection-settings__field").filter({ hasText: /^(Port|串口)/ });
   const portSelect = portField.locator(".ant-select");
-  const portRefresh = portField.locator('button[title="Refresh"]');
+  const portRefresh = portField.locator('button[title="Refresh"], button[title="刷新"]');
   // 触发刷新重新枚举并解析为可用端口（下拉框出现选项）；`force: true` 见上。
   await portRefresh.click({ force: true });
   await page.waitForFunction(() => {
@@ -294,10 +287,10 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
   await expect(modal).toContainText("USB 1234:5678", { timeout: 8000 });
 
   // Connect：连接成功 → 弹窗关闭，顶栏 Online。
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-    timeout: 8000,
-  });
+  await modal.locator(".ant-btn").filter({ hasText: /^(Connect|连接)$/ }).click();
+  await expect(
+    page.locator(".connection-cluster__button[data-conn-state='connected']"),
+  ).toBeVisible({ timeout: 8000 });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
 
   // 首行填入地址 0001。
@@ -310,7 +303,9 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
   ).toHaveAttribute("data-committed-value", "1");
 
   // FC03 单行读：Data 显示 ABCD（hex）。
-  const readButton = page.getByRole("button", { name: /^Read row / }).first();
+  const readButton = page
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
+    .first();
   await expect(readButton).toBeEnabled();
   await readButton.click();
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
@@ -328,7 +323,9 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
   await expect(
     page.locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", "12AB");
-  const writeButton = page.getByRole("button", { name: /^Write row / }).first();
+  const writeButton = page
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
+    .first();
   await expect(writeButton).toBeEnabled();
   await writeButton.click();
   await expect
@@ -371,7 +368,7 @@ test("范围行：多寄存器读/写闭环", async () => {
 
   // 多寄存器读（FC03 quantity=2）：父行组合值 + 子行各值。
   await page
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
@@ -395,7 +392,9 @@ test("范围行：多寄存器读/写闭环", async () => {
   await expect(
     page.locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", "AAAA BBBB");
-  const writeButton = page.getByRole("button", { name: /^Write row / }).first();
+  const writeButton = page
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
+    .first();
   await expect(writeButton).toBeEnabled();
   await writeButton.click();
   await expect

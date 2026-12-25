@@ -6,6 +6,7 @@ export const manifest = {
   apiVersion: "0.0",
   description: "TCP codec and address mapping regression",
   platform: { web: true, node: true },
+  requiredCapabilities: [],
   permissions: [],
   executionRequirements: {
     version: 0,
@@ -25,6 +26,7 @@ export const manifest = {
         id: "registers",
         protocolId: "fixture-tcp",
         titleKey: "TCP fixture",
+        definitionMode: "value",
       },
     ],
     addressTransforms: [

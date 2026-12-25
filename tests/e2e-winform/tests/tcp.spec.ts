@@ -11,7 +11,7 @@ async function connect(
   reconnect: boolean,
   timeoutMs?: number,
 ) {
-  const dialog = page.getByRole("dialog", { name: "Connection Settings" });
+  const dialog = page.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-(appear|enter)/);
   await dialog.getByText("Modbus TCP", { exact: true }).click();
@@ -21,7 +21,7 @@ async function connect(
   await expect(toggle).toBeChecked({ checked: reconnect });
   if (timeoutMs !== undefined)
     await dialog
-      .getByRole("spinbutton", { name: "Timeout (ms)" })
+      .getByRole("spinbutton", { name: /^(Timeout \(ms\)|超时（毫秒）)$/ })
       .fill(String(timeoutMs));
   await connectDesktopTcp(page, port);
 }
@@ -38,7 +38,9 @@ test("FC03 and FC10 traverse the native socket with the selected Unit ID", async
     "00000006010300010001",
   );
 
-  const unit = app.locator(".table-toolbar:visible").getByLabel("Unit ID");
+  const unit = app
+    .locator(".table-toolbar:visible")
+    .getByLabel(/^(Unit ID|单元 ID)$/);
   await unit.fill("9");
   await unit.press("Enter");
   device.registers.set(1, 0x3456);
@@ -51,7 +53,7 @@ test("FC03 and FC10 traverse the native socket with the selected Unit ID", async
   expect(device.requests[2]?.subarray(2).toString("hex")).toBe(
     "000000090910000100010212ab",
   );
-  await app.getByRole("button", { name: /Disconnect/i }).click();
+  await app.getByRole("button", { name: /Disconnect|断开/i }).click();
   await expect.poll(() => device.sockets.size).toBe(0);
   await expect(app.locator(".connection-cluster__button")).toHaveAttribute(
     "data-conn-state",
@@ -71,21 +73,21 @@ test("cancel Read All while the first response is pending", async ({
   await (
     await openCommandMenu(app, "Comm")
   )
-    .getByRole("menuitem", { name: /Read All/ })
+    .getByRole("menuitem", { name: /Read All|读取全表/ })
     .click();
   await expect.poll(() => device.requests.length).toBe(1);
   await (
     await openCommandMenu(app, "Comm")
   )
-    .getByRole("menuitem", { name: /Cancel/ })
+    .getByRole("menuitem", { name: /Cancel|取消读取/ })
     .click();
   device.release();
   await expect(app.locator(".bottom-panel")).toContainText(
-    /Read All:.*[1-9]\d*\s+cancelled/i,
+    /Read All:.*[1-9]\d*\s+cancelled|读取全表：.*取消 [1-9]\d*/i,
   );
   const menu = await openCommandMenu(app, "Comm");
-  await expect(menu.getByRole("menuitem", { name: /Read All/ })).toBeEnabled();
-  await expect(menu.getByRole("menuitem", { name: /Cancel/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Read All|读取全表/ })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /Cancel|取消读取/ })).toHaveCount(0);
   expect(device.requests).toHaveLength(1);
 });
 
@@ -100,7 +102,7 @@ test("reconnect opens a new socket and displays a fresh value", async ({
   device.registers.set(1, 0x4321);
   device.drop();
   await expect.poll(() => device.connections, { timeout: 10000 }).toBe(2);
-  await expect(app.locator(".ant-layout-header")).toContainText("Online");
+  await expect(app.locator(".ant-layout-header")).toContainText(/Online|在线|已连接/);
   await readFirst(app, "4321");
 });
 
@@ -115,9 +117,9 @@ test("without reconnect, losing TCP retains the previous data and stays interrup
   await app.clock.install();
   device.drop();
   const header = app.locator(".ant-layout-header");
-  await expect(header).toContainText("Interrupted");
+  await expect(header).toContainText(/Interrupted|连接中断/);
   await app.clock.runFor(3000);
-  await expect(header).toContainText("Interrupted");
+  await expect(header).toContainText(/Interrupted|连接中断/);
   expect(device.connections).toBe(1);
   await expect(cell(app, "data")).toHaveText("ABCD");
 });
@@ -141,7 +143,7 @@ test("reconnect to a stopped server reports the native connection failure", asyn
     { timeout: 15000 },
   );
   await expect(app.locator(".ant-layout-header")).toContainText(
-    /Reconnect pending|Reconnecting|Connection failed/,
+    /Reconnect pending|Reconnecting|Connection failed|等待重连|重连中|连接失败/,
   );
   expect(device.connections).toBe(1);
 });
@@ -154,7 +156,7 @@ test("reloading the app closes the old TCP session without automatically connect
   await app.reload();
   await expect.poll(() => device.sockets.size).toBe(0);
   await expect(
-    app.getByRole("dialog", { name: "Connection Settings" }),
+    app.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ }),
   ).toBeVisible();
   await expect(app.locator(".connection-cluster__button")).toHaveAttribute(
     "data-conn-state",

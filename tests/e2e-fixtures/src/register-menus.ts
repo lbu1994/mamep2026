@@ -4,8 +4,9 @@ export async function openCommandMenu(
   scope: Page | Frame,
   name: "Table" | "Comm",
 ) {
-  const trigger = scope.getByRole("button", { name, exact: true });
-  const menu = scope.getByRole("menu", { name, exact: true });
+  const label = name === "Table" ? /^(Table|表格)$/ : /^(Comm|通信)$/;
+  const trigger = scope.getByRole("button", { name: label, exact: true });
+  const menu = scope.getByRole("menu", { name: label, exact: true });
   await trigger.hover();
   // 新建或切换活动表时工具栏可能整体重挂载：鼠标已停在触发器位置后，新节点
   // 不会再收到 pointerenter，hover 便打不开菜单（真实端口 e2e 曾因此偶发失败）。
@@ -35,36 +36,49 @@ async function openTableOption(scope: Page | Frame, name: RegExp) {
 }
 
 export async function setRadixHex(scope: Page | Frame) {
-  await openTableOption(scope, /Address (DEC|HEX)/);
-  await scope.getByRole("menuitemradio").filter({ hasText: /^HEX$/ }).click();
+  await openTableOption(scope, /Address|地址/);
+  await scope
+    .getByRole("menuitemradio")
+    .filter({ hasText: /^(HEX|十六进制)$/ })
+    .click();
   await expect(
-    scope.getByRole("columnheader", { name: /Address.*HEX/ }),
+    scope.getByRole("columnheader", { name: /^(Address.*HEX|地址\[十六进制\])/ }),
   ).toBeVisible();
 }
 
 export async function setWriteVerify(scope: Page | Frame, option: string) {
-  await openTableOption(scope, /write verification/i);
+  await openTableOption(scope, /Write Verification|Writing|写后回读/i);
+  const optionPattern =
+    option === "OFF" ? /^(OFF|关闭)$/ : /^(ON|开启)$/;
   await scope
     .getByRole("menuitemradio")
-    .filter({ has: scope.getByText(option, { exact: true }) })
+    .filter({ hasText: optionPattern })
     .click();
   await expectWriteVerify(scope, option);
 }
 
 export async function expectWriteVerify(scope: Page | Frame, option: string) {
-  await openTableOption(scope, /write verification/i);
+  await openTableOption(scope, /Write Verification|Writing|写后回读/i);
+  const optionPattern =
+    option === "OFF" ? /^(OFF|关闭)$/ : /^(ON|开启)$/;
   const item = scope
     .getByRole("menuitemradio")
-    .filter({ has: scope.getByText(option, { exact: true }) });
+    .filter({ hasText: optionPattern });
   await expect(item).toHaveAttribute("aria-checked", "true");
-  await scope.getByRole("columnheader", { name: "Name", exact: true }).hover();
+  await scope
+    .getByRole("columnheader", { name: /^(Name|名称)$/, exact: true })
+    .hover();
   await expect(item).toBeHidden();
 }
 
 export async function addHoldingTable(scope: Page | Frame) {
-  await scope.getByRole("button", { name: "Table list options" }).click();
   await scope
-    .getByRole("menuitem", { name: "Holding registers · R/W", exact: true })
+    .getByRole("button", { name: /^(Table list options|表列表选项)$/ })
+    .click();
+  await scope
+    .getByRole("menuitem", {
+      name: /Holding registers · R\/W|多个保持寄存器（读\/写）|保持寄存器 · 读写/,
+    })
     .click();
 }
 
@@ -76,13 +90,15 @@ export async function addHoldingTable(scope: Page | Frame) {
  * 断言随之失效）。这里先读取当前状态，只在不满足时才切换。
  */
 export async function groupTablesByType(scope: Page | Frame) {
-  const trigger = scope.getByRole("button", { name: "Table list options" });
+  const trigger = scope.getByRole("button", {
+    name: /^(Table list options|表列表选项)$/,
+  });
   const group = scope.getByRole("menuitem", {
-    name: "Group by Table Type",
+    name: /^(Group by Table Type|按表类型分组)$/,
     exact: true,
   });
   const flat = scope.getByRole("menuitem", {
-    name: "Show Flat List",
+    name: /^(Show Flat List|平铺显示表)$/,
     exact: true,
   });
   const groupHead = scope.locator("[data-sheet-group]").first();

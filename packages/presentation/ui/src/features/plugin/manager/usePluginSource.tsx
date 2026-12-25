@@ -12,7 +12,7 @@ import { permissionLabel } from "./permission-label";
 import type { useManagerState } from "./usePluginManager";
 
 export function usePluginSource(managerStateModel: ReturnType<typeof useManagerState>) {
-  const { registry, host, activeHostRef, message, t, installationRef, modal, forceRender } =
+  const { active, registry, host, activeHostRef, message, t, installationRef, modal, forceRender } =
     managerStateModel;
   /**
    * Executable installation accepts versioned resource packages.
@@ -21,7 +21,12 @@ export function usePluginSource(managerStateModel: ReturnType<typeof useManagerS
    * 3) Install using the declared mode only after the user confirms.
    */
   const handlePluginSourceText = async (text: string): Promise<void> => {
-    if (registry === null || host === null || activeHostRef.current !== host)
+    if (
+      !active ||
+      registry === null ||
+      host === null ||
+      (activeHostRef.current !== null && activeHostRef.current !== host)
+    )
       return;
 
     installationRef.current?.controller.abort();

@@ -42,13 +42,11 @@ export async function waitForBrowserSave(page: ToolPage): Promise<void> {
 
 export async function openSettings(page: ToolPage): Promise<void> {
   if (await page.locator(".settings-modal:visible").count()) return;
-  if (
-    !(await page
-      .getByRole("button", { name: "Settings", exact: true })
-      .isVisible())
-  )
-    await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("button", { name: /^(Settings|设置)$/ });
+  if (!(await settings.isVisible())) {
+    await page.getByRole("button", { name: /^(More|更多)$/ }).click();
+  }
+  await settings.click();
   await expect(page.locator(".settings-modal:visible")).toBeVisible();
 }
 export async function closeSettings(page: ToolPage): Promise<void> {
@@ -61,12 +59,12 @@ export async function install(page: ToolPage, native = false): Promise<void> {
   await openSettings(page);
   await page
     .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
+    .getByRole("tab", { name: /^(Plugins|插件)$/ })
     .click();
   if (native)
     await page
       .getByTestId("plugin-manager")
-      .getByRole("button", { name: "Install Plugin" })
+      .getByRole("button", { name: /Install Plugin|安装插件/ })
       .click();
   else
     await page
@@ -74,9 +72,9 @@ export async function install(page: ToolPage, native = false): Promise<void> {
       .setInputFiles(artifact);
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole("button", { name: "Install", exact: true }).click();
+  await confirm.getByRole("button", { name: /Install|安\s*装/ }).click();
   // The host stores the package and starts the page only after an explicit open.
   await expect(confirm).toBeHidden({ timeout: 20_000 });
   await closeSettings(page);
@@ -84,17 +82,17 @@ export async function install(page: ToolPage, native = false): Promise<void> {
 export async function openCalculator(page: ToolPage): Promise<void> {
   const entry = page
     .locator(".sheet-sidebar__tools:visible")
-    .getByRole("menuitem", { name: "CRC Calculator" });
-  const mobile = page.getByRole("button", { name: "Open table list" });
+    .getByRole("menuitem", { name: /^(CRC Calculator|CRC 计算器)$/ });
+  const mobile = page.getByRole("button", { name: /^(Open table list|打开表列表)$/ });
   await expect(entry.or(mobile)).toBeVisible({ timeout: 30000 });
   if (await mobile.isVisible()) await mobile.click();
   await entry.click();
-  await expect(page.getByRole("tab", { name: "CRC Calculator" })).toHaveCount(
+  await expect(page.getByRole("tab", { name: /^(CRC Calculator|CRC 计算器)$/ })).toHaveCount(
     1,
   );
   await expect(
     calculatorView(page).getByRole("region", {
-      name: "CRC Calculator",
+      name: /^(CRC Calculator|CRC 计算器)$/,
       exact: true,
     }),
   ).toBeVisible();
@@ -102,10 +100,10 @@ export async function openCalculator(page: ToolPage): Promise<void> {
 export async function checkCalculation(page: ToolPage): Promise<void> {
   await openCalculator(page);
   await calculatorView(page)
-    .getByLabel("Input data", { exact: true })
+    .getByLabel(/^(Input data|输入数据)$/, { exact: true })
     .fill("31 32 33 34 35 36 37 38 39");
   await calculatorView(page)
-    .getByRole("button", { name: "Calculate", exact: true })
+    .getByRole("button", { name: /^(Calculate|计算)$/, exact: true })
     .click();
   await expect(
     calculatorView(page).getByLabel("HEX", { exact: true }),
@@ -114,7 +112,7 @@ export async function checkCalculation(page: ToolPage): Promise<void> {
     calculatorView(page).getByLabel("BIN", { exact: true }),
   ).toHaveValue("0100101100110111");
   await expect(
-    calculatorView(page).getByLabel("Base64 (big-endian bytes)", {
+    calculatorView(page).getByLabel(/^(Base64 \(big-endian bytes\)|Base64（大端字节）)$/, {
       exact: true,
     }),
   ).toHaveValue("Szc=");

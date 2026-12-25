@@ -159,14 +159,8 @@ test.beforeAll(async () => {
 });
 
 test.beforeEach(async () => {
-  // 清理 IndexedDB 避免跨运行残留工作区，随后重载生效。
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name !== undefined) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
+  // Electron 使用主进程文件仓储，随后重载生效。
+  await page.waitForLoadState("domcontentloaded");
   // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
   await clearWorkspaceFile(app);
   await page.reload();
@@ -197,7 +191,7 @@ async function connectViaUi(autoReconnect: boolean): Promise<void> {
   if ((await modal.count()) === 0) {
     // 启动竞态兜底：弹窗未打开 → 点顶栏 Offline · Connect 重新打开（不依赖 loadWorkspace）。
     await page
-      .getByRole("button", { name: "Offline · Connect" })
+      .getByRole("button", { name: /^(Offline · Connect|未连接 · 连接)$/ })
       .first()
       .click();
   }
@@ -226,8 +220,8 @@ async function connectViaUi(autoReconnect: boolean): Promise<void> {
   } else if (!autoReconnect && isOn) {
     await switchEl.click();
   }
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+  await modal.locator(".ant-btn").filter({ hasText: /^(Connect|连接)$/ }).click();
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 10000,
   });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
@@ -240,10 +234,10 @@ async function readFirstRegister(): Promise<void> {
   await addressInput.fill("0001");
   await addressInput.press("Enter");
   await expect(
-    page.getByRole("button", { name: /^Read row / }).first(),
+    page.getByRole("button", { name: /^(Read row |读取第 )/ }).first(),
   ).toBeEnabled({ timeout: 5000 });
   await page
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
@@ -264,7 +258,7 @@ test("断线后自动重连成功：新连接 + 回到 Online + FC03 读恢复",
   // 自动重连：建立新 TCP 连接（connectionCount 递增）。
   await expect.poll(() => Promise.resolve(device.connectionCount)).toBe(2);
   // 回到 Online 并恢复读取。
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 10000,
   });
   await readFirstRegister();
@@ -277,7 +271,7 @@ test("autoReconnect 关闭：断线后不自动重连（保持 Interrupted）", 
 
   device.dropClients();
   await expect(page.locator(".ant-layout-header")).toContainText(
-    "Interrupted",
+    /Interrupted|连接中断/,
     {
       timeout: 5000,
     },
@@ -285,7 +279,7 @@ test("autoReconnect 关闭：断线后不自动重连（保持 Interrupted）", 
   // 等待超过首个退避间隔（1s），确认没有发起重连。
   await page.waitForTimeout(1500);
   expect(device.connectionCount).toBe(countBefore);
-  await expect(page.locator(".ant-layout-header")).toContainText("Interrupted");
+  await expect(page.locator(".ant-layout-header")).toContainText(/Interrupted|连接中断/);
 });
 
 test("服务器离线：重连尝试失败，不回到 Online", async () => {
@@ -296,8 +290,8 @@ test("服务器离线：重连尝试失败，不回到 Online", async () => {
   device.stop();
   // 进入重连生命周期状态（reconnect-waiting / reconnecting / failed），不再 Online。
   await expect(page.locator(".ant-layout-header")).toContainText(
-    /Reconnect pending|Reconnecting|Connection failed/,
+    /Reconnect pending|Reconnecting|Connection failed|等待重连|重连中|连接中断/,
     { timeout: 5000 },
   );
-  await expect(page.locator(".ant-layout-header")).not.toContainText("Online");
+  await expect(page.locator(".ant-layout-header")).not.toContainText(/Online|已连接/);
 });

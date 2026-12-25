@@ -25,7 +25,10 @@ const root = path.resolve(import.meta.dirname, "../../..");
 const require = createRequire(import.meta.url);
 
 export async function openConnectionSettings(ui: Page | Frame) {
-  const button = ui.getByRole("button", { name: "Connection Settings", exact: true });
+  const button = ui.getByRole("button", {
+    name: /^(Connection Settings|连接设置)$/,
+    exact: true,
+  });
   if (!(await button.isVisible())) {
     await ui.getByRole("button", { name: /^(Open table list|Toggle sidebar)$/i }).click();
   }
@@ -44,14 +47,18 @@ async function waitForDialogOpen(dialog: Locator) {
 
 /** Open a normal loopback connection through the desktop connection settings. */
 export async function connectDesktopTcp(ui: Page | Frame, port: number) {
-  const dialog = ui.getByRole("dialog", { name: "Connection Settings" });
+  const dialog = ui.getByRole("dialog", {
+    name: /^(Connection Settings|连接设置)$/,
+  });
   if (!(await dialog.isVisible()))
     await openConnectionSettings(ui);
   await waitForDialogOpen(dialog);
   await dialog.locator(".ant-segmented-item").filter({ hasText: "Modbus TCP" }).click();
   await dialog.getByPlaceholder("192.168.1.10").fill("127.0.0.1");
-  await dialog.getByRole("spinbutton", { name: "TCP Port", exact: true }).fill(String(port));
-  await dialog.getByRole("button", { name: /^(api )?CONNECT$/i }).click();
+  await dialog
+    .getByRole("spinbutton", { name: /^(TCP Port|TCP 端口)$/, exact: true })
+    .fill(String(port));
+  await dialog.getByRole("button", { name: /^(api )?(CONNECT|连接)$/i }).click();
   await expect(dialog).toBeHidden();
   await expect(ui.locator(".connection-cluster__button")).toHaveAttribute("data-conn-state", "connected");
 }
@@ -233,7 +240,7 @@ export async function createDesktopHarness(platform: "electron" | "vscode") {
       ).toBeGreaterThan(0);
       const connection = ui
         .locator(".ant-modal-container")
-        .filter({ hasText: "Connection Settings" });
+        .filter({ hasText: /Connection Settings|连接设置/ });
       await expect(connection).toBeVisible({ timeout: 15000 });
       await connection.locator(".ant-modal-close").click();
       await expect(connection).toBeHidden();

@@ -127,7 +127,7 @@ async function closeBottomPanel(frame: Frame): Promise<void> {
 /** 展开底部面板（移动布局）并切到通信日志页签；桌面布局等价于点页签。 */
 async function openCommLog(frame: Frame): Promise<void> {
   await openBottomPanel(frame);
-  await frame.getByRole("tab", { name: "Comm Log" }).click();
+  await frame.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
 }
 
 
@@ -176,7 +176,9 @@ async function setRowAddress(frame: Frame, addressHex: string): Promise<void> {
  * 这里改在 DOM 上触发按钮 click，与行操作按钮同一处理方式。
  */
 async function clickConnect(modal: Locator): Promise<void> {
-  const connect = modal.locator(".ant-btn").filter({ hasText: "Connect" });
+  const connect = modal
+    .locator(".ant-btn")
+    .filter({ hasText: /^(Connect|连接)$/ });
   await expect(connect).toBeEnabled({ timeout: 10_000 });
   await connect.evaluate((el) => (el as HTMLElement).click());
 }
@@ -185,7 +187,7 @@ async function clickConnect(modal: Locator): Promise<void> {
 async function readRow(frame: Frame): Promise<void> {
   const button = frame
     .locator(".register-table-tabs .ant-tabs-content-active")
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first();
   await expect(button).toBeEnabled({ timeout: 5000 });
   // VSCode 窄视口启用虚拟滚动 + 粘性表头：Playwright 的滚动定位会把虚拟容器
@@ -213,7 +215,7 @@ async function writeRow(frame: Frame, valueHex: string): Promise<void> {
     table.locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", valueHex);
   const writeButton = table
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first();
   await expect(writeButton).toBeEnabled({ timeout: 5000 });
   // 同 readRow：避免滚动定位卸载虚拟行。
@@ -237,8 +239,8 @@ async function setRtuTimeoutSelect(
   timeoutMs: number,
 ): Promise<void> {
   const select = modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Timeout" })
+    .locator(".connection-settings__field")
+    .filter({ hasText: /^(Timeout \(ms\)|超时（毫秒）)/ })
     .locator(".ant-select")
     .first();
   await select.click();
@@ -290,13 +292,10 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
     await modal.waitFor({ timeout: 30_000 });
 
     // 打开串口下拉（serial-enumerate RPC 枚举真实端口）→ 选择配置指定串口。
-    // 按 Port Form.Item 限定定位端口下拉（连接对象配置分组已移除）。
+    // 连接设置支持中英文界面，按可访问名称定位串口下拉。
     const rtu = rtuConfig();
     await modal
-      .locator(".ant-form-item")
-      .filter({ hasText: "Port" })
-      .locator(".ant-select")
-      .first()
+      .getByRole("combobox", { name: /^(Port|串口)$/ })
       .click();
     const option = frame
       .locator(".ant-select-dropdown:visible .ant-select-item-option")
@@ -472,7 +471,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
 
   await test.step("通信日志：请求/响应/异常帧字节", async () => {
     await openCommLog(frame);
-    await frame.getByRole("button", { name: /Clear/i }).click();
+    await frame.getByRole("button", { name: /Clear|清空/i }).click();
     await closeBottomPanel(frame);
 
     await setRowAddress(frame, "0400");
@@ -527,7 +526,7 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
   });
 
   await test.step("断开连接 → Offline，重连 → Online（稳定性）", async () => {
-    await frame.getByRole("button", { name: /Disconnect/i }).click();
+    await frame.getByRole("button", { name: /Disconnect|断开/i }).click();
     // Header 连接按钮已整合，断开后显示 Connect 态、无 "Offline" 文本；以 data-conn-state 判定。
     await expect(
       frame.locator(
@@ -540,12 +539,9 @@ test("真实串口 RTU（UI 级）：连接 + 全场景矩阵", async ({
     const modal = frame.locator(".ant-modal-container:visible");
     await modal.waitFor({ timeout: 10_000 });
     const rtu = rtuConfig();
-    // 按 Port Form.Item 限定定位端口下拉（连接对象配置分组已移除）。
+    // 连接设置支持中英文界面，按可访问名称定位串口下拉。
     await modal
-      .locator(".ant-form-item")
-      .filter({ hasText: "Port" })
-      .locator(".ant-select")
-      .first()
+      .getByRole("combobox", { name: /^(Port|串口)$/ })
       .click();
     const option = frame
       .locator(".ant-select-dropdown:visible .ant-select-item-option")

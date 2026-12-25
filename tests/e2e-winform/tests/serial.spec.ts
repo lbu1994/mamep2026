@@ -78,8 +78,8 @@ for (const vector of cases) {
       });
     }, vector);
     await app.reload();
-    const dialog = app.getByRole("dialog", { name: "Connection Settings" });
-    const picker = dialog.getByText("Click to select serial port");
+    const dialog = app.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ });
+    const picker = dialog.getByText(/^(Click to select serial port|点击选择串口)$/);
     await picker.click();
     await expect.poll(() => requests).toBe(1);
     await expect(dialog.locator(".connection-settings__port-name")).toHaveCount(
@@ -90,12 +90,12 @@ for (const vector of cases) {
     await expect(
       dialog.locator(".connection-settings__port-name"),
     ).toContainText("1234:5678");
-    await dialog.getByRole("button", { name: /^(api )?Connect$/i }).click();
+    await dialog.getByRole("button", { name: /^(api )?Connect$|^连接$/i }).click();
     await expect(dialog).toBeHidden();
-    await expect(app.locator(".ant-layout-header")).toContainText("Online");
+    await expect(app.locator(".ant-layout-header")).toContainText(/Online|在线|已连接/);
     await edit(app, "address", vector.address);
     if (vector.address === "1-2")
-      await app.getByRole("button", { name: "Expand row" }).first().click();
+      await app.getByRole("button", { name: /^(Expand row|展开第?行)/ }).first().click();
     await readFirst(app, vector.initial);
     if (vector.address === "1-2")
       await expect(

@@ -49,6 +49,7 @@ export function useManagerState(active: boolean) {
   const hostError = registry?.getHostError();
 
   return {
+    active,
     plugins,
     t,
     unsupported,

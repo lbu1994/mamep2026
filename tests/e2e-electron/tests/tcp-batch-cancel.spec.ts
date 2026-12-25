@@ -136,14 +136,8 @@ test.beforeAll(async () => {
   });
   page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
-  // 清理 IndexedDB 避免跨运行残留工作区，随后重载生效。
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name !== undefined) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
+  // Electron 使用主进程文件仓储，随后重载生效。
+  await page.waitForLoadState("domcontentloaded");
   // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
   await clearWorkspaceFile(app);
   await page.reload();
@@ -178,8 +172,8 @@ test("TCP 全表读取取消：Read All → 取消 → 汇总 cancelledCount > 0
   const portInput = modal.locator(".ant-input-number-input").first();
   await portInput.click();
   await portInput.fill(String(fakePort));
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+  await modal.locator(".ant-btn").filter({ hasText: /^(Connect|连接)$/ }).click();
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 10000,
   });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
@@ -195,18 +189,18 @@ test("TCP 全表读取取消：Read All → 取消 → 汇总 cancelledCount > 0
   }
 
   const menu = await openCommandMenu(page, "Comm");
-  await menu.getByRole("menuitem", { name: /Read All/ }).click();
+  await menu.getByRole("menuitem", { name: /Read All|读取全表/ }).click();
   await openCommandMenu(page, "Comm");
-  await menu.getByRole("menuitem", { name: /Cancel/ }).click();
+  await menu.getByRole("menuitem", { name: /Cancel|取消/ }).click();
   await openCommandMenu(page, "Comm");
-  await expect(menu.getByRole("menuitem", { name: /Read All/ })).toBeEnabled();
-  await expect(menu.getByRole("menuitem", { name: /Cancel/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Read All|读取全表/ })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /Cancel|取消/ })).toHaveCount(0);
 
-  await expect(page.locator(".bottom-panel")).toContainText(/cancelled/i, {
+  await expect(page.locator(".bottom-panel")).toContainText(/cancelled|已取消|取消/i, {
     timeout: 10000,
   });
   const summaryText = (await page.locator(".bottom-panel").innerText()).match(
-    /Read All:.*?(\d+)\s+cancelled/i,
+    /(?:Read All|读取全表).*?(?:cancelled|已取消|取消)\s+(\d+)/i,
   );
   const cancelledCount = Number(summaryText?.[1] ?? 0);
   expect(cancelledCount).toBeGreaterThan(0);

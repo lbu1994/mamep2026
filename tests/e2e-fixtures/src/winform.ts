@@ -102,7 +102,7 @@ class WinForm {
       )
       .toBeGreaterThan(0);
     await expect(
-      page.getByRole("dialog", { name: "Connection Settings" }),
+      page.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ }),
     ).toBeVisible({ timeout: 15000 });
     return page;
   }
@@ -186,7 +186,7 @@ export const test = base.extend<{ host: WinForm; app: Page }>({
 });
 
 export async function dismissConnection(page: Page) {
-  const dialog = page.getByRole("dialog", { name: "Connection Settings" });
+  const dialog = page.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ });
   await dialog.locator(".ant-modal-close").click();
   await expect(dialog).toBeHidden();
 }

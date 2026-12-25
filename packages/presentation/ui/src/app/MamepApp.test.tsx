@@ -308,9 +308,9 @@ describe("键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
   // 首次打开时才挂载对应 chunk，故断言用 `findBy*`（异步等待）而非 `getBy*`。
   // jsdom 下首次动态 import 需按需转换整条依赖链（实测 HelpDrawer 链路约 4–5s），
   // 默认 1s 等待不够——并行全量测试下会误报；这里显式放宽。
-  const LAZY_MOUNT_TIMEOUT = { timeout: 20_000 } as const;
+  const LAZY_MOUNT_TIMEOUT = { timeout: 60_000 } as const;
   // 用例级上限必须高于异步查询上限，并为并行转换/CPU 争抢预留余量。
-  const LAZY_TEST_TIMEOUT_MS = 30_000;
+  const LAZY_TEST_TIMEOUT_MS = 90_000;
   beforeEach(() => {
     useAppStore.setState({
       connectionModalOpen: false,

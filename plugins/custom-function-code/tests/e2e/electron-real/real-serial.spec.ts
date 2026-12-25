@@ -21,7 +21,8 @@ import path from "node:path";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const CONNECTED_TIMEOUT = 15_000;
 const PLUGIN_ID = "custom-function-code";
-const GROUP_LABEL = "Custom FC 65H/66H (example plugin)";
+const GROUP_LABEL_PATTERN =
+  /Custom FC 65H\/66H \(example plugin\)|自定义 65H\/66H（示例插件）/;
 
 test.skip(
   process.env.MAMEP_REAL !== "1",
@@ -71,7 +72,7 @@ async function setRowAddress(page: Page, addressHex: string): Promise<void> {
 
 async function readRow(page: Page): Promise<void> {
   const button = activeTable(page)
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first();
   await expect(button).toBeEnabled({ timeout: 5000 });
   await button.click();
@@ -97,7 +98,7 @@ async function writeRow(page: Page, valueHex: string): Promise<void> {
     activeTable(page).locator('[data-register-cell="data"]').first(),
   ).toHaveAttribute("data-committed-value", valueHex);
   const writeButton = activeTable(page)
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first();
   await expect(writeButton).toBeEnabled({ timeout: 5000 });
   await writeButton.click();
@@ -109,8 +110,8 @@ async function setRtuTimeoutSelect(
   timeoutMs: number,
 ): Promise<void> {
   const select = modal
-    .locator(".ant-form-item")
-    .filter({ hasText: "Timeout" })
+    .locator(".connection-settings__field")
+    .filter({ hasText: /^(Timeout \(ms\)|超时（毫秒）)/ })
     .locator(".ant-select")
     .first();
   await select.click();
@@ -134,25 +135,26 @@ async function installPlugin(
   }, entryPath);
 
   await page
-    .getByRole("button", { name: "Settings", exact: true })
+    .getByRole("button", { name: /^(Settings|设置)$/, exact: true })
     .evaluate((el) => (el as HTMLElement).click());
   await page.waitForSelector(".settings-modal:visible", { timeout: 5000 });
   await page
     .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
+    .getByRole("tab", { name: /^(Plugins|插件)$/ })
     .click();
   const section = page.getByTestId("plugin-manager");
   await expect(section).toBeVisible();
-  await section.getByRole("button", { name: "Install Plugin" }).click();
+  await section
+    .getByRole("button", { name: /Install Plugin|安装插件/i })
+    .click();
 
   const confirm = page
     .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
+    .filter({ hasText: /Install this plugin\?|安装此插件？/ });
   await expect(confirm).toBeVisible();
   await confirm
     .getByRole("button", {
-      name: "Authorize same-process execution and install",
-      exact: true,
+      name: /^(Authorize same-process execution and install|授权同进程执行并安装)$/,
     })
     .click();
   await expect(confirm).toBeHidden();
@@ -184,10 +186,7 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
     const modal = page.locator(".ant-modal-container:visible");
     await expect(modal).toBeVisible();
     await modal
-      .locator(".ant-form-item")
-      .filter({ hasText: "Port" })
-      .locator(".ant-select")
-      .first()
+      .getByRole("combobox", { name: /^(Port|串口)$/ })
       .click();
     const portOption = page
       .locator(".ant-select-dropdown:visible .ant-select-item-option")
@@ -196,10 +195,13 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
     await portOption.click();
     // 500ms：100ms 在 Electron 负载高时会把正常往返误判为超时。
     await setRtuTimeoutSelect(page, modal, 500);
-    await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-    await expect(page.locator(".ant-layout-header")).toContainText("Online", {
-      timeout: CONNECTED_TIMEOUT,
-    });
+    await modal
+      .locator(".ant-btn")
+      .filter({ hasText: /^(Connect|连接)$/ })
+      .click();
+    await expect(
+      page.locator(".connection-cluster__button[data-conn-state='connected']"),
+    ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
     await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
     await setRadixHex(page);
 
@@ -213,7 +215,7 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
     // 基线：未安装插件时侧边栏无自定义功能码分组。
     await groupTablesByType(page);
     const groupButton = page.getByRole("button", {
-      name: GROUP_LABEL,
+      name: GROUP_LABEL_PATTERN,
       exact: true,
     });
     await expect(groupButton).toHaveCount(0);
@@ -226,10 +228,10 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
     await groupButton.first().click();
     await expect(
       page.locator(".register-table-tabs .ant-tabs-tab-active"),
-    ).toContainText(GROUP_LABEL);
+    ).toContainText(GROUP_LABEL_PATTERN);
     await setRadixHex(page);
-    await page.getByRole("tab", { name: "Comm Log" }).click();
-    await page.getByRole("button", { name: /Clear/i }).click();
+    await page.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
+    await page.getByRole("button", { name: /Clear|清空/i }).click();
     const dataCell = () =>
       activeTable(page).locator('[data-register-cell="data"]').first();
     const okDot = () =>

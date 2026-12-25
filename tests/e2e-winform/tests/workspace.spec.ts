@@ -65,16 +65,18 @@ test("recovery leaves the corrupt record intact until the backup is confirmed", 
   await app.reload();
   await dismissConnection(app);
   const banner = app.getByTestId("recovery-banner");
-  await expect(banner).toContainText("Changes are not being saved");
-  const review = app.getByRole("button", { name: "Review recovery" });
+  await expect(banner).toContainText(/Changes are not being saved|尚未保存/);
+  const review = app.getByRole("button", { name: /^(Review recovery|查看恢复预览)$/ });
   await review.click();
-  await app.getByRole("button", { name: "Cancel", exact: true }).click();
+  await app.getByRole("button", { name: /Cancel|取\s*消/ }).click();
   expect((await readApplicationStorage(app)).workspace).toEqual({
     schemaVersion: "broken",
   });
   await review.click();
-  await app.getByRole("button", { name: "Restore this backup" }).click();
-  await expect(banner).toContainText("recovered from backup");
+  await app
+    .getByRole("button", { name: /^(Restore this backup|恢复此备份)$/ })
+    .click();
+  await expect(banner).toContainText(/recovered from backup|已从备份恢复/);
   await expect(cell(app, "name")).toHaveText("SavedName");
   await expect
     .poll(async () => (await readApplicationStorage(app)).workspace)
@@ -90,7 +92,9 @@ async function exportWorkspace(page: Page, profile: string) {
     downloadPath,
   });
   const modal = await settings(page, "Workspace");
-  await modal.getByRole("button", { name: "Export Workspace" }).click();
+  await modal
+    .getByRole("button", { name: /^(Export Workspace|导出工作区)$/ })
+    .click();
   const filePattern = /^mamep-workspace-.*-\d{8}-\d{6}\.json$/;
   await expect
     .poll(() => readdir(downloadPath))
@@ -118,14 +122,16 @@ test("exported JSON round-trips through preview, cancellation and confirmed impo
   const upload = app.getByTestId("workspace-import-file");
   await upload.setInputFiles(file);
   const preview = app
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Format version" });
-  await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+    .getByRole("dialog")
+    .filter({ hasText: /Format version|格式版本/ });
+  await preview
+    .getByRole("button", { name: /Cancel|取\s*消/ })
+    .click();
   await expect(preview).toBeHidden();
   await expect(cell(app, "name")).toHaveText("ChangedName");
   await upload.setInputFiles(file);
   await preview
-    .getByRole("button", { name: "Replace Workspace", exact: true })
+    .getByRole("button", { name: /^(Replace Workspace|替换工作区)$/, exact: true })
     .click();
   await expect(preview).toBeHidden();
   await closeSettings(app);
@@ -141,7 +147,7 @@ test("invalid workspace JSON leaves edits in place", async ({ app }) => {
     mimeType: "application/json",
     buffer: Buffer.from("{broken"),
   });
-  await expect(app.getByText("Import failed.")).toBeVisible();
+  await expect(app.getByText(/Import failed\.|导入失败。/)).toBeVisible();
   await closeSettings(app);
   await expect(cell(app, "name")).toHaveText("KeepMe");
 });

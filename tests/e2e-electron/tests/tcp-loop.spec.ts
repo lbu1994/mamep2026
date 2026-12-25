@@ -129,14 +129,8 @@ test.beforeAll(async () => {
   });
   page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
-  // 清理 IndexedDB 避免跨运行残留工作区，随后重载生效。
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name !== undefined) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
+  // Electron 使用主进程文件仓储，随后重载生效。
+  await page.waitForLoadState("domcontentloaded");
   // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
   await clearWorkspaceFile(app);
   await page.reload();
@@ -178,8 +172,8 @@ test("TCP 配置连接 + FC03 读 + FC10 写闭环（主进程会话）", async 
   await portInput.fill(String(fakePort));
 
   // 3. Connect：连接成功 → 弹窗关闭，顶栏 Online。
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+  await modal.locator(".ant-btn").filter({ hasText: /^(Connect|连接)$/ }).click();
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 10000,
   });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
@@ -190,12 +184,12 @@ test("TCP 配置连接 + FC03 读 + FC10 写闭环（主进程会话）", async 
   await addressInput.fill("0001");
   await addressInput.press("Enter");
   await expect(
-    page.getByRole("button", { name: /^Read row / }).first(),
+    page.getByRole("button", { name: /^(Read row |读取第 )/ }).first(),
   ).toBeEnabled({ timeout: 5000 });
 
   // 5. FC03 单行读：Data 显示 ABCD（hex）。
   await page
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
@@ -214,7 +208,7 @@ test("TCP 配置连接 + FC03 读 + FC10 写闭环（主进程会话）", async 
     page.locator(".register-table__status-dot--dirty").first(),
   ).toBeVisible({ timeout: 5000 });
   await page
-    .getByRole("button", { name: /^Write row / })
+    .getByRole("button", { name: /^(Write row |写入第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect

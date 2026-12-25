@@ -14,35 +14,5 @@ export function buildBootThemeScript(): string {
   const key = JSON.stringify(BOOT_PREFERENCES_KEY);
   const hostAttribute = JSON.stringify(HOST_THEME_ATTRIBUTE);
   const query = JSON.stringify(DARK_MEDIA_QUERY);
-  return `(function () {
-  var root = document.documentElement;
-  var theme = "auto";
-  try {
-    var data = JSON.parse(localStorage.getItem(${key}));
-    if (
-      data !== null &&
-      typeof data === "object" &&
-      !Array.isArray(data) &&
-      data.version === ${BOOT_PREFERENCES_VERSION} &&
-      (data.theme === "auto" || data.theme === "light" || data.theme === "dark") &&
-      (data.language === "en-US" || data.language === "zh-CN") &&
-      (data.textSize === undefined || data.textSize === "compact" ||
-        data.textSize === "standard" || data.textSize === "large") &&
-      (data.themePrimary === null || typeof data.themePrimary === "string") &&
-      (data.themePrimarySeed === undefined ||
-        data.themePrimarySeed === null ||
-        typeof data.themePrimarySeed === "string")
-    ) {
-      theme = data.theme;
-    }
-  } catch (error) {
-    // A blocked or invalid cache leaves the page in automatic mode.
-  }
-  if (theme === "auto") {
-    var host = root.getAttribute(${hostAttribute});
-    theme = host === "light" || host === "dark" ? host :
-      typeof matchMedia === "function" && matchMedia(${query}).matches ? "dark" : "light";
-  }
-  root.setAttribute("data-mamep-theme", theme);
-})();`;
+  return `(function(){var r=document.documentElement,t="auto";try{var d=JSON.parse(localStorage.getItem(${key}));if(d&&typeof d==="object"&&!Array.isArray(d)){var n=d.theme,l=d.language,s=d.textSize,p=d.themePrimary,m=d.themePrimarySeed;if(d.version===${BOOT_PREFERENCES_VERSION}&&/^(auto|light|dark)$/.test(n)&&/^(en-US|zh-CN)$/.test(l)&&(s===undefined||/^(compact|standard|large)$/.test(s))&&(p===null||typeof p==="string")&&(m===undefined||m===null||typeof m==="string"))t=n}}catch{}if(t==="auto"){var h=r.getAttribute(${hostAttribute});t=h==="light"||h==="dark"?h:typeof matchMedia==="function"&&matchMedia(${query}).matches?"dark":"light"}r.setAttribute("data-mamep-theme",t)})()`;
 }

@@ -133,14 +133,8 @@ test.beforeAll(async () => {
   });
   page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
-  // 清理 IndexedDB 避免跨运行残留工作区，随后重载生效。
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name !== undefined) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  // 工作区持久化使用文件仓储：IndexedDB 清理不涉及工作区，
+  // Electron 使用主进程文件仓储，随后重载生效。
+  await page.waitForLoadState("domcontentloaded");
   // 一并删除 userData 下 workspace.json(.bak)，避免跨测试/跨运行污染。
   await clearWorkspaceFile(app);
   await page.reload();
@@ -181,8 +175,8 @@ test("TCP 连接 → 工具栏改 Unit ID → FC03 读断言请求帧 unitId 变
   await portInput.fill(String(fakePort));
 
   // 3. Connect：连接成功 → 弹窗关闭，顶栏 Online。
-  await modal.locator(".ant-btn").filter({ hasText: "Connect" }).click();
-  await expect(page.locator(".ant-layout-header")).toContainText("Online", {
+  await modal.locator(".ant-btn").filter({ hasText: /^(Connect|连接)$/ }).click();
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 10000,
   });
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
@@ -193,12 +187,12 @@ test("TCP 连接 → 工具栏改 Unit ID → FC03 读断言请求帧 unitId 变
   await addressInput.fill("0001");
   await addressInput.press("Enter");
   await expect(
-    page.getByRole("button", { name: /^Read row / }).first(),
+    page.getByRole("button", { name: /^(Read row |读取第 )/ }).first(),
   ).toBeEnabled({ timeout: 5000 });
 
   // 5. FC03 单行读：Data 显示 ABCD（hex）。
   await page
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('[data-register-cell="data"]').first()).toHaveText(
@@ -210,14 +204,16 @@ test("TCP 连接 → 工具栏改 Unit ID → FC03 读断言请求帧 unitId 变
 
   // 6. 工具栏「Unit ID」（TCP 连接后 aria-label 切换为 Unit ID）改为 9：
   //    渲染端 setSlaveAddress → 按活动协议路由 session-set-unit-id → 主进程会话 setUnitId。
-  const unitIdInput = page.locator(".table-toolbar:visible").getByLabel("Unit ID");
+  const unitIdInput = page
+    .locator(".table-toolbar:visible")
+    .getByLabel(/^(Unit ID|单元 ID)$/);
   await unitIdInput.click();
   await unitIdInput.fill("9");
   await unitIdInput.press("Enter");
   // 7. 再次 FC03 读：假设备收到的请求帧 Unit ID 应为 9。
   const before = fakeSeenUnitIds.length;
   await page
-    .getByRole("button", { name: /^Read row / })
+    .getByRole("button", { name: /^(Read row |读取第 )/ })
     .first()
     .evaluate((el) => (el as HTMLElement).click());
   await expect

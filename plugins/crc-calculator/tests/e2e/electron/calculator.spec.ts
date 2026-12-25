@@ -35,7 +35,7 @@ test("desktop installation, isolated calculation and restart restore", async () 
     const second = await harness.launch();
     await openCalculator(second.ui);
     await expect(
-      calculatorView(second.ui).getByLabel("Input data", { exact: true }),
+      calculatorView(second.ui).getByLabel(/^(Input data|输入数据)$/, { exact: true }),
     ).toHaveValue("31 32 33 34 35 36 37 38 39");
     await checkCalculation(second.ui);
   } finally {

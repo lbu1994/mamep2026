@@ -16,12 +16,21 @@ const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, "../../..");
 
 async function plugins(page: Page) {
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
+    .getByRole("button", { name: /^(Settings|设置)$/ })
+    .evaluate((element) => (element as HTMLElement).click());
+  await page.waitForSelector(".settings-modal:visible", { timeout: 5000 });
+  const tab = page
     .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
-    .click();
-  return page.getByTestId("plugin-manager");
+    .getByRole("tab", { name: /^(Plugins|插件)$/ });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  const manager = page.getByTestId("plugin-manager");
+  await expect(manager).toBeVisible();
+  return manager;
 }
 
 test("Electron TCP consumes a hot-installed codec and table transform through the production bridge", async () => {
@@ -85,8 +94,14 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
     const page = await app.firstWindow();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
-    await connectDesktopTcp(page, endpoint.port);
+    await expect(page.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => performance.getEntriesByName("mamep:startup:plugins-settled").length),
+      )
+      .toBeGreaterThan(0);
+    await page.locator(".ant-modal-container:visible .ant-modal-close").click();
+    await expect(page.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ })).toBeHidden();
     const fixturePath = path.join(
       root,
       "tests/e2e-electron/fixtures/tcp-plugin.mjs",
@@ -105,21 +120,21 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
       });
     }, packagePath);
     const section = await plugins(page);
-    await section.getByRole("button", { name: "Install Plugin" }).click();
     const confirm = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Install this plugin?" });
-    await confirm
-      .getByRole("button", {
-        name: "Authorize same-process execution and install",
-        exact: true,
-      })
-      .click();
+      .locator(".ant-modal:visible")
+      .filter({ hasText: /Install this plugin\?|安装此插件？/ });
+    const installButton = section.getByRole("button", { name: /Install Plugin|安装插件/ });
+    await expect(async () => {
+      await installButton.evaluate((element) => (element as HTMLElement).click());
+      await expect(confirm).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+    await confirm.locator(".ant-btn-primary").click();
     await expect(confirm).toBeHidden();
     await expect(
       section.getByTestId("host-plugin-state-tcp-routing-fixture"),
-    ).toContainText("Host: active");
+    ).toContainText(/Host: active|宿主：已激活/);
     await page.locator(".settings-modal .ant-modal-close").click();
+    await connectDesktopTcp(page, endpoint.port);
     await groupTablesByType(page);
     await page
       .getByRole("button", { name: "TCP fixture", exact: true })
@@ -136,37 +151,38 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
         if (event.kind === "comm-log") logs.push(event.payload);
       });
     });
-    await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
-    await page.getByRole("combobox", { name: "Address Adjust" }).click();
+    const tableMenu = await openCommandMenu(page, "Table");
+    await tableMenu.getByRole("menuitem", { name: /Address Adjust|地址调整/ }).click();
+    await page.getByRole("combobox", { name: /Address Adjust|地址调整/ }).click();
     await page.getByText("tcp-routing-fixture:offset", { exact: true }).last().click();
     await expect(page.getByLabel("offset", { exact: true })).toHaveValue("5");
-    await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
-    const addressName = /^Address.*row 1,/;
+    await page.getByRole("dialog", { name: /^(Address Adjust|地址调整)$/ }).getByRole("button", { name: /^(Close|关闭)$/ }).click();
+    const addressName = /^(Address.*row 1,|地址\[十进制\].*第 1 行，)/;
     await page.getByRole("button", { name: addressName }).click();
     const address = page.getByRole("textbox", { name: addressName });
     await address.fill("10");
     await address.press("Enter");
     await page
-      .getByRole("button", { name: /^Read row / })
+      .getByRole("button", { name: /^(Read row |读取第 )/ })
       .first()
       .click();
     const data = page.locator('[data-register-cell="data"]:visible').first();
     await expect(data).toHaveText("002A");
     expect(received[0]?.slice(2, 12)).toEqual([0, 0, 0, 6, 1, 65, 0, 15, 0, 1]);
     await data.click();
-    const dataInput = page.getByRole("textbox", { name: /^Data, row 1,/ });
+    const dataInput = page.getByRole("textbox", { name: /^(Data, row 1,|数据，第 1 行，)/ });
     await dataInput.fill("1234");
     await dataInput.press("Enter");
     await page
-      .getByRole("button", { name: /^Write row / })
+      .getByRole("button", { name: /^(Write row |写入第 )/ })
       .first()
       .click();
     await expect.poll(() => values.get(15)).toBe(0x1234);
-    await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: "Address Adjust" }).click();
+    await (await openCommandMenu(page, "Table")).getByRole("menuitem", { name: /Address Adjust|地址调整/ }).click();
     await page.getByLabel("offset", { exact: true }).fill("7");
-    await page.getByRole("dialog", { name: "Address Adjust" }).getByRole("button", { name: "Close" }).click();
+    await page.getByRole("dialog", { name: /^(Address Adjust|地址调整)$/ }).getByRole("button", { name: /^(Close|关闭)$/ }).click();
     await page
-      .getByRole("button", { name: /^Read row / })
+      .getByRole("button", { name: /^(Read row |读取第 )/ })
       .first()
       .click();
     await expect(data).toHaveText("002B");
@@ -199,7 +215,7 @@ test("Electron TCP consumes a hot-installed codec and table transform through th
     await row.getByRole("switch").click();
     await expect(
       manager.getByTestId("host-plugin-state-tcp-routing-fixture"),
-    ).toContainText("Host: disabled");
+    ).toContainText(/Host: disabled|宿主：已禁用/);
     const sentBefore = received.length;
     const rejected = await page.evaluate(async () => {
       const bridge = Reflect.get(window, "mamepHost") as {
