@@ -44,7 +44,7 @@
   "devDependencies | plugins/example-theme/package.json | @playwright/test",
   "devDependencies | plugins/memobus/memobus-reg-non-contiguous-rw/package.json | @mamep2026/typescript-config",
   "devDependencies | plugins/memobus/memobus-rom-ram-enter/package.json | @mamep2026/typescript-config",
-  "devDependencies | plugins/schneider-green-theme/package.json | @mamep2026/typescript-config",
+  "devDependencies | plugins/tesys-t-adv/schneider-green-theme/package.json | @mamep2026/typescript-config",
   "devDependencies | plugins/technopro-blue-theme/package.json | @mamep2026/typescript-config",
   "devDependencies | plugins/yaskawa-blue-theme/package.json | @mamep2026/typescript-config",
   "devDependencies | tests/acceptance/package.json | @mamep2026/typescript-config",

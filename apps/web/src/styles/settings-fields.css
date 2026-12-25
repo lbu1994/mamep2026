@@ -103,8 +103,11 @@
 .settings-field > span > .ant-btn {
   width: 100%;
 }
-.settings-field .ant-btn-dangerous {
+.settings-field .ant-btn-dangerous:where(.ant-btn-variant-outlined:not(:disabled)) {
   color: color-mix(in srgb, var(--ant-color-error-text) 75%, var(--ant-color-text));
+}
+.settings-field .ant-btn-dangerous.ant-btn-variant-solid:not(:disabled):hover:not(:active) {
+  background-color: color-mix(in srgb, var(--ant-color-error) 90%, black);
 }
 .settings-field .ant-segmented-group {
   display: flex;

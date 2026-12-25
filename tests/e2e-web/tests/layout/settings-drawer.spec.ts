@@ -71,6 +71,9 @@ test("键盘取消工作区重置后焦点依次返回重置按钮与设置入�
   const confirmation = drawer.locator(".ant-popconfirm");
   await expect(confirmation).toBeVisible();
   await expect(
+    confirmation.getByRole("button", { name: "Reset", exact: true }),
+  ).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(
     confirmation.getByRole("button", { name: "Cancel" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");

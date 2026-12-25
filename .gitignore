@@ -47,4 +47,4 @@ _screenshots
 .venv/*
 
 # Private plugins
-/plugins/ocu2-web/
+/plugins/tesys-t-adv/ocu2-web/

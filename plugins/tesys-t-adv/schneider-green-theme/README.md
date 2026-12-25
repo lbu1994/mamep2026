@@ -1,6 +1,6 @@
 # schneider-green-theme 插件：施耐德绿主题色
 
-> 安装时选择 `pnpm build:plugins` 生成的 `plugins/schneider-green-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `resources` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
+> 安装时选择 `pnpm build:plugins` 生成的 `plugins/tesys-t-adv/schneider-green-theme/release/manifest.json`。产物包含 `format: "mamep-plugin"`、`schemaVersion: 0` 和 `manifest`，纯清单不含 `resources` 或 `integrity`。下文目录内的裸 `manifest.json` 只供开发和构建使用。
 
 本插件把**施耐德品牌绿（`#009E4D`）**注册为一个可选主题色预设，用户在 **Settings → 主题色** 下拉框中选择后，软件主色/链接色随之切换。
 
@@ -18,7 +18,7 @@
 
 - 若你只是想**给使用本软件的人一个主题色插件**：先运行 `pnpm build:plugins`，再把 `release/manifest.json` 交给对方，让对方在 **Settings → Plugins** 里安装即可。
 - 若你想**在这个仓库里维护/验证该插件**（参与 `pnpm test` / `pnpm typecheck` / `pnpm lint`）：才需要 `src/`、`package.json`、`tsconfig.json`。
-- 若你想**从零理解插件体系**：看 [插件开发入门指南](../插件开发入门指南.md)。
+- 若你想**从零理解插件体系**：看 [插件开发入门指南](../../插件开发入门指南.md)。
 
 ## 文件用途一览
 
