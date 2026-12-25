@@ -124,6 +124,30 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   expect(errors).toEqual([]);
 });
 
+test("format capsules support keyboard selection and keep the result in sync", async ({ page }) => {
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
+  await install(page);
+  await checkCalculation(page);
+  const tool = calculatorView(page);
+  const bits = tool.locator(".plugin-tool__bits [data-bit]");
+  expect(await bits.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-bit")).join("")))
+    .toBe("0100101100110111");
+  const encoding = tool.getByLabel("Character encoding", { exact: true });
+  await expect(encoding).toBeHidden();
+  await tool.getByRole("radio", { name: /^HEX/ }).press("ArrowRight");
+  const text = tool.getByRole("radio", { name: /^Text/ });
+  await expect(text).toBeChecked();
+  await expect(encoding).toBeVisible();
+  await expect(bits).toHaveCount(0);
+  await text.press("ArrowRight");
+  await expect(tool.getByRole("radio", { name: /^Base64/ })).toBeChecked();
+  await expect(encoding).toBeHidden();
+  await tool.getByLabel("Input data", { exact: true }).fill("MTIzNDU2Nzg5");
+  await tool.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(tool.getByLabel("HEX", { exact: true })).toHaveValue("4B37");
+});
+
 test("binary file input preserves bytes and supports cancellation", async ({
   page,
 }) => {
@@ -134,24 +158,12 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await expect(page.locator(".ant-layout-header")).toContainText("Online");
   await install(page);
   await openCalculator(page);
-  await calculatorView(page)
-    .getByLabel("Input format", { exact: true })
-    .click();
-  const fileOption = calculatorView(page).getByTitle("File", { exact: true });
+  const formats = calculatorView(page).getByRole("radiogroup", { name: "Input format" });
+  await expect(formats.getByRole("radio", { name: /^HEX/ })).toBeChecked();
+  const fileOption = formats.getByRole("radio", { name: /^File/ });
   await expect(fileOption).toBeVisible();
-  // 高负载下展开动画的逐帧检测可能误判静止，先等下拉动画结束再点击选项。
-  await expect
-    .poll(() =>
-      fileOption.evaluate((element) =>
-        (
-          element
-            .closest(".ant-select-dropdown")
-            ?.getAnimations({ subtree: true }) ?? []
-        ).every((animation) => animation.playState === "finished"),
-      ),
-    )
-    .toBe(true);
-  await fileOption.click();
+  await fileOption.check();
+  await expect(fileOption).toBeChecked();
   await expect(
     calculatorView(page).getByRole("button", { name: "Choose file" }),
   ).toBeVisible();
@@ -297,6 +309,8 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
   await expect(page.locator(".sheet-sidebar__tools")).toBeHidden();
   await toggle.click();
   await expect(page.locator(".sheet-sidebar__tools")).toBeVisible();
+  await expect(region).toBeVisible();
+  await expect(parameters.getByLabel("INIT (HEX)", { exact: true })).toHaveValue("0000");
   await page.screenshot({ path: testInfo.outputPath("calculator-dark.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(region).toBeVisible();

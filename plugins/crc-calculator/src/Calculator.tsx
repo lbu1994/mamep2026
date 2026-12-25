@@ -1,10 +1,18 @@
 import Form from "antd/es/form";
-import ToolOutlined from "@ant-design/icons/es/icons/ToolOutlined";
+import CodeOutlined from "@ant-design/icons/es/icons/CodeOutlined";
+import ControlOutlined from "@ant-design/icons/es/icons/ControlOutlined";
+import CalculatorOutlined from "@ant-design/icons/es/icons/CalculatorOutlined";
 import type { ViewDefinition } from "./model";
 import type { Services } from "./services";
 import { FormControlView } from "./FormControlView";
 import { useCalculator } from "./useCalculator";
 import "./plugin-tool.css";
+
+const sectionIcons: Record<string, React.ReactNode> = {
+  input: <CodeOutlined aria-hidden />,
+  parameters: <ControlOutlined aria-hidden />,
+  results: <CalculatorOutlined aria-hidden />,
+};
 
 export function Calculator({
   services,
@@ -22,30 +30,38 @@ export function Calculator({
       ? (value["zh-CN"] ?? value["en-US"])
       : value["en-US"];
   return (
-    <section className="plugin-tool" aria-label={label(tool.title)}>
+    <section
+      className="plugin-tool"
+      aria-label={label(tool.title)}
+      style={
+        {
+          "--crc-secondary": i18n.theme.colors.textSecondary,
+        } as React.CSSProperties
+      }
+    >
       <div className="plugin-tool__page">
-        <header className="plugin-tool__header">
-          <ToolOutlined aria-hidden />
-          <h2>{label(tool.title)}</h2>
-        </header>
-        <Form
-          layout="vertical"
-          size="middle"
-          className={`plugin-tool__layout${tool.sections.some((s) => s.side) ? " plugin-tool__layout--split" : ""}`}
-        >
+        <Form layout="vertical" size="middle" className="plugin-tool__layout">
           {tool.sections.map((section) => (
             <section
               key={section.id}
-              className={`plugin-tool__panel${section.side ? " plugin-tool__panel--side" : ""}`}
+              className={`plugin-tool__panel plugin-tool__panel--${section.id}`}
               aria-label={label(section.accessibleTitle ?? section.title)}
             >
               <div className="plugin-tool__section-heading">
-                <h3>{label(section.title)}</h3>
+                <h2>
+                  {sectionIcons[section.id]}
+                  {label(section.title)}
+                </h2>
                 {section.captions?.map((caption, index) =>
                   session.visible(caption.visibleWhen) ? (
                     <span
                       key={index}
                       role={caption.announce ? "status" : undefined}
+                      className={
+                        caption.announce && session.outputs.hex
+                          ? "is-ready"
+                          : undefined
+                      }
                     >
                       {label(caption.title)}
                     </span>

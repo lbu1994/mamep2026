@@ -89,9 +89,6 @@
   "packages/presentation/ui/src/test/make-app-host.ts | makeHost": [
     133
   ],
-  "plugins/crc-calculator/src/FormControlView.tsx | FormControlView": [
-    257
-  ],
   "plugins/crc-calculator/src/useCalculator.ts | useCalculator": [
     290
   ]
