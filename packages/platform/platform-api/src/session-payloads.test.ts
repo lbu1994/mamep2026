@@ -22,6 +22,21 @@ import {
   toWriteOutcomePayload,
 } from "./session-payloads";
 
+it("validates the version and complete or missing block values across the Trace bridge", () => {
+  const block = { rowId: "a", requestId: "r", address: 100, quantity: 2, words: [0, 65535] };
+  const sample = {
+    version: 1, taskId: "t", key: "w", sheetId: "s", generation: 1, connectionId: "c",
+    sequence: 5, route: { unitAddress: 1, protocol: "rtu" },
+    timestamp: 500, elapsed: 400, duration: 10, interval: 100, last: false,
+    blocks: [block, { ...block, rowId: "b", requestId: "r2", words: [], error: "TIMEOUT" }],
+  };
+  expect(traceSamplePayloadSchema.parse(JSON.parse(JSON.stringify(sample)))).toEqual(sample);
+  for (const change of [
+    { version: 0 }, { blocks: [] }, { blocks: [{ ...block, words: [42] }] },
+    { blocks: [{ ...block, words: [1, 65536] }] }, { blocks: [{ ...block, error: "TIMEOUT" }] },
+  ]) expect(traceSamplePayloadSchema.safeParse({ ...sample, ...change }).success).toBe(false);
+});
+
 describe("TCP plugin request snapshots", () => {
   it("retains scalar transform parameters and rejects nested or non-finite values", () => {
     const route = {

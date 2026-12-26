@@ -83,7 +83,6 @@
   "exports | packages/presentation/ui/src/features/register-table/rows/tree-rows.ts | BITS_PER_REGISTER",
   "exports | packages/presentation/ui/src/features/register-table/rows/tree-rows.ts | supportsBitDetail",
   "exports | packages/presentation/ui/src/features/sheet/sheet-naming.ts | sheetTypeName",
-  "exports | packages/presentation/ui/src/features/trace/trace-statistics.ts | traceNumericValue",
   "exports | packages/presentation/ui/src/shared/keyboard/shortcuts.ts | APP_SHORTCUT_MAP",
   "exports | packages/presentation/ui/src/shared/keyboard/shortcuts.ts | TABLE_SHORTCUT_MAP",
   "exports | packages/presentation/ui/src/shared/keyboard/shortcuts.ts | appShortcut",

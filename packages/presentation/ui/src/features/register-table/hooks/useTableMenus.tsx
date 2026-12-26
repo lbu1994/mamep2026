@@ -1,6 +1,5 @@
 import type { MenuProps } from "antd/es/menu";
 import { useAppStore } from "../../../state/app-store";
-import { traceUnavailableReason } from "../../trace/trace-availability";
 import { buildRowMenuItems, type RowMenuActions } from "../components/RegisterRowMenu";
 import { hasPlatformCapability } from "../../../host/host-contracts";
 import type { useTableContributions } from "./useTableContributions";
@@ -10,12 +9,12 @@ import type { useTableSelection } from "./useTableSelection";
 
 export function useTableMenus(
   tableControlsModel: ReturnType<typeof useTableControls>,
-  tableSearchModel: ReturnType<typeof useTableSearch>,
+  _tableSearchModel: ReturnType<typeof useTableSearch>,
   tableSelectionModel: ReturnType<typeof useTableSelection>,
   tableContributionsModel: ReturnType<typeof useTableContributions>,
 ) {
-  const { menuRowId, setMenuRowId, cellTarget, setCellTarget } = tableControlsModel;
-  const { rows } = tableSearchModel;
+  const { menuRowId, cellTarget, setCellTarget } = tableControlsModel;
+
   const {
     insertRowBefore,
     insertRowAfter,
@@ -27,18 +26,8 @@ export function useTableMenus(
     selectedRowIds,
   } = tableSelectionModel;
   const { sheetId, t, host, message } = tableContributionsModel;
-  const traceWindowOpen = useAppStore(
-    (s) => menuRowId !== null && s.traceWindows[menuRowId] !== undefined,
-  );
-  const menuRow = rows.find((row) => row.rowId === menuRowId);
-  const traceDisabledReason =
-    menuRow === undefined || traceWindowOpen ? null : traceUnavailableReason(menuRow);
   const rowMenuActions: RowMenuActions = {
     message,
-    onOpenTrace: (rowId) => {
-      setMenuRowId(null);
-      useAppStore.getState().openTraceWindow(rowId);
-    },
     onInsertAbove: (rowId) => insertRowBefore(sheetId, rowId),
     onInsertBelow: (rowId) => insertRowAfter(sheetId, rowId),
     onMoveUp: () => moveSelectedRows(sheetId, "up"),
@@ -98,7 +87,6 @@ export function useTableMenus(
           {
             rowId: menuRowId,
             selectionCount: selectedRowIds.length,
-            traceDisabledReason,
           },
           rowMenuActions,
         );

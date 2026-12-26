@@ -9,5 +9,6 @@ export interface TimeoutHandle {
 
 export interface Clock {
   now(): number;
+  monotonicNow?(): number;
   schedule(callback: () => void, delayMs: number): TimeoutHandle;
 }

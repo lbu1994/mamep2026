@@ -121,6 +121,7 @@ export abstract class RegisterOperations extends SessionExchange {
       () => this.buildReadAttempt(sentAddress, quantity, route),
       {
         source: meta.source,
+        traceId: meta.traceId,
         unitAddress: route.unitAddress,
         protocol: this.options.config.protocol === "rtu" ? route.protocol : this.protocol,
         userAddress: meta.userAddress ?? null,
@@ -207,6 +208,7 @@ export abstract class RegisterOperations extends SessionExchange {
       () => this.buildCodecReadAttempt(codec, addresses, route),
       {
         source: meta.source,
+        traceId: meta.traceId,
         unitAddress: route.unitAddress,
         protocol: route.protocol,
         userAddress: meta.userAddress ?? null,

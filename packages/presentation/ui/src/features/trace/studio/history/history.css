@@ -1,0 +1,190 @@
+.ts-window .th-find {
+  flex: 0 0 auto;
+  margin: 8px 14px 0;
+  padding: 8px 12px;
+  border-radius: 17px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  max-height: 35%;
+  overflow: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.th-row,
+.th-find form,
+.th-row label,
+.th-dialog section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.th-row > .ts-segments {
+  margin: 0 auto 0 0;
+}
+.th-row button:last-child {
+  margin-left: auto;
+}
+.ts-window .th-find input,
+.ts-window .th-find select {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--base);
+  color: inherit;
+  padding: 5px 8px;
+  min-height: 32px;
+  max-width: 170px;
+}
+.th-row input[type="number"] {
+  width: 76px;
+}
+.th-row label input[type="number"] {
+  width: 58px;
+}
+.th-results {
+  margin-top: 7px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.th-results strong,
+.th-row button[aria-pressed="true"] {
+  color: var(--action);
+}
+.th-row button[aria-pressed="true"] {
+  background: var(--mamep-bg-selected);
+}
+.th-results span {
+  background: var(--base);
+  padding: 5px 11px;
+  border-radius: 20px;
+}
+.ts-readings tr[data-found="true"] td:first-child {
+  box-shadow: inset 4px 0 var(--signal-3);
+}
+.ts-modal .th-dialog {
+  max-height: 68dvh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.th-dialog section {
+  gap: 4px 16px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.th-dialog section > p {
+  width: 100%;
+  margin: 4px 0;
+}
+.ts-modal .th-dialog section label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.th-dialog select {
+  max-width: 100%;
+}
+.ts-modal .th-dialog input[type="number"] {
+  width: 90px;
+}
+.th-dialog .th-columns {
+  width: 100%;
+  overflow: auto;
+  max-height: 21vh;
+}
+.th-columns span {
+  color: var(--mamep-text-secondary);
+}
+.ts-modal .th-dialog section .th-pick {
+  background: var(--mamep-bg-selected);
+  color: var(--action);
+  border-radius: 30px;
+  padding: 8px 14px;
+  cursor: pointer;
+  position: relative;
+}
+.th-pick:focus-within {
+  outline: 2px solid var(--action);
+}
+.ts-modal .th-pick input[type="file"] {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.ts-window .ts-status > strong {
+  max-width: 20%;
+  overflow: auto;
+  max-height: 48px;
+  white-space: normal;
+  font-size: 13px;
+}
+.ts-window:has(.th-find) .ts-memory {
+  display: none;
+}
+@container (max-width:1220px) {
+  .ts-window .ts-actions button {
+    padding-inline: 9px;
+  }
+}
+@container (max-width:1020px) {
+  .ts-window .ts-actions button span:not(.anticon) {
+    display: none;
+  }
+}
+@container (max-width:1220px) {
+  .ts-window .ts-status .ts-memory {
+    display: none;
+  }
+}
+@container (max-width:950px) {
+  .ts-window .ts-status .ts-memory {
+    display: none;
+  }
+}
+@container (max-width:720px) {
+  .ts-window .ts-status .th-speed {
+    display: none;
+  }
+  .ts-window .ts-status {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ts-window .ts-actions {
+    gap: 2px;
+    margin: 0;
+  }
+  .ts-window .ts-actions button {
+    min-width: 31px;
+    padding: 4px;
+  }
+}
+@container (max-width:560px) {
+  .ts-window .th-find {
+    margin: 6px 8px 0;
+    padding: 7px;
+  }
+  .ts-window .ts-status > strong {
+    max-width: 66%;
+  }
+  .ts-window .ts-actions {
+    max-width: 100%;
+    overflow: auto;
+  }
+  .ts-window .th-find button {
+    min-height: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .ts-window .th-find :is(input, button, select),
+  .ts-window .ts-actions button,
+  .ts-modal .th-pick {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

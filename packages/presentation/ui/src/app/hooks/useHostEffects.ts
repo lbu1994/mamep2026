@@ -35,6 +35,7 @@ export function useHostEffects(
   const hasContinuousWork = useAppStore(
     (s) =>
       s.traceWindowOrder.length > 0 ||
+      s.workspace.sheets.some((sheet) => sheet.traceProfiles?.some((p) => p.open)) ||
       s.workspace.sheets.some((sheet) => sheet.rows.some((row) => row.pollingEnabled)),
   );
   useEffect(() => {
@@ -60,6 +61,7 @@ export function useHostEffects(
   useEffect(() => {
     if (host === null || host === undefined) return;
     return host.subscribeTraceSample((sample) => {
+      if ("blocks" in sample) return;
       const state = useAppStore.getState();
       const sheet = state.workspace.sheets.find((sh) =>
         sh.rows.some((row) => row.rowId === sample.key),

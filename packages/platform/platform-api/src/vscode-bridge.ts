@@ -1,3 +1,4 @@
+import { traceReply } from "./trace-disk";
 import { openTextFileHints, type OpenTextFileOptions } from "./host-payloads";
 import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
@@ -155,8 +156,7 @@ export function createVscodeBridge(
 
   return {
     platform: "vscode",
-    getCapabilities: () =>
-      postRequest<PlatformCapabilities>("get-capabilities", {}),
+    getCapabilities: () => postRequest<PlatformCapabilities>("get-capabilities", {}),
     getAppVersion: () => postRequest<string>("get-app-version", {}),
     copyTextToClipboard: (text: string) =>
       postRequest<void>("copy-text-to-clipboard", { text }),
@@ -218,6 +218,7 @@ export function createVscodeBridge(
       postRequest<null>("session-trace-stop", { key }),
     sessionTcpConnect: (payload: SessionTcpConnectPayload) =>
       postRequest<null>("session-tcp-connect", payload),
+    traceDisk: (command) => writeTrace(postRequest("trace-disk", command)),
     deviceTransfer: (request: DeviceTransferRequest) =>
       postRequest<DeviceTransferReply>("device-transfer", request),
     saveTextFile: (options: {
@@ -303,4 +304,10 @@ function batchRequests(
     sessionBatchCancel: (batchId: string) =>
       postRequest<null>("session-batch-cancel", { batchId }),
   };
+}
+
+async function writeTrace(request: Promise<Result<unknown>>) {
+  const result = await request;
+  if (!result.ok) throw Error(result.error.code);
+  return traceReply.parse(result.value);
 }

@@ -1,0 +1,240 @@
+import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
+
+async function open(page: Page, names = ["Phase A", "Phase B", "Phase C"]) {
+  await page.goto("http://localhost:5173/?mockTransport=1");
+  await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
+    timeout: 15000,
+  });
+  const rows = page.locator(".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]");
+  for (const [index, name] of names.entries()) {
+    const editor = rows.nth(index).locator('[data-register-cell="name"]');
+    await expect(async () => {
+      if ((await editor.getAttribute("role")) === "button") await editor.click();
+      await expect(editor).toHaveJSProperty("tagName", "INPUT", { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await editor.fill(name);
+    await editor.press("Enter");
+  }
+  await page.getByTestId("new-trace").first().click();
+  const studio = page.locator(".ts-window").last();
+  await expect(studio).toBeVisible();
+  return studio;
+}
+async function simulateSignals(page: Page) {
+  await page.evaluate(() => {
+    const mock = (
+      window as unknown as {
+        __mamepMock: { setRegister: (address: number, value: number) => void };
+      }
+    ).__mamepMock;
+    const start = performance.now();
+    function update() {
+      const time = (performance.now() - start) / 1000;
+      for (let i = 0; i < 3; i++)
+        mock.setRegister(
+          i,
+          Math.round(220 + 36 * Math.sin(5 * time + i * 2.094) + 5 * Math.sin(12 * time + i)),
+        );
+      if (time < 30) requestAnimationFrame(update);
+    }
+    update();
+  });
+}
+async function screenshot(page: Page, name: string) {
+  if (process.env.TRACE_SCREENSHOTS)
+    await page.screenshot({
+      path: join(process.env.TRACE_SCREENSHOTS, name + ".png"),
+      animations: "disabled",
+    });
+}
+test("Multi-channel sampling shares live, frozen and split data", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const studio = await open(page);
+  const button = (name: string) => studio.getByRole("button", { name, exact: true });
+  await button("Add channels").first().click();
+  const choices = page.locator(".ts-choices");
+  for (const name of ["Phase A", "Phase B", "Phase C"])
+    await choices.getByText(name, { exact: true }).click();
+  await choices.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await screenshot(page, "channels");
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await expect(studio.locator(".ts-channel")).toHaveCount(3);
+  const interval = studio.getByRole("spinbutton", { name: "Interval" });
+  await interval.fill("40");
+  await interval.press("Enter");
+  await button("Sampling settings").click();
+  await expect(page.locator(".ts-dialog input[type=number]").first()).toHaveValue("40");
+  await page.locator(".ts-budget summary").last().click();
+  await expect(page.locator(".ts-budget").last().locator("input").first()).toHaveValue("128");
+  await screenshot(page, "settings");
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await simulateSignals(page);
+  await button("Start").click();
+  const total = () =>
+    studio
+      .locator(".ts-status b")
+      .nth(1)
+      .innerText()
+      .then((v) => Number(v.replaceAll(",", "")));
+  await expect.poll(total, { timeout: 15000 }).toBeGreaterThan(100);
+  await expect(studio.locator("[data-signal] path")).toHaveCount(3);
+  await screenshot(page, "waveform");
+  await button("Data").click();
+  await expect(studio.locator("tbody tr[data-round]").last().locator("td").nth(2)).toHaveText(/^\d+$/);
+  await screenshot(page, "data");
+  await studio.locator(".ts-readings").hover();
+  await page.mouse.wheel(0, -160);
+  await expect(button("Live")).toBeVisible();
+  await button("Live").click();
+  await button("Split").click();
+  await button("Freeze").click();
+  for (const selector of [".ts-channel", ".ts-chart", ".ts-readings", ".ts-segments"]) {
+    const radius = await studio
+      .locator(selector)
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+    expect(radius).toBeGreaterThanOrEqual(12);
+  }
+  const frozen = await studio.locator("tbody tr[data-round]").last().innerText();
+  const before = await total();
+  await expect.poll(total).toBeGreaterThan(before + 3);
+  expect(await studio.locator("tbody tr[data-round]").last().innerText()).toBe(frozen);
+  await studio.locator("tbody tr[data-round]").nth(4).click();
+  await expect(studio.locator("tbody tr[aria-selected=true]")).toHaveCount(1);
+  await expect(studio.locator(".ts-plot text").filter({ hasText: /^A #/ })).toHaveCount(1);
+  await screenshot(page, "split");
+  await button("Live").click();
+  await button("Pause").click();
+  const paused = await total();
+  await button("Waveform").click();
+  await button("Split").click();
+  expect(await total()).toBe(paused);
+  await button("Resume").click();
+  await expect.poll(total).toBeGreaterThan(paused + 2);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await button("Maximize").click();
+  await expect(studio).toHaveAttribute("data-max", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
+  await screenshot(page, "maximized");
+  await button("Restore").click();
+  await page.setViewportSize({ width: 430, height: 760 });
+  await expect(studio.locator(".ts-aside")).toHaveCount(0);
+  await expect(button("Freeze")).toBeVisible();
+  await screenshot(page, "compact");
+  expect(
+    await studio.locator(".ts-toolbar").evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  for (const width of [320, 390, 580, 780, 960]) {
+    await page.setViewportSize({ width, height: 760 });
+    await expect
+      .poll(() => studio.locator(".ts-toolbar").evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await expect(button("Freeze")).toBeVisible();
+  }
+  await button("Stop").click();
+  await button("Close").click();
+  await page.locator(".ant-modal-footer .ant-btn-dangerous").click();
+  await expect(studio).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("A failed block leaves the other channel intact and fixed length stops", async ({ page }) => {
+  const studio = await open(page);
+  await studio.getByRole("button", { name: "Add channels" }).first().click();
+  const choices = page.locator(".ts-choices");
+  await choices.getByText("Phase A").click();
+  await choices.locator("label").filter({ hasText: "WriteOnly" }).first().click();
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await studio.getByRole("button", { name: "Sampling settings" }).click();
+  await page.locator(".ts-dialog select").first().selectOption("single");
+  await page.locator(".ts-dialog input[type=number]").nth(1).fill("4");
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await studio.getByRole("button", { name: "Data", exact: true }).click();
+  await studio.getByRole("button", { name: "Start" }).click();
+  await expect(studio.locator(".ts-state")).toHaveText("Stopped");
+  const rows = studio.locator("tr[data-round]");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first().locator("td").nth(2)).toHaveText(/^\d+$/);
+  await expect(rows.first().locator("td").nth(3)).toHaveText("--");
+  await screenshot(page, "partial-failure");
+});
+
+test("Two windows on the same row can pause independently", async ({ page }) => {
+  await open(page);
+  const first = page.getByRole("dialog", { name: "Trace 1", exact: true });
+  const second = page.getByRole("dialog", { name: "Trace 2", exact: true });
+  async function start(studio: typeof first) {
+    await studio.getByRole("button", { name: "Add channels" }).first().click();
+    await page.locator(".ts-choices").getByText("Phase A", { exact: true }).click();
+    await page.locator(".ant-modal-footer .ant-btn-primary").click();
+    await studio.getByRole("button", { name: "Start" }).click();
+    await expect(studio.locator("[data-signal] path")).toHaveCount(1);
+  }
+  await start(first);
+  const title = first.locator(".ts-title");
+  await title.hover({ position: { x: 120, y: 18 } });
+  await page.mouse.down();
+  await page.mouse.move(160, 300, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await title.boundingBox())?.y).toBeGreaterThan(240);
+  await page.getByTestId("new-trace").first().click();
+  await start(second);
+  await second.getByRole("button", { name: "Pause" }).click();
+  const count = (studio: typeof first) => studio.locator(".ts-status b").nth(1).innerText().then(Number);
+  const paused = await count(second);
+  const running = await count(first);
+  await expect.poll(() => count(first)).toBeGreaterThan(running + 3);
+  expect(await count(second)).toEqual(paused);
+  await expect(first.locator(".ts-state")).toHaveText("Sampling");
+});
+
+test.describe("Chinese Trace controls", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light" });
+  test("Adds channels during sampling and keeps prior rows empty for the new channel", async ({ page }) => {
+    const studio = await open(page, ["A 相电压", "B 相电压", "C 相电压"]);
+    const button = (name: string) => studio.getByRole("button", { name, exact: true }).first();
+    const add = async (names: string[]) => {
+      await button("添加通道").click();
+      for (const name of names) await page.locator(".ts-choices").getByText(name, { exact: true }).click();
+      await page.locator(".ant-modal-footer .ant-btn-primary").click();
+    };
+    await add(["A 相电压", "B 相电压"]);
+    await button("分屏").click();
+    const period = studio.getByRole("spinbutton", { name: "采样周期" });
+    await period.fill("50");
+    await period.press("Enter");
+    await simulateSignals(page);
+    await button("开始").click();
+    await expect(studio.locator("tr[data-round='5']")).toBeVisible();
+    await button("冻结").click();
+    await add(["C 相电压"]);
+    await expect(studio.locator("tr[data-round='5'] td").last()).toHaveText("--");
+    await button("实时").click();
+    await expect(studio.locator("tr[data-round] td").last()).toHaveText(/^\d+$/);
+    await expect
+      .poll(async () => Number(await studio.locator(".ts-status b").nth(1).innerText()), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(100);
+    await expect(studio.locator("[data-signal] path")).toHaveCount(3);
+    await screenshot(page, "zh-split");
+    await button("波形").click();
+    const plot = studio.locator(".ts-plot");
+    await plot.hover();
+    await page.mouse.wheel(0, -100);
+    await expect(button("冻结")).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.move(980, 400, { steps: 8 });
+    await page.mouse.up();
+    await expect(button("实时")).toBeVisible();
+    await plot.click();
+    await button("分屏").click();
+    await expect(studio.locator("tr[aria-selected=true]")).toHaveCount(1);
+    await expect(studio.locator("tr[aria-selected=true]")).toBeInViewport();
+    await screenshot(page, "zh-selection");
+  });
+});

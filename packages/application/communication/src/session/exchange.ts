@@ -242,6 +242,7 @@ export abstract class SessionExchange extends SessionConnection {
       errorCode: null,
       exceptionCode: null,
       source: meta.source,
+      traceId: meta.traceId,
       pluginId: meta.pluginId,
       durationMs: null,
     });
@@ -442,6 +443,7 @@ export abstract class SessionExchange extends SessionConnection {
       errorCode,
       exceptionCode,
       source: meta.source,
+      traceId: meta.traceId,
       pluginId: meta.pluginId,
       durationMs: this.options.clock.now() - startedAt,
     });

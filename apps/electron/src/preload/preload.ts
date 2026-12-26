@@ -1,3 +1,4 @@
+import { traceReply } from "@mamep2026/platform-api";
 import { openTextFileHints, type OpenTextFileOptions } from "@mamep2026/platform-api";
 import type { AddressTransformConfig } from "@mamep2026/domain";
 import type {
@@ -116,6 +117,11 @@ const api: MamepHostApi = {
     return result;
   },
   /** 保存文本文件（save-text-file 通信日志 CSV 导出）：主进程弹保存对话框落盘。 */
+  traceDisk: async (command) => {
+    const result = await invoke<unknown>("trace-disk", command);
+    if (!result.ok) throw Error(result.error.code);
+    return traceReply.parse(result.value);
+  },
   deviceTransfer(request: DeviceTransferRequest) {
     return invoke<DeviceTransferReply>("device-transfer", request);
   },

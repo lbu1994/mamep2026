@@ -101,7 +101,7 @@ export function removeSheetFromWorkspace(
     sheets,
     saved === undefined ? workspace.activeSheetId : saved.activeAfter,
   );
-  const removal = saved ?? {
+  const removal = saved ? { ...saved, original } : {
     original,
     index: workspace.sheets.indexOf(original),
     activeBefore: workspace.activeSheetId,

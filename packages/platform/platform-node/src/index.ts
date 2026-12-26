@@ -1,3 +1,4 @@
+export { TraceDisk } from "./host/trace-disk";
 export * from "./host/error-mapping";
 export * from "./host/node-platform-host";
 export * from "./serial/node-serial-transport";

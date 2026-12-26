@@ -1,3 +1,4 @@
+import {protectTraces} from "../../features/trace/studio/protection";
 import { createRegisterSheet, newRowId } from "@mamep2026/domain";
 import { pushEntry, snapshotSheet } from "@mamep2026/register-table";
 import {
@@ -125,6 +126,7 @@ export function createSheetVisibilitySlice(set: StoreSetter, get: StoreReader) {
       }),
 
     deleteSheet: (sheetId) => {
+      if(protectTraces(sheetId,()=>get().deleteSheet(sheetId)))return;
       const state = get();
       const before = findSheetById(state.workspace, sheetId);
       if (before === undefined) return;

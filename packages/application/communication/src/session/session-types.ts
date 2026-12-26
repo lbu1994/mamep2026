@@ -49,6 +49,7 @@ export type WriteOutcome =
 
 /** 读请求元数据（多寄存器 quantity 由 readRegisters 单独传入）。 */
 export interface ReadRegistersMeta {
+  traceId?: string | undefined;
   /** Recheck host authorization before each physical send, including retries. */
   beforeSend?: (() => Result<void>) | undefined;
   source: RequestSource;
@@ -91,6 +92,7 @@ export interface WriteRegistersMeta {
 }
 
 export interface ExchangeMeta {
+  traceId?: string | undefined;
   /** Raw device exchanges use a host parser that can consume and discard late frames. */
   codecIsCurrent?: (() => boolean) | undefined;
   attempts?: number;

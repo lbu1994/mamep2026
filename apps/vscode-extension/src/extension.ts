@@ -1,3 +1,4 @@
+import { TraceDisk } from "@mamep2026/platform-node";
 /**
  * Mamep2026 VSCode 扩展入口。
  * 扩展装配：
@@ -48,6 +49,19 @@ let panel: vscode.WebviewPanel | undefined;
 let panelDisposables: vscode.Disposable[] = [];
 
 /** 装配后的依赖（供 deactivate 释放会话）。 */
+const traceDisk = new TraceDisk(
+  async () => {
+    const uri = (
+      await vscode.window.showOpenDialog({
+        canSelectFiles: false,
+        canSelectFolders: true,
+        canSelectMany: false,
+      })
+    )?.[0];
+    return uri?.scheme === "file" ? uri.fsPath : undefined;
+  },
+  () => vscode.workspace.isTrusted && !vscode.env.remoteName,
+);
 let deps: IpcDeps | undefined;
 
 /** 宿主侧插件执行面（供 deactivate 释放）。 */
@@ -201,6 +215,7 @@ function setupPanel(p: vscode.WebviewPanel, deps: IpcDeps): void {
       });
     }),
     p.onDidDispose(() => {
+      void traceDisk.dispose();
       panel = undefined;
       for (const disposable of panelDisposables) disposable.dispose();
       panelDisposables = [];
@@ -270,6 +285,7 @@ function createDeps(
     clipboardReadText: async () => vscode.env.clipboard.readText(),
     session: createSessionHost(isDev, postEvent, hostPlugins),
     sessionStats: () => ({ ...sessionStats }),
+    traceDisk,
     ...fileDialogs(isDev),
     // Store metadata in globalState and source files in globalStorageUri.
     pluginStore,

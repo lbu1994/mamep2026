@@ -34,6 +34,7 @@ import type { MamepHostEvent, HostDebugState } from "./host-message";
 
 /** preload 暴露给渲染进程的白名单桥（docs/TECH_DESIGN.md §22.1：不暴露通用 ipcRenderer）。 */
 export interface MamepHostApi {
+  traceDisk?: import("./trace-disk").TracePort;
   /** 渲染进程据此识别运行于 Electron。 */
   readonly platform: "electron";
   /** Initial UI language, available before the first workspace request. */

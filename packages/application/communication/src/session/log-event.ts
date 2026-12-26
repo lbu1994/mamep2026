@@ -16,6 +16,7 @@ export type CommunicationLogStatus =
   "success" | "failure" | "timeout" | "cancelled" | "discarded";
 
 export interface CommunicationLogEvent {
+  traceId?: string | undefined;
   timestamp: number;
   direction: "request" | "response";
   bytes: Uint8Array;

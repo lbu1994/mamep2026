@@ -111,6 +111,16 @@ export async function handleRequest(
     case "session-trace-start":
     case "session-trace-stop":
       return handleRegisters(message, deps);
+    case "trace-disk":
+      return okResponse(
+        message,
+        (await deps.traceDisk?.run(message.payload)) ?? {
+          version: 1,
+          state: "unavailable",
+          bytes: 0,
+          firstSegment: 1,
+        },
+      );
     case "save-text-file":
     case "open-text-file":
       return handleFiles(message, deps);

@@ -17,6 +17,8 @@ export interface ApplicationMessage {
 }
 
 export interface CommunicationLogEntry {
+  traceId?: string | undefined;
+  traceName?: string;
   /** 会话内自增序号：作为 UI 虚拟列表（Listy）的稳定 rowKey，不持久化、不回绕。 */
   seq: number;
   timestamp: number;

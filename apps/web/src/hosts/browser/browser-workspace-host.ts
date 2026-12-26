@@ -16,6 +16,128 @@ import { clipboardUnavailableError, pluginRuntimeUnavailableError } from "./host
 import { BrowserPluginHost } from "./browser-plugin-host";
 
 export abstract class BrowserWorkspaceHost extends BrowserPluginHost {
+  get pickTraceFolder() {
+    if (
+      !["browser", "winform"].includes(this.platform) ||
+      !("showDirectoryPicker" in window) ||
+      typeof window.showDirectoryPicker !== "function"
+    )
+      return undefined;
+    const pick: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle> =
+      window.showDirectoryPicker.bind(window);
+    return async () => {
+      const root = await pick({ mode: "readwrite" });
+      return async (name: string, content: string, signal: AbortSignal) => {
+        if (
+          !/^[\p{L}\p{N}_-]{1,80}_\d{8}_\d{6}_\d{3}_T\d{4,12}\.mtrace$/u.test(name) ||
+          content.length > 48 * 1024 * 1024
+        )
+          throw Error("Invalid capture");
+        signal.throwIfAborted();
+        try {
+          await root.getFileHandle(name);
+          throw Error("File already exists");
+        } catch (error) {
+          if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+        }
+        signal.throwIfAborted();
+        const handle = await root.getFileHandle(name, { create: true });
+        const stream = await handle.createWritable();
+        try {
+          signal.throwIfAborted();
+          await stream.write(content);
+          signal.throwIfAborted();
+        } catch (error) {
+          await stream.abort();
+          throw error;
+        }
+        await stream.close();
+      };
+    };
+  }
+  traceSources(files: readonly File[]) {
+    if (files.length > 512) throw RangeError("Too many files");
+    return files.map((file) => {
+      if (!(file instanceof File) || !file.size || file.size > 64 * 1024 ** 3)
+        throw RangeError("Invalid trace source");
+      return {
+        name: file.name,
+        size: file.size,
+        async read(start: number, length: number) {
+          if (
+            !Number.isSafeInteger(start) ||
+            start < 0 ||
+            !Number.isSafeInteger(length) ||
+            length < 1 ||
+            length > 4194304 ||
+            start + length > file.size
+          )
+            throw RangeError("Invalid trace range");
+          return new Uint8Array(await file.slice(start, start + length).arrayBuffer());
+        },
+      };
+    });
+  }
+  get saveTraceGroup() {
+    if (
+      this.platform !== "browser" ||
+      !("showDirectoryPicker" in window) ||
+      typeof window.showDirectoryPicker !== "function"
+    )
+      return undefined;
+    const pick: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle> =
+      window.showDirectoryPicker.bind(window);
+    return async (files: readonly { suggestedName: string; content: string }[], signal: AbortSignal) => {
+      let completed = 0;
+      try {
+        if (
+          (files.length !== 1 && files.length < 3) ||
+          files.length > 4 ||
+          files.some(
+            (file) =>
+              !/^[\p{L}\p{N}_-]{1,80}_\d{8}_\d{6}_\d{3}_T\d{4,12}\.mtrace$/u.test(file.suggestedName) &&
+              !/^Trace_[0-9_]+\.(?:(?:events\.|statistics\.)?csv|json|mtrace|mview)$/.test(
+                file.suggestedName,
+              ),
+          )
+        )
+          return { state: "failed" as const, completed };
+        const directory = await pick({ mode: "readwrite" });
+        for (const { suggestedName, content } of files) {
+          if (signal.aborted) return { state: "cancel" as const, completed };
+          try {
+            await directory.getFileHandle(suggestedName);
+            return { state: "failed" as const, completed };
+          } catch (error) {
+            if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+          }
+          const file = await directory.getFileHandle(suggestedName, { create: true });
+          const stream = await file.createWritable();
+          try {
+            await stream.write(content);
+            if (signal.aborted) {
+              await stream.abort();
+              return { state: "cancel" as const, completed };
+            }
+          } catch (error) {
+            await stream.abort();
+            throw error;
+          }
+          await stream.close();
+          completed++;
+        }
+        return { state: "saved" as const, completed };
+      } catch (error) {
+        return {
+          state:
+            error instanceof DOMException && error.name === "AbortError"
+              ? ("cancel" as const)
+              : ("failed" as const),
+          completed,
+        };
+      }
+    };
+  }
   async loadWorkspace(): Promise<Result<Workspace>> {
     const retryingRecovery = this.repository.getRecoveryInfo()?.pending === true;
     if (retryingRecovery) {
@@ -96,11 +218,7 @@ export abstract class BrowserWorkspaceHost extends BrowserPluginHost {
     const expectedRowCount = defaultConfig.registerTable.defaultRowCount;
     if (sheet.rows.length !== expectedRowCount) return workspace;
     const pristine = sheet.rows.every(
-      (row) =>
-        row.name === "" &&
-        row.comment === "" &&
-        row.addressDraft === "" &&
-        row.addressValue === null,
+      (row) => row.name === "" && row.comment === "" && row.addressDraft === "" && row.addressValue === null,
     );
     if (!pristine) return workspace;
     const seeded = createMockScenarioRows();
@@ -254,9 +372,7 @@ export abstract class BrowserWorkspaceHost extends BrowserPluginHost {
     return Promise.resolve(fail(pluginRuntimeUnavailableError()));
   }
 
-  pluginContributionQuery(_payload?: {
-    pointId?: string;
-  }): Promise<Result<PluginContributionQueryResponse>> {
+  pluginContributionQuery(_payload?: { pointId?: string }): Promise<Result<PluginContributionQueryResponse>> {
     return Promise.resolve(fail(pluginRuntimeUnavailableError()));
   }
 }

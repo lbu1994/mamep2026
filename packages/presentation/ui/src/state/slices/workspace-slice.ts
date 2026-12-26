@@ -1,3 +1,4 @@
+import {useProtection, protectTraces} from "../../features/trace/studio/protection";
 import { useToolWindows } from "../../features/plugin/tool-windows";
 import { resolveTheme, type RowId, type SheetId } from "@mamep2026/domain";
 import type { RegisterAddressLayout } from "@mamep2026/domain";
@@ -20,6 +21,7 @@ export function createWorkspaceSlice(set: StoreSetter, get: StoreReader) {
       if (expectedDraft !== undefined && draft !== expectedDraft) return;
       // 导入语义对齐 setWorkspace：恢复语言/主题偏好 + 清空撤销栈。
       // 持久化由 App 层 workspace 变更订阅（scheduleSave）自动触发，无需手动保存。
+      if(protectTraces(undefined,()=>get().applyWorkspaceImport(draft,options)))return;
       get().setWorkspace(draft.workspace);
       if (options?.deferDraftClear !== true) {
         set({ workspaceImportDraft: null });
@@ -27,6 +29,7 @@ export function createWorkspaceSlice(set: StoreSetter, get: StoreReader) {
     },
     setWorkspace: (workspace) => {
       useToolWindows.getState().resetWorkspace();
+      useProtection.setState((state) => ({ epoch: state.epoch + 1 }));
       workspace = initializeSheetNameCounters(workspace);
       // 加载/重置工作区时恢复持久化的语言偏好（刷新后保持上次选择）。
       applyLanguage(workspace.preferences.language);

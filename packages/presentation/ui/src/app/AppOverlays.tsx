@@ -1,3 +1,11 @@
+import { useTranslation } from "react-i18next";
+import {
+  useProtection,
+  resolveProtection,
+  saveProtectedTraces,
+} from "../features/trace/studio/protection";
+import { useTraceWindows } from "../features/trace/studio/registry";
+import { useAppStore } from "../state/app-store";
 import { lazy, memo, Suspense } from "react";
 import Drawer from "antd/es/drawer";
 import Modal from "antd/es/modal";
@@ -27,13 +35,70 @@ const TraceWindow = lazy(() =>
   import("../features/trace/TraceWindow").then((m) => ({ default: m.TraceWindow })),
 );
 
+const Studio = lazy(() => import("../features/trace/studio/Studio"));
+function StudioWindows() {
+  const epoch = useProtection((s) => s.epoch);
+  const entries = useTraceWindows();
+  const workspaceId = useAppStore((s) => s.workspace.workspaceId);
+  return (
+    <Suspense fallback={null}>
+      {entries.map(
+        ({ profile, sheetId }, index) =>
+          sheetId && (
+            <Studio
+              key={epoch + ":" + workspaceId + profile.id}
+              profile={profile}
+              sheetId={sheetId}
+              layer={index}
+            />
+          ),
+      )}
+    </Suspense>
+  );
+}
+
 const SettingsDrawer = lazy(() =>
   loadSettingsDrawerModule().then((m) => ({
     default: m.SettingsDrawer,
   })),
 );
 
+function ProtectionDialog() {
+  const { t } = useTranslation();
+  const prompt = useProtection((s) => (s.saving ? null : s.prompt));
+  return (
+    <>
+      {" "}
+      {prompt && (
+        <Modal
+          open
+          cancelText={t("connection.cancel")}
+          rootClassName="ts-modal"
+          title={t("trace.unsaved")}
+          okText={t("trace.discard")}
+          okButtonProps={{ danger: true }}
+          footer={(nodes) => (
+            <>
+              {nodes}
+              <button disabled={prompt.affected.some(c=>c.trigger.dirty)} className="ant-btn ant-btn-primary" onClick={() => saveProtectedTraces()}>
+                {t("trace.archiveSave")}
+              </button>
+            </>
+          )}
+          onOk={() => resolveProtection(true)}
+          onCancel={() => resolveProtection(false)}
+        >
+          {t("trace.protectTables", { count: prompt.affected.length })}{prompt.affected.some(c=>c.trigger.dirty)&&<p>{t("trace.trPending")}</p>}
+        </Modal>
+      )}
+    </>
+  );
+}
 export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> }) {
+  const profiles = useAppStore(
+    (s) =>
+      s.workspace.sheets.find((sheet) => sheet.sheetId === s.pendingDeleteSheetId)?.traceProfiles,
+  );
   const {
     connectionModalMounted,
     workspaceImportMounted,
@@ -112,6 +177,8 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
           )}
         </Drawer>
       )}
+      <StudioWindows />
+      <ProtectionDialog />
       {traceWindowKeys.map((rowId, windowIndex) => (
         <Suspense key={rowId} fallback={null}>
           <TraceWindow rowId={rowId} windowIndex={windowIndex} />
@@ -145,6 +212,14 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
               name: sheetMeta.find((sheet) => sheet.sheetId === pendingDeleteSheetId)?.name ?? "",
             })}
           </Typography.Text>
+          {!!profiles?.length && (
+            <p>
+              {t("trace.deleteNotice", {
+                count: profiles.length,
+                opened: profiles.filter((p) => p.open).length,
+              })}
+            </p>
+          )}
         </Modal>
       )}
 

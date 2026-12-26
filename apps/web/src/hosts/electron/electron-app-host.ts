@@ -536,6 +536,12 @@ export class ElectronAppHost
 
   // ---- 插件运行时桥：主进程返回能力错误，委托桥契约就位 ----
 
+  get traceDisk() {
+    return this.bridge.traceDisk;
+  }
+  traceSources(files: readonly File[]) {
+    return this.inner.traceSources(files);
+  }
   openBinaryFile(signal: AbortSignal, droppedFile?: File) {
     return this.inner.openBinaryFile(signal, droppedFile);
   }
@@ -552,9 +558,7 @@ export class ElectronAppHost
     return this.bridge.pluginRpc(payload);
   }
 
-  pluginContributionQuery(payload?: {
-    pointId?: string;
-  }): Promise<Result<PluginContributionQueryResponse>> {
+  pluginContributionQuery(payload?: { pointId?: string }): Promise<Result<PluginContributionQueryResponse>> {
     return this.bridge.pluginContributionQuery(payload);
   }
 }

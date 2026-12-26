@@ -66,6 +66,7 @@ export const HOST_REQUEST_KINDS = [
   // 两端 TCP 接线：TCP 会话连接（无串口句柄，profile 即参数）。
   "session-tcp-connect",
   // 通信日志 CSV 导出（PRD §8.3 P1）：把序列化好的 CSV 文本落盘/触发下载。
+  "trace-disk",
   "save-text-file",
   // 工作区导入（PRD §8.3 P1）：桌面端打开文件对话框并读取 UTF-8 文本返回。
   "open-text-file",

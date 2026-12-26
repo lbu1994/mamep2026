@@ -1,3 +1,5 @@
+import { traceProfiles } from "./trace-profile";
+
 /**
  * 工作区持久化 Schema（docs/TECH_DESIGN.md §18、§19）。
  * 所有持久化数据经 Schema 校验后加载；运行时状态（连接、任务、Timer）不进入该 Schema。
@@ -158,6 +160,7 @@ const sheetSchema = z.object({
     })
     .nullable()
     .default(null),
+  traceProfiles: traceProfiles.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 }).superRefine((sheet, ctx) => {
@@ -299,7 +302,12 @@ export const workspaceSchema = z
       context.addIssue({ code: "custom", message: expansion.error.technicalMessage });
     }
   })
-  .pipe(workspaceObjectSchema);
+  .pipe(workspaceObjectSchema)
+  .refine(({sheets}) => {
+    const profiles = sheets.flatMap(sheet => sheet.traceProfiles ?? []);
+    return profiles.filter(profile => profile.open).length <= 8 &&
+      new Set(profiles.map(profile => profile.id)).size === profiles.length;
+  }, "Invalid Trace window count or duplicate ID");
 
 export type WorkspaceData = z.infer<typeof workspaceSchema>;
 

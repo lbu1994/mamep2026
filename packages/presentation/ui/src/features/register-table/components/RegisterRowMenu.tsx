@@ -2,7 +2,7 @@ import type { feedback } from "../../devices/feedback";
 import { useAppStore } from "../../../state/app-store";
 import { useDevices, findRow, openManager } from "../../devices/state";
 import { sameDevice } from "@mamep2026/domain";
-import Tooltip from "antd/es/tooltip";
+
 import type { MenuProps } from "antd/es/menu";
 import {
   ArrowDownOutlined,
@@ -13,7 +13,6 @@ import {
   CopyOutlined,
   DeleteOutlined,
   PlusOutlined,
-  LineChartOutlined,
   ScissorOutlined,
   SnippetsOutlined,
 } from "@ant-design/icons";
@@ -23,7 +22,6 @@ import type { RowId } from "@mamep2026/domain";
 /** 行级右键菜单回调：动作复用 app-store action，不重复实现业务逻辑。 */
 export interface RowMenuActions {
   message?: Parameters<typeof feedback>[0];
-  onOpenTrace: (rowId: RowId) => void;
   onInsertAbove: (rowId: RowId) => void;
   onInsertBelow: (rowId: RowId) => void;
   onMoveUp: () => void;
@@ -39,12 +37,10 @@ export interface RowMenuContext {
   rowId: RowId;
   /** 当前选中行数（供菜单项提示）。 */
   selectionCount: number;
-  /** Translation key explaining why this row cannot create a Trace window. */
-  traceDisabledReason: string | null;
 }
 
 /**
- * Build the row menu for Trace, insertion, movement, clipboard, and deletion.
+ * Build the row menu for insertion, movement, clipboard, and deletion.
  * Actions use the store; deletion retains its existing confirmation policy.
  */
 export function buildRowMenuItems(
@@ -54,21 +50,6 @@ export function buildRowMenuItems(
 ): NonNullable<MenuProps["items"]> {
   return [
     ...deviceMenu(ctx.rowId, actions.message),
-    {
-      key: "openTrace",
-      icon: <LineChartOutlined aria-hidden />,
-      label:
-        ctx.traceDisabledReason === null ? (
-          t("table.openTrace")
-        ) : (
-          <Tooltip title={t(ctx.traceDisabledReason)}>
-            <span>{t("table.openTrace")}</span>
-          </Tooltip>
-        ),
-      disabled: ctx.traceDisabledReason !== null,
-      onClick: () => actions.onOpenTrace(ctx.rowId),
-    },
-    { type: "divider" },
     {
       key: "insertAbove",
       label: t("table.insertRowAbove"),

@@ -1,0 +1,409 @@
+.ts-window,
+.ts-modal {
+  --action: color-mix(in srgb, var(--ant-color-primary) 62%, var(--mamep-text-primary));
+}
+[data-mamep-theme="dark"] :is(.ts-window, .ts-modal) {
+  --action: color-mix(in srgb, var(--ant-color-primary) 35%, var(--mamep-text-primary));
+}
+.ts-window {
+  --signal-0: #0066c6;
+  --signal-1: #b94a0a;
+  --signal-2: #00816c;
+  --signal-3: #8153bf;
+  --signal-4: #c43368;
+  --signal-5: #67751b;
+  --signal-6: #007e9f;
+  --signal-7: #565ca8;
+  --line: var(--mamep-border-region);
+  --accent: color-mix(in srgb, var(--ant-color-primary) 81%, black);
+  --quiet: var(--mamep-text-secondary);
+  --base: var(--mamep-bg-panel);
+  --paper: var(--mamep-bg-elevated);
+  --hover: var(--mamep-bg-hover);
+  --surface: color-mix(in srgb, var(--ant-color-primary) 4%, var(--base));
+  --edge: color-mix(in srgb, var(--line) 65%, transparent);
+  --lift: 0 2px 6px #19345209, 0 1px 2px #19345208, 0 0 0 1px var(--edge);
+  --radius: 16px;
+  --gutter: 14px;
+  --success: #09724c;
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  width: min(1040px, 100vw);
+  height: min(680px, 100dvh);
+  min-width: min(366px, 100vw);
+  min-height: min(330px, 100dvh);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+  resize: both;
+  background: linear-gradient(145deg, var(--surface), var(--base) 65%);
+  color: var(--mamep-text-primary);
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  box-shadow:
+    0 24px 80px #10263e35,
+    0 4px 18px #10263e20;
+  outline: none;
+  font: var(--ant-font-size, 14px)/1.4 var(--mamep-font-ui);
+}
+[data-mamep-theme="dark"] .ts-window {
+  --signal-0: #69b5ff;
+  --signal-1: #ffab65;
+  --signal-2: #43d6b2;
+  --signal-3: #c39bff;
+  --signal-4: #ff80b8;
+  --signal-5: #b8ce65;
+  --signal-6: #5ad4f0;
+  --signal-7: #aab2ff;
+  --success: #66e3b2;
+  --surface: color-mix(in srgb, var(--base) 73%, black);
+  --lift: 0 2px 8px #0002, 0 0 0 1px var(--edge);
+}
+.ts-window[data-max="true"] {
+  width: 100vw !important;
+  height: 100dvh !important;
+  border-radius: 0;
+  resize: none;
+}
+.ts-window button,
+.ts-window input,
+.ts-window select,
+.ts-dialog input,
+.ts-dialog select {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--ant-color-primary);
+  box-sizing: border-box;
+}
+.ts-window button {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+.ts-window .anticon {
+  font-size: 16px;
+}
+.ts-window button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.ts-window button:hover:enabled {
+  background: var(--hover);
+}
+.ts-window button:active:enabled {
+  filter: brightness(0.91);
+}
+.ts-window :focus-visible,
+.ts-dialog :focus-visible {
+  outline: 2px solid var(--mamep-focus-ring, var(--ant-color-primary));
+  outline-offset: -2px;
+}
+.ts-title,
+.ts-toolbar,
+.ts-side header,
+.ts-status,
+.ts-stamp,
+.ts-segments,
+.ts-interval,
+.ts-period,
+.ts-controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.ts-title,
+.ts-toolbar,
+.ts-status {
+  gap: 9px;
+  padding-inline: var(--gutter);
+  user-select: none;
+}
+.ts-title {
+  padding-block: 11px 10px;
+  cursor: move;
+  touch-action: none;
+}
+.ts-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(145deg, var(--ant-color-primary), var(--accent));
+  box-shadow:
+    inset 0 1px #fff3,
+    0 2px 4px #163c7021;
+}
+.ts-title > strong {
+  font-size: 1.24em;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.ts-sheet {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--quiet);
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  margin-left: 3px;
+  font-size: 0.93em;
+}
+.ts-state,
+.ts-frozen {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--quiet);
+  font-size: 0.92em;
+  white-space: nowrap;
+  padding: 4px 11px;
+  background: var(--paper);
+  border-radius: 999px;
+  font-weight: 550;
+}
+.ts-state b {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ts-state[data-active="true"] {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--paper));
+}
+.ts-frozen {
+  background: var(--mamep-bg-selected);
+  color: var(--action);
+}
+.ts-title button {
+  color: var(--quiet);
+}
+.ts-title button + button {
+  margin-left: -6px;
+}
+.ts-toolbar {
+  padding-bottom: 13px;
+  gap: 10px;
+}
+.ts-toolbar > button,
+.ts-period,
+.ts-controls,
+.ts-segments {
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.ts-controls,
+.ts-period,
+.ts-segments {
+  gap: 2px;
+  padding: 3px;
+}
+.ts-toolbar > button {
+  width: 38px;
+  height: 38px;
+}
+.ts-toolbar > button[aria-pressed="true"] {
+  color: var(--action);
+}
+.ts-window button.ts-primary {
+  background: var(--accent);
+  color: white;
+  padding-inline: 16px;
+  font-weight: 600;
+}
+.ts-window button.ts-primary:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 87%, black);
+}
+.ts-window .ts-pill {
+  width: auto;
+  padding-inline: 14px;
+  font-weight: 500;
+}
+.ts-interval {
+  min-height: 26px;
+  color: var(--quiet);
+  gap: 4px;
+  font-size: 0.95em;
+  padding: 0 10px;
+  border-right: 1px solid var(--line);
+}
+.ts-interval input {
+  border: none;
+  background: none;
+  width: 6ch;
+  font: inherit;
+  color: var(--mamep-text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ts-interval input::-webkit-inner-spin-button {
+  display: none;
+}
+.ts-segments {
+  margin-left: auto;
+  background: color-mix(in srgb, var(--quiet) 10%, var(--base));
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ts-segments button {
+  padding-inline: 14px;
+  color: var(--quiet);
+  font-weight: 500;
+}
+.ts-window .ts-segments button[aria-pressed="true"]:enabled {
+  background: var(--paper);
+  color: var(--action);
+  font-weight: 650;
+  box-shadow: 0 1px 4px #0e213624;
+}
+.ts-status {
+  gap: 9px;
+  color: var(--quiet);
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: auto;
+  padding-block: 10px;
+}
+.ts-status > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  padding: 4px 11px;
+}
+.ts-status b {
+  font: 600 1em var(--mamep-font-mono);
+  color: var(--mamep-text-primary);
+}
+.ts-status .anticon {
+  font-size: 14px;
+}
+.ts-memory {
+  margin-left: auto;
+  margin-right: 5px;
+}
+.ts-modal .ant-modal-container,
+.ts-modal .ant-modal-content {
+  border-radius: 22px;
+  background: var(--mamep-bg-panel);
+}
+.ts-modal .ant-modal-header {
+  background: transparent;
+}
+.ts-modal .ant-modal-footer button {
+  border-radius: 999px;
+  padding-inline: 18px;
+  min-height: 34px;
+}
+.ts-dialog {
+  display: grid;
+  gap: 10px;
+  padding-block: 14px;
+}
+.ts-dialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--mamep-bg-elevated);
+  border-radius: 14px;
+}
+.ts-dialog input:not([type="checkbox"]),
+.ts-dialog select {
+  border: 1px solid var(--mamep-border-default);
+  border-radius: 999px;
+  background: var(--mamep-bg-panel);
+  color: var(--mamep-text-primary);
+  padding: 7px 12px;
+  min-width: 0;
+}
+.ts-dialog input[type="search"] {
+  width: 100%;
+  background: var(--mamep-bg-elevated);
+}
+.ts-dialog input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.ts-dialog :disabled {
+  opacity: 0.55;
+}
+.ts-dialog p {
+  margin: 0;
+  color: var(--mamep-text-secondary);
+}
+.ts-dialog p[role="alert"] {
+  color: var(--ant-color-error-text);
+}
+.ts-budget {
+  border-radius: 14px;
+  background: var(--mamep-bg-elevated);
+  padding: 12px;
+}
+.ts-budget summary,
+.ts-budget button {
+  cursor: pointer;
+  color: var(--action);
+}
+.ts-budget button {
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  font: inherit;
+}
+.ts-budget > * + * {
+  margin-top: 8px;
+}
+.ts-budget label {
+  padding: 0;
+}
+.ts-budget input {
+  width: 7em;
+}
+.ts-choices {
+  overflow: auto;
+  max-height: min(45vh, 425px);
+  display: grid;
+  gap: 7px;
+  overscroll-behavior: contain;
+}
+.ts-choices label {
+  padding: 11px 9px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.ts-choices label:hover {
+  background: var(--mamep-bg-hover);
+}
+.ts-choices label:has(input:checked) {
+  background: var(--mamep-bg-selected);
+  border-color: var(--ant-color-primary-border);
+}
+.ts-choices strong {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.ts-choices span {
+  min-width: 75px;
+  color: var(--mamep-text-secondary);
+  text-align: right;
+}

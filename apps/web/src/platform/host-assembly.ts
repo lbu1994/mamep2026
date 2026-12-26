@@ -556,6 +556,7 @@ function toCommLogEntry(event: CommunicationLogEvent): CommunicationLogEntry {
     errorCode: event.errorCode,
     exceptionCode: event.exceptionCode,
     source: event.source,
+    traceId: event.traceId,
     durationMs: event.durationMs,
   };
 }

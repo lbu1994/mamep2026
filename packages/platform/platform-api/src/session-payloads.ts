@@ -1,3 +1,4 @@
+import { traceRoundSchema } from "./trace-round";
 /**
  * RTU 会话 RPC 载荷（HostMessage v0，VSCode 端接线，docs/TECH_DESIGN.md §22/§23）。
  *
@@ -371,6 +372,7 @@ export function toWriteOutcomePayload(
 // ---- CommunicationLogEvent（bytes 转 hex）----
 
 export const commLogEventPayloadSchema = z.object({
+  traceId: z.string().min(1).max(200).optional(),
   timestamp: z.number(),
   direction: z.enum(["request", "response"]),
   bytesHex: z.string(),
@@ -416,7 +418,7 @@ export function commLogEventFromPayload(
 
 // ---- TraceSample ----
 
-export const traceSamplePayloadSchema = z.object({
+const tracePointSchema = z.object({
   requestId: z.string().min(1),
   connectionId: z.string().min(1),
   sheetId: z.string().min(1),
@@ -435,6 +437,7 @@ export const traceSamplePayloadSchema = z.object({
     .optional(),
   timestamp: z.number(),
 });
+export const traceSamplePayloadSchema = z.union([traceRoundSchema(requestRoutePayloadSchema), tracePointSchema.strict()]);
 export type TraceSamplePayload = z.infer<typeof traceSamplePayloadSchema>;
 
 // ---- ApplicationMessage ----

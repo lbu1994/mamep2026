@@ -5,3 +5,5 @@ export * from "./schema";
 export * from "./hydrate-workspace";
 export type { WorkspaceRecoveryInfo } from "@mamep2026/domain";
 export { recoveryPreview } from "./recovery";
+
+export {traceProfiles} from "./trace-profile";

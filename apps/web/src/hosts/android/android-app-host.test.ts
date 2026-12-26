@@ -124,6 +124,17 @@ describe("Android file host wiring", () => {
         content: "Address,Data\r\n1,2",
         mimeType: "text/csv",
       });
+      for (const suggestedName of ["event.mtrace", "view.mview"]) {
+        const content = '{"name":"ΔU"}\n';
+        expect(await host.saveTextFile({ suggestedName, content, mimeType: "application/octet-stream" }))
+          .toEqual({ ok: true, value: { saved: true, filePath: null } });
+        expect(fileBridge.saveTextFile).toHaveBeenLastCalledWith({
+          version: 0,
+          suggestedName,
+          content,
+          mimeType: "text/plain",
+        });
+      }
     } finally {
       await host.dispose();
     }

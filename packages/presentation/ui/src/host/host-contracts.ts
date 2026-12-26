@@ -46,7 +46,9 @@ import type {
 } from "@mamep2026/platform-api";
 import type { ApplicationMessage } from "@mamep2026/logging";
 
-export type TraceSampleEvent = import("@mamep2026/communication").TraceSample;
+export type TraceSampleEvent =
+  | import("@mamep2026/communication").TraceSample
+  | import("@mamep2026/domain").TraceRound;
 
 export interface CommProperties {
   /** 连接协议：RTU 显示串口参数；TCP 显示 host/port/unitId。 */
@@ -226,6 +228,11 @@ export interface ClipboardHost {
 
 /** 平台文件交换。 */
 export interface FileHost {
+  pickTraceFolder?:(()=>Promise<(name:string,content:string,signal:AbortSignal)=>Promise<void>>)|undefined;
+  traceDisk?: import("@mamep2026/platform-api").TracePort | undefined;
+  traceSources?: ((files: readonly File[])=>import("@mamep2026/platform-api").TraceSource[])|undefined;
+  saveTraceGroup?: ((files: readonly {suggestedName:string;content:string}[],signal:AbortSignal) =>
+    Promise<{state:"saved"|"failed"|"cancel";completed:number}>) | undefined;
   /** User-driven binary picker; cancellation returns null. Dropped files require the same size checks. */
   openBinaryFile?(
     signal: AbortSignal,

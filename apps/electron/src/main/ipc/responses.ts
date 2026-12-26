@@ -68,6 +68,7 @@ export interface ElectronSessionLike {
 
 /** 主进程侧外部能力（Main 装配真实实现，测试注入 fake）。 */
 export interface IpcDeps {
+  traceDisk?: import("@mamep2026/platform-node").TraceDisk;
   appVersion(): string;
   isPackaged(): boolean;
   windowCount(): number;

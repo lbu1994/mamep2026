@@ -418,7 +418,11 @@ export class AndroidAppHost
     encoding?: "utf8" | "base64";
     mimeType?: string;
   }): Promise<Result<SaveTextFileResponse>> {
-    if (this.files !== null) return this.files.saveTextFile(options);
+    if (this.files !== null) {
+      // SAF accepts binary MIME types only for Base64. Trace archives use UTF-8 records.
+      const traceText = options.encoding !== "base64" && /\.(mtrace|mview)$/i.test(options.suggestedName);
+      return this.files.saveTextFile(traceText ? { ...options, mimeType: "text/plain" } : options);
+    }
     return fail(
       createMamepError({
         code: "LOG_EXPORT_UNSUPPORTED",
@@ -444,6 +448,9 @@ export class AndroidAppHost
   }
 
   // ---- 插件运行时桥（Android 无宿主侧插件执行面 → 沿用浏览器能力错误语义）----
+  traceSources(files: readonly File[]) {
+    return this.inner.traceSources(files);
+  }
   openBinaryFile(signal: AbortSignal, droppedFile?: File) {
     return this.inner.openBinaryFile(signal, droppedFile);
   }
@@ -460,9 +467,7 @@ export class AndroidAppHost
     return this.inner.pluginRpc(payload);
   }
 
-  pluginContributionQuery(payload?: {
-    pointId?: string;
-  }): Promise<Result<PluginContributionQueryResponse>> {
+  pluginContributionQuery(payload?: { pointId?: string }): Promise<Result<PluginContributionQueryResponse>> {
     return this.inner.pluginContributionQuery(payload);
   }
 

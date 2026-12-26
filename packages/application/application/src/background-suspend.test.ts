@@ -63,6 +63,34 @@ async function connect(h: ReturnType<typeof createHarness>): Promise<void> {
   expect(result.ok).toBe(true);
 }
 
+it("resumes a fixed-length multi-channel task without resetting the round counter", async () => {
+  const h = createHarness();
+  await connect(h);
+  h.host.traceStart("window", 1, 100, 1, undefined, {
+    sheetId: "sheet", rowId: "a", generation: 1,
+    plan: { version: 1, taskId: "task", rounds: 2,
+      reads: [{ rowId: "a", address: 1, quantity: 1 }] },
+  });
+  for (let step = 0; step < 5; step++) {
+    h.clock.advance(10);
+    await flushMicrotasks();
+  }
+  expect(h.events.onTraceSample).toHaveBeenCalledTimes(1);
+  h.host.pauseBackground();
+  h.clock.advance(10000);
+  h.host.resumeBackground();
+  for (let step = 0; step < 30; step++) {
+    h.clock.advance(10);
+    await flushMicrotasks();
+  }
+  expect(h.events.onTraceSample).toHaveBeenCalledTimes(2);
+  expect(h.events.onTraceSample.mock.calls[1]?.[0]).toMatchObject({
+    sequence: 2, resumed: true, last: true, elapsed: expect.any(Number),
+  });
+  expect(h.events.onTraceSample.mock.calls[1]?.[0].elapsed).toBeLessThan(100);
+  await h.host.dispose();
+});
+
 describe("SessionHostCore 后台挂起/恢复", () => {
   it("discards polling and Trace configuration when disposed, including while hidden", async () => {
     const h = createHarness();

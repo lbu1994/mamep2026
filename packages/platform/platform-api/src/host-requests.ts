@@ -1,3 +1,4 @@
+import { traceCommand } from "./trace-disk";
 import { deviceTransferRequestSchema, decodeToolBytes } from "@mamep2026/plugin-api/host";
 import { storedSheetCheckRequestSchema } from "@mamep2026/plugin-api/host";
 import { z } from "zod";
@@ -27,6 +28,7 @@ const requestBase = {
 };
 
 export const hostRequestSchema = z.discriminatedUnion("kind", [
+  z.object({ ...requestBase, kind: z.literal("trace-disk"), payload: traceCommand }),
   z.object({
     ...requestBase,
     kind: z.literal("get-capabilities"),
@@ -179,7 +181,7 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
     payload: z.object({
       key: z.string(),
       address: z.number(),
-      speedMs: z.number(),
+      speedMs: z.number().int().min(1).max(60000),
       /** 覆盖的连续寄存器数：缺省/1=单寄存器。 */
       quantity: z.number().int().min(1).optional(),
       route: requestRoutePayloadSchema,
@@ -188,6 +190,24 @@ export const hostRequestSchema = z.discriminatedUnion("kind", [
           sheetId: z.string().min(1),
           rowId: z.string().min(1),
           generation: z.number().int().nonnegative(),
+          plan: z
+            .object({
+              version: z.literal(1),
+              taskId: z.string().min(1).max(200),
+              durationMs: z.number().positive().optional(),
+              rounds: z.number().int().positive().optional(),
+              reads: z
+                .array(
+                  z.object({
+                    address: z.number().int().min(0).max(0xffffffff),
+                    quantity: z.number().int().min(1).max(125),
+                    rowId: z.string().min(1),
+                  }),
+                )
+                .min(1)
+                .max(32),
+            })
+            .optional(),
         })
         .optional(),
     }),

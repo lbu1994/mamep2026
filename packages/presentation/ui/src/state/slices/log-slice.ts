@@ -11,6 +11,12 @@ export function createLogSlice(set: StoreSetter) {
       }),
     appendCommLog: (entry) =>
       set((state) => {
+        if (entry.source === "trace" && entry.traceId) {
+          const profile = state.workspace.sheets.flatMap((sheet) => sheet.traceProfiles ?? [])
+            .find((p) => p.id === entry.traceId);
+          if (!profile || profile.log === "off" || (profile.log === "errors" && entry.status === "success")) return state;
+          entry = { ...entry, traceName: profile.name };
+        }
         const commLog = [...state.commLog, entry];
         return {
           commLog: commLog.length > 10000 ? commLog.slice(commLog.length - 10000) : commLog,

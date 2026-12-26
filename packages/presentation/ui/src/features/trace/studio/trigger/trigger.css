@@ -1,0 +1,319 @@
+.tt-modal,
+.ts-window {
+  --tt-paper: #fff;
+  --tt-text: #172536;
+  --tt-muted: #43556b;
+  --tt-accent: #1257b0;
+  --tt-signal: #096d5d;
+  --tt-wash: color-mix(in srgb, var(--tt-accent) 7%, var(--tt-paper));
+  --tt-border: color-mix(in srgb, var(--tt-muted) 24%, var(--tt-paper));
+}
+[data-mamep-theme="dark"] :is(.tt-modal, .ts-window) {
+  --tt-paper: #242b34;
+  --tt-text: #edf4ff;
+  --tt-muted: #bfcede;
+  --tt-accent: #94c7ff;
+  --tt-signal: #68dec7;
+}
+.tt-tools,
+.tt-options,
+.tt-cards header,
+.tt-panel header,
+.tt-panel article,
+.tt-panel header > div,
+.tt-panel article > div,
+.tt-condition,
+.tt-fields,
+.tt-cards label,
+.tt-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tt-tools,
+.tt-options {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--tt-wash);
+  gap: 2px;
+}
+.ts-toolbar .tt-tools {
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.ts-toolbar .tt-tools button {
+  padding: 4px 11px;
+  color: var(--action);
+  min-height: 32px;
+}
+.ts-toolbar .tt-tools button[aria-pressed="true"] {
+  background: var(--mamep-bg-selected);
+}
+.tt-cards,
+.tt-panel {
+  color: var(--tt-text);
+  font-size: max(13px, 1em);
+  font-variant-numeric: tabular-nums;
+}
+.tt-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border: none;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 1px 5px;
+  max-height: 68dvh;
+  overflow: auto;
+}
+.tt-cards section,
+.tt-panel {
+  background: var(--tt-paper);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 3px #10263e14;
+}
+.tt-cards header,
+.tt-fields,
+.tt-panel header,
+.tt-panel article {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tt-cards header strong {
+  font-size: 15px;
+}
+.tt-cards label {
+  flex-wrap: wrap;
+}
+.tt-cards button,
+.tt-cards input,
+.tt-cards select {
+  font: inherit;
+  color: inherit;
+  background: var(--tt-paper);
+  border: 1px solid var(--tt-border);
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 9px;
+}
+.tt-cards button {
+  border: 0;
+  cursor: pointer;
+  color: var(--tt-accent);
+  background: var(--tt-wash);
+  font-weight: 550;
+  border-radius: 99px;
+  padding-inline: 14px;
+}
+.tt-cards .tt-options button {
+  background: transparent;
+  color: var(--tt-muted);
+  min-height: 30px;
+}
+.tt-options button[aria-pressed="true"] {
+  background: var(--tt-paper);
+  color: var(--tt-accent);
+  box-shadow: 0 1px 5px #0f24451c;
+}
+.tt-cards button:hover:enabled {
+  box-shadow: inset 0 0 0 1px var(--tt-accent);
+}
+.tt-cards button:active:enabled {
+  background: var(--tt-border);
+}
+.tt-cards :focus-visible {
+  outline: 2px solid var(--tt-accent);
+  outline-offset: 1px;
+}
+.tt-cards button:disabled {
+  cursor: default;
+  color: var(--tt-muted);
+}
+.tt-cards input[type="number"] {
+  width: 76px;
+  font-family: var(--mamep-font-mono);
+}
+.tt-cards input[type="checkbox"] {
+  min-height: 18px;
+  width: 18px;
+  accent-color: var(--tt-accent);
+}
+.tt-cards select {
+  max-width: 100%;
+}
+.tt-fields,
+.tt-condition {
+  margin-top: 12px;
+}
+.tt-condition select:first-child {
+  flex: 1;
+}
+.tt-condition select:nth-child(2) {
+  min-width: 95px;
+}
+.tt-cards p,
+.tt-panel p {
+  margin: 8px 0 0;
+  color: var(--tt-muted);
+  font-size: 13px;
+}
+.tt-cards [role="alert"] {
+  padding: 6px;
+  color: var(--tt-accent);
+}
+.tt-scale {
+  margin-top: 16px;
+  font: 600 13px var(--mamep-font-mono);
+  color: var(--tt-muted);
+}
+.tt-scale > div {
+  flex: 1;
+  position: relative;
+  height: 7px;
+  background: var(--tt-border);
+  border-radius: 8px;
+}
+.tt-scale i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tt-accent);
+}
+.tt-scale b {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--tt-signal);
+  color: var(--tt-paper);
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+.tt-panel {
+  margin: 8px 14px 0;
+  padding: 9px 13px;
+  overflow: auto;
+  max-height: 30%;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.tt-panel header {
+  position: sticky;
+  top: -9px;
+  margin: -9px -2px 0;
+  background: var(--tt-paper);
+  padding: 9px 2px 5px;
+  z-index: 1;
+  justify-content: flex-start;
+}
+.tt-panel header > div,
+.tt-panel article > div {
+  margin-left: auto;
+  gap: 3px;
+}
+.tt-panel button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.tt-panel article {
+  font-size: 13px;
+  justify-content: flex-start;
+  border-top: 1px solid var(--tt-border);
+  padding-top: 6px;
+  margin-top: 3px;
+  color: var(--tt-muted);
+}
+.tt-panel article > b,
+.tt-panel [role="status"] {
+  border-radius: 999px;
+  background: var(--tt-wash);
+  padding: 4px 9px;
+  font-weight: 600;
+  color: var(--tt-signal);
+}
+.tt-panel em {
+  font-weight: 600;
+  color: var(--tt-accent);
+  font-style: normal;
+}
+.tt-stamp {
+  color: var(--tt-text);
+}
+.ts-plot .tt-band,
+.ts-plot .tt-band text {
+  color: var(--tt-signal);
+  fill: var(--tt-signal);
+  font-weight: 650;
+  pointer-events: none;
+}
+.ts-plot .tt-band text {
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+}
+@container (max-width:980px) {
+  .tt-caption {
+    display: none;
+  }
+}
+@container (max-width:700px) {
+  .ts-toolbar .tt-tools button {
+    padding: 4px 6px;
+    min-width: 30px;
+  }
+  .tt-panel {
+    padding: 8px 10px;
+    margin: 6px 8px 0;
+    max-height: 37%;
+  }
+  .tt-stamp {
+    font-size: 12px;
+  }
+}
+@container (max-width:465px) {
+  .ts-window .ts-toolbar .tt-tools {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .tt-cards section {
+    padding: 12px;
+  }
+  .tt-cards input[type="number"] {
+    width: 70px;
+  }
+  .tt-cards .tt-condition {
+    flex-wrap: wrap;
+  }
+  .tt-condition select:first-child {
+    min-width: 100px;
+  }
+  .tt-fields {
+    justify-content: flex-start;
+  }
+  .tt-options button {
+    padding-inline: 10px;
+  }
+  .tt-modal .ant-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .tt-cards :is(button, input[type="number"], select),
+  .ts-window .tt-tools button,
+  .ts-window .tt-panel button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (prefers-contrast: more) {
+  .tt-cards,
+  .ts-window {
+    --tt-border: var(--tt-text);
+  }
+}

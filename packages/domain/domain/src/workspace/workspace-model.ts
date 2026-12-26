@@ -341,6 +341,7 @@ export function sheetTypeWritable(
 }
 
 export interface RegisterSheet {
+  traceProfiles?: import("./trace-profile").TraceProfile[] | undefined;
   device?: DeviceBinding | undefined;
   addressLayout?: RegisterAddressLayout | undefined;
   sheetId: SheetId;

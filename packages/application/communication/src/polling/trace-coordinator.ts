@@ -2,10 +2,14 @@
  * 轨迹追踪协调器（TM）：按 Speed 设定的间隔对目标寄存器持续采样。
  * 采样走统一调度器；缓冲与历史数据由调用方（register-table / UI）管理。
  */
-import type { RequestRoute } from "@mamep2026/domain";
+import type { RequestRoute, TracePlan, TraceRound } from "@mamep2026/domain";
+import { runTraceRounds } from "./trace-rounds";
 import { snapshotRequestRoute } from "@mamep2026/domain";
 import type { Clock, TimeoutHandle } from "../scheduler/clock";
-import type { CommunicationSession, ReadRequestContext } from "../session/session";
+import type {
+  CommunicationSession,
+  ReadRequestContext,
+} from "../session/session";
 import {
   createCancellationToken,
   type CancellationToken,
@@ -13,6 +17,7 @@ import {
 
 /** Receiver-owned identity; a new generation invalidates earlier IPC samples. */
 export interface TraceIdentity {
+  plan?: TracePlan | undefined;
   sheetId: string;
   rowId: string;
   generation: number;
@@ -45,6 +50,13 @@ interface TraceEntry {
 }
 
 export class TraceCoordinator {
+  private readonly roundListeners = new Set<(round: TraceRound) => void>();
+  private readonly rounds = new Map<string, () => void>();
+
+  onRound(listener: (round: TraceRound) => void): () => void {
+    this.roundListeners.add(listener);
+    return () => this.roundListeners.delete(listener);
+  }
   private nextGeneration = 0;
   private readonly entries = new Map<string, TraceEntry>();
   private readonly listeners = new Set<(sample: TraceSample) => void>();
@@ -68,8 +80,33 @@ export class TraceCoordinator {
     quantity = 1,
     route?: RequestRoute,
     identity?: TraceIdentity,
+    progress = { sequence: 0, elapsed: 0 },
   ): void {
     this.stop(key);
+    if (identity?.plan) {
+      const { plan } = identity;
+      this.rounds.set(
+        key,
+        runTraceRounds(
+          this.session,
+          this.clock,
+          {
+            ...identity,
+            progress,
+            plan,
+            key,
+            speedMs,
+            route: snapshotRequestRoute(
+              route ?? this.session.getCurrentRoute(),
+            ),
+          },
+          (round) => {
+            for (const listener of this.roundListeners) listener(round);
+          },
+        ),
+      );
+      return;
+    }
     const generation = ++this.nextGeneration;
     const entry: TraceEntry = {
       generation,
@@ -97,6 +134,8 @@ export class TraceCoordinator {
   }
 
   stop(key: string): void {
+    this.rounds.get(key)?.();
+    this.rounds.delete(key);
     const entry = this.entries.get(key);
     if (entry !== undefined) {
       entry.cancelToken.cancel("trace-stopped");
@@ -107,6 +146,7 @@ export class TraceCoordinator {
   }
 
   stopAll(): void {
+    for (const key of this.rounds.keys()) this.stop(key);
     for (const key of [...this.entries.keys()]) this.stop(key);
   }
 

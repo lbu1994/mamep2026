@@ -28,6 +28,8 @@ export const CommLogRow = memo(function CommLogRow({ entry }: { entry: Communica
         {entry.direction === "request" ? "TX" : "RX"}
       </Tag>
       <span className="log-row__text">
+        {entry.traceName && <b>[{entry.traceName}] </b>}
+        {entry.traceName && entry.errorCode && <span>{entry.errorCode} </span>}
         <Typography.Text code>{entry.bytesHex}</Typography.Text>
       </span>
     </div>

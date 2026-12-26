@@ -157,21 +157,22 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
         "9007199254740993",
       );
       await setWords(page, [0x20, 0, 0, 1]);
-      await row(page)
-        .getByRole("checkbox", { name: /drag to reorder/i })
-        .click({ button: "right" });
-      await page
-        .getByRole("menuitem", { name: "Open Trace", exact: true })
-        .click();
-      const trace = page.locator(".trace-window");
-      await trace.getByRole("button", { name: "Play", exact: true }).click();
-      await expect(trace.locator(".ant-table-tbody")).toContainText(
-        "9007199254740993",
-      );
-      await trace.getByRole("button", { name: /Stop$/ }).click();
-      await expect(trace.getByLabel("Average")).toHaveValue("");
-      await trace.getByRole("button", { name: "Close", exact: true }).click();
-      await setCount(page, 3);
+      await page.getByTestId("new-trace").first().click();
+const trace = page.locator(".ts-window");
+const button=(name:string)=>trace.getByRole("button",{name,exact:true}).first();
+await button("Add channels").click();
+await page.locator(".ts-choices input").first().check();
+await page.locator(".ant-modal-footer .ant-btn-primary").click();
+await button("Data").click();
+await button("Start").click();
+await expect(trace.locator(".ts-readings")).toContainText("9007199254740993");
+await button("Stop").click();
+await button("Statistics").click();
+await expect(trace.locator('[data-metric="mean"]')).toHaveText("--");
+await button("Close").click();
+await page.getByText("Discard samples",{exact:true}).click();
+await expect(trace).toHaveCount(0);
+await setCount(page, 3);
       await expect(
         row(page).getByRole("button", { name: /^Read row/ }),
       ).toBeDisabled();

@@ -10,9 +10,11 @@ export * from "./result";
 export * from "./connection/slave-address";
 export * from "./connection/tcp-profile";
 export * from "./workspace/workspace-model";
+export * from "./connection/trace-round";
 export * from "./workspace/persistence-version";
 export * from "./workspace/workspace-limits";
 export * from "./connection/device-transfer";
 export * from "./workspace/plugin-values";
 
 export * from "./device-description/model";
+export * from "./workspace/trace-profile";

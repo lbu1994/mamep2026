@@ -15,7 +15,7 @@
  * ③ 启动自动弹出 Connection Settings 不回归 + 全程无 console 错误。
  *
  * 说明：待办条目里的「Plugin Manager」弹窗已于并入 Settings（`SettingsDrawer`），
- * 实际懒加载覆盖层为 4 个：HelpDrawer / SettingsDrawer / WorkspaceImportModal / TraceWindow。
+ * 实际懒加载覆盖层为 4 个：HelpDrawer / SettingsDrawer / WorkspaceImportModal / Studio。
  * 其中 `WorkspaceImportModal` 在 Android 上**不可达**（`androidCapabilities.workspaceImport ===
  * "unsupported"`，文件导入属），故本用例断言其「点击给出能力提示 + 不加载其 chunk」，
  * 而非「能打开」；空闲预取该独立 chunk 属于允许行为，能力不支持时仍不得静默无操作。
@@ -169,7 +169,7 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
 
   // Help/Trace 只能由真实交互触发；Settings/Import 允许首帧后的空闲预取。
   const before = await loadedChunkNames(page);
-  for (const prefix of ["HelpDrawer-", "TraceWindow-"] as const) {
+  for (const prefix of ["HelpDrawer-", "Studio-"] as const) {
     expect(
       before.some((name) => name.startsWith(prefix)),
       `打开前不应预加载 ${prefix}*`,
@@ -205,19 +205,14 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   await expect(settingsDrawer).toBeVisible();
   await closeDrawer(settingsDrawer);
 
-  // Open the existing row menu through its contextmenu event on Android.
+  await page.getByTestId("new-trace").first().click();
+  await waitForChunk(page, "Studio-");
+  await expect(page.locator(".ts-window")).toBeVisible();
   await page
-    .getByRole("checkbox", { name: /drag to reorder/i })
-    .first()
-    .dispatchEvent("contextmenu", { button: 2 });
-  await page.getByRole("menuitem", { name: "Open Trace", exact: true }).click();
-  await waitForChunk(page, "TraceWindow-");
-  await expect(page.locator(".trace-window")).toBeVisible();
-  await page
-    .locator(".trace-window")
+    .locator(".ts-window")
     .getByRole("button", { name: "Close" })
     .click();
-  await expect(page.locator(".trace-window")).toHaveCount(0);
+  await expect(page.locator(".ts-window")).toHaveCount(0);
 
   // ③ 全程无 console 错误。
   expect(session.consoleErrors).toEqual([]);

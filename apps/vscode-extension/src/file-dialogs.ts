@@ -22,7 +22,7 @@ export function fileDialogs(isDev: boolean): Pick<IpcDeps, "saveTextFile" | "ope
       try {
         const uri = await vscode.window.showSaveDialog({
           defaultUri: vscode.Uri.file(options.suggestedName),
-          filters: { CSV: ["csv"], "All Files": ["*"] },
+          filters: { "Trace files": [options.suggestedName.split(".").at(-1) ?? "csv"], "All Files": ["*"] },
         });
         if (uri === undefined) {
           // 用户取消保存对话框：非错误。

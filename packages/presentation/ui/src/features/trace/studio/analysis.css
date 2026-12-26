@@ -1,0 +1,335 @@
+.ts-window {
+  --marker-a: var(--signal-0);
+  --marker-b: var(--signal-1);
+}
+.ts-actions,
+.ts-measures,
+.ts-scope,
+.ts-measurements,
+.ts-measurements article,
+.ts-export header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ts-actions,
+.ts-scope {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+}
+.ts-actions {
+  margin-left: auto;
+}
+.ts-window .ts-actions button,
+.ts-window .ts-scope button {
+  padding: 3px 12px;
+  color: var(--quiet);
+  min-height: 28px;
+}
+.ts-window .ts-actions button[aria-pressed="true"],
+.ts-window .ts-scope button[aria-pressed="true"] {
+  background: var(--mamep-bg-selected);
+  color: var(--action);
+  font-weight: 600;
+}
+.ts-window .ts-actions button:last-child {
+  color: var(--action);
+}
+.ts-analysis {
+  position: relative;
+  flex: none;
+  margin: 11px 14px 0;
+  padding: 10px 12px;
+  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+  max-height: 32%;
+  overflow: auto;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+.ts-window .ts-dismiss {
+  position: absolute;
+  right: 9px;
+  top: 10px;
+}
+.ts-measures {
+  margin-right: 38px;
+  white-space: nowrap;
+  overflow: auto;
+  gap: 5px;
+}
+.ts-measures > span {
+  font-size: 0.92em;
+  color: var(--quiet);
+  padding-left: 8px;
+}
+.ts-measures b,
+.ts-measurements b {
+  font: 600 1em var(--mamep-font-mono);
+  color: var(--mamep-text-primary);
+}
+.ts-window .ts-cursor {
+  padding: 3px 12px 3px 5px;
+  color: var(--ink);
+  background: var(--base);
+  font: 600 13px var(--mamep-font-mono);
+}
+.ts-a {
+  --ink: var(--marker-a);
+}
+.ts-b {
+  --ink: var(--marker-b);
+}
+.ts-cursor strong {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 50%;
+  width: 22px;
+  line-height: 22px;
+}
+.ts-window .ts-cursor[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.ts-measurements {
+  overflow: auto;
+  gap: 10px;
+  margin-top: 8px;
+}
+.ts-measurements article {
+  min-width: 215px;
+  flex: 1;
+  background: var(--base);
+  border-radius: 12px;
+  padding: 8px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ts-measurements strong {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-measurements span {
+  color: var(--quiet);
+  font-size: 0.93em;
+}
+.ts-analysis i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.ts-metrics {
+  margin-top: 7px;
+  overflow: auto;
+  max-height: 115px;
+}
+.ts-metrics table {
+  width: 100%;
+  text-align: right;
+  font-size: 0.94em;
+  border-spacing: 0;
+  white-space: nowrap;
+}
+.ts-metrics th,
+.ts-metrics td {
+  padding: 4px 10px;
+}
+.ts-metrics th:first-child {
+  text-align: left;
+}
+.ts-metrics td {
+  font-family: var(--mamep-font-mono);
+}
+.ts-metrics tr:nth-child(even) {
+  background: var(--base);
+}
+.ts-metrics thead th {
+  background: var(--base);
+  color: var(--quiet);
+  font-weight: 500;
+  position: sticky;
+  top: 0;
+}
+.ts-scope {
+  margin: 1px;
+  background: var(--base);
+  box-shadow: none;
+}
+.ts-export {
+  border: none;
+  margin: 0;
+  padding: 12px 0;
+  min-width: 0;
+}
+.ts-export section {
+  background: var(--mamep-bg-elevated);
+  padding: 11px 15px;
+  border-radius: 16px;
+}
+.ts-export section label {
+  padding: 5px 0;
+}
+.ts-export header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.ts-export header button,
+.ts-modal .ts-download {
+  font: inherit;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  background: var(--mamep-bg-panel);
+  color: var(--action);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+.ts-export-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 21vh;
+  overflow: auto;
+}
+.ts-export .ts-export-list label {
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: var(--mamep-bg-panel);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ts-export .ts-export-list label:has(input:checked) {
+  background: var(--mamep-bg-selected);
+  color: var(--action);
+}
+.ts-export p {
+  font-size: 13px;
+  margin-top: 5px;
+}
+.ts-export p[role="status"] {
+  color: var(--mamep-text-primary);
+  font-weight: 600;
+}
+.ts-window .ts-status {
+  padding-block: 7px;
+}
+.ts-readings {
+  user-select: none;
+}
+.ts-readings th {
+  cursor: pointer;
+}
+.ts-readings tr td[data-mark="true"] {
+  background: var(--mamep-bg-selected);
+  box-shadow: inset 0 -2px var(--action);
+}
+.ts-readings th .ts-col-size {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.ts-readings th .ts-col-size:hover {
+  background: var(--line);
+}
+.ts-plot {
+  overflow: hidden;
+}
+@container (max-width:850px) {
+  .ts-status .ts-memory {
+    display: none;
+  }
+  .ts-actions button span:not(.anticon) {
+    display: none;
+  }
+}
+@container (max-width:560px) {
+  .ts-analysis {
+    margin: 8px 8px 0;
+    padding: 8px;
+  }
+  .ts-window .ts-status {
+    gap: 4px;
+  }
+  .ts-status > span .anticon {
+    display: none;
+  }
+  .ts-window .ts-actions button {
+    padding: 3px;
+    min-width: 30px;
+  }
+  .ts-actions {
+    gap: 1px;
+  }
+  .ts-window .ts-status > span {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .ts-measures {
+    margin-right: 30px;
+  }
+  .ts-window .ts-scope button {
+    padding: 4px 8px;
+  }
+}
+@container (max-width:390px) {
+  .ts-status > span:first-child {
+    display: none;
+  }
+}
+
+.ts-tree-axis {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+
+.ts-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
+}
+.ts-track {
+  display: flex;
+  flex: 1 0 0px;
+  min-height: 150px;
+}
+.ts-timeline {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  height: 25px;
+  flex: none;
+  color: var(--quiet);
+  font: 12px var(--mamep-font-mono);
+  white-space: nowrap;
+  box-shadow:
+    -90px 0 var(--paper),
+    90px 0 var(--paper);
+}
+.ts-timeline span {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 3px;
+}
+.ts-timeline span:first-child {
+  transform: none;
+}
+.ts-timeline span:last-child {
+  transform: translateX(-100%);
+}

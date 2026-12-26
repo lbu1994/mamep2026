@@ -1,0 +1,138 @@
+import type { Archive } from "./history/archive";
+import { newRowId } from "@mamep2026/domain";
+import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import type { SheetId, TraceProfile } from "@mamep2026/domain";
+import { useAppStore } from "../../../state/app-store";
+import type { AppStoreState } from "../../../state/app-store-types";
+
+interface Offline {
+  profile: TraceProfile;
+  sheetId: SheetId;
+  archive: Archive;
+}
+export function archived(id: string) {
+  return useDesk.getState().offline.find((p) => p.profile.id === id);
+}
+export function openHistory(archive: Archive, sheetId: SheetId) {
+  if (fullDesk(useAppStore.getState())) throw RangeError("Window limit");
+  const id = "offline-" + newRowId();
+  const profile = { ...archive.profile, id, open: true };
+  useDesk.setState((s) => ({ offline: [...s.offline, { profile, sheetId, archive }] }));
+  focusWindow(id);
+}
+const useDesk = create(() => ({ offline: [] as Offline[], order: [] as string[] }));
+const sheets = () => useAppStore.getState().workspace.sheets;
+const all = () => sheets().flatMap((sheet) => sheet.traceProfiles ?? []);
+export function fullDesk(s: AppStoreState) {
+  return (
+    useDesk.getState().offline.length +
+      s.workspace.sheets.reduce(
+        (sum, sheet) => sum + (sheet.traceProfiles?.filter((p) => p.open).length ?? 0),
+        0,
+      ) >=
+    8
+  );
+}
+export function useTraceWindows() {
+  const profiles = useAppStore(
+    useShallow((s) =>
+      s.workspace.sheets.flatMap((sheet) => sheet.traceProfiles?.filter((p) => p.open) ?? []),
+    ),
+  );
+  const order = useDesk((s) => s.order);
+  const offline = useDesk((s) => s.offline);
+  return [...profiles, ...offline.map((o) => o.profile)]
+    .map((profile) => ({
+      profile,
+      sheetId:
+        archived(profile.id)?.sheetId ??
+        sheets().find((sheet) => sheet.traceProfiles?.includes(profile))?.sheetId,
+    }))
+    .sort((a, b) => order.indexOf(a.profile.id) - order.indexOf(b.profile.id));
+}
+export function focusWindow(id: string) {
+  const order = useDesk.getState().order;
+  if (order.at(-1) !== id) useDesk.setState({ order: [...order.filter((key) => key !== id).slice(-7), id] });
+}
+function changeProfiles(sheetId: SheetId, update: (profiles: TraceProfile[]) => TraceProfile[]) {
+  const workspace = useAppStore.getState().workspace;
+  const sheet = workspace.sheets.find((s) => s.sheetId === sheetId);
+  if (!sheet) return;
+  const traceProfiles = update(sheet.traceProfiles ?? []);
+  useAppStore.setState({
+    workspace: {
+      ...workspace,
+      updatedAt: Date.now(),
+      sheets: workspace.sheets.map((s) => (s === sheet ? { ...s, traceProfiles } : s)),
+    },
+  });
+}
+export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
+  if (archived(id)) {
+    useDesk.setState((s) => ({
+      offline: s.offline.flatMap((o) =>
+        o.profile.id !== id
+          ? [o]
+          : !patch || patch.open === false
+            ? []
+            : [{ ...o, profile: { ...o.profile, ...patch } }],
+      ),
+    }));
+    return;
+  }
+  const sheet = sheets().find((s) => s.traceProfiles?.some((p) => p.id === id));
+  if (!sheet) return;
+  changeProfiles(sheet.sheetId, (profiles) =>
+    patch === null
+      ? profiles.filter((p) => p.id !== id)
+      : profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+  );
+}
+export function newWindow(sheetId: SheetId) {
+  if (
+    fullDesk(useAppStore.getState()) ||
+    (sheets().find((s) => s.sheetId === sheetId)?.traceProfiles?.length ?? 0) >= 128
+  )
+    return;
+  const profiles = all();
+  let number = 1;
+  while (profiles.some((p) => p.number === number)) number++;
+  const id = "trace-" + newRowId();
+  changeProfiles(sheetId, (entries) => [
+    ...entries,
+    {
+      id,
+      number,
+      name: "Trace " + number,
+      open: true,
+      channels: [],
+      config: { interval: 100, limit: 10000, unit: "points", mode: "continuous" },
+      mode: "wave",
+      format: "value",
+      axis: "elapsed",
+      side: null,
+      split: 60,
+      width: 23,
+      scales: [],
+      columns: [],
+      columnWidths: {},
+      analysis: null,
+      scope: "all",
+      waitSeconds: 0,
+      log: "errors",
+    },
+  ]);
+  focusWindow(id);
+}
+export function openProfile(p: TraceProfile) {
+  if (!p.open) {
+    if (fullDesk(useAppStore.getState())) return;
+    editProfile(p.id, { open: true });
+  }
+  focusWindow(p.id);
+  document.getElementById("window-" + p.id)?.focus();
+}
+export function closeWindow(id: string) {
+  editProfile(id, { open: false });
+}

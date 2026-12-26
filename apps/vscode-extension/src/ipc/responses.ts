@@ -92,6 +92,7 @@ export interface VscodeSessionLike {
 
 /** 扩展宿主侧外部能力（extension.ts 装配真实实现，测试注入 fake）。 */
 export interface IpcDeps {
+  traceDisk?: import("@mamep2026/platform-node").TraceDisk;
   workspace: Pick<
     VscodeWorkspaceRepository,
     "load" | "save" | "clear" | "createBackup" | "recover"

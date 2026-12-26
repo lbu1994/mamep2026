@@ -1,3 +1,4 @@
+import { protectTraces } from "../../features/trace/studio/protection";
 import { popRedo, popUndo } from "@mamep2026/register-table";
 import type { AppStoreState, StoreSetter, StoreReader } from "../app-store-types";
 import {
@@ -22,11 +23,12 @@ export function createHistorySlice(set: StoreSetter, get: StoreReader) {
       if (entry.kind === "sheet") {
         const { sheetId, before } = entry;
         if (before === null) {
+          if (protectTraces(sheetId, () => get().undo())) return;
           // 编辑前表不存在（新增/复制表）：撤销 = 删除该表。
           const removed = removeSheetFromWorkspace(workspace, sheetId, entry.removal);
+          entry = { ...entry, removal: removed.removal };
           workspace = removed.workspace;
           activeSheetId = removed.activeSheetId;
-          entry = { ...entry, removal: removed.removal };
         } else if (entry.removal !== undefined) {
           const restored = restoreRemovedSheet(workspace, entry.removal);
           workspace = restored.workspace;
@@ -60,14 +62,16 @@ export function createHistorySlice(set: StoreSetter, get: StoreReader) {
         redoStack: state.redoStack,
       });
       if (popped.entry === null) return;
-      const entry = popped.entry;
+      let entry = popped.entry;
       let workspace = state.workspace;
       let activeSheetId = state.activeSheetId;
       if (entry.kind === "sheet") {
         const { sheetId, after } = entry;
         if (after === null) {
+          if (protectTraces(sheetId, () => get().redo())) return;
           // 编辑后表不存在（删除表）：重做 = 再次删除。
           const removed = removeSheetFromWorkspace(workspace, sheetId, entry.removal);
+          entry = { ...entry, removal: removed.removal };
           workspace = removed.workspace;
           activeSheetId = removed.activeSheetId;
         } else if (entry.removal !== undefined) {

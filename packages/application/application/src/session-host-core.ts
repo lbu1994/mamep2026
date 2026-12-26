@@ -52,7 +52,9 @@ export interface SessionHostEvents {
   onLog(event: CommunicationLogEvent): void;
   onStateChange(state: ConnectionState): void;
   onPollResult(event: PollResultEvent): void;
-  onTraceSample(sample: TraceSample): void;
+  onTraceSample(
+    sample: TraceSample | import("@mamep2026/domain").TraceRound,
+  ): void;
   onMessage(message: ApplicationMessage): void;
 }
 
@@ -114,6 +116,7 @@ export class SessionHostCore {
       speedMs: number;
       quantity: number;
       identity?: TraceIdentity;
+      progress: { sequence: number; elapsed: number };
       route?: RequestRoute;
     }
   >();
@@ -197,6 +200,7 @@ export class SessionHostCore {
               entry.quantity,
               entry.route,
               entry.identity,
+              entry.progress,
             );
         }
       }
@@ -211,6 +215,11 @@ export class SessionHostCore {
       this.events.onPollResult({ ...event, connectionGeneration });
     });
     this.trace = new TraceCoordinator(session, this.clock);
+    this.trace.onRound((round) => {
+      if (connectionGeneration !== this.connectionGeneration) return;
+      if (round.last) this.traceStop(round.key);
+      this.events.onTraceSample(round);
+    });
     this.trace.onSample((sample) => {
       if (connectionGeneration === this.connectionGeneration)
         this.events.onTraceSample(sample);
@@ -234,6 +243,7 @@ export class SessionHostCore {
             entry.quantity,
             entry.route,
             entry.identity,
+            entry.progress,
           );
         }
       }
@@ -514,6 +524,7 @@ export class SessionHostCore {
           entry.quantity,
           entry.route,
           entry.identity,
+          entry.progress,
         );
       }
     }
@@ -532,7 +543,9 @@ export class SessionHostCore {
     identity?: TraceIdentity,
   ): void {
     const resolvedRoute = route ?? this.session?.getCurrentRoute();
+    const progress = { sequence: 0, elapsed: 0 };
     this.activeTraces.set(key, {
+      progress,
       address,
       speedMs,
       quantity,
@@ -551,7 +564,7 @@ export class SessionHostCore {
       });
       return;
     }
-    this.trace?.start(key, address, speedMs, quantity, resolvedRoute, identity);
+    this.trace?.start(key, address, speedMs, quantity, resolvedRoute, identity, progress);
   }
 
   traceStop(key: string): void {

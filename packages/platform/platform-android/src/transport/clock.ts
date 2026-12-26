@@ -5,6 +5,7 @@
 import type { Clock, TimeoutHandle } from "@mamep2026/communication";
 
 interface TimerApi {
+  performance: { now(): number };
   setTimeout(handler: () => void, timeoutMs: number): unknown;
   clearTimeout(handle: unknown): void;
 }
@@ -13,6 +14,7 @@ const timerApi = globalThis as unknown as TimerApi;
 
 export const androidClock: Clock = {
   now: () => Date.now(),
+  monotonicNow: () => timerApi.performance.now(),
   schedule(callback: () => void, delayMs: number): TimeoutHandle {
     const handle = timerApi.setTimeout(callback, delayMs);
     return {

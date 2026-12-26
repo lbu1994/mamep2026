@@ -1,4 +1,5 @@
 /// <reference types="vite-plugin-electron/electron-env" />
+import { TraceDisk } from "@mamep2026/platform-node";
 
 /**
  * Electron 主进程（docs/TECH_DESIGN.md §6.2、§22.1、§41）。
@@ -223,7 +224,12 @@ function nextEventId(): string {
 }
 
 /** 主进程侧真实依赖：注入可测的 ipc.ts（handleInvoke）。 */
+const traceDisk = new TraceDisk(
+  async () =>
+    (await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] })).filePaths[0],
+);
 const ipcDeps: IpcDeps = {
+  traceDisk,
   appVersion: () => app.getVersion(),
   isPackaged: () => app.isPackaged,
   windowCount: () => BrowserWindow.getAllWindows().length,
@@ -242,7 +248,7 @@ const ipcDeps: IpcDeps = {
         title: "Save file",
         defaultPath: options.suggestedName,
         filters: [
-          { name: "CSV", extensions: ["csv"] },
+          { name: "Trace files", extensions: [options.suggestedName.split(".").at(-1) ?? "csv"] },
           { name: "All Files", extensions: ["*"] },
         ],
       });
@@ -367,6 +373,7 @@ function createWindow(): void {
   // 关闭默认菜单栏（File/Edit/View 等原生菜单），纯调试工具界面不需要
   win.setMenu(null);
   win.on("closed", () => {
+    void traceDisk.dispose();
     mainWindow = null;
   });
 

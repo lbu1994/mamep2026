@@ -1,13 +1,10 @@
+import { Capture } from "../../trace/studio/capture";
+import { Picker } from "../../trace/studio/Dialogs";
+import { newWindow, openProfile, closeWindow } from "../../trace/studio/registry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createEmptyWorkspace } from "@mamep2026/domain";
+import { RegisterAddress, createEmptyWorkspace } from "@mamep2026/domain";
 import { useAppStore } from "../../../state/app-store";
 import { initI18n } from "../../../i18n";
 import { openRegisterType } from "../../../test/register-type-menu";
@@ -47,79 +44,70 @@ describe("register cell hints", () => {
     });
   });
 
-  it("opens Trace from the row menu and preserves the existing model", async () => {
-    const row = firstSheet().rows[0];
-    if (row === undefined) throw new Error("Missing fixture row");
+  function createCapture() {
+    const sheetId = firstSheet().sheetId;
+    for (const [index, row] of firstSheet().rows.entries()) {
+      const address = RegisterAddress.create(index);
+      if (!address.ok) throw Error("Invalid address");
+      row.addressValue = address.value;
+      row.addressDraft = String(index);
+    }
+    act(() => newWindow(sheetId));
+    const profile = firstSheet().traceProfiles?.[0];
+    if (!profile) throw Error("Missing Trace profile");
+    return new Capture(profile.id, sheetId, profile);
+  }
+  it("opens Trace from the toolbar without starting or duplicating the profile", async () => {
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
     expect(screen.queryByRole("columnheader", { name: "TM" })).toBeNull();
-    const handle = screen.getByRole("checkbox", { name: /drag to reorder/i });
-    fireEvent.contextMenu(handle);
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Open Trace" }),
-    );
-    const model = useAppStore.getState().traceWindows[row.rowId];
-    expect(model?.playing).toBe(false);
-    fireEvent.contextMenu(handle);
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Open Trace" }),
-    );
-    expect(useAppStore.getState().traceWindows[row.rowId]).toBe(model);
-    act(() => useAppStore.getState().closeTraceWindow(row.rowId));
-    expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
+    fireEvent.click(await screen.findByTestId("new-trace"));
+    const profile = firstSheet().traceProfiles?.[0];
+    if (!profile) throw Error("Missing Trace profile");
+    expect(new Capture(profile.id, firstSheet().sheetId, profile).active).toBe(false);
+    act(() => openProfile(profile));
+    expect(firstSheet().traceProfiles?.[0]).toBe(profile);
+    expect(firstSheet().traceProfiles).toHaveLength(1);
+    act(() => closeWindow(profile.id));
+    expect(firstSheet().traceProfiles?.[0]?.open).toBe(false);
   });
-
-  it("disables new Trace for multi-register strings and explains why", async () => {
+  it("disables multi-register strings in the picker and explains why", async () => {
     const row = firstSheet().rows[0];
-    if (row === undefined) throw new Error("Missing fixture row");
-    useAppStore.getState().updateRow(row.rowId, (current) => ({
-      ...current,
-      dataType: "string",
-      registerCount: 2,
-    }));
-    render(<RegisterTable sheetId={firstSheet().sheetId} />);
-    fireEvent.contextMenu(
-      screen.getByRole("checkbox", { name: /drag to reorder/i }),
-    );
-    const item = await screen.findByRole("menuitem", { name: "Open Trace" });
-    expect(item.getAttribute("aria-disabled")).toBe("true");
-    const user = userEvent.setup();
-    await user.hover(screen.getByText("Open Trace"));
-    expect((await screen.findByRole("tooltip")).textContent).toContain(
-      "multi-register strings",
-    );
-    fireEvent.click(item);
-    expect(useAppStore.getState().traceWindows[row.rowId]).toBeUndefined();
+    if (!row) throw Error("Missing row");
+    useAppStore
+      .getState()
+      .updateRow(row.rowId, (current) => ({ ...current, dataType: "string", registerCount: 2 }));
+    const capture = createCapture();
+    render(<Picker capture={capture} close={vi.fn()} />);
+    const box = await screen.findByRole("checkbox");
+    expect(box.hasAttribute("disabled")).toBe(true);
+    expect(box.closest("label")?.title).toContain("multi-register strings");
+    fireEvent.click(box);
+    expect(capture.channels).toEqual([]);
   });
-
   it.each([false, true])(
-    "opens only the context row with previous multi-selection=%s",
+    "adds just the chosen row with prior multi-selection=%s",
     async (selected) => {
       const workspace = createEmptyWorkspace();
-      const sheet = workspace.sheets[0];
-      const first = sheet?.rows[0];
-      const second = sheet?.rows[1];
-      if (!sheet || !first || !second) throw new Error("Missing fixture rows");
+      const sheet = workspace.sheets[0],
+        first = sheet?.rows[0],
+        second = sheet?.rows[1];
+      if (!sheet || !first || !second) throw Error("Missing rows");
       sheet.rows = [first, second];
-      useAppStore.setState({
-        workspace,
-        selectedRowIds: selected ? [first.rowId, second.rowId] : [first.rowId],
-      });
-      render(<RegisterTable sheetId={sheet.sheetId} />);
-      const handles = screen.getAllByRole("checkbox", {
-        name: /drag to reorder/i,
-      });
-      const handle = handles[1];
-      if (!handle) throw new Error("Missing second row handle");
-      fireEvent.contextMenu(handle);
-      fireEvent.click(
-        await screen.findByRole("menuitem", { name: "Open Trace" }),
-      );
-      expect(Object.keys(useAppStore.getState().traceWindows)).toEqual([
-        second.rowId,
-      ]);
-      expect(useAppStore.getState().selectedRowIds).toEqual(
-        selected ? [first.rowId, second.rowId] : [second.rowId],
-      );
+      const selectedRowIds = selected ? [first.rowId, second.rowId] : [first.rowId];
+      useAppStore.setState({ workspace, selectedRowIds });
+      const capture = createCapture();
+      const release = capture.mount();
+      try {
+        render(<Picker capture={capture} close={vi.fn()} />);
+        const box = (await screen.findAllByRole("checkbox"))[1];
+        if (!box) throw Error("Missing second choice");
+        fireEvent.click(box);
+        fireEvent.click(screen.getByRole("button", { name: "Add channels (1)" }));
+        expect(capture.channels.map((c) => c.rowId)).toEqual([second.rowId]);
+        expect(useAppStore.getState().selectedRowIds).toEqual(selectedRowIds);
+      } finally {
+        release();
+      }
     },
   );
 
@@ -129,20 +117,14 @@ describe("register cell hints", () => {
     const button = screen.getByRole("button", { name: /^Read row 1/ });
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(
-      document.querySelector(
-        ".register-table__cell-hint .register-table__wp-hint-anchor",
-      ),
+      document.querySelector(".register-table__cell-hint .register-table__wp-hint-anchor"),
     ).toBeNull();
     const reasonId = button.getAttribute("aria-describedby");
     expect(reasonId).not.toBeNull();
-    expect(document.getElementById(reasonId ?? "")?.textContent).toContain(
-      "Connect the device",
-    );
+    expect(document.getElementById(reasonId ?? "")?.textContent).toContain("Connect the device");
 
     await user.hover(button);
-    expect((await screen.findByRole("tooltip")).textContent).toContain(
-      "Connect the device",
-    );
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Connect the device");
     expect(screen.getByRole("button", { name: /^Read row 1/ })).toBe(button);
     await user.unhover(button);
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
@@ -188,7 +170,9 @@ describe("register cell hints", () => {
     await user.hover(header.querySelector("span") ?? header);
     expect(screen.queryByRole("tooltip")).toBeNull();
 
-    const cell = screen.getByRole("combobox", { name: "Type" }).closest<HTMLElement>("[data-column-key]");
+    const cell = screen
+      .getByRole("combobox", { name: "Type" })
+      .closest<HTMLElement>("[data-column-key]");
     if (!cell) throw new Error("Missing Type cell");
     const menu = await openRegisterType(cell);
     const option = menu.getByRole("menuitemcheckbox", { name: "Binary" });
