@@ -20,6 +20,7 @@ export const enCommon = {
   sidebar: {
     workspace: "Workspace",
     registerTables: "Register tables",
+    trace: "Trace",
     pluginFeatures: "Plugin features",
     resetWidth: "Restore default sidebar width",
     workbench: "Modbus workbench",

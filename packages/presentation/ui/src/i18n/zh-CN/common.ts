@@ -16,6 +16,7 @@ export const zhCommon = {
   sidebar: {
     workspace: "工作区",
     registerTables: "寄存器表",
+    trace: "数据追踪",
     pluginFeatures: "插件功能",
     resetWidth: "恢复侧栏默认宽度",
     workbench: "Modbus 调试工作台",

@@ -24,15 +24,20 @@ export function openHistory(archive: Archive, sheetId: SheetId) {
 const useDesk = create(() => ({ offline: [] as Offline[], order: [] as string[] }));
 const sheets = () => useAppStore.getState().workspace.sheets;
 const all = () => sheets().flatMap((sheet) => sheet.traceProfiles ?? []);
-export function fullDesk(s: AppStoreState) {
+export const MAX_TRACE_PROFILES = 128;
+function fullDesk(s: AppStoreState, offlineCount = useDesk.getState().offline.length) {
   return (
-    useDesk.getState().offline.length +
+    offlineCount +
       s.workspace.sheets.reduce(
         (sum, sheet) => sum + (sheet.traceProfiles?.filter((p) => p.open).length ?? 0),
         0,
       ) >=
     8
   );
+}
+export function useTraceWindowsFull() {
+  const offlineCount = useDesk((s) => s.offline.length);
+  return useAppStore((s) => fullDesk(s, offlineCount));
 }
 export function useTraceWindows() {
   const profiles = useAppStore(
@@ -89,10 +94,10 @@ export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
       : profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
   );
 }
-export function newWindow(sheetId: SheetId) {
+export function newWindow(sheetId: SheetId, title = "Trace") {
   if (
     fullDesk(useAppStore.getState()) ||
-    (sheets().find((s) => s.sheetId === sheetId)?.traceProfiles?.length ?? 0) >= 128
+    (sheets().find((s) => s.sheetId === sheetId)?.traceProfiles?.length ?? 0) >= MAX_TRACE_PROFILES
   )
     return;
   const profiles = all();
@@ -104,7 +109,7 @@ export function newWindow(sheetId: SheetId) {
     {
       id,
       number,
-      name: "Trace " + number,
+      name: title + " " + number,
       open: true,
       channels: [],
       config: { interval: 100, limit: 10000, unit: "points", mode: "continuous" },

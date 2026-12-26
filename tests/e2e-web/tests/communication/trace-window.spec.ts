@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -15,7 +16,47 @@ function firstRow(page: Page) {
     .first();
 }
 
-test("Toolbar opens Trace and Play keeps the page responsive", async ({ page }) => {
+test("Trace lists configurations across tables and manages them in the drawer", async ({ page }) => {
+  await openApp(page);
+  const group = page.getByRole("region", { name: "Trace", exact: true });
+  const create = group.getByRole("button", { name: "New Trace" });
+  const close = page.locator(".ts-window").getByRole("button", { name: "Close", exact: true });
+  await create.click();
+  await close.click();
+  await addHoldingTable(page);
+  await create.click();
+  await expect(group.getByRole("button", { name: "Trace 2 · HOLDING REGISTERS 2 · Open" })).toBeVisible();
+  await group.getByRole("button", { name: "Manage configuration Trace 2" }).click();
+  const remove = page.getByRole("menuitem", { name: "Delete configuration" });
+  await expect(remove).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await close.click();
+  await group.getByRole("button", { name: "Manage configuration Trace 1" }).click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename" });
+  await rename.getByRole("textbox").fill("Voltage");
+  await rename.getByRole("button", { name: "Apply" }).click();
+  await expect(rename).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const drawer = page.getByRole("button", { name: "Open table list" });
+  await drawer.click();
+  await group.getByRole("button", { name: "Voltage · HOLDING REGISTERS 1 · Closed" }).click();
+  await expect(group).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Voltage" })).toBeVisible();
+  await close.click();
+  await drawer.click();
+  await group.getByRole("button", { name: "Manage configuration Voltage" }).click();
+  await remove.click();
+  await page.getByRole("dialog", { name: "Delete configuration" })
+    .getByRole("button", { name: "Delete configuration" }).click();
+  await expect(group.getByText("Voltage")).toHaveCount(0);
+  await expect(group.getByText("Trace 2")).toBeVisible();
+  await create.click();
+  await expect(group).toBeHidden();
+  await expect(page.locator(".ts-window")).toBeVisible();
+});
+
+test("Sidebar opens Trace and Play keeps the page responsive", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`PAGEERROR: ${String(error)}`));
   page.on("console", (message) => {
@@ -46,7 +87,8 @@ test("Toolbar opens Trace and Play keeps the page responsive", async ({ page }) 
   await expect(page.getByRole("menuitem").first()).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Open Trace", exact: true })).toHaveCount(0);
   await page.mouse.click(15, 15);
-  await page.getByTestId("new-trace").first().click();
+  await expect(page.locator(".table-toolbar").getByTestId("new-trace")).toHaveCount(0);
+  await page.getByRole("region", { name: "Trace" }).getByTestId("new-trace").click();
   const trace = page.locator(".ts-window");
   const button = (name: string) => trace.getByRole("button", { name, exact: true }).first();
   await button("Add channels").click();
@@ -88,22 +130,11 @@ test("Toolbar opens Trace and Play keeps the page responsive", async ({ page }) 
   expect(errors).toEqual([]);
 });
 async function activate(page: Page, open: boolean) {
-  if (open) {
-    const title = page.locator(".ts-window").last().locator(".ts-title");
-    const box = await title.boundingBox();
-    if (!box) throw Error("Missing title");
-    await page.mouse.move(box.x + 100, box.y + 18);
-    await page.mouse.down();
-    await page.mouse.move(130, 210, { steps: 5 });
-    await page.mouse.up();
-  }
-  await page.getByRole("button", { name: "Manage Trace windows" }).first().click();
-  await page
-    .getByText("Trace 1 " + String.fromCharCode(183) + (open ? " Open" : " Closed"), {
-      exact: true,
-    })
-    .hover();
-  await page.getByText(open ? "Show window" : "Reopen", { exact: true }).click();
+  const item = page.getByRole("region", { name: "Trace" }).getByRole("button", {
+    name: open ? /^Trace 1 · .* · Open$/ : /^Trace 1 · .* · Closed$/,
+  });
+  await expect(item).toHaveAccessibleDescription(open ? "Show window" : "Reopen");
+  await item.click();
 }
 test("existing Trace moves forward without remounting or resetting its position", async ({
   page,
@@ -119,7 +150,7 @@ test("existing Trace moves forward without remounting or resetting its position"
   if (!box) throw new Error("Missing Trace title");
   await page.mouse.move(box.x + 30, box.y + 10);
   await page.mouse.down();
-  await page.mouse.move(box.x - 210, box.y + 110, { steps: 4 });
+  await page.mouse.move(box.x + 180, box.y + 110, { steps: 4 });
   await page.mouse.up();
   const position = await firstWindow.boundingBox();
   // A property on this node proves React keeps the same mounted window.

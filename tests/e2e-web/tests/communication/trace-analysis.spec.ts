@@ -181,9 +181,8 @@ test("Restores layout and channels without collecting or restoring readings", as
   await shot(page, "restored");
   await button("关闭").click();
   await expect(studio).toHaveCount(0);
-  await page.getByRole("button", { name: "Trace 窗口管理" }).first().click();
-  await page.getByText("Trace 1 · 已关闭").hover();
-  await page.getByText("重新打开", { exact: true }).click();
+  await page.getByRole("region", { name: "数据追踪" })
+    .getByRole("button", { name: /^数据追踪 1 · .* · 已关闭$/ }).click();
   await expect(studio.locator(".ts-state")).toHaveText("已停止");
   await expect(studio.locator(".ts-channel")).toHaveCount(3);
 });

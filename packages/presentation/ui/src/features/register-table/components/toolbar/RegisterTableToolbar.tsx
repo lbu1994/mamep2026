@@ -8,7 +8,6 @@ import {
   TableOutlined,
   SwapOutlined,
 } from "@ant-design/icons";
-import { TraceButton } from "../../../trace/studio/TraceButton";
 import { TableHeading } from "./TableHeading";
 import type { useRegisterTable } from "../../hooks/useRegisterTable";
 
@@ -72,7 +71,6 @@ export function RegisterTableToolbar({ model }: { model: ReturnType<typeof useRe
             setOpenMenu(null);
           }}
         >
-          <TraceButton sheetId={model.tableContributionsModel.sheetId} />
           {directActions.map(({ item }) => (
             <Button
               key={item.key}

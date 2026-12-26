@@ -48,7 +48,9 @@ test("sidebar panels and the active capsule follow the theme in the desktop and 
     const style = getComputedStyle(item, "::before");
     return [style.width, style.height, style.backgroundColor];
   });
-  await expect(panels).toHaveCount(2);
+  await expect(panels).toHaveCount(3);
+  await expect(panels.nth(1)).toHaveAccessibleName("Trace");
+  await expect(panels.nth(1).getByRole("button", { name: "New Trace" })).toBeVisible();
   await expect(panels.first()).toHaveCSS("background-color", "rgb(243, 246, 249)");
   await expect(panels.last()).toHaveCSS("border-radius", "18px");
   await expect(selected).toHaveCSS("border-radius", "999px");

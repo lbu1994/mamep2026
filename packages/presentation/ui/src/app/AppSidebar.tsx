@@ -1,4 +1,5 @@
 import { openPluginPage } from "../features/plugin/tool-windows";
+import { TraceSidebar } from "../features/trace/studio/TraceSidebar";
 import type { MenuProps } from "antd/es/menu";
 import Button from "antd/es/button";
 import Dropdown from "antd/es/dropdown";
@@ -369,6 +370,11 @@ export function useSidebar(
         {tablesSection}
         {renderSheetMenu(coreGroups, groupTables)}
       </div>
+      <TraceSidebar
+        sheets={sheetGroupsModel.sheetMeta}
+        currentSheet={toolPagesModel.activeTool === null ? sheetGroupsModel.currentSheet : undefined}
+        onOpen={() => setMobileSidebarOpen(false)}
+      />
       {toolsSection}
     </div>
   );

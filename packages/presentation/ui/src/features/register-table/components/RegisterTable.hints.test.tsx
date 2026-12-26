@@ -1,6 +1,7 @@
 import { Capture } from "../../trace/studio/capture";
 import { Picker } from "../../trace/studio/Dialogs";
-import { newWindow, openProfile, closeWindow } from "../../trace/studio/registry";
+import { newWindow, closeWindow } from "../../trace/studio/registry";
+import { TraceSidebar } from "../../trace/studio/TraceSidebar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,6 +25,28 @@ function firstSheet() {
   if (sheet === undefined) throw new Error("Missing fixture sheet");
   return sheet;
 }
+
+it("opens Trace from the sidebar without starting or duplicating the profile", () => {
+  initI18n();
+  useAppStore.setState({ workspace: createEmptyWorkspace(), host: null });
+  const sheet = firstSheet();
+  const onOpen = vi.fn();
+  const view = render(<TraceSidebar sheets={[sheet]} currentSheet={sheet} onOpen={onOpen} />);
+  fireEvent.click(screen.getByTestId("new-trace"));
+  const profile = firstSheet().traceProfiles?.[0];
+  if (!profile) throw Error("Missing Trace profile");
+  expect(new Capture(profile.id, sheet.sheetId, profile).active).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: /^Trace 1 · .* · Open$/ }));
+  expect(firstSheet().traceProfiles?.[0]).toBe(profile);
+  expect(firstSheet().traceProfiles).toHaveLength(1);
+  act(() => closeWindow(profile.id));
+  expect(firstSheet().traceProfiles?.[0]?.open).toBe(false);
+  view.rerender(<TraceSidebar sheets={[sheet]} currentSheet={undefined} onOpen={onOpen} />);
+  expect(screen.getByTestId("new-trace").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /^Trace 1 · .* · Closed$/ }));
+  expect(firstSheet().traceProfiles).toEqual([profile]);
+  expect(onOpen).toHaveBeenCalledTimes(3);
+});
 
 describe("register cell hints", () => {
   beforeEach(() => {
@@ -57,18 +80,10 @@ describe("register cell hints", () => {
     if (!profile) throw Error("Missing Trace profile");
     return new Capture(profile.id, sheetId, profile);
   }
-  it("opens Trace from the toolbar without starting or duplicating the profile", async () => {
+  it("keeps Trace out of the table toolbar and columns", () => {
     render(<RegisterTable sheetId={firstSheet().sheetId} />);
     expect(screen.queryByRole("columnheader", { name: "TM" })).toBeNull();
-    fireEvent.click(await screen.findByTestId("new-trace"));
-    const profile = firstSheet().traceProfiles?.[0];
-    if (!profile) throw Error("Missing Trace profile");
-    expect(new Capture(profile.id, firstSheet().sheetId, profile).active).toBe(false);
-    act(() => openProfile(profile));
-    expect(firstSheet().traceProfiles?.[0]).toBe(profile);
-    expect(firstSheet().traceProfiles).toHaveLength(1);
-    act(() => closeWindow(profile.id));
-    expect(firstSheet().traceProfiles?.[0]?.open).toBe(false);
+    expect(screen.queryByTestId("new-trace")).toBeNull();
   });
   it("disables multi-register strings in the picker and explains why", async () => {
     const row = firstSheet().rows[0];

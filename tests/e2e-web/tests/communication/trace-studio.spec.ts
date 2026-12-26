@@ -178,7 +178,7 @@ test("Two windows on the same row can pause independently", async ({ page }) => 
   const title = first.locator(".ts-title");
   await title.hover({ position: { x: 120, y: 18 } });
   await page.mouse.down();
-  await page.mouse.move(160, 300, { steps: 8 });
+  await page.mouse.move(450, 300, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await title.boundingBox())?.y).toBeGreaterThan(240);
   await page.getByTestId("new-trace").first().click();

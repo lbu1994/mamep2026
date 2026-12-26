@@ -6,7 +6,7 @@
 
 **Base behavior**　原行菜单打开单行 [Memory Trace](../../../../packages/presentation/ui/src/features/trace/TraceWindow.tsx)，界面以采样列表、速度滑块和平均值为主。
 
-**Current behavior**　[工具栏入口](../../../../packages/presentation/ui/src/features/trace/studio/TraceButton.tsx)左侧新建，右侧管理本表配置。已打开的窗口可以前置并聚焦，已关闭的配置可以重新打开或删除。重开后历史为空。标题栏显示所属表和采样状态。
+**Current behavior**　[左侧栏「数据追踪」组](../../../../packages/presentation/ui/src/features/trace/studio/TraceSidebar.tsx)位于寄存器表下方。组头的「＋」为当前表新建窗口，未选中寄存器表时禁用。组内逐项显示配置名和所属表名。点击配置可前置并聚焦已打开的窗口，或重新打开已关闭的窗口。配置菜单支持重命名，关闭窗口后可删除配置。重开后历史为空。标题栏显示所属表和采样状态。
 
 [窗口](../../../../packages/presentation/ui/src/features/trace/studio/Studio.tsx)使用胶囊按钮切换视图、游标测量及统计。底部[分析卡片](../../../../packages/presentation/ui/src/features/trace/studio/Analysis.tsx)与图表、数据列表共享轮次和通道颜色。A、B 使用固定身份色，区间底色使用当前主题强调色。拖动绘图区之间的分隔条可调整高度，双击分隔条恢复等高。通道卡片的复选框同步控制图、表和分析的可见性。
 
