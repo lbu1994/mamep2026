@@ -1,9 +1,7 @@
 .ts-window,
 .ts-modal {
-  --action: color-mix(in srgb, var(--ant-color-primary) 62%, var(--mamep-text-primary));
-}
-[data-mamep-theme="dark"] :is(.ts-window, .ts-modal) {
-  --action: color-mix(in srgb, var(--ant-color-primary) 35%, var(--mamep-text-primary));
+  --action: color-mix(in srgb, var(--ant-color-primary) 38%, var(--mamep-text-primary));
+  --ts-selection: color-mix(in srgb, var(--ant-color-primary) 11%, var(--mamep-bg-elevated));
 }
 .ts-window {
   --signal-0: #0066c6;
@@ -188,7 +186,7 @@
   background: color-mix(in srgb, var(--success) 10%, var(--paper));
 }
 .ts-frozen {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   color: var(--action);
 }
 .ts-title button {
@@ -314,10 +312,11 @@
 }
 .ts-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding-block: 14px;
 }
-.ts-dialog label {
+.ts-dialog :is(label, .ts-number-field) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -326,8 +325,7 @@
   background: var(--mamep-bg-elevated);
   border-radius: 14px;
 }
-.ts-dialog input:not([type="checkbox"]),
-.ts-dialog select {
+.ts-dialog input:not([type="checkbox"], [type="number"]) {
   border: 1px solid var(--mamep-border-default);
   border-radius: 999px;
   background: var(--mamep-bg-panel);
@@ -360,11 +358,11 @@
   padding: 12px;
 }
 .ts-budget summary,
-.ts-budget button {
+.ts-budget > button {
   cursor: pointer;
   color: var(--action);
 }
-.ts-budget button {
+.ts-budget > button {
   background: transparent;
   border: 0;
   padding: 4px 0;
@@ -373,11 +371,8 @@
 .ts-budget > * + * {
   margin-top: 8px;
 }
-.ts-budget label {
+.ts-budget :is(label, .ts-number-field) {
   padding: 0;
-}
-.ts-budget input {
-  width: 7em;
 }
 .ts-choices {
   overflow: auto;
@@ -395,8 +390,8 @@
   background: var(--mamep-bg-hover);
 }
 .ts-choices label:has(input:checked) {
-  background: var(--mamep-bg-selected);
-  border-color: var(--ant-color-primary-border);
+  background: var(--ts-selection);
+  border-color: var(--ant-color-primary);
 }
 .ts-choices strong {
   margin-right: auto;

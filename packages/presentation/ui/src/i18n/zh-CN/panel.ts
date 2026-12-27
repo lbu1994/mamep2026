@@ -1,5 +1,9 @@
 export const zhPanel = {
   trace: {
+    increase: "增加",
+    decrease: "减少",
+    recordMinutes: "每段时长",
+    recordMegabytes: "每段大小",
     triggerTitle: "触发采样",
     trButton: "触发",
     trOnce: "单次触发",

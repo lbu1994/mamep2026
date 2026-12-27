@@ -1,3 +1,4 @@
+import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { traceUnavailableReason } from "../trace-availability";
 import { editProfile } from "./registry";
@@ -117,17 +118,14 @@ export function Preferences({ capture, close }: DialogProps) {
       }}
     >
       <div className="ts-dialog">
-        <label>
-          {t("trace.interval")} (ms)
-          <input
-            type="number"
-            min={1}
-            max={60000}
-            disabled={locked && config.unit === "seconds"}
-            value={config.interval}
-            onChange={(e) => set({ ...config, interval: Number(e.target.value) })}
-          />
-        </label>
+        <TraceNumber
+          label={t("trace.interval") + " (ms)"}
+          min={1}
+          max={60000}
+          disabled={locked && config.unit === "seconds"}
+          value={config.interval}
+          onChange={(input) => set({ ...config, interval: Number(input.value) })}
+        />
         <label>
           {t("trace.mode")}
           <select
@@ -144,16 +142,14 @@ export function Preferences({ capture, close }: DialogProps) {
             <option value="single">{t("trace.single")}</option>
           </select>
         </label>
-        <label>
-          {t("trace.bufferSize")}
-          <input
-            type="number"
-            min={1}
-            max={10000000}
-            disabled={locked}
-            value={config.limit}
-            onChange={(e) => set({ ...config, limit: Number(e.target.value) })}
-          />
+        <TraceNumber
+          label={t("trace.bufferSize")}
+          min={1}
+          max={10000000}
+          disabled={locked}
+          value={config.limit}
+          onChange={(input) => set({ ...config, limit: Number(input.value) })}
+        >
           <select
             aria-label={t("trace.capacityUnit")}
             disabled={locked}
@@ -168,7 +164,7 @@ export function Preferences({ capture, close }: DialogProps) {
             <option value="points">{t("trace.points")}</option>
             <option value="seconds">{t("trace.seconds")}</option>
           </select>
-        </label>
+        </TraceNumber>
         <p>
           {t("trace.estimate")} ·{" "}
           {config.unit === "points"
@@ -179,16 +175,13 @@ export function Preferences({ capture, close }: DialogProps) {
         {locked && <p>{t("trace.locked")}</p>}
         <details className="ts-budget">
           <summary>{t("trace.advanced")}</summary>
-          <label>
-            {t("trace.waitSeconds")}
-            <input
-              type="number"
-              min={0}
-              max={86400}
-              value={waitSeconds}
-              onChange={(e) => wait(e.target.valueAsNumber)}
-            />
-          </label>
+          <TraceNumber
+            label={t("trace.waitSeconds")}
+            min={0}
+            max={86400}
+            value={Number.isFinite(waitSeconds) ? waitSeconds : ""}
+            onChange={(input) => wait(input.valueAsNumber)}
+          />
           <label>
             {t("trace.log")}
             <select
@@ -209,16 +202,14 @@ export function Preferences({ capture, close }: DialogProps) {
           <summary>{t("trace.memory")}</summary>
           <p>{t("trace.usage", { used: usedMB.toFixed(2), reserved: reservedMB.toFixed(2) })}</p>
           {(["windowMB", "totalMB"] as const).map((key) => (
-            <label key={key}>
-              {t("trace." + key)} (MB)
-              <input
-                type="number"
-                min={key === "windowMB" ? 16 : 32}
-                max={key === "windowMB" ? max : 2 * max}
-                value={limits[key]}
-                onChange={(e) => change({ ...limits, [key]: Number(e.target.value) })}
-              />
-            </label>
+            <TraceNumber
+              key={key}
+              label={t("trace." + key) + " (MB)"}
+              min={key === "windowMB" ? 16 : 32}
+              max={key === "windowMB" ? max : 2 * max}
+              value={limits[key]}
+              onChange={(input) => change({ ...limits, [key]: Number(input.value) })}
+            />
           ))}
           <button type="button" onClick={() => change(defaults)}>
             {t("trace.defaults")}
@@ -267,26 +258,21 @@ export function Editor({ capture, channel, close }: DialogProps & { channel: Cha
           <input maxLength={20} value={next.unit} onChange={(e) => set({ ...next, unit: e.target.value })} />
         </label>
         {(["scale", "offset", "group"] as const).map((key) => (
-          <label key={key}>
-            {t("trace." + key)}
-            <input
-              type="number"
-              step={key === "group" ? 1 : "any"}
-              value={Number.isFinite(next[key]) ? next[key] : ""}
-              onChange={(e) => set({ ...next, [key]: e.target.valueAsNumber })}
-            />
-          </label>
-        ))}
-        <label>
-          {t("trace.axisId")}
-          <input
-            type="number"
-            min={1}
-            max={32}
-            value={next.axisId ?? 1}
-            onChange={(e) => set({ ...next, axisId: Number(e.target.value) })}
+          <TraceNumber
+            key={key}
+            label={t("trace." + key)}
+            {...(key === "group" ? { min: 1, max: 32 } : { step: "any" })}
+            value={Number.isFinite(next[key]) ? next[key] : ""}
+            onChange={(input) => set({ ...next, [key]: input.valueAsNumber })}
           />
-        </label>
+        ))}
+        <TraceNumber
+          label={t("trace.axisId")}
+          min={1}
+          max={32}
+          value={next.axisId ?? 1}
+          onChange={(input) => set({ ...next, axisId: Number(input.value) })}
+        />
         <label>
           {t("trace.traceWidth")}
           <select value={next.stroke ?? 2} onChange={(e) => set({ ...next, stroke: Number(e.target.value) })}>

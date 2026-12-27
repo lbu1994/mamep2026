@@ -1,3 +1,4 @@
+import { TraceNumber } from "../controls/TraceNumber";
 import { useOverlayClose } from "../../../../shared/overlay/overlay-close";
 import { useTraceDisk } from "../useTraceDisk";
 import { useState } from "react";
@@ -89,32 +90,32 @@ export function Recording({ capture, view, close }: { capture: Capture; view: Vi
             </select>
           </label>
           {options.split !== "none" && (
-            <label>
-              <input
-                type="number"
-                min="1"
-                value={options.split === "time" ? options.minutes : options.mb}
-                onChange={(e) =>
-                  edit({ [options.split === "time" ? "minutes" : "mb"]: Number(e.target.value) })
-                }
-              />
+            <TraceNumber
+              label={t(options.split === "time" ? "trace.recordMinutes" : "trace.recordMegabytes")}
+              min={1}
+              max={100000}
+              value={options.split === "time" ? options.minutes : options.mb}
+              onChange={(input) =>
+                edit({ [options.split === "time" ? "minutes" : "mb"]: Number(input.value) })
+              }
+            >
               {options.split === "time" ? "min" : "MB"}
-            </label>
+            </TraceNumber>
           )}
         </section>
         <section>
           {(["limit", "global", "free"] as const).map((key) => (
-            <label key={key}>
-              {t("trace.record" + key.charAt(0).toUpperCase() + key.slice(1))}
-              <input
-                type="number"
-                min="0.01"
-                step="0.1"
-                value={options[key]}
-                onChange={(e) => edit({ [key]: Number(e.target.value) })}
-              />{" "}
+            <TraceNumber
+              key={key}
+              label={t("trace.record" + key.charAt(0).toUpperCase() + key.slice(1))}
+              min={0.01}
+              max={100000}
+              step={0.1}
+              value={options[key]}
+              onChange={(input) => edit({ [key]: Number(input.value) })}
+            >
               GB
-            </label>
+            </TraceNumber>
           ))}
           <label>
             {t("trace.recordPolicy")}

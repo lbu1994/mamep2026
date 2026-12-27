@@ -1,3 +1,4 @@
+import { TraceNumber } from "../controls/TraceNumber";
 import { useOverlayClose } from "../../../../shared/overlay/overlay-close";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,15 +33,12 @@ function Columns({ map, set, groups }: { map: Mapping; set: (v: Partial<Mapping>
           </select>
         </label>
         {map.time === -2 && (
-          <label>
-            ms
-            <input
-              type="number"
-              min="1"
-              value={map.period}
-              onChange={(e) => set({ period: Number(e.target.value) })}
-            />
-          </label>
+          <TraceNumber
+            label={t("trace.historyPeriod") + " (ms)"}
+            min={1}
+            value={map.period}
+            onChange={(input) => set({ period: Number(input.value) })}
+          />
         )}
         {map.time >= 0 && (
           <>
@@ -301,31 +299,25 @@ export function HistoryDialog({ capture, close }: { capture: Capture; close: () 
               </select>
             </label>
           )}
-          <label>
-            {t("trace.historyStart")}
-            <input
-              type="number"
-              min="0"
-              value={start}
-              onChange={(e) => {
-                skip(Number(e.target.value));
-                show(null);
-              }}
-            />
-          </label>
-          <label>
-            {t("trace.historyCount")}
-            <input
-              type="number"
-              min="1"
-              max="100000"
-              value={limit}
-              onChange={(e) => {
-                cap(Number(e.target.value));
-                show(null);
-              }}
-            />
-          </label>
+          <TraceNumber
+            label={t("trace.historyStart")}
+            min={0}
+            value={start}
+            onChange={(input) => {
+              skip(Number(input.value));
+              show(null);
+            }}
+          />
+          <TraceNumber
+            label={t("trace.historyCount")}
+            min={1}
+            max={100000}
+            value={limit}
+            onChange={(input) => {
+              cap(Number(input.value));
+              show(null);
+            }}
+          />
         </section>
         <Columns {...{ map, set, groups }} />
         {preview && (

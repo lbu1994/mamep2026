@@ -1,3 +1,4 @@
+import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { archiveFile } from "./history/archive";
 import { newRowId } from "@mamep2026/domain";
@@ -145,16 +146,10 @@ function RangeOptions({
         </select>
       </label>
       {(scope === "numbers" || scope === "time") && (
-        <label>
-          <input
-            aria-label={t("trace.from")}
-            type="number"
-            value={start}
-            onChange={(e) => from(e.target.value)}
-          />{" "}
-          —{" "}
-          <input aria-label={t("trace.to")} type="number" value={end} onChange={(e) => to(e.target.value)} />
-        </label>
+        <div className="ts-bounds">
+          <TraceNumber label={t("trace.from")} value={start} onChange={(input) => from(input.value)} />
+          <TraceNumber label={t("trace.to")} value={end} onChange={(input) => to(input.value)} />
+        </div>
       )}
       <p>
         {rows.length

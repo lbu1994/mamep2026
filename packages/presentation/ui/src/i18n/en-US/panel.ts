@@ -1,5 +1,9 @@
 export const enPanel = {
   trace: {
+    increase: "Increase",
+    decrease: "Decrease",
+    recordMinutes: "Segment duration",
+    recordMegabytes: "Segment size",
     triggerTitle: "Trigger capture",
     trButton: "Trigger",
     trOnce: "Single",

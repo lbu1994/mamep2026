@@ -22,11 +22,10 @@
 .th-row > .ts-segments {
   margin: 0 auto 0 0;
 }
-.th-row button:last-child {
+.th-row > button:last-child {
   margin-left: auto;
 }
-.ts-window .th-find input,
-.ts-window .th-find select {
+.ts-window .th-find input[type="datetime-local"] {
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--base);
@@ -35,11 +34,8 @@
   min-height: 32px;
   max-width: 170px;
 }
-.th-row input[type="number"] {
-  width: 76px;
-}
-.th-row label input[type="number"] {
-  width: 58px;
+.ts-window .th-find select {
+  max-width: min(100%, 14em);
 }
 .th-results {
   margin-top: 7px;
@@ -51,7 +47,7 @@
   color: var(--action);
 }
 .th-row button[aria-pressed="true"] {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
 }
 .th-results span {
   background: var(--base);
@@ -84,11 +80,8 @@
   flex-wrap: wrap;
   max-width: 100%;
 }
-.th-dialog select {
-  max-width: 100%;
-}
-.ts-modal .th-dialog input[type="number"] {
-  width: 90px;
+.th-dialog .ts-number-field {
+  width: 100%;
 }
 .th-dialog .th-columns {
   width: 100%;
@@ -99,7 +92,7 @@
   color: var(--mamep-text-secondary);
 }
 .ts-modal .th-dialog section .th-pick {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   color: var(--action);
   border-radius: 30px;
   padding: 8px 14px;

@@ -1,3 +1,4 @@
+import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -95,15 +96,13 @@ export function Columns({ view, close }: { view: View; close: () => void }) {
             </label>
             {s.lower !== null &&
               (["lower", "upper"] as const).map((k) => (
-                <label key={k}>
-                  {t("trace." + k)}
-                  <input
-                    type="number"
-                    step="any"
-                    value={Number.isFinite(s[k]) ? (s[k] ?? "") : ""}
-                    onChange={(e) => update(s, { [k]: e.target.valueAsNumber })}
-                  />
-                </label>
+                <TraceNumber
+                  key={k}
+                  label={t("trace." + k)}
+                  step="any"
+                  value={Number.isFinite(s[k]) ? (s[k] ?? "") : ""}
+                  onChange={(input) => update(s, { [k]: input.valueAsNumber })}
+                />
               ))}
           </section>
         ))}

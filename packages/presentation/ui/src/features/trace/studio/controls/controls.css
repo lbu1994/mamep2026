@@ -1,0 +1,205 @@
+.ts-modal,
+.ts-window {
+  --ts-control-height: 34px;
+  --ts-step-width: 32px;
+  --ts-focus: color-mix(in srgb, var(--ant-color-primary) 60%, var(--mamep-text-primary));
+}
+
+.ts-number-field,
+.ts-bounds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.ts-bounds {
+  justify-content: space-between;
+}
+.ts-modal .ts-number-field > label {
+  padding: 0;
+  background: none;
+  margin-inline-end: auto;
+}
+.ts-dialog .ts-number-field {
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+.ts-number,
+:is(.ts-dialog, .tt-cards, .th-find) select {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--ts-control-height);
+  box-sizing: border-box;
+  border: 1px solid var(--mamep-border-region);
+  border-radius: 12px;
+  background: var(--mamep-bg-panel);
+  color: var(--mamep-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ts-dialog, .tt-cards, .th-find) select {
+  gap: 10px;
+  justify-content: space-between;
+  padding: 5px 9px 5px 12px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+:is(.ts-dialog, .tt-cards, .th-find) option {
+  background: var(--mamep-bg-elevated);
+  color: var(--mamep-text-primary);
+}
+
+/* Keep native keyboard navigation and the platform picker on older WebViews. */
+@supports (appearance: base-select) {
+  :is(.ts-dialog, .tt-cards, .th-find) select,
+  :is(.ts-dialog, .tt-cards, .th-find) select::picker(select) {
+    appearance: base-select;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) select::picker-icon {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -4px 3px 0 auto;
+    border: solid var(--action);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) select:open::picker-icon {
+    transform: rotate(225deg);
+    margin-block-start: 4px;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--mamep-border-region);
+    border-radius: 15px;
+    background: var(--mamep-bg-elevated);
+    box-shadow: var(--mamep-shadow-overlay);
+    max-height: min(45dvh, 24em);
+    max-width: calc(100vw - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) option {
+    min-height: var(--ts-control-height);
+    padding: 5px 12px 5px 8px;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    cursor: pointer;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) option:checked {
+    background: var(--ts-selection);
+    font-weight: 600;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) option::checkmark {
+    color: var(--action);
+    font-weight: 700;
+  }
+  :is(.ts-dialog, .tt-cards, .th-find) option:enabled:hover {
+    background: color-mix(in srgb, var(--ant-color-primary) 16%, var(--mamep-bg-elevated));
+  }
+}
+:is(.ts-dialog, .tt-cards, .th-find) :is(select, option):disabled {
+  color: var(--mamep-text-disabled);
+  cursor: default;
+}
+.ts-number {
+  padding: 2px;
+  gap: 2px;
+}
+.ts-number input[type="number"] {
+  appearance: textfield;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  width: 9ch;
+  min-width: 0;
+  min-height: calc(var(--ts-control-height) - 6px);
+  flex: 1;
+}
+.ts-dialog .ts-number input {
+  width: 12ch;
+}
+.ts-number input::-webkit-inner-spin-button,
+.ts-number input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.ts-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  background: var(--ts-selection);
+  border-radius: 9px;
+}
+.ts-stepper::before {
+  content: "";
+  height: 1em;
+  width: 1px;
+  background: var(--mamep-border-strong);
+}
+.ts-stepper button:first-child {
+  order: -1;
+}
+:is(.ts-modal, .ts-window) .ts-stepper button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--action);
+  min-width: var(--ts-step-width);
+  min-height: calc(var(--ts-control-height) - 6px);
+  padding: 0;
+  border-radius: 9px;
+  border: 0;
+  cursor: pointer;
+}
+.ts-stepper button .anticon {
+  font-size: 14px;
+}
+.ts-number .ts-stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ts-number .ts-stepper button:enabled:hover {
+  background: color-mix(in srgb, var(--ant-color-primary) 13%, transparent);
+}
+.ts-number .ts-stepper button:enabled:active {
+  background: var(--action);
+  color: var(--mamep-bg-elevated);
+}
+.ts-number:has(input:enabled):hover,
+:is(.ts-dialog, .tt-cards, .th-find) select:enabled:hover {
+  border-color: var(--ant-color-primary);
+}
+:is(.ts-dialog, .tt-cards, .th-find) :is(select, option, .ts-stepper button):focus-visible,
+.ts-number:has(input:focus),
+:is(.ts-dialog, .tt-cards, .th-find) select:open {
+  outline: 2px solid var(--ts-focus);
+  outline-offset: -2px;
+}
+.ts-number input[type="number"]:focus {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .ts-modal,
+  .ts-window {
+    --ts-control-height: 50px;
+    --ts-step-width: 44px;
+  }
+}
+@media (prefers-contrast: more) {
+  .ts-number,
+  :is(.ts-dialog, .tt-cards, .th-find) select {
+    border-color: currentColor;
+  }
+}

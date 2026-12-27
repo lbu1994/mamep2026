@@ -48,6 +48,47 @@ async function screenshot(page: Page, name: string) {
       animations: "disabled",
     });
 }
+test("Trace settings keep keyboard entry, step limits and linked trigger percentages", async ({ page }) => {
+  const studio = await open(page, []);
+  await studio.getByRole("button", { name: "Sampling settings", exact: true }).click();
+  const modal = page.locator(".ts-modal");
+  const interval = modal.getByRole("spinbutton", { name: "Interval (ms)" });
+  const steps = modal.locator(".ts-number").filter({
+    has: page.getByRole("spinbutton", { name: "Interval (ms)" }),
+  });
+  const stepper = steps.locator(".ts-stepper");
+  const tint = () => stepper.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const lightTint = await tint();
+  expect(lightTint).not.toBe("rgba(0, 0, 0, 0)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(tint).not.toBe(lightTint);
+  await interval.fill("1");
+  await expect(steps.getByRole("button", { name: "Decrease" })).toBeDisabled();
+  await steps.getByRole("button", { name: "Increase" }).press("Enter");
+  await expect(interval).toHaveValue("2");
+  await interval.press("ArrowDown");
+  await expect(interval).toHaveValue("1");
+  await interval.fill("60000");
+  await expect(steps.getByRole("button", { name: "Increase" })).toBeDisabled();
+  const mode = modal.getByRole("combobox", { name: "Capture mode" });
+  await mode.click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(mode).toHaveValue("single");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(studio.getByRole("spinbutton", { name: "Interval" })).toHaveValue("100");
+
+  await studio.getByRole("button", { name: "Trigger capture", exact: true }).click();
+  await modal.getByRole("button", { name: "Buffer %" }).click();
+  const before = modal.locator(".ts-number-field").filter({ hasText: "Before" });
+  await before.getByRole("button", { name: "Increase" }).click();
+  await expect(modal.getByLabel("Before", { exact: true })).toHaveValue("31");
+  await expect(modal.getByLabel("After", { exact: true })).toHaveValue("69");
+  await page.setViewportSize({ width: 360, height: 740 });
+  const form = modal.locator(".tt-cards");
+  await expect.poll(() => form.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
 test("Multi-channel sampling shares live, frozen and split data", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));

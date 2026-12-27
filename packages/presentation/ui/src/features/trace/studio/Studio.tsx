@@ -42,6 +42,7 @@ import { ExportDialog } from "./ExportDialog";
 import "./analysis.css";
 import "./studio.css";
 import "./panels.css";
+import "./controls/controls.css";
 
 type Prompt = { action: "clear" | "close" | "play"; resume: boolean };
 function Status({ capture, view, onExport }: { capture: Capture; view: View; onExport: () => void }) {

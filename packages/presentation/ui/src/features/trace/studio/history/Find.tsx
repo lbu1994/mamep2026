@@ -1,3 +1,4 @@
+import { TraceNumber } from "../controls/TraceNumber";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LeftOutlined, RightOutlined, CloseOutlined } from "@ant-design/icons";
@@ -38,13 +39,23 @@ function Jump({ view }: { view: View }) {
         {view.clock !== "no" && <option value="elapsed">{t("trace.elapsed")} ms</option>}
         {view.clock === "wall" && <option value="timestamp">{t("trace.clock")}</option>}
       </select>
-      <input
-        aria-label={t("trace.hitTarget")}
-        type={axis === "timestamp" ? "datetime-local" : "number"}
-        step="any"
-        value={target}
-        onChange={(e) => set(e.target.value)}
-      />
+      {axis === "timestamp" ? (
+        <input
+          aria-label={t("trace.hitTarget")}
+          type="datetime-local"
+          step="any"
+          value={target}
+          onChange={(e) => set(e.target.value)}
+        />
+      ) : (
+        <TraceNumber
+          inline
+          label={t("trace.hitTarget")}
+          step="any"
+          value={target}
+          onChange={(input) => set(input.value)}
+        />
+      )}
       <button className="ts-primary" disabled={!row}>
         {t("trace.hitJump")}
       </button>
@@ -119,25 +130,27 @@ export function Find({ capture, view }: { capture: Capture; view: View }) {
               ))}
             </select>
             {op !== "missing" && (
-              <input
-                aria-label={t("trace.hitValue")}
-                type="number"
+              <TraceNumber
+                inline
+                label={t("trace.hitValue")}
                 value={low}
-                onChange={(e) => setLow(Number(e.target.value))}
+                onChange={(input) => setLow(Number(input.value))}
               />
             )}
             {range && (
-              <input
-                aria-label={t("trace.hitMax")}
-                type="number"
+              <TraceNumber
+                inline
+                label={t("trace.hitMax")}
                 value={high}
-                onChange={(e) => setHigh(Number(e.target.value))}
+                onChange={(input) => setHigh(Number(input.value))}
               />
             )}
-            <label>
-              {t("trace.hitMin")}{" "}
-              <input type="number" min="1" value={min} onChange={(e) => setMin(Number(e.target.value))} />
-            </label>
+            <TraceNumber
+              label={t("trace.hitMin")}
+              min={1}
+              value={min}
+              onChange={(input) => setMin(Number(input.value))}
+            />
             <select
               value={unit}
               aria-label={t("trace.hitMin")}

@@ -30,7 +30,7 @@
 }
 .ts-window .ts-actions button[aria-pressed="true"],
 .ts-window .ts-scope button[aria-pressed="true"] {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   color: var(--action);
   font-weight: 600;
 }
@@ -172,7 +172,7 @@
   padding: 11px 15px;
   border-radius: 16px;
 }
-.ts-export section label {
+.ts-export section :is(label, .ts-number-field) {
   padding: 5px 0;
 }
 .ts-export header {
@@ -207,7 +207,7 @@
   overflow-wrap: anywhere;
 }
 .ts-export .ts-export-list label:has(input:checked) {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   color: var(--action);
 }
 .ts-export p {
@@ -228,7 +228,7 @@
   cursor: pointer;
 }
 .ts-readings tr td[data-mark="true"] {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   box-shadow: inset 0 -2px var(--action);
 }
 .ts-readings th .ts-col-size {

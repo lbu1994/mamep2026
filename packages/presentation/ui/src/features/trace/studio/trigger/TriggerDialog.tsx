@@ -1,3 +1,4 @@
+import { TraceNumber } from "../controls/TraceNumber";
 import { useTraceDisk } from "../useTraceDisk";
 import { useOverlayClose } from "../../../../shared/overlay/overlay-close";
 import { useState } from "react";
@@ -106,21 +107,21 @@ function Rules({ rule, edit, capture }: { rule: TraceTrigger; edit: Edit; captur
             ))}
           </select>
           {r.op !== "missing" && (
-            <input
-              type="number"
+            <TraceNumber
               step="any"
               value={Number.isFinite(r.low) ? r.low : ""}
-              aria-label={t("trace.trThreshold")}
-              onChange={(e) => update(i, { low: e.target.valueAsNumber })}
+              inline
+              label={t("trace.trThreshold")}
+              onChange={(input) => update(i, { low: input.valueAsNumber })}
             />
           )}
           {["inside", "outside", "enter", "exit"].includes(r.op) && (
-            <input
-              type="number"
+            <TraceNumber
               step="any"
               value={Number.isFinite(r.high) ? r.high : ""}
-              aria-label={t("trace.hitMax")}
-              onChange={(e) => update(i, { high: e.target.valueAsNumber })}
+              inline
+              label={t("trace.hitMax")}
+              onChange={(input) => update(i, { high: input.valueAsNumber })}
             />
           )}
           {rules.length > 1 && (
@@ -135,14 +136,12 @@ function Rules({ rule, edit, capture }: { rule: TraceTrigger; edit: Edit; captur
         </div>
       ))}
       <div className="tt-fields">
-        <label>
-          {t("trace.hitMin")}
-          <input
-            type="number"
-            min={1}
-            value={rule.sustain || ""}
-            onChange={(e) => edit({ sustain: Number(e.target.value) })}
-          />
+        <TraceNumber
+          label={t("trace.hitMin")}
+          min={1}
+          value={rule.sustain || ""}
+          onChange={(input) => edit({ sustain: Number(input.value) })}
+        >
           <select
             aria-label={t("trace.hitMin")}
             value={rule.unit}
@@ -151,27 +150,22 @@ function Rules({ rule, edit, capture }: { rule: TraceTrigger; edit: Edit; captur
             <option value="points">{t("trace.points")}</option>
             <option>ms</option>
           </select>
-        </label>
-        <label>
-          {t("trace.trHysteresis")}
-          <input
-            type="number"
-            min={0}
-            step="any"
-            value={rule.hysteresis}
-            onChange={(e) => edit({ hysteresis: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          {t("trace.trInterval")}
-          <input
-            type="number"
-            min={0}
-            value={rule.holdoff}
-            onChange={(e) => edit({ holdoff: Number(e.target.value) })}
-          />{" "}
+        </TraceNumber>
+        <TraceNumber
+          label={t("trace.trHysteresis")}
+          min={0}
+          step="any"
+          value={rule.hysteresis}
+          onChange={(input) => edit({ hysteresis: Number(input.value) })}
+        />
+        <TraceNumber
+          label={t("trace.trInterval")}
+          min={0}
+          value={rule.holdoff}
+          onChange={(input) => edit({ holdoff: Number(input.value) })}
+        >
           ms
-        </label>
+        </TraceNumber>
       </div>
     </section>
   );
@@ -209,27 +203,26 @@ function RangeCard({ rule, edit, capture }: { rule: TraceTrigger; edit: Edit; ca
       </header>
       <div className="tt-fields">
         {(["before", "after"] as const).map((key) => (
-          <label key={key}>
-            {t(key === "before" ? "trace.trBefore" : "trace.trAfter")}
-            <input
-              type="number"
-              min={0}
-              max={ratio ? 100 : 86400000}
-              value={rule[key]}
-              onChange={(e) => {
-                const amount = Number(e.target.value);
-                edit(
-                  ratio
-                    ? {
-                        before: key === "before" ? amount : 100 - amount,
-                        after: key === "after" ? amount : 100 - amount,
-                      }
-                    : { [key]: amount },
-                );
-              }}
-            />
+          <TraceNumber
+            key={key}
+            label={t(key === "before" ? "trace.trBefore" : "trace.trAfter")}
+            min={0}
+            max={ratio ? 100 : 86400000}
+            value={rule[key]}
+            onChange={(input) => {
+              const amount = Number(input.value);
+              edit(
+                ratio
+                  ? {
+                      before: key === "before" ? amount : 100 - amount,
+                      after: key === "after" ? amount : 100 - amount,
+                    }
+                  : { [key]: amount },
+              );
+            }}
+          >
             {unit}
-          </label>
+          </TraceNumber>
         ))}
         <strong>
           {t("trace.trPlan")} {plan.count.toLocaleString()} {t("trace.points")} ·{" "}

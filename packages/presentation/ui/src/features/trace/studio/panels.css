@@ -125,7 +125,7 @@
   border-radius: 14px 14px 0 0;
 }
 .ts-side header button {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
   color: var(--action);
   border-radius: 50%;
 }
@@ -345,7 +345,7 @@
   background: var(--base);
 }
 .ts-readings tr[aria-selected="true"] td {
-  background: var(--mamep-bg-selected);
+  background: var(--ts-selection);
 }
 @container (max-width:950px) {
   .ts-window .ts-long {

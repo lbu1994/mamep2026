@@ -67,7 +67,7 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
   await expect(page.locator(".ts-window")).toHaveCount(3);
   await offline.press("Control+g");
   await offline.getByLabel("目标位置").fill("5");
-  await offline.locator(".th-find form button").click();
+  await offline.locator(".th-find form").getByRole("button", { name: "跳转", exact: true }).click();
   await expect(offline.locator('tr[aria-selected="true"]')).toHaveAttribute("data-round", "5");
   await offline.press("Control+f");
   await expect(offline.getByLabel("比较值")).toBeVisible();
