@@ -1,6 +1,6 @@
 import * as assert from "assert";
 import { createHash } from "node:crypto";
-import { RTU_ROUTE, sleep, rpcEnvelope, sessionStats, rtuProfile, registerRow } from "./helpers";
+import { RTU_ROUTE, rpcEnvelope, sessionStats, rtuProfile, registerRow } from "./helpers";
 
 /**
  * 宿主侧插件执行面闭环：经真实 HostMessage RPC 路径验证
@@ -97,6 +97,48 @@ export function activate(ctx) {
   };
   const TRANSFORM_ID = "fixture-offset:offset";
 
+  type PluginHostState = {
+    plugins?: Array<{
+      pluginId?: string;
+      stage?: string;
+      contributions?: { addressTransformIds?: string[] };
+    }>;
+  };
+  const pluginHostState = async (): Promise<PluginHostState> => {
+    const state = await rpcEnvelope("plugin-host-state");
+    assert.strictEqual(state.type, "response", `plugin-host-state: ${JSON.stringify(state)}`);
+    return state.payload as PluginHostState;
+  };
+
+  const waitForPluginState = async (
+    predicate: (state: PluginHostState) => boolean,
+    description: string,
+  ): Promise<PluginHostState> => {
+    const deadline = Date.now() + 10_000;
+    let state = await pluginHostState();
+    while (!predicate(state) && Date.now() < deadline) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      state = await pluginHostState();
+    }
+    assert.ok(predicate(state), `${description}: ${JSON.stringify(state)}`);
+    return state;
+  };
+
+  const expectTransformActive = async (): Promise<void> => {
+    const state = await waitForPluginState(
+      (candidate) => {
+        const plugin = candidate.plugins?.find((entry) => entry.pluginId === manifest.id);
+        return (
+          plugin?.stage === "active" &&
+          JSON.stringify(plugin.contributions?.addressTransformIds) === JSON.stringify([TRANSFORM_ID])
+        );
+      },
+      "plugin host state after install",
+    );
+    const plugin = state.plugins?.find((entry) => entry.pluginId === manifest.id);
+    assert.deepStrictEqual(plugin?.contributions?.addressTransformIds, [TRANSFORM_ID]);
+  };
+
   const readAt = async (address: number): Promise<unknown> => {
     const read = await rpcEnvelope("session-read-row", {
       row: registerRow(address, ""),
@@ -137,8 +179,8 @@ export function activate(ctx) {
     },
   });
   assert.strictEqual(saved.type, "response", "plugin-store-save should succeed");
-  // 宿主侧插件执行面经 ipc 回调异步同步（onPluginStoreSaved → HostPluginRuntime.sync）。
-  await sleep(1500);
+  // 查询会等待 HostPluginRuntime.sync，并确认变换已真正注册，避免固定时长等待造成全量负载下的竞态。
+  await expectTransformActive();
 
   try {
     // 2. 连接 RTU，种子寄存器：地址 0 = 0x1111、地址 1 = 0x2222。
@@ -181,7 +223,10 @@ export function activate(ctx) {
       data: { schemaVersion: 0, plugins: [] },
     });
     assert.strictEqual(cleared.type, "response", "plugin-store-save (uninstall) should succeed");
-    await sleep(1500);
+    await waitForPluginState(
+      (state) => !state.plugins?.some((entry) => entry.pluginId === manifest.id),
+      "plugin host state after uninstall",
+    );
 
     const reconnect = await rpcEnvelope("session-connect", {
       portId: "FAKE-1",

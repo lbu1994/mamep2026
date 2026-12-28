@@ -112,6 +112,8 @@ export function useTableGroups(
       <Dropdown
         trigger={["click"]}
         align={SIDEBAR_MENU_ALIGN}
+        destroyOnHidden
+        transitionName=""
         menu={{
           items: [
             groupingItem(groupTables, setGroupTables),

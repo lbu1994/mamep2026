@@ -4,7 +4,7 @@
  * 事件剥壳投递、白名单键、非法消息忽略。
  */
 import { describe, expect, it } from "vitest";
-import { HOST_MESSAGE_PROTOCOL_VERSION } from "@mamep2026/platform-api";
+import { HOST_MESSAGE_PROTOCOL_VERSION, parseHostMessage } from "@mamep2026/platform-api";
 import { createVscodeBridge, type VsCodeApi } from "./vscode-bridge";
 
 function createHarness() {
@@ -24,6 +24,36 @@ function createHarness() {
 }
 
 describe("createVscodeBridge（HostMessage v0 编解码）", () => {
+  it("traceDisk 按消息 ID 关联回复，保留取消状态并拒绝错误版本", async () => {
+    const { posted, bridge, dispatch } = createHarness();
+    if (!bridge.traceDisk) throw new Error("缺少 traceDisk");
+    const command = { version: 1, op: "check", key: "capture" } as const;
+    const payload = { version: 1, state: "cancelled", bytes: 0, firstSegment: 1 };
+    const reply = (index: number, version: number) => {
+      const request = parseHostMessage(posted[index]);
+      if (!request.ok) throw new Error("无效的 Trace 请求");
+      expect(request.value).toMatchObject({
+        type: "request",
+        kind: "trace-disk",
+        payload: command,
+      });
+      dispatch({
+        protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+        type: "response",
+        messageId: request.value.messageId,
+        kind: "trace-disk",
+        ok: true,
+        payload: { ...payload, version },
+      });
+    };
+    const first = bridge.traceDisk(command);
+    const second = bridge.traceDisk(command);
+    reply(1, 2);
+    reply(0, 1);
+    await expect(second).rejects.toThrow(/version/);
+    await expect(first).resolves.toEqual(payload);
+  });
+
   it("loads the host workspace with an empty request", async () => {
     const { posted, bridge, dispatch } = createHarness();
     const promise = bridge.workspaceLoad();
@@ -483,6 +513,7 @@ describe("createVscodeBridge（HostMessage v0 编解码）", () => {
         "sessionTcpConnect",
         "sessionUpdatePollingTargets",
         "sessionWriteRow",
+        "traceDisk",
         "workspaceClear",
         "workspaceLoad",
         "workspaceRecovery",

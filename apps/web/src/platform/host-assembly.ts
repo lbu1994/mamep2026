@@ -271,7 +271,10 @@ function wireHost(
   // 主界面就绪门只等待 Host 已接线且工作区完整加载/校验完成。工作区仍是外壳布局、
   // Tab、表和行的唯一事实源，所以它必须在首次显示真实外壳前落定；插件恢复不再阻塞。
   // 超时兜底：仓储/桥挂起时按上限强制切换，避免骨架常驻。取消后不再写 UI。
-  const workspaceSettled = applyWorkspace(host, sinks);
+  let shouldPromptConnection = true;
+  const workspaceSettled = applyWorkspace(host, sinks).then((prompt) => {
+    shouldPromptConnection = prompt;
+  });
   void gateWithTimeout(
     workspaceSettled,
     deps.shellReadyTimeoutMs ?? SHELL_READY_TIMEOUT_MS,
@@ -287,12 +290,15 @@ function wireHost(
         detail: `timeout=${timedOutAfterMs}ms`,
       });
     }
-    if (!host.isMockMode) {
-      // 弹窗不依赖插件恢复完成，只需确保连接动作读取最新 pluginsReady。
-      // 与插件恢复并行调度，避免其表单代码在插件落定后才形成最后一轮长任务。
+    if (!host.isMockMode && shouldPromptConnection) {
+      // 先让主界面完成首帧，再在短暂空闲后打开连接设置。弹窗行为不变，
+      // 但表单依赖不再抢占首屏传输与绘制预算；已有内容的工作区不打断用户。
       const cancelModal = (deps.scheduleAfterPaint ?? scheduleAfterPaint)(
         () => {
-          if (!signal.aborted) sinks.setConnectionModalOpen(true);
+          const timer = setTimeout(() => {
+            if (!signal.aborted) sinks.setConnectionModalOpen(true);
+          }, 3000);
+          backgroundCleanups.add(() => clearTimeout(timer));
         },
       );
       backgroundCleanups.add(cancelModal);
@@ -469,7 +475,7 @@ function gateWithTimeout(
 async function applyWorkspace(
   host: AppHost,
   sinks: HostAssemblySinks,
-): Promise<void> {
+): Promise<boolean> {
   try {
     markStartup("workspace-start");
     const result = await host.loadWorkspace();
@@ -517,9 +523,25 @@ async function applyWorkspace(
         });
       }
     }
+    return result.ok ? shouldPromptConnection(result.value) : true;
   } catch {
     sinks.setLoaded();
+    return true;
   }
+}
+
+/** 仅对尚未配置任何寄存器数据的工作区自动提示连接，避免恢复已有工作时打断用户。 */
+function shouldPromptConnection(workspace: Workspace): boolean {
+  return !workspace.sheets.some((sheet) =>
+    sheet.rows.some(
+      (row) =>
+        row.addressValue !== null ||
+        row.name.trim().length > 0 ||
+        row.comment.trim().length > 0 ||
+        row.cellText.length > 0 ||
+        row.registerValues !== null,
+    ),
+  );
 }
 
 /** 装配失败：提示可读原因 + 置失败态（应用继续以「无 Host」运行，连接等入口自然不可用）。 */

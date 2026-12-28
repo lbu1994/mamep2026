@@ -1,5 +1,8 @@
 import { expect, type Page } from "../helpers/test";
 import { join } from "node:path";
+
+export const traceUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
+
 export async function shot(page: Page, key: string) {
   if (process.env.TRACE_SCREENSHOTS)
     await page.screenshot({
@@ -8,7 +11,7 @@ export async function shot(page: Page, key: string) {
     });
 }
 export async function start(page: Page) {
-  await page.goto("http://localhost:5173/?mockTransport=1");
+  await page.goto(traceUrl);
   await expect(page.locator(".ant-layout-header")).toContainText("已连接", { timeout: 15000 });
   const names = ["A 相电压", "B 相电压", "C 相电压"];
   for (const [index, name] of names.entries()) {

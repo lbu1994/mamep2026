@@ -17,7 +17,9 @@ test("empty-address rows disable Read/Write/WP with an explanatory tooltip", asy
   await openApp(page);
 
   // mock 模式默认表已预填分类寄存器（前 N 行有地址）；新增一行保证为空地址行。
+  await expect(page.locator(".ant-table-tbody [data-row-key]").first()).toBeVisible();
   await page.keyboard.press("Control+i");
+  await expect(page.locator(".table-toolbar__info").last()).toContainText("26 rows");
   await page
     .locator(
       ".register-table-tabs .ant-tabs-content-active .ant-table-tbody-virtual-holder",
@@ -25,7 +27,15 @@ test("empty-address rows disable Read/Write/WP with an explanatory tooltip", asy
     .evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
-  const row = page.locator(".ant-table-tbody [data-row-key]").last();
+  // mock 场景会预填 25 行，Ctrl+I 按当前选区插入，不保证新行位于表尾。
+  // 用禁用的 Read 控件定位刚插入的空地址行，避免误取最后一行合法地址。
+  const insertedRow = page
+    .locator(".ant-table-tbody [data-row-key]")
+    .filter({ has: page.locator(".register-table__row-action--read:disabled") })
+    .last();
+  const rowKey = await insertedRow.getAttribute("data-row-key");
+  if (rowKey === null) throw new Error("new empty row has no row key");
+  const row = page.locator(`[data-row-key="${rowKey}"]`);
   const readBtn = row.getByRole("button", { name: /^Read row / });
   const writeBtn = row.getByRole("button", { name: /^Write row / });
   await expect(readBtn).toBeDisabled();

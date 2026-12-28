@@ -79,6 +79,7 @@ export async function addHoldingTable(scope: Page | Frame) {
     .getByRole("menuitem", {
       name: /Holding registers · R\/W|多个保持寄存器（读\/写）|保持寄存器 · 读写/,
     })
+    .last()
     .click();
 }
 

@@ -338,42 +338,48 @@ describe("startAppHost", () => {
   });
 
   it("成功路径：主界面就绪后恢复插件并接入非关键服务", async () => {
-    const { host } = makeFakeHost();
-    const deps = makeDeps({
-      loadHostFactory: async () => () => asHost(host),
-    });
-    const controller = new AbortController();
+    vi.useFakeTimers();
+    try {
+      const { host } = makeFakeHost();
+      const deps = makeDeps({
+        loadHostFactory: async () => () => asHost(host),
+      });
+      const controller = new AbortController();
 
-    await startAppHost(deps, controller.signal);
+      await startAppHost(deps, controller.signal);
 
-    await vi.waitFor(() => {
-      expect(host.startPlugins).toHaveBeenCalledTimes(1);
-      expect(deps.sinks.setPluginsReady).toHaveBeenCalledWith(true);
-      expect(host.subscribeCommLog).toHaveBeenCalledTimes(1);
-      expect(host.subscribePollResult).toHaveBeenCalledTimes(1);
-    });
-    expect(deps.sinks.setDataTypeResolver).toHaveBeenCalledWith(
-      deps.context.dataTypeResolver,
-    );
-    expect(deps.sinks.setHost).toHaveBeenCalledWith(asHost(host));
-    expect(deps.sinks.setActiveHost).toHaveBeenCalledWith(asHost(host));
-    expect(host.subscribeMessage).toHaveBeenCalledTimes(1);
-    expect(host.subscribeSaveStatus).toHaveBeenCalledTimes(1);
-    expect(host.subscribeConnectionState).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => {
+        expect(host.startPlugins).toHaveBeenCalledTimes(1);
+        expect(deps.sinks.setPluginsReady).toHaveBeenCalledWith(true);
+        expect(host.subscribeCommLog).toHaveBeenCalledTimes(1);
+        expect(host.subscribePollResult).toHaveBeenCalledTimes(1);
+      });
+      expect(deps.sinks.setDataTypeResolver).toHaveBeenCalledWith(
+        deps.context.dataTypeResolver,
+      );
+      expect(deps.sinks.setHost).toHaveBeenCalledWith(asHost(host));
+      expect(deps.sinks.setActiveHost).toHaveBeenCalledWith(asHost(host));
+      expect(host.subscribeMessage).toHaveBeenCalledTimes(1);
+      expect(host.subscribeSaveStatus).toHaveBeenCalledTimes(1);
+      expect(host.subscribeConnectionState).toHaveBeenCalledTimes(1);
 
-    await vi.waitFor(() => {
-      expect(deps.sinks.setLoaded).toHaveBeenCalledTimes(1);
-    });
-    expect(deps.sinks.setWorkspace).toHaveBeenCalledTimes(1);
-    expect(deps.sinks.setWorkspaceRecovery).toHaveBeenCalledWith(null);
-    // 非 mock：启动自动弹出 Connection Settings（与外壳同一批更新，不再「外壳先出现、弹窗后弹」）。
-    expect(deps.sinks.setConnectionModalOpen).toHaveBeenCalledWith(true);
-    expect(host.connect).not.toHaveBeenCalled();
-    // 就绪门：工作区加载落定后才切换外壳（未就绪时不得 ready，否则外壳会先渲染
-    // 默认工作区，出现「侧栏/Tab/底部面板先默认后切换」的首屏闪烁）。
-    await vi.waitFor(() => {
-      expect(deps.sinks.setHostStatus).toHaveBeenLastCalledWith("ready");
-    });
+      await vi.waitFor(() => {
+        expect(deps.sinks.setLoaded).toHaveBeenCalledTimes(1);
+      });
+      expect(deps.sinks.setWorkspace).toHaveBeenCalledTimes(1);
+      expect(deps.sinks.setWorkspaceRecovery).toHaveBeenCalledWith(null);
+      // 非 mock：首屏完成后再弹出 Connection Settings，避免表单依赖抢占首屏预算。
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(deps.sinks.setConnectionModalOpen).toHaveBeenCalledWith(true);
+      expect(host.connect).not.toHaveBeenCalled();
+      // 就绪门：工作区加载落定后才切换外壳（未就绪时不得 ready，否则外壳会先渲染
+      // 默认工作区，出现「侧栏/Tab/底部面板先默认后切换」的首屏闪烁）。
+      await vi.waitFor(() => {
+        expect(deps.sinks.setHostStatus).toHaveBeenLastCalledWith("ready");
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("插件恢复和非关键服务在 ready 之后的首屏任务中启动", async () => {

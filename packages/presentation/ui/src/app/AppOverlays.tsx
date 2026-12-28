@@ -6,40 +6,34 @@ import {
 } from "../features/trace/studio/protection";
 import { useTraceWindows } from "../features/trace/studio/registry";
 import { useAppStore } from "../state/app-store";
-import { lazy, memo, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import Drawer from "antd/es/drawer";
 import Modal from "antd/es/modal";
 import Typography from "antd/es/typography";
 import { AppShortcutLayer } from "../shared/keyboard/AppShortcutLayer";
-import {
-  loadConnectionSettingsModalModule,
-  loadSettingsDrawerModule,
-  loadWorkspaceImportModalModule,
-} from "../shared/overlay/overlay-modules";
 import { BottomPanel } from "./AppWorkspace";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
 const ConnectionSettingsModal = lazy(() =>
-  loadConnectionSettingsModalModule().then((m) => ({
-    default: memo(m.ConnectionSettingsModal),
-  })),
+  import("./DeferredConnectionSettingsModal"),
 );
 
 const WorkspaceImportModal = lazy(() =>
-  loadWorkspaceImportModalModule().then((m) => ({
-    default: m.WorkspaceImportModal,
-  })),
+  import("./DeferredWorkspaceImportModal"),
 );
 
 const TraceWindow = lazy(() =>
-  import("../features/trace/TraceWindow").then((m) => ({ default: m.TraceWindow })),
+  import("../features/trace/TraceWindow").then((module) => ({
+    default: module.TraceWindow,
+  })),
 );
 
 const Studio = lazy(() => import("../features/trace/studio/Studio"));
+
 function StudioWindows() {
-  const epoch = useProtection((s) => s.epoch);
+  const epoch = useProtection((state) => state.epoch);
   const entries = useTraceWindows();
-  const workspaceId = useAppStore((s) => s.workspace.workspaceId);
+  const workspaceId = useAppStore((state) => state.workspace.workspaceId);
   return (
     <Suspense fallback={null}>
       {entries.map(
@@ -58,9 +52,7 @@ function StudioWindows() {
 }
 
 const SettingsDrawer = lazy(() =>
-  loadSettingsDrawerModule().then((m) => ({
-    default: m.SettingsDrawer,
-  })),
+  import("./DeferredSettingsDrawer"),
 );
 
 function ProtectionDialog() {

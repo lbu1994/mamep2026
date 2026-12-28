@@ -188,6 +188,8 @@ export function useSheetMenuItem(
       <Dropdown
         trigger={["contextMenu"]}
         align={SIDEBAR_MENU_ALIGN}
+        destroyOnHidden
+        transitionName=""
         menu={{
           items: sheetMenu(sheet.sheetId, index, "sidebar"),
         }}
@@ -210,6 +212,8 @@ export function useSheetMenuItem(
           )}
           <Dropdown
             align={SIDEBAR_MENU_ALIGN}
+            destroyOnHidden
+            transitionName=""
             menu={{
               items: sheetMenu(sheet.sheetId, index, "sidebar"),
             }}

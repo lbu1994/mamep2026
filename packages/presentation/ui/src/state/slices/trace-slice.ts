@@ -1,4 +1,4 @@
-import { TraceBuffer } from "@mamep2026/application";
+import { TraceBuffer } from "@mamep2026/application/trace-buffer";
 import { requestRouteForSheet, sheetRouteError } from "../../host/request-route";
 import { traceUnavailableReason } from "../../features/trace/trace-availability";
 import { rowDataTypeError } from "@mamep2026/register-table";

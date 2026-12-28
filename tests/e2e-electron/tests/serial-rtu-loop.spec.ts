@@ -193,33 +193,36 @@ test.afterAll(async () => {
   expectNoConsoleErrors(consoleErrors);
 });
 
+async function enumeratePort(action: "refresh" | "open", result: "cancel" | "available") {
+  const modal = page.locator(".ant-modal-container:visible");
+  const port = modal.getByRole("combobox", { name: /^(Port|串口)$/ });
+  const field = modal.locator(".connection-settings__field").filter({
+    has: page.getByRole("combobox", { name: /^(Port|串口)$/ }),
+  });
+  const select = field.locator(".ant-select");
+  // 等弹窗布局稳定后再点击。刷新与展开下拉框会分别触发一次枚举。
+  if (action === "refresh") {
+    await field.getByTitle(/^(Refresh|刷新)$/).click();
+  } else {
+    await port.click();
+    await expect(port).toHaveAttribute("aria-expanded", "true");
+  }
+  await page.waitForFunction(() =>
+    (window as unknown as { __mamepFakeSerial: FakeSerialApi }).__mamepFakeSerial.hasPendingRequest(),
+  );
+  await expect(select).toHaveClass(/ant-select-loading/);
+  await page.evaluate((outcome) => {
+    const fake = (window as unknown as { __mamepFakeSerial: FakeSerialApi }).__mamepFakeSerial;
+    if (outcome === "cancel") fake.rejectRequest("NotFoundError");
+    else fake.resolveRequest();
+  }, result);
+  await expect(select).not.toHaveClass(/ant-select-loading/);
+}
+
 test("取消/无可用端口：下拉框空态、无端口标签、无错误", async () => {
   const modal = page.locator(".ant-modal-container:visible");
-  // 端口控件须限定在 Port 表单项内（连接对象配置分组已移除）。
-  const portField = modal.locator(".connection-settings__field").filter({ hasText: /^(Port|串口)/ });
-  const portSelect = portField.locator(".ant-select");
-  const portRefresh = portField.locator('button[title="Refresh"], button[title="刷新"]');
-  // 触发刷新重新枚举，并拒绝请求（模拟无可用端口 / 用户取消）。
-  // `force: true`：`click()` 的稳定性检查要求元素连续两帧包围盒一致，高负载（`pnpm test:all`
-  // 串行跑完全量套件后）会因重排/重渲染判定 not stable 并重试到超时（实测）；
-  // force 仍派发完整鼠标事件，仅跳过行动性检查。
-  await portRefresh.click({ force: true });
-  await page.waitForFunction(() => {
-    const fake = (window as unknown as { __mamepFakeSerial: FakeSerialApi })
-      .__mamepFakeSerial;
-    return fake.hasPendingRequest();
-  });
-  await page.evaluate(() => {
-    (
-      window as unknown as { __mamepFakeSerial: FakeSerialApi }
-    ).__mamepFakeSerial.rejectRequest("NotFoundError");
-  });
-
-  // 打开端口下拉框：空态提示、无端口选项、
-  // 弹窗内无端口标签与「先选择设备」类错误。
-  // 注：antd v6 Select 无 .ant-select-selector 类，点击根元素 .ant-select 打开下拉；
-  // 不能用 DOM `.click()`（不触发 mousedown → 下拉框不开），故用 `force: true` 跳过稳定性检查。
-  await portSelect.click({ force: true });
+  await enumeratePort("refresh", "cancel");
+  await enumeratePort("open", "cancel");
   const dropdown = page.locator(".ant-select-dropdown:visible");
   await expect(dropdown).toContainText(/No serial ports found|未找到可用串口/);
   await expect(page.getByRole("option", { name: "USB 1234:5678" })).toHaveCount(
@@ -227,12 +230,6 @@ test("取消/无可用端口：下拉框空态、无端口标签、无错误", a
   );
   await expect(modal).not.toContainText("USB 1234:5678");
   await expect(modal).not.toContainText(/select device first|请先选择串口/i);
-  // 清理：打开下拉框会再次触发枚举（挂起），settle 掉避免残留请求影响下一用例。
-  await page.evaluate(() => {
-    (
-      window as unknown as { __mamepFakeSerial: FakeSerialApi }
-    ).__mamepFakeSerial.rejectRequest("NotFoundError");
-  });
   await page.keyboard.press("Escape");
 });
 
@@ -245,40 +242,8 @@ test("串口下拉选择 + FC03 读 + FC10 写闭环（enumerated）", async () 
   });
 
   const modal = page.locator(".ant-modal-container:visible");
-  // 端口刷新须限定在 Port 表单项内（连接对象配置分组已移除）。
-  const portField = modal.locator(".connection-settings__field").filter({ hasText: /^(Port|串口)/ });
-  const portSelect = portField.locator(".ant-select");
-  const portRefresh = portField.locator('button[title="Refresh"], button[title="刷新"]');
-  // 触发刷新重新枚举并解析为可用端口（下拉框出现选项）；`force: true` 见上。
-  await portRefresh.click({ force: true });
-  await page.waitForFunction(() => {
-    const fake = (window as unknown as { __mamepFakeSerial: FakeSerialApi })
-      .__mamepFakeSerial;
-    return fake.hasPendingRequest();
-  });
-  await page.evaluate(() => {
-    (
-      window as unknown as { __mamepFakeSerial: FakeSerialApi }
-    ).__mamepFakeSerial.resolveRequest();
-  });
-  // 等待枚举结果渲染进下拉选项（loading 结束、选项就绪）后再打开下拉框。
-  await page.waitForTimeout(400);
-
-  // 打开端口下拉框并选择端口 → 端口标签出现。
-  // 注：antd v6 Select 无 .ant-select-selector 类，点击根元素 .ant-select 打开下拉；
-  // 虚拟列表下可见选项类为 .ant-select-item-option（role="option" 仅存在于隐藏的无障碍列表）。
-  // 点开下拉框会再次触发枚举（requestPort 挂起）：先解析它，确保选择走已授权快照路径。
-  await portSelect.click({ force: true });
-  await page.waitForFunction(() => {
-    const fake = (window as unknown as { __mamepFakeSerial: FakeSerialApi })
-      .__mamepFakeSerial;
-    return fake.hasPendingRequest();
-  });
-  await page.evaluate(() => {
-    (
-      window as unknown as { __mamepFakeSerial: FakeSerialApi }
-    ).__mamepFakeSerial.resolveRequest();
-  });
+  await enumeratePort("refresh", "available");
+  await enumeratePort("open", "available");
   const option = page
     .locator(".ant-select-dropdown:visible .ant-select-item-option")
     .filter({ hasText: "USB 1234:5678" });

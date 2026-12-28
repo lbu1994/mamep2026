@@ -2,12 +2,6 @@ import { useEffect } from "react";
 import { useAfterFirstPaint } from "../after-first-paint";
 import { markUiStartup } from "../startup-marks";
 import { useAppStore } from "../../state/app-store";
-import {
-  loadConnectionSettingsModalModule,
-  loadSettingsDrawerModule,
-  loadWorkspaceImportModalModule,
-  prefetchOverlayModulesAfterIdle,
-} from "../../shared/overlay/overlay-modules";
 import type { useToolPages } from "./useToolPages";
 
 export function useShellStartup(toolPagesModel: ReturnType<typeof useToolPages>) {
@@ -45,16 +39,6 @@ export function useShellStartup(toolPagesModel: ReturnType<typeof useToolPages>)
   useEffect(() => {
     if (bottomPanelReady) markUiStartup("bottom-panel-ready");
   }, [bottomPanelReady]);
-  // 用户开始操作后，在空闲时段逐项预取交互模块。用户悬停/聚焦入口时会更早
-  // 触发同一 import promise；两处不会重复下载，也不会把预取放进首屏关键路径。
-  useEffect(() => {
-    if (!shellBodyReady) return;
-    return prefetchOverlayModulesAfterIdle([
-      loadConnectionSettingsModalModule,
-      loadSettingsDrawerModule,
-      loadWorkspaceImportModalModule,
-    ]);
-  }, [shellBodyReady]);
   // 工作区加载恢复元数据（恢复提示）：加载后写入，用于主体顶部横幅。
   const workspaceRecovery = useAppStore((s) => s.workspaceRecovery);
   // 仅订阅表元数据（id/name）与从站地址：行数据变化不触发本组件重渲染，

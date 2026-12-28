@@ -247,6 +247,19 @@ describe("dynamic plugin discovery", () => {
     );
   });
 
+  it("does not discover a group's generated release directory as a plugin", (context) => {
+    const { root, put } = fixture(context);
+    put("group/release/manifest.json", JSON.stringify({ id: "stale", apiVersion: "0.0" }));
+    put("group/actual/manifest.json", JSON.stringify({ id: "actual", apiVersion: "0.0" }));
+    assert.deepEqual(
+      discoverPluginBuilds(root).map(({ directory, kind }) => ({
+        directory: path.basename(directory),
+        kind,
+      })),
+      [{ directory: "actual", kind: "manifest" }],
+    );
+  });
+
   it("propagates custom build failures and stops before later plugins", async (context) => {
     const { root, put } = fixture(context);
     put("a-failure/src/build.mjs", "process.exit(7);");

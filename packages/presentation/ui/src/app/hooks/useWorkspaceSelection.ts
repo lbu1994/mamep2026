@@ -2,10 +2,6 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../../state/app-store";
 import { scheduleAfterInput } from "../../features/register-table/editing/defer-user-commit";
-import {
-  loadConnectionSettingsModalModule,
-  loadSettingsDrawerModule,
-} from "../../shared/overlay/overlay-modules";
 import type { useToolPages } from "./useToolPages";
 
 export function useWorkspaceSelection(toolPagesModel: ReturnType<typeof useToolPages>) {
@@ -40,13 +36,11 @@ export function useWorkspaceSelection(toolPagesModel: ReturnType<typeof useToolP
   const settingsOpen = useAppStore((s) => s.settingsModalOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsModalOpen);
   const openConnectionSettings = (): void => {
-    void loadConnectionSettingsModalModule();
     // 表单注册、zod resolver 与 Modal 首次提交放到下一任务；点击事件只登记用户意图。
     scheduleAfterInput(() => setConnectionModalOpen(true));
   };
   const openSettings = (): void => {
     if (showPerformanceSettings) requestPerformanceSettings?.();
-    void loadSettingsDrawerModule();
     scheduleAfterInput(() => setSettingsOpen(true));
   };
 

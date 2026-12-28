@@ -11,10 +11,6 @@ import {
   useGlobalShortcuts,
   type GlobalShortcutActions,
 } from "./useGlobalShortcuts";
-import {
-  loadConnectionSettingsModalModule,
-  loadSettingsDrawerModule,
-} from "../overlay/overlay-modules";
 import { useWorkspaceTransfer } from "../../features/workspace/workspace-transfer";
 
 interface AppShortcutLayerProps {
@@ -65,14 +61,12 @@ export function AppShortcutLayer({
     };
     return {
       openSettings: () => {
-        void loadSettingsDrawerModule();
         setSettingsOpen(true);
       },
       toggleConnect: () => {
         if (connectionState === "connected") {
           void host?.disconnect();
         } else {
-          void loadConnectionSettingsModalModule();
           setConnectionModalOpen(true);
         }
       },

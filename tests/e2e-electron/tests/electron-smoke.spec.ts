@@ -179,6 +179,7 @@ test("Renderer 安全边界：无 Node 权限、桥仅白名单方法", async ()
       // 表级 Address Adjust：preload 桥提供 sessionSetAddressTransform（RTU 在 Renderer，主进程返回能力错误）。
       "sessionSetAddressTransform",
       "sessionWriteRow",
+      "traceDisk",
       "sessionBatchRead",
       "sessionBatchCancel",
       "sessionUpdatePollingTargets",

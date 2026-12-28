@@ -6,6 +6,11 @@
  * - 虚拟行和单元格高度保持一致，避免滚动位置产生偏移。
  */
 import { expect, test, type Page } from "@playwright/test";
+import {
+  buildRows,
+  mainSheet,
+  seedWorkspace,
+} from "../performance/register-table-1000-perf.test-utils";
 
 const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -86,6 +91,9 @@ test("大型滚轮翻页时已有行不降级且新行占位尺寸一致", async
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(String(error)));
+  await seedWorkspace(page, (workspace) => {
+    mainSheet(workspace).rows = buildRows("flicker", 1000);
+  });
   await openChineseApp(page);
 
   const holder = page.locator(

@@ -120,8 +120,17 @@ test("an online browser reads register 1000 after install and reconnects after t
   await page.getByRole("menuitem", { name: table, exact: true }).click();
   const pluginSheet = pluginSection
     .locator("li[data-sheet-id]")
-    .filter({ hasText: table.toUpperCase() });
+    .filter({ hasText: table.toUpperCase() })
+    .first();
   await expect(pluginSheet).toBeVisible();
+  // 至少保留一个可见页签和两个待溢出的页签，确保下面确实覆盖 Tabs 的
+  // overflow menu，而不是仅断言隐藏的 nav-more 节点存在。
+  for (let index = 0; index < 2; index += 1) {
+    await pluginSection
+      .getByRole("button", { name: "Plugin table options" })
+      .click();
+    await page.getByRole("menuitem", { name: table, exact: true }).click();
+  }
   await expect(page.locator(".mamep-header__location")).toContainText(
     "Plugin features",
   );
@@ -146,6 +155,7 @@ test("an online browser reads register 1000 after install and reconnects after t
   expect(sizes.length).toBeGreaterThan(1);
   expect(new Set(sizes)).toEqual(new Set([16]));
 
+  // 保持桌面布局，验证窄桌面下的页签溢出菜单。
   await page.setViewportSize({ width: 1050, height: 737 });
   await nav.locator(".ant-tabs-nav-more").hover();
   const overflowLabel = page.locator(".ant-tabs-dropdown:visible .sheet-tab__label").first();

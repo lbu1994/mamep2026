@@ -85,6 +85,7 @@ describe("preload 白名单桥", () => {
       "sessionTraceStop",
       "sessionUpdatePollingTargets",
       "sessionWriteRow",
+      "traceDisk",
       "workspaceClear",
       "workspaceCreateBackup",
       "workspaceLoad",
@@ -93,6 +94,33 @@ describe("preload 白名单桥", () => {
     ]);
     expect(bridge.platform).toBe("electron");
     expect(bridge.bootstrap).toEqual({ version: 0, language: "en-US" });
+  });
+
+  it("traceDisk 保留配额状态并拒绝错误版本的回复", async () => {
+    if (!bridge.traceDisk) throw new Error("缺少 traceDisk");
+    const command = { version: 1, op: "check", key: "capture" } as const;
+    const payload = { version: 1, state: "quota", bytes: 128, firstSegment: 2 };
+    const response = {
+      protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+      type: "response",
+      messageId: "m",
+      kind: "trace-disk",
+      ok: true,
+      payload,
+    };
+    invoke.mockResolvedValueOnce(response);
+    await expect(bridge.traceDisk(command)).resolves.toEqual(payload);
+    expect(invoke).toHaveBeenCalledWith(
+      MAMEP_IPC_INVOKE_CHANNEL,
+      expect.objectContaining({
+        protocolVersion: HOST_MESSAGE_PROTOCOL_VERSION,
+        type: "request",
+        kind: "trace-disk",
+        payload: command,
+      }),
+    );
+    invoke.mockResolvedValueOnce({ ...response, payload: { ...payload, version: 2 } });
+    await expect(bridge.traceDisk(command)).rejects.toThrow(/version/);
   });
 
   it("getCapabilities 通过 invoke 发送合法 Envelope 并映射结果", async () => {

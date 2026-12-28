@@ -22,7 +22,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const CONNECTED_TIMEOUT = 15_000;
 const PLUGIN_ID = "custom-function-code";
 const GROUP_LABEL_PATTERN =
-  /Custom FC 65H\/66H \(example plugin\)|自定义 65H\/66H（示例插件）/;
+  /Custom FC 65H\/66H \(example plugin\)|自定义 65H\/66H（示例插件）/i;
 
 test.skip(
   process.env.MAMEP_REAL !== "1",

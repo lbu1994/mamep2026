@@ -16,7 +16,6 @@ import { App as AntApp } from "antd";
 import { useTranslation } from "react-i18next";
 import type { Result, Workspace } from "@mamep2026/domain";
 import { useAppStore, type WorkspaceImportPreview } from "../../state/app-store";
-import { loadWorkspaceImportModalModule } from "../../shared/overlay/overlay-modules";
 
 let workspaceTransferModule:
   Promise<typeof import("@mamep2026/workspace")> | undefined;
@@ -142,7 +141,6 @@ export function useWorkspaceTransfer(): WorkspaceTransfer {
       workspace: parsed.value,
       preview: summarizeImport(parsed.value),
     });
-    void loadWorkspaceImportModalModule();
     finishWorkspaceImport(job);
   };
 
@@ -150,7 +148,6 @@ export function useWorkspaceTransfer(): WorkspaceTransfer {
     if (host === null || host === undefined) return;
     if (host.capabilities.workspaceImport === "file") {
       const job = beginWorkspaceImport();
-      void loadWorkspaceImportModalModule();
       // 桌面端：经 HostMessage open-text-file 弹系统打开对话框读取。
       void host
         .openTextFile({ suggestedName: "mamep-workspace.json" })
@@ -198,7 +195,6 @@ export function useWorkspaceTransfer(): WorkspaceTransfer {
         });
     } else if (host.capabilities.workspaceImport === "upload") {
       const job = beginWorkspaceImport();
-      void loadWorkspaceImportModalModule();
       // 浏览器端：客户端文件选择读取（浏览器原生能力，不走 HostMessage）。
       const input = importFileInputRef.current;
       if (input === null) {

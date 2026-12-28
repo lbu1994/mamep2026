@@ -22,6 +22,8 @@ async function deleteOnlyTable(page: Page) {
 test("an empty workspace supports undo, reload and creation without reusing numbers", async ({ page }) => {
   await openWorkspace(page);
   const items = page.locator(".sheet-sidebar li.sheet-item");
+  const newTrace = page.getByRole("region", { name: "Trace", exact: true })
+    .getByRole("button", { name: "New Trace" });
   const header = page.locator(".mamep-header__page");
   await expect(items).toHaveText(["HOLDING REGISTERS 1"]);
   await expect(page.locator(".sheet-sidebar__group-head")).toHaveCount(4);
@@ -30,16 +32,23 @@ test("an empty workspace supports undo, reload and creation without reusing numb
   await expect(page.locator(activeRows)).toHaveCount(5);
   await deleteOnlyTable(page);
   await expect(header).toHaveText("Register tables");
+  await expect(newTrace).toBeDisabled();
+  await expect(newTrace).toHaveAttribute("title", "Open a register table first");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(items).toHaveText(["HOLDING REGISTERS 1"]);
+  await expect(newTrace).toBeEnabled();
   await deleteOnlyTable(page);
   await waitForAutosave(page);
   await openWorkspace(page);
   await expect(page.locator(".register-table-empty")).toBeVisible();
   await expect(items).toHaveCount(0);
+  await expect(newTrace).toBeDisabled();
   await page.getByRole("button", { name: "New Holding Register Table" }).click();
   await expect(header).toHaveText("HOLDING REGISTERS 2");
   await expect(page.locator(activeRows)).toHaveCount(5);
+  await newTrace.click();
+  await expect(page.getByRole("dialog", { name: "Trace 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trace 1 · HOLDING REGISTERS 2 · Open" })).toBeVisible();
 });
 
 test("empty groups create five rows and the header follows selection in both views", async ({ page }) => {

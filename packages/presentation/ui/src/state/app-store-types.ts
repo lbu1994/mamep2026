@@ -1,4 +1,4 @@
-import { TraceBuffer } from "@mamep2026/application";
+import type { TraceBuffer } from "@mamep2026/application/trace-buffer";
 import type { TraceIdentity, TraceSample } from "@mamep2026/communication";
 import type {
   AddressTransformConfig,

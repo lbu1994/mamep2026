@@ -1,5 +1,5 @@
 /// <reference types="vite-plugin-electron/electron-env" />
-import { TraceDisk } from "@mamep2026/platform-node";
+import { TraceDisk } from "@mamep2026/platform-node/trace-disk";
 
 /**
  * Electron 主进程（docs/TECH_DESIGN.md §6.2、§22.1、§41）。

@@ -19,15 +19,14 @@ import {
   openProfile,
   useTraceWindowsFull,
 } from "./registry";
-
 type Sheet = { sheetId: SheetId; name: string };
-type Props = {
+export type TraceSidebarProps = {
   sheets: readonly Sheet[];
   currentSheet: Sheet | undefined;
   onOpen: () => void;
 };
 
-export function TraceSidebar({ sheets, currentSheet, onOpen }: Props) {
+export function TraceSidebar({ sheets, currentSheet, onOpen }: TraceSidebarProps) {
   const { t } = useTranslation();
   // Keep the sidebar independent of register edits and incoming values.
   const profiles = useAppStore(
@@ -155,6 +154,7 @@ function TraceItem({
   manage: (profile: TraceProfile, remove: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const disabled = !profile.open && full;
   const label = [
     profile.name,
@@ -168,6 +168,26 @@ function TraceItem({
         ? "trace.focus"
         : "trace.reopen",
   );
+  const menuItems = [
+    {
+      key: "rename",
+      label: t("trace.rename"),
+      onClick: () => {
+        setMenuOpen(false);
+        manage(profile, false);
+      },
+    },
+    {
+      key: "delete",
+      danger: true,
+      disabled: profile.open,
+      label: t("trace.deleteProfile"),
+      onClick: () => {
+        setMenuOpen(false);
+        manage(profile, true);
+      },
+    },
+  ];
   return (
     <div className="trace-item" data-open={profile.open}>
       <button
@@ -189,23 +209,13 @@ function TraceItem({
         </span>
       </button>
       <Dropdown
+        key={`${profile.id}-${profile.open ? "open" : "closed"}`}
         trigger={["click"]}
-        menu={{
-          items: [
-            {
-              key: "rename",
-              label: t("trace.rename"),
-              onClick: () => manage(profile, false),
-            },
-            {
-              key: "delete",
-              danger: true,
-              disabled: profile.open,
-              label: t("trace.deleteProfile"),
-              onClick: () => manage(profile, true),
-            },
-          ],
-        }}
+        open={!disabled && menuOpen}
+        onOpenChange={(open) => setMenuOpen(!disabled && open)}
+        destroyOnHidden
+        transitionName=""
+        menu={{ items: menuOpen ? menuItems : [] }}
       >
         <Button
           type="text"

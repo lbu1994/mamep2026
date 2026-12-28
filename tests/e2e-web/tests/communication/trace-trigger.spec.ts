@@ -84,7 +84,7 @@ test("Writes independent overlapping events during display freeze and recovers a
   });
   expect(files).toHaveLength(2);
   const spans = files.map((f) => {
-    expect(f.name).toMatch(/^Trace_1_\d{8}_\d{6}_\d{3}_T000[12]\.mtrace$/);
+    expect(f.name).toMatch(/^(?:Trace|数据追踪)_1_\d{8}_\d{6}_\d{3}_T000[12]\.mtrace$/);
     const meta = JSON.parse(f.content.split("\n")[1] ?? "");
     expect(meta.event.forced).toBe(true);
     expect(meta.event.last - meta.event.first).toBe(108);

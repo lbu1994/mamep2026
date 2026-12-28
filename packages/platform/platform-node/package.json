@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./trace-disk": "./src/host/trace-disk.ts",
     "./tcp": "./src/tcp/tcp.ts",
     "./plugin": "./src/plugin/plugin.ts",
     "./device-tool-access": "./src/host/device-tool-access.ts"

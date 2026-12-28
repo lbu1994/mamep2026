@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import { traceUrl } from "./trace-fixture";
 
 async function open(page: Page, names = ["Phase A", "Phase B", "Phase C"]) {
-  await page.goto("http://localhost:5173/?mockTransport=1");
+  await page.goto(traceUrl);
   await expect(page.locator(".ant-layout-header")).toContainText(/Online|已连接/, {
     timeout: 15000,
   });
@@ -87,6 +88,28 @@ test("Trace settings keep keyboard entry, step limits and linked trigger percent
   await page.setViewportSize({ width: 360, height: 740 });
   const form = modal.locator(".tt-cards");
   await expect.poll(() => form.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Trigger steppers preserve fractions and clamp hysteresis at zero", async ({ page }) => {
+  const studio = await open(page, []);
+  await studio.getByRole("button", { name: "Trigger capture", exact: true }).click();
+  const form = page.locator(".tt-cards");
+  const input = (name: string) => form.getByRole("spinbutton", { name, exact: true });
+  const step = (field: string, name: string) =>
+    form.getByRole("button", { name, exact: true }).and(form.locator(`[aria-description="${field}"]`));
+  const threshold = input("Threshold");
+  const hysteresis = input("Hysteresis");
+  await threshold.fill("-0.25");
+  await step("Threshold", "Increase").click();
+  await expect(threshold).toHaveValue("0.75");
+  await step("Threshold", "Decrease").click();
+  await expect(threshold).toHaveValue("-0.25");
+  await hysteresis.fill("0.5");
+  const decrease = step("Hysteresis", "Decrease");
+  await decrease.click();
+  await expect(hysteresis).toHaveValue("0");
+  await expect(decrease).toBeDisabled();
+  await expect(threshold).toHaveValue("-0.25");
 });
 
 test("Multi-channel sampling shares live, frozen and split data", async ({ page }) => {

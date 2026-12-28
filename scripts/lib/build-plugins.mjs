@@ -47,7 +47,15 @@ export function discoverPluginBuilds(root) {
     }
     const grouped = [];
     for (const child of readdirSync(directory, { withFileTypes: true })) {
-      if (!child.isDirectory() || child.name === "node_modules") continue;
+      // `release` is the generated output of a group, not a nested plugin.
+      // Treating its manifest as a plugin makes stale output from a moved
+      // plugin fail discovery before the actual plugin tree is built.
+      if (
+        !child.isDirectory() ||
+        child.name === "node_modules" ||
+        child.name === "release"
+      )
+        continue;
       const childDirectory = path.join(directory, child.name);
       const childEntry = buildEntryOf(childDirectory);
       if (childEntry !== null)

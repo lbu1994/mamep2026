@@ -6,10 +6,6 @@ import Tooltip from "antd/es/tooltip";
 import { SidebarGlyph } from "../assets/SidebarGlyph";
 import { MessageOutlined, SettingOutlined } from "@ant-design/icons";
 import { isCoreSheetType } from "@mamep2026/domain";
-import {
-  loadConnectionSettingsModalModule,
-  loadSettingsDrawerModule,
-} from "../shared/overlay/overlay-modules";
 import { TabName } from "./SheetTabs";
 import type { useSidebar } from "./AppSidebar";
 import type { useToolPages } from "./hooks/useToolPages";
@@ -97,8 +93,6 @@ export function useHeader(
                 size="small"
                 className="connection-cluster__button"
                 onClick={handleConnectToggle}
-                onPointerEnter={() => void loadConnectionSettingsModalModule()}
-                onFocus={() => void loadConnectionSettingsModalModule()}
                 aria-label={connectionControlLabel}
                 aria-disabled={connSpec.action === null}
                 data-conn-state={connectionState}
@@ -132,8 +126,6 @@ export function useHeader(
               icon={<SettingOutlined />}
               aria-label={t("topbar.settings")}
               onClick={openSettings}
-              onPointerEnter={() => void loadSettingsDrawerModule()}
-              onFocus={() => void loadSettingsDrawerModule()}
             />
           </Tooltip>
         </div>
