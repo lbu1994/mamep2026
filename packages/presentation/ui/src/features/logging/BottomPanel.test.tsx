@@ -45,7 +45,39 @@ describe("BottomPanel messages", () => {
     });
     renderPanel();
     expect(screen.getByText("Application started.")).toBeTruthy();
+    expect(document.querySelector(".message-content__subject")).toBeNull();
     expect(screen.queryByText("messages.appStarted")).toBeNull();
+  });
+
+  it("插件成功消息保留正文和独立成功标签，导出时保留同一级别", async () => {
+    const text = "Done <b>1</b>";
+    const { host } = makeHost();
+    useAppStore.setState({
+      host,
+      messages: [
+        {
+          timestamp: Date.now(),
+          level: "success",
+          messageKey: "plugins.notification",
+          params: { subject: "Sample" },
+          detail: text,
+        },
+      ],
+    });
+    renderPanel();
+    expect(screen.getByText("Sample").className).toBe("message-content__subject");
+    expect(screen.getByText(text).className).toBe("message-content__body");
+    const tag = screen.getByText("success").closest(".log-row__level");
+    expect(tag?.querySelector(".anticon-check-circle")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Export/i }));
+    await waitFor(() => {
+      expect(host.saveTextFile).toHaveBeenCalledWith({
+        suggestedName: "messages.txt",
+        mimeType: "text/plain",
+        content: expect.stringContaining("SUCCESS  Sample · " + text),
+      });
+    });
   });
 
   it("renders interpolated params for parameterized messages", () => {

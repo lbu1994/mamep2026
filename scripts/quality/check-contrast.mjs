@@ -88,6 +88,13 @@ function palette(selector, token) {
     success: value("status-success"),
     warning: value("status-warning"),
     error: value("status-error"),
+    messages: ["info", "success", "warning", "error"].map((level) => ({
+      name: "消息 " + level,
+      fg: value("message-" + level + "-ink"),
+      bg: value("message-" + level + "-bg"),
+      min: 4.5,
+      note: "级别标签与提示图标",
+    })),
   };
 }
 const LIGHT = palette(":root", lightToken);
@@ -96,6 +103,7 @@ const DARK = palette('[data-mamep-theme="dark"]', darkToken);
 /* ---------- 检查项 ---------- */
 
 const REQUIREMENTS = (p) => [
+  ...p.messages,
   { name: "Tab label", fg: p.textPrimary, bg: p.tabBar, min: 4.5, note: "Inactive tab" },
   { name: "Active tab", fg: p.bgPanel, bg: p.accent, min: 4.5, note: "Label and close icon" },
   { name: "Tab selection", fg: p.accent, bg: p.tabBar, min: 3, note: "Capsule" },

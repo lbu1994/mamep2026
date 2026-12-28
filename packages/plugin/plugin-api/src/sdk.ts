@@ -46,7 +46,7 @@ export type {
 export type { PluginCommunicationApi } from "./communication/plugin-communication-api";
 export type { PermissionId } from "./permissions/permissions";
 export * from "./resources/binary";
-export type { PageContribution, PageKeyBinding } from "./contributions/pages";
+export type { PageContribution, PageKeyBinding, PageNotificationType } from "./contributions/pages";
 export {
   devicePduSchema,
   type DevicePdu,

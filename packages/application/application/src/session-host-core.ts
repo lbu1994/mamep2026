@@ -248,6 +248,12 @@ export class SessionHostCore {
         }
       }
     }
+    // 订阅者会在回调内读取会话和站号，须在新会话及协调器就位后再通知。
+    if (
+      connectionGeneration === this.connectionGeneration &&
+      session.getState() === "connected"
+    )
+      this.events.onStateChange("connected");
     return ok(undefined);
   }
 
@@ -579,6 +585,8 @@ export class SessionHostCore {
 
   /** 会话状态变化转发（协议专用宿主的 CommunicationSession onStateChange 回调）。 */
   emitStateChange(state: ConnectionState): void {
+    // session.connect() 返回前尚未切换当前会话，成功通知由 connect 统一发出。
+    if (state === "connected") return;
     if (state === "interrupted") {
       // 设备拔出：停止轮询与追踪，并提示用户（§16.2.5）。
       this.stopPolling();

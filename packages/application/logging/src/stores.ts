@@ -5,7 +5,7 @@
 import type { CommunicationLogEvent } from "@mamep2026/communication";
 import { formatBytesHex } from "@mamep2026/communication";
 
-export type MessageLevel = "info" | "warning" | "error";
+export type MessageLevel = "info" | "success" | "warning" | "error";
 
 export interface ApplicationMessage {
   timestamp: number;

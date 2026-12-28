@@ -128,8 +128,8 @@ export async function createController<Request, Reply>(
       result(() => context.files.save(file)),
     copyTextToClipboard: (text: string) =>
       result(() => context.commands.copyText(text)),
-    notify: (text: string) =>
-      void context.notifications.show(text).catch(() => undefined),
+    notify: (...args: Parameters<typeof context.notifications.show>) =>
+      void context.notifications.show(...args).catch(() => undefined),
   };
 }
 export type Controller<Request, Reply> = Awaited<

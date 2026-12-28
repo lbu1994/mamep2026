@@ -54,19 +54,19 @@
     164
   ],
   "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost": [
-    326
+    313
   ],
   "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost.useEffect.callback": [
-    239
+    225
   ],
   "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost.useEffect.callback.start": [
-    222
+    208
   ],
   "packages/presentation/ui/src/features/plugin/page-session.ts | createPageSession": [
-    377
+    374
   ],
   "packages/presentation/ui/src/features/plugin/page-session.ts | createPageSession.request": [
-    257
+    253
   ],
   "packages/presentation/ui/src/features/register-table/columns/fit-register-columns.ts | fitRegisterColumns": [
     149

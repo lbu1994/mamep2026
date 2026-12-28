@@ -444,7 +444,7 @@ export type TraceSamplePayload = z.infer<typeof traceSamplePayloadSchema>;
 
 export const appMessagePayloadSchema = z.object({
   timestamp: z.number(),
-  level: z.enum(["info", "warning", "error"]),
+  level: z.enum(["info", "success", "warning", "error"]),
   messageKey: z.string(),
   params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   detail: z.string().nullable(),

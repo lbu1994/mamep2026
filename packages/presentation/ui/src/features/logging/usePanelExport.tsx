@@ -3,6 +3,11 @@ import { communicationLogExportFileName, serializeCommunicationLogToCsv } from "
 import { hasPlatformCapability } from "../../host/host-contracts";
 import type { usePanelLayout } from "./usePanelLayout";
 
+function messageSubject(entry: ApplicationMessage) {
+  const subject = entry.params?.subject;
+  return typeof subject === "string" ? subject : "";
+}
+
 export function usePanelExport(panelLayoutModel: ReturnType<typeof usePanelLayout>) {
   const {
     i18n,
@@ -36,7 +41,8 @@ export function usePanelExport(panelLayoutModel: ReturnType<typeof usePanelLayou
         return messages
           .map((entry) => {
             const detail = entry.detail && !i18n.exists(entry.messageKey) ? " " + entry.detail : "";
-            return `[${new Date(entry.timestamp).toLocaleTimeString()}] ${entry.level.toUpperCase()}  ${messageText(entry)}${detail}`;
+            const body = [messageSubject(entry), messageText(entry)].filter(Boolean).join(" · ");
+            return `[${new Date(entry.timestamp).toLocaleTimeString()}] ${entry.level.toUpperCase()}  ${body}${detail}`;
           })
           .join("\n");
       case "commlog":
@@ -116,5 +122,5 @@ export function usePanelExport(panelLayoutModel: ReturnType<typeof usePanelLayou
     });
   };
 
-  return { messageText, hasContent, handleCopy, handleExport };
+  return { messageSubject, messageText, hasContent, handleCopy, handleExport };
 }

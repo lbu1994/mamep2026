@@ -62,6 +62,7 @@ function fixture(grants = permissions, settings = false) {
     get: vi.fn(async () => undefined),
     put: vi.fn(async () => {}),
   };
+  const toast = vi.fn<ReturnType<typeof import("antd").App.useApp>["message"]["open"]>();
   const session = createPageSession(
     { ...host, pluginRegistry: registry, deviceTransfer: transfer },
     id,
@@ -69,9 +70,12 @@ function fixture(grants = permissions, settings = false) {
     preferences,
     () => active,
     settings,
+    () => ({ title: "Sample", message: { open: toast } }),
   );
   return {
     ...session,
+    toast,
+    pushMessage: host.pushMessage,
     registry,
     transfer,
     preferences,
@@ -84,6 +88,69 @@ const open = { access: "exclusive", unitAddress: 7 };
 const request = { pdu: [3, 0, 0, 0, 1], response: [{ size: 4 }] };
 beforeEach(() => {
   useAppStore.setState({ workspace: createEmptyWorkspace() });
+});
+it.each(["info", "success", "warning", "error"])(
+  "同步发布 %s 提示和同级消息",
+  async (type) => {
+    const page = fixture();
+    await page.request("notify", { type, message: " Done " });
+    expect(page.toast).toHaveBeenCalledExactlyOnceWith({
+      key: "plugin:fixture:0",
+      onClose: expect.any(Function),
+      type,
+      className: "page-notification",
+      icon: expect.objectContaining({ props: { level: type, compact: true } }),
+      content: expect.objectContaining({ props: { subject: "Sample", text: "Done" } }),
+    });
+    expect(page.pushMessage).toHaveBeenCalledExactlyOnceWith(
+      type,
+      "plugins.notification",
+      "Done",
+      { subject: "Sample" },
+    );
+    page.dispose();
+  },
+);
+it("提示显示时原位更新，退场后下一条提示使用新的计时周期", async () => {
+  const page = fixture();
+  await page.request("notify", "one");
+  await page.request("notify", "two");
+  const current = page.toast.mock.lastCall?.[0];
+  expect(current?.key).toBe("plugin:fixture:0");
+  current?.onClose?.();
+  await page.request("notify", "three");
+  expect(page.toast.mock.lastCall?.[0].key).toBe("plugin:fixture:1");
+  expect(page.pushMessage).toHaveBeenCalledTimes(3);
+  page.dispose();
+});
+it("纯文本默认为信息，拒绝无效消息、隐藏实例和过期实例的通知", async () => {
+  const page = fixture();
+  await page.request("notify", "one");
+  expect(page.pushMessage).toHaveBeenCalledWith(
+    "info",
+    "plugins.notification",
+    "one",
+    { subject: "Sample" },
+  );
+  for (const payload of [
+    { type: "loading", message: "busy" },
+    { type: "success", message: "ok", title: "host" },
+    { type: "info", message: "x".repeat(1025) },
+    { type: "error", message: {} },
+    "  ",
+  ])
+    await expect(page.request("notify", payload)).rejects.toThrow();
+  page.hide();
+  await expect(page.request("notify", "hidden")).rejects.toThrow();
+  expect(page.toast).toHaveBeenCalledOnce();
+  expect(page.pushMessage).toHaveBeenCalledOnce();
+  page.dispose();
+  const next = fixture();
+  await next.registry.setEnabled("fixture", false);
+  await expect(next.request("notify", "stale")).rejects.toThrow();
+  expect(next.toast).not.toHaveBeenCalled();
+  expect(next.pushMessage).not.toHaveBeenCalled();
+  next.dispose();
 });
 it("allows only an existing transfer while hidden and releases its private token on disposal", async () => {
   const page = fixture();

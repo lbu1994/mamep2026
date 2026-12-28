@@ -287,6 +287,18 @@ describe("TCP batch cancellation and timeout", () => {
 });
 
 describe("TcpSessionHost 连接/断开", () => {
+  it("连接通知仅发送一次且包含当前会话的单元地址", async () => {
+    const h = createHarness(17);
+    const units: (number | undefined)[] = [];
+    h.events.onStateChange.mockImplementation((state: ConnectionState) => {
+      if (state === "connected")
+        units.push(h.host.getSession()?.getCurrentRoute().unitAddress);
+    });
+    expect(await connect(h)).toBe(true);
+    expect(units).toEqual([17]);
+    await h.host.dispose();
+  });
+
   it("connect 打开传输并进入 connected", async () => {
     const h = createHarness();
     expect(await connect(h)).toBe(true);

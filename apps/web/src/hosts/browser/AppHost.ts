@@ -360,12 +360,18 @@ export class BrowserAppHost
     return () => this.messageListeners.delete(listener);
   }
 
-  pushMessage(level: "info" | "warning" | "error", messageKey: string, detail?: string): void {
+  pushMessage(
+    level: ApplicationMessage["level"],
+    messageKey: string,
+    detail?: string,
+    params?: ApplicationMessage["params"],
+  ): void {
     this.messageStore.append({
       timestamp: this.clock.now(),
       level,
       messageKey,
       detail: detail ?? null,
+      ...(params && { params }),
     });
   }
 }

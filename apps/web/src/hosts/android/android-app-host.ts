@@ -398,8 +398,13 @@ export class AndroidAppHost
     };
   }
 
-  pushMessage(level: "info" | "warning" | "error", messageKey: string, detail?: string): void {
-    this.inner.pushMessage(level, messageKey, detail);
+  pushMessage(
+    level: ApplicationMessage["level"],
+    messageKey: string,
+    detail?: string,
+    params?: ApplicationMessage["params"],
+  ): void {
+    this.inner.pushMessage(level, messageKey, detail, params);
   }
 
   // ---- 剪贴板（WebView 处于安全上下文，复用浏览器路径）----

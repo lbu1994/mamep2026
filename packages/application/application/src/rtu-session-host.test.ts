@@ -107,6 +107,29 @@ async function connect(
 }
 
 describe("RtuSessionHost 连接/断开", () => {
+  it("连接通知中可立即取得当前会话和新站号", async () => {
+    const h = createHarness();
+    const snapshots: unknown[] = [];
+    h.events.onStateChange.mockImplementation((state: ConnectionState) => {
+      if (state === "connected")
+        snapshots.push([h.host.getConnectionState(), h.host.getSession()?.getCurrentRoute()]);
+    });
+    for (const slaveAddress of [7, 31]) {
+      const result = await h.host.connect({
+        profile: createDefaultRtuProfile(),
+        transport: new FakeTransport(),
+        slaveAddress,
+        portLabel: "COM4",
+      });
+      expect(result.ok).toBe(true);
+    }
+    expect(snapshots).toEqual([
+      ["connected", { protocol: "rtu", unitAddress: 7 }],
+      ["connected", { protocol: "rtu", unitAddress: 31 }],
+    ]);
+    await h.host.dispose();
+  });
+
   it("connect 打开传输并进入 connected", async () => {
     const h = createHarness();
     expect(await connect(h)).toBe(true);

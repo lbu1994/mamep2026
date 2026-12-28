@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { theme } from "antd";
+import { App as AntApp, theme } from "antd";
 import { z } from "zod";
 import {
   decodeToolBytes,
@@ -42,6 +42,26 @@ function pageCapabilities(host: AppHost) {
     host.openBinaryFile && "file-read",
   ].filter(Boolean);
 }
+function pageResources(
+  access: NonNullable<ReturnType<AppHost["pluginRegistry"]["pageAccess"]>>,
+  entry: string,
+) {
+  const resources = Object.fromEntries(
+    access.resources.map((item) => [
+      item.path,
+      item.encoding === "utf-8" ? item.content : decodeToolBytes(item.content),
+    ]),
+  );
+  const source = resources[entry];
+  if (typeof source !== "string") throw new Error("Missing page entry.");
+  const workers = Object.fromEntries(
+    (access.manifest.workers ?? []).map((worker) => [
+      worker.id,
+      resources[worker.entry],
+    ]),
+  );
+  return { resources, source, workers };
+}
 export function PluginPageHost({
   host,
   page,
@@ -61,6 +81,7 @@ export function PluginPageHost({
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
   const { i18n } = useTranslation();
+  const { message } = AntApp.useApp();
   const mode = useAppStore((state) => state.theme);
   const workspace = useAppStore((state) => state.workspace.workspaceId);
   const { token: t } = theme.useToken();
@@ -84,17 +105,17 @@ export function PluginPageHost({
       error: t.colorError,
     },
   });
-  const state = useRef({ isActive, language, palette, title });
+  const state = useRef({ isActive, language, palette, title, message });
   const send = useRef<(type: string, value?: unknown) => void>(() => {});
   useEffect(() => {
     const prev = state.current;
-    state.current = { isActive, language, palette, title };
+    state.current = { isActive, language, palette, title, message };
     if (prev.language !== language) send.current("language", language);
     if (prev.palette !== palette) send.current("theme", JSON.parse(palette));
     if (prev.isActive !== isActive) send.current("active", isActive);
     const frame = ref.current?.querySelector("iframe");
     if (frame) frame.title = title;
-  }, [isActive, language, palette, title]);
+  }, [isActive, language, palette, title, message]);
   const { id, entry } = page;
   const requirements = page.requiredCapabilities.join(",");
   useEffect(() => {
@@ -123,22 +144,7 @@ export function PluginPageHost({
         .split(",")
         .filter((value) => value && !capabilities.includes(value));
       if (missing.length) throw new Error("Unavailable: " + missing.join(", "));
-      const resources = Object.fromEntries(
-        access.resources.map((item) => [
-          item.path,
-          item.encoding === "utf-8"
-            ? item.content
-            : decodeToolBytes(item.content),
-        ]),
-      );
-      const source = resources[entry];
-      if (typeof source !== "string") throw new Error("Missing page entry.");
-      const workers = Object.fromEntries(
-        (access.manifest.workers ?? []).map((worker) => [
-          worker.id,
-          resources[worker.entry],
-        ]),
-      );
+      const { resources, source, workers } = pageResources(access, entry);
       const { port1, port2 } = new MessageChannel();
       let closing = false;
       const active = () =>
@@ -152,6 +158,7 @@ export function PluginPageHost({
         runtime.preferences,
         active,
         settings,
+        () => state.current,
       );
       const post = (type: string, value?: unknown) =>
         port1.postMessage({ version: 0, type, value });

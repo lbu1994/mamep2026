@@ -157,13 +157,94 @@
 .message-list { padding-block: 4px; }
 .message-list .log-row {
   grid-template-columns: max-content max-content minmax(0, 1fr);
-  column-gap: 8px;
-  padding-inline: 8px;
+  column-gap: 12px;
+  padding-inline: 12px;
   align-items: start;
 }
 .message-list .log-row__text, .log-row__detail { overflow-wrap: anywhere; }
 .log-row__detail { grid-column: 3; color: var(--ant-color-text-secondary); }
-.log-row__level { justify-self: start; text-transform: uppercase; }
+.message-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 5px;
+  border-radius: 999px;
+}
+.message-mark[data-level="info"] {
+  color: var(--mamep-message-info-ink);
+  background: var(--mamep-message-info-bg);
+}
+.message-mark[data-level="success"] {
+  color: var(--mamep-message-success-ink);
+  background: var(--mamep-message-success-bg);
+}
+.message-mark[data-level="warning"] {
+  color: var(--mamep-message-warning-ink);
+  background: var(--mamep-message-warning-bg);
+}
+.message-mark[data-level="error"] {
+  color: var(--mamep-message-error-ink);
+  background: var(--mamep-message-error-bg);
+}
+.log-row__level {
+  width: 7.5em;
+  font: 600 max(12px, var(--ant-font-size-sm))/20px var(--mamep-font-ui);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.message-content {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.message-content__subject {
+  max-width: 35%;
+  flex: none;
+  color: var(--ant-color-text);
+  font-weight: 600;
+}
+.message-list .message-content__subject + .message-content__body {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--mamep-border-region);
+}
+
+/* 页面通知在浮层中纵向排版，和底部消息共用主题、正文及级别颜色。 */
+.ant-message .ant-message-notice.page-notification {
+  max-width: min(440px, 100vw - 32px);
+  padding: 10px 16px 10px 12px;
+  border-radius: 16px;
+  background: var(--ant-color-bg-elevated);
+  box-shadow: var(--mamep-shadow-overlay);
+}
+.ant-message .page-notification .ant-message-notice-wrapper {
+  align-items: start;
+  gap: 10px;
+}
+.page-notification .ant-message-notice-title { min-width: 0; }
+.page-notification .message-mark {
+  width: 34px;
+  height: 34px;
+  margin-top: 3px;
+}
+.ant-message .page-notification .message-mark .anticon {
+  color: inherit;
+  margin: 0;
+  font-size: 19px;
+}
+.page-notification .message-content {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  font: var(--ant-font-size)/1.45 var(--mamep-font-ui);
+  color: var(--ant-color-text-secondary);
+}
+.page-notification .message-content__subject { max-width: 100%; }
+@media (forced-colors: active) {
+  .message-mark { outline: 1px solid CanvasText; }
+}
 .comm-frame {
   grid-template-columns: max-content max-content max-content;
   height: var(--mamep-log-row-height);

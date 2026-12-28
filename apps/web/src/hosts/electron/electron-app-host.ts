@@ -503,8 +503,13 @@ export class ElectronAppHost
     };
   }
 
-  pushMessage(level: "info" | "warning" | "error", messageKey: string, detail?: string): void {
-    this.inner.pushMessage(level, messageKey, detail);
+  pushMessage(
+    level: ApplicationMessage["level"],
+    messageKey: string,
+    detail?: string,
+    params?: ApplicationMessage["params"],
+  ): void {
+    this.inner.pushMessage(level, messageKey, detail, params);
   }
 
   // ---- 剪贴板（真实能力，经主进程 preload 桥）----

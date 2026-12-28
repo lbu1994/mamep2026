@@ -107,8 +107,7 @@ textarea:focus-visible {
 
 /* ---------------- 4. 底部面板 ---------------- */
 
-/* Comm Log / Messages 日志内容精修：
-   方向/级别 Tag 统一为软胶囊（antd 语义态 token，浅/深自适应） */
+/* 通信日志方向标签。消息级别胶囊和全局提示共用 bottom-panel.css 的配色。 */
 .log-row .ant-tag {
   margin-inline-end: 0;
   border-radius: 999px;
@@ -119,7 +118,7 @@ textarea:focus-visible {
   padding-inline: 7px;
 }
 
-/* 方向/级别 Tag：软胶囊（antd 语义态 token）。antd filled 规则为
+/* 方向 Tag：软胶囊（antd 语义态 token）。antd filled 规则为
    .ant-tag.ant-tag-{c}:not(.ant-tag-disabled).ant-tag-filled（(0,4,0)），
    用相同 :not 复合把特异性提到 (0,5,0) 覆盖其背景/颜色。 */
 .log-row .ant-tag.ant-tag-filled.ant-tag-blue:not(.ant-tag-disabled) {
@@ -132,18 +131,6 @@ textarea:focus-visible {
   color: var(--ant-color-success-text);
   background: var(--ant-color-success-bg);
   border-color: var(--ant-color-success-border);
-}
-
-.log-row .ant-tag.ant-tag-filled.ant-tag-orange:not(.ant-tag-disabled) {
-  color: var(--ant-color-warning-text);
-  background: var(--ant-color-warning-bg);
-  border-color: var(--ant-color-warning-border);
-}
-
-.log-row .ant-tag.ant-tag-filled.ant-tag-red:not(.ant-tag-disabled) {
-  color: var(--ant-color-error-text);
-  background: var(--ant-color-error-bg);
-  border-color: var(--ant-color-error-border);
 }
 
 .comm-props {

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { App as AntApp } from "antd";
 import { theme } from "antd";
-import { CloseCircleOutlined, InfoCircleOutlined, WarningOutlined } from "@ant-design/icons";
 import { DEFAULT_BOTTOM_PANEL_HEIGHT } from "@mamep2026/domain";
 import { useAppStore } from "../../state/app-store";
 import { usePluginContributions } from "../plugin/use-contributions";
@@ -97,17 +96,6 @@ export function usePanelLayout(props: BottomPanelProps) {
     setPanelLayout({ activeBottomTab: key, bottomPanelCollapsed: false });
   };
 
-  const levelColor = (level: string): string =>
-    level === "error" ? "red" : level === "warning" ? "orange" : "blue";
-  const levelIcon = (level: string): React.ReactNode =>
-    level === "error" ? (
-      <CloseCircleOutlined />
-    ) : level === "warning" ? (
-      <WarningOutlined />
-    ) : (
-      <InfoCircleOutlined />
-    );
-
   // 通信日志：自动滚动开关（会话级，不持久化）+ 跟随状态。
 
   return {
@@ -130,8 +118,6 @@ export function usePanelLayout(props: BottomPanelProps) {
     properties,
     message,
     modal,
-    levelColor,
-    levelIcon,
     setSeenCount,
     setNotes,
     clearCommLog,

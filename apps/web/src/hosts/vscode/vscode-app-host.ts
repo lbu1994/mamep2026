@@ -475,12 +475,18 @@ export class VscodeAppHost
     return () => this.messageListeners.delete(listener);
   }
 
-  pushMessage(level: "info" | "warning" | "error", messageKey: string, detail?: string): void {
+  pushMessage(
+    level: ApplicationMessage["level"],
+    messageKey: string,
+    detail?: string,
+    params?: ApplicationMessage["params"],
+  ): void {
     const message: ApplicationMessage = {
       timestamp: Date.now(),
       level,
       messageKey,
       detail: detail ?? null,
+      ...(params && { params }),
     };
     for (const listener of this.messageListeners) listener(message);
   }

@@ -69,6 +69,12 @@
   .bottom-panel--drawer .message-list :is(.log-row__text, .log-row__detail) {
     grid-column: 1 / -1;
   }
+  .bottom-panel--drawer .message-content { flex-direction: column; gap: 2px; }
+  .bottom-panel--drawer .message-content__subject { max-width: 100%; }
+  .bottom-panel--drawer .message-list .message-content__subject + .message-content__body {
+    padding: 0;
+    border: 0;
+  }
 
   /* 侧栏抽屉：与常驻侧栏同一套内部结构（表列表可滚动 + 底部版本信息）。 */
   .mamep-mobile-drawer--sidebar .ant-drawer-body {

@@ -1,4 +1,5 @@
-import type { DevicePdu } from "@mamep2026/plugin-api/sdk";
+import type { DevicePdu, PageNotificationType } from "@mamep2026/plugin-api/sdk";
+export type { PageNotificationType } from "@mamep2026/plugin-api/sdk";
 export interface ThemeSnapshot {
   mode: "light" | "dark";
   colors: Record<
@@ -64,6 +65,13 @@ function signal<T>() {
     emit(value: T) {
       for (const fn of listeners) fn(value);
     },
+  };
+}
+function createNotifications(send: (payload: { type: PageNotificationType; message: string }) => Promise<void>) {
+  return {
+    /** 同时显示全局提示和底部消息。文案由插件按当前语言提供。 */
+    show: (message: string, type: PageNotificationType = "info") =>
+      send({ type, message }),
   };
 }
 export function createContext(port: MessagePort, initial: InitialState) {
@@ -250,7 +258,7 @@ export function createContext(port: MessagePort, initial: InitialState) {
         worker.terminate();
       },
     },
-    notifications: { show: (message: string) => call<void>("notify", message) },
+    notifications: createNotifications((payload) => call<void>("notify", payload)),
     logger: { info: (message: string) => call<void>("log", message) },
   };
   port.onmessage = ({ data }) => {

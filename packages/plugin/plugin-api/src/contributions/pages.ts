@@ -6,6 +6,20 @@ export const resourcePath = z
   .max(240)
   .regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/);
 const id = z.string().regex(pluginNamePattern);
+const notificationText = z.string().max(1024).trim().min(1);
+export const pageNotificationSchema = z.union([
+  notificationText.transform((message) => ({ type: "info" as const, message })),
+  z
+    .object({
+      type: z.enum(["info", "success", "warning", "error"]),
+      message: notificationText,
+    })
+    .strict(),
+]);
+export type PageNotificationType = z.output<
+  typeof pageNotificationSchema
+>["type"];
+
 const title = z
   .object({
     "en-US": z.string().min(1).max(200),

@@ -212,9 +212,10 @@ export interface LoggingHost {
   ): () => void;
   subscribeMessage(listener: (message: ApplicationMessage) => void): () => void;
   pushMessage(
-    level: "info" | "warning" | "error",
+    level: ApplicationMessage["level"],
     messageKey: string,
     detail?: string,
+    params?: ApplicationMessage["params"],
   ): void;
 }
 

@@ -63,6 +63,16 @@
   --mamep-status-error: #cf1322;
   --mamep-status-danger-action: #cf1322;
 
+  /* 消息标签与全局提示图标共用的前景、底色。 */
+  --mamep-message-info-ink: #195997;
+  --mamep-message-info-bg: #dcecff;
+  --mamep-message-success-ink: #126549;
+  --mamep-message-success-bg: #d8f3e7;
+  --mamep-message-warning-ink: #865009;
+  --mamep-message-warning-bg: #fff0cf;
+  --mamep-message-error-ink: #ac2d3e;
+  --mamep-message-error-bg: #ffe3e6;
+
   /* 阴影 / 圆角 / 间距（焦点环见 .ant-app 映射） */
   --mamep-shadow-overlay: 0 6px 16px 0 rgba(0, 0, 0, 0.08);
   --mamep-radius-control: 6px;
@@ -122,6 +132,14 @@
   --mamep-status-warning: #d89614;
   --mamep-status-error: #dc4446;
   --mamep-status-danger-action: #dc4446;
+  --mamep-message-info-ink: #a7d2ff;
+  --mamep-message-info-bg: #203d5c;
+  --mamep-message-success-ink: #8ce2bf;
+  --mamep-message-success-bg: #153f36;
+  --mamep-message-warning-ink: #ffd186;
+  --mamep-message-warning-bg: #48351c;
+  --mamep-message-error-ink: #ffaab5;
+  --mamep-message-error-bg: #502732;
 
   /* 滚动条（Dark）：亮化、低饱和，深底上可辨识 */
   --mamep-scrollbar-thumb: rgba(255, 255, 255, 0.24);

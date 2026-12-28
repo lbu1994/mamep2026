@@ -78,6 +78,7 @@ export const zhPlugins = {
     uninstallConfirmOk: "卸载",
     uninstallSuccess: "插件已卸载。",
     actionSucceeded: "插件动作执行完成。",
+    notification: "{{detail}}",
     // 单文件 JS 可执行插件（插件一律手动安装）。
     executableUnsupported: "当前环境不支持可执行插件。",
     // 执行模式：默认隔离线程；同进程需用户显式授权（插件与应用同权限）。

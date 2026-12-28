@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  appMessagePayloadSchema,
+  toAppMessagePayload,
   commLogEventFromPayload,
   requestRoutePayloadSchema,
   sessionTcpConnectPayloadSchema,
@@ -21,6 +23,18 @@ import {
   toTcpConnectionProfilePayload,
   toWriteOutcomePayload,
 } from "./session-payloads";
+
+it("成功消息经过宿主消息载荷往返后保留级别并拒绝未知类型", () => {
+  const message = toAppMessagePayload({
+    timestamp: 123,
+    level: "success",
+    messageKey: "plugins.notification",
+    params: { subject: "Sample" },
+    detail: "Done",
+  });
+  expect(appMessagePayloadSchema.parse(JSON.parse(JSON.stringify(message)))).toEqual(message);
+  expect(appMessagePayloadSchema.safeParse({ ...message, level: "unknown" }).success).toBe(false);
+});
 
 it("validates the version and complete or missing block values across the Trace bridge", () => {
   const block = { rowId: "a", requestId: "r", address: 100, quantity: 2, words: [0, 65535] };

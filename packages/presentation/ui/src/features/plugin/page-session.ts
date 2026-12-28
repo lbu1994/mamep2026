@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { devicePduSchema, TOOL_LIMITS } from "@mamep2026/plugin-api/host";
+import type { App as AntApp } from "antd";
+import { createElement } from "react";
+import { MessageContent, MessageMark } from "../logging/MessageContent";
+import {
+  devicePduSchema,
+  pageNotificationSchema,
+  TOOL_LIMITS,
+} from "@mamep2026/plugin-api/host";
 import type { PermissionId, PluginRegistry } from "@mamep2026/plugin-api/host";
 import type { PluginId, Result } from "@mamep2026/domain";
 import type { BinaryFileSource } from "@mamep2026/platform-api";
@@ -52,6 +59,31 @@ function unwrap<T>(result: Result<T>) {
 function denied(): never {
   throw new Error("Page operation is unavailable.");
 }
+type NotificationTarget = {
+  title: string;
+  message: Pick<ReturnType<typeof AntApp.useApp>["message"], "open">;
+};
+// 同一注册实例的页面共用提示。退场中的节点计时已结束，不能再用它的 key 接收新消息。
+const noticeGenerations = new WeakMap<Access["manifest"], number>();
+function publishNotification(
+  host: AppHost,
+  manifest: Access["manifest"],
+  target: NotificationTarget,
+  payload: unknown,
+) {
+  const { type, message } = pageNotificationSchema.parse(payload);
+  const subject = target.title;
+  host.pushMessage(type, "plugins.notification", message, { subject });
+  const generation = noticeGenerations.get(manifest) ?? 0;
+  void target.message.open({
+    key: `plugin:${manifest.id}:${generation}`,
+    onClose: () => noticeGenerations.set(manifest, generation + 1),
+    type,
+    className: "page-notification",
+    icon: createElement(MessageMark, { level: type, compact: true }),
+    content: createElement(MessageContent, { subject, text: message }),
+  });
+}
 export function createPageSession(
   host: AppHost,
   pluginId: string,
@@ -59,6 +91,7 @@ export function createPageSession(
   preferences: Preferences,
   isActive: () => boolean,
   settings: boolean,
+  notifications: () => NotificationTarget,
 ) {
   const controller = new AbortController();
   const channels = new Set<ReturnType<Access["communication"]>>();
@@ -196,11 +229,7 @@ export function createPageSession(
       case "settings":
         return useAppStore.getState().setConnectionModalOpen(true);
       case "notify":
-        return host.pushMessage(
-          "info",
-          "errors.internal",
-          z.string().max(1024).parse(payload),
-        );
+        return publishNotification(host, access.manifest, notifications(), payload);
       case "log":
         return console.info(
           "[Plugin]",
