@@ -35,8 +35,7 @@ export interface RowMenuActions {
 export interface RowMenuContext {
   /** 右键目标行；保证已包含在当前选中集合中。 */
   rowId: RowId;
-  /** 当前选中行数（供菜单项提示）。 */
-  selectionCount: number;
+  traceItem: NonNullable<MenuProps["items"]>[number];
 }
 
 /**
@@ -50,6 +49,8 @@ export function buildRowMenuItems(
 ): NonNullable<MenuProps["items"]> {
   return [
     ...deviceMenu(ctx.rowId, actions.message),
+    ctx.traceItem,
+    { type: "divider" },
     {
       key: "insertAbove",
       label: t("table.insertRowAbove"),

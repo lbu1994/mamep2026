@@ -1,6 +1,6 @@
 import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
-import { traceUnavailableReason } from "../trace-availability";
+import { alreadyAdded, CHANNEL_LIMIT, traceUnavailableReason } from "../trace-availability";
 import { editProfile } from "./registry";
 import { useState } from "react";
 import Modal from "antd/es/modal";
@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { traceCapacity, traceReservation } from "@mamep2026/application";
 import { useAppStore } from "../../../state/app-store";
 import type { Capture } from "./capture";
-import { available, matches, type Channel } from "./channels";
+import { available, type Channel } from "./channels";
 
 interface DialogProps {
   capture: Capture;
@@ -26,7 +26,7 @@ export function Picker({ capture, close, replace }: DialogProps & { replace?: Ch
   const filtered = rows.filter((r) =>
     [r.name, r.addressDraft, r.dataType].join(" ").toLowerCase().includes(filter.toLowerCase()),
   );
-  const max = replace ? 1 : 32 - capture.channels.length;
+  const max = replace ? 1 : CHANNEL_LIMIT - capture.channels.length;
   return (
     <Modal
       cancelText={t("connection.cancel")}
@@ -61,7 +61,7 @@ export function Picker({ capture, close, replace }: DialogProps & { replace?: Ch
             const reason = traceUnavailableReason(row);
             const disabled =
               !available(sheet, row, resolver) ||
-              capture.channels.some((c) => c.rowId === row.rowId && matches(c, row)) ||
+              alreadyAdded(capture.channels, row) ||
               (!checked && selected.length >= max);
             return (
               <label key={row.rowId} title={reason ? t(reason) : undefined}>

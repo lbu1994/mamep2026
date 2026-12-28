@@ -3,7 +3,6 @@ import { archived, editProfile } from "./registry";
 import type { Archive } from "./history/archive";
 import { Search } from "./history/search";
 import { Recorder } from "./history/recorder";
-import { newRowId } from "@mamep2026/domain";
 import { Journal } from "./journal";
 import { registerCapture } from "./protection";
 import type { TraceProfile, RegisterRow, RegisterSheet, SheetId, TraceRound } from "@mamep2026/domain";
@@ -19,7 +18,8 @@ import {
 import { useAppStore } from "../../../state/app-store";
 import type { AppHost } from "../../../host/host";
 import { requestRouteForSheet, sheetRouteError } from "../../../host/request-route";
-import { sameTriggerSources, available, channelFor, decode, matches, type Channel } from "./channels";
+import { sameTriggerSources, available, appendChannels, decode, matches, type Channel } from "./channels";
+import { alreadyAdded, CHANNEL_LIMIT } from "../trace-availability";
 
 let serial = 0;
 function connection(host: AppHost, sheet: RegisterSheet) {
@@ -77,7 +77,11 @@ export class Capture {
     this.archive = archived(id)?.archive;
     if (this.archive) {
       this.taskId = this.archive.refs[0]?.taskId ?? id;
-      this.config = { ...this.config, unit: "points", limit: this.archive.rows.length };
+      this.config = {
+        ...this.config,
+        unit: "points",
+        limit: this.archive.rows.length,
+      };
       this.history.restore(this.archive.rows);
     }
   }
@@ -276,20 +280,20 @@ export class Capture {
   }
   add(rows: RegisterRow[], replace?: Channel) {
     const sheet = this.sheet;
-    if (this.trigger.locked || !sheet || rows.length + this.channels.length > 32) return false;
-    const channels = this.channels.map((c) => (c === replace ? { ...c, enabled: false } : c));
-    for (const row of rows) {
-      if (
-        !sheet.rows.includes(row) ||
-        channels.some((c) => c.rowId === row.rowId && matches(c, row)) ||
-        !available(sheet, row, useAppStore.getState().dataTypeResolver)
+    if (this.trigger.locked || !sheet || rows.length + this.channels.length > CHANNEL_LIMIT) return false;
+    const resolver = useAppStore.getState().dataTypeResolver;
+    if (
+      new Set(rows.map((r) => r.rowId)).size !== rows.length ||
+      rows.some(
+        (row) =>
+          !sheet.rows.includes(row) || alreadyAdded(this.channels, row) || !available(sheet, row, resolver),
       )
-        return false;
-      const channel = channelFor(sheet, row, this.nextColor++);
-      if (channels.some((c) => c.id === channel.id)) channel.id = "source-" + newRowId();
-      channels.push(channel);
-    }
+    )
+      return false;
+    const previous = this.channels.map((c) => (c === replace ? { ...c, enabled: false } : c));
+    const channels = appendChannels(sheet, previous, rows, this.nextColor);
     if (!this.reserve(this.config, channels)) return false;
+    this.nextColor += rows.length;
     this.journal.change(this.channels, channels, this.history.total + 1);
     this.channels = channels;
     editProfile(this.id, { channels });

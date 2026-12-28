@@ -1,32 +1,12 @@
 import type { RegisterRow, RegisterSheet, TraceChannelProfile } from "@mamep2026/domain";
-import { declaresScalarType } from "@mamep2026/domain";
+import { declaresScalarType, newRowId } from "@mamep2026/domain";
 import { orderWords, type DataTypeResolver } from "@mamep2026/data-conversion";
-import { rowDataTypeError } from "@mamep2026/register-table";
 import type { TraceCell } from "@mamep2026/application";
 import { traceNumericValue } from "../trace-statistics";
-import { traceUnavailableReason } from "../trace-availability";
+export { available, matches } from "../trace-availability";
 
 export type Channel = TraceChannelProfile;
-export function available(sheet: RegisterSheet, row: RegisterRow, resolver: DataTypeResolver) {
-  return (
-    row.addressValue !== null &&
-    row.dataType !== "string" &&
-    row.registerCount <= 125 &&
-    !traceUnavailableReason(row) &&
-    !rowDataTypeError(sheet.type, row, resolver, sheet.addressLayout)
-  );
-}
-export function matches(channel: Channel, row: RegisterRow | undefined) {
-  return (
-    row?.addressValue?.value === channel.address &&
-    row.registerCount === channel.quantity &&
-    row.dataType === channel.type &&
-    row.definition?.wordOrder === channel.order?.wordOrder &&
-    row.definition?.byteOrder === channel.order?.byteOrder
-  );
-}
-
-export function channelFor(sheet: RegisterSheet, row: RegisterRow, index: number): Channel {
+function channelFor(sheet: RegisterSheet, row: RegisterRow, index: number): Channel {
   const decimal = row.dataType.match(/^(?:unsigned|signed)-(0\.0*1)$/)?.[1];
   return {
     id: row.rowId,
@@ -36,7 +16,10 @@ export function channelFor(sheet: RegisterSheet, row: RegisterRow, index: number
     address: row.addressValue?.value ?? 0,
     quantity: row.registerCount,
     scalar: declaresScalarType(sheet.addressLayout, row.dataType),
-    order: { byteOrder: row.definition?.byteOrder, wordOrder: row.definition?.wordOrder },
+    order: {
+      byteOrder: row.definition?.byteOrder,
+      wordOrder: row.definition?.wordOrder,
+    },
     unit: row.definition?.unit ?? "",
     color: index,
     enabled: true,
@@ -107,4 +90,19 @@ export function sameTriggerSources(previous: Channel[], channels: Channel[]) {
       );
     })
   );
+}
+
+export function appendChannels(
+  sheet: RegisterSheet,
+  existing: Channel[],
+  rows: RegisterRow[],
+  nextColor: number,
+) {
+  const channels = [...existing];
+  for (const row of rows) {
+    const channel = channelFor(sheet, row, nextColor++);
+    if (channels.some((c) => c.id === channel.id)) channel.id = "source-" + newRowId();
+    channels.push(channel);
+  }
+  return channels;
 }

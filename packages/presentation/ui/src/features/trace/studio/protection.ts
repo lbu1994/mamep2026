@@ -2,8 +2,20 @@ import type { SheetId } from "@mamep2026/domain";
 import type { Capture } from "./capture";
 import { create } from "zustand";
 const captures = new Set<Capture>();
+const mounted = new Set<() => void>();
+
+export function findCapture(sheetId: SheetId, id: string) {
+  return [...captures].find(c => c.sheetId === sheetId && c.id === id);
+}
+
+export function onCaptureMount(listener: () => void) {
+  mounted.add(listener);
+  return () => mounted.delete(listener);
+}
+
 export function registerCapture(capture: Capture) {
   captures.add(capture);
+  for (const listener of mounted) listener();
   return () => {
     captures.delete(capture);
   };

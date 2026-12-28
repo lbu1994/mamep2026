@@ -274,6 +274,21 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 10px;
 }
+.trace-row-targets .ant-dropdown-menu-sub {
+  max-block-size: min(70vh, 460px);
+  max-inline-size: min(92vw, 32em);
+  overflow-y: auto;
+}
+.trace-row-targets .register-command-label > :first-child {
+  max-inline-size: min(36vw, 16em);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trace-row-targets .register-command-detail {
+  max-inline-size: min(42vw, 16em);
+  white-space: normal;
+}
 .register-command-menu .ant-dropdown-menu:not(.ant-dropdown-menu-sub) {
   min-inline-size: 212px;
   max-block-size: min(70vh, 460px);

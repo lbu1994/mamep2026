@@ -1,3 +1,4 @@
+import { CHANNEL_LIMIT } from "../trace-availability";
 import { useTranslation } from "react-i18next";
 import { useState, type CSSProperties } from "react";
 import { MoreOutlined, PlusOutlined, PauseOutlined, WarningOutlined } from "@ant-design/icons";
@@ -36,7 +37,7 @@ function ChannelRow({
     );
   const desc = broken ? t("trace.changed") : !c.enabled ? t("trace.paused") : cell?.error;
   const items = [
-    { key: "rebind", label: t("trace.rebind"), disabled: channels.length >= 32, onClick: () => rebind(c) },
+    { key: "rebind", label: t("trace.rebind"), disabled: channels.length >= CHANNEL_LIMIT, onClick: () => rebind(c) },
     { key: "edit", label: t("trace.edit"), onClick: () => edit(c) },
     {
       key: "enable",
@@ -123,13 +124,13 @@ export function Sidebar({
     <aside className="ts-side">
       <header>
         <strong>
-          {t("trace.channels")} <small>{channels.length}/32</small>
+          {t("trace.channels")} <small>{channels.length}/{CHANNEL_LIMIT}</small>
         </strong>
         <button
           onClick={add}
           aria-label={t("trace.add")}
-          title={t(channels.length >= 32 ? "trace.channelLimit" : "trace.add")}
-          disabled={capture.trigger.locked || channels.length >= 32 || !sheet}
+          title={t(channels.length >= CHANNEL_LIMIT ? "trace.channelLimit" : "trace.add")}
+          disabled={capture.trigger.locked || channels.length >= CHANNEL_LIMIT || !sheet}
         >
           <PlusOutlined />
         </button>

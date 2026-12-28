@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { traceRowItem } from "../components/TraceRowMenu";
 import type { MenuProps } from "antd/es/menu";
 import { useAppStore } from "../../../state/app-store";
 import { buildRowMenuItems, type RowMenuActions } from "../components/RegisterRowMenu";
@@ -79,6 +81,18 @@ export function useTableMenus(
     },
   };
 
+  const traceItem = useMemo(
+    () =>
+      menuRowId === null
+        ? null
+        : traceRowItem(
+            t,
+            sheetId,
+            selectedRowIds.includes(menuRowId) ? selectedRowIds : [menuRowId],
+            message,
+          ),
+    [menuRowId, message, selectedRowIds, sheetId, t],
+  );
   const rowMenuItems =
     menuRowId === null
       ? []
@@ -86,7 +100,7 @@ export function useTableMenus(
           t,
           {
             rowId: menuRowId,
-            selectionCount: selectedRowIds.length,
+            traceItem,
           },
           rowMenuActions,
         );

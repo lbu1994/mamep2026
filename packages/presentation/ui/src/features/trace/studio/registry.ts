@@ -18,14 +18,19 @@ export function openHistory(archive: Archive, sheetId: SheetId) {
   if (fullDesk(useAppStore.getState())) throw RangeError("Window limit");
   const id = "offline-" + newRowId();
   const profile = { ...archive.profile, id, open: true };
-  useDesk.setState((s) => ({ offline: [...s.offline, { profile, sheetId, archive }] }));
+  useDesk.setState((s) => ({
+    offline: [...s.offline, { profile, sheetId, archive }],
+  }));
   focusWindow(id);
 }
-const useDesk = create(() => ({ offline: [] as Offline[], order: [] as string[] }));
+const useDesk = create(() => ({
+  offline: [] as Offline[],
+  order: [] as string[],
+}));
 const sheets = () => useAppStore.getState().workspace.sheets;
 const all = () => sheets().flatMap((sheet) => sheet.traceProfiles ?? []);
 export const MAX_TRACE_PROFILES = 128;
-function fullDesk(s: AppStoreState, offlineCount = useDesk.getState().offline.length) {
+export function fullDesk(s: AppStoreState, offlineCount = useDesk.getState().offline.length) {
   return (
     offlineCount +
       s.workspace.sheets.reduce(
@@ -58,7 +63,10 @@ export function useTraceWindows() {
 }
 export function focusWindow(id: string) {
   const order = useDesk.getState().order;
-  if (order.at(-1) !== id) useDesk.setState({ order: [...order.filter((key) => key !== id).slice(-7), id] });
+  if (order.at(-1) !== id)
+    useDesk.setState({
+      order: [...order.filter((key) => key !== id).slice(-7), id],
+    });
 }
 function changeProfiles(sheetId: SheetId, update: (profiles: TraceProfile[]) => TraceProfile[]) {
   const workspace = useAppStore.getState().workspace;
@@ -94,7 +102,7 @@ export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
       : profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
   );
 }
-export function newWindow(sheetId: SheetId, title = "Trace") {
+export function createProfile(sheetId: SheetId, title: string): TraceProfile | undefined {
   if (
     fullDesk(useAppStore.getState()) ||
     (sheets().find((s) => s.sheetId === sheetId)?.traceProfiles?.length ?? 0) >= MAX_TRACE_PROFILES
@@ -104,31 +112,37 @@ export function newWindow(sheetId: SheetId, title = "Trace") {
   let number = 1;
   while (profiles.some((p) => p.number === number)) number++;
   const id = "trace-" + newRowId();
-  changeProfiles(sheetId, (entries) => [
-    ...entries,
-    {
-      id,
-      number,
-      name: title + " " + number,
-      open: true,
-      channels: [],
-      config: { interval: 100, limit: 10000, unit: "points", mode: "continuous" },
-      mode: "wave",
-      format: "value",
-      axis: "elapsed",
-      side: null,
-      split: 60,
-      width: 23,
-      scales: [],
-      columns: [],
-      columnWidths: {},
-      analysis: null,
-      scope: "all",
-      waitSeconds: 0,
-      log: "errors",
-    },
-  ]);
-  focusWindow(id);
+  return {
+    id,
+    number,
+    name: title + " " + number,
+    open: true,
+    channels: [],
+    config: { interval: 100, limit: 10000, unit: "points", mode: "continuous" },
+    mode: "wave",
+    format: "value",
+    axis: "elapsed",
+    side: null,
+    split: 60,
+    width: 23,
+    scales: [],
+    columns: [],
+    columnWidths: {},
+    analysis: null,
+    scope: "all",
+    waitSeconds: 0,
+    log: "errors",
+  };
+}
+
+export function insertProfile(sheetId: SheetId, profile: TraceProfile) {
+  changeProfiles(sheetId, (entries) => [...entries, profile]);
+  focusWindow(profile.id);
+}
+
+export function newWindow(sheetId: SheetId, title = "Trace") {
+  const profile = createProfile(sheetId, title);
+  if (profile) insertProfile(sheetId, profile);
 }
 export function openProfile(p: TraceProfile) {
   if (!p.open) {
