@@ -120,11 +120,12 @@ export function UnixTimestampInput({
           }
         }}
         onBlur={(event) => {
-          if (
-            !openRef.current &&
-            !event.currentTarget.contains(event.relatedTarget)
-          )
-            onCommit(false);
+          const next = event.relatedTarget;
+          if (event.currentTarget.contains(next)) return;
+          // 日历渲染在浮层中。焦点移到日历或暂时丢失时交给浮层关闭事件处理。
+          // 移到外部按钮时，该按钮可能立即卸载工作区，需要在点击前提交。
+          if (openRef.current && (!next || next.closest(".register-timestamp-popup"))) return;
+          onCommit(false);
         }}
       >
         <Suspense
@@ -141,6 +142,7 @@ export function UnixTimestampInput({
         >
           <DatePicker
             components={TIMESTAMP_PICKER_COMPONENTS}
+            classNames={{ popup: { root: "register-timestamp-popup" } }}
             ref={focusPicker}
             value={date}
             format={format}

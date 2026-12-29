@@ -54,6 +54,7 @@ describe("applyManualResult（手动读/写结果）", () => {
     };
     const next = applyManualResult(state, "r1", fail(timeoutError()), "read");
     expect(next.rowResults["r1"]).toEqual({
+      manualRead: true,
       messageKey: "errors.requestTimeout",
       detail: "REQUEST_TIMEOUT",
     });
@@ -171,7 +172,10 @@ describe("applyManualResult（手动读/写结果）", () => {
     expect(next.rowResults["r1"]).toBeUndefined();
   });
 
-  it("写入失败：写失败态并清除成功点，保留编辑完成态（失败值未同步，红点优先显示）", () => {
+});
+
+describe("applyManualResult（失败来源、幂等与未知结果）", () => {
+  it("写入失败：清除成功状态并保留未同步的编辑内容，优先显示错误图标", () => {
     const state: RowStatusState = {
       ...createEmptyRowStatusState(),
       rowDirty: { r1: true },
@@ -191,11 +195,23 @@ describe("applyManualResult（手动读/写结果）", () => {
     const state: RowStatusState = {
       ...createEmptyRowStatusState(),
       rowResults: {
-        r1: { messageKey: "errors.requestTimeout", detail: "REQUEST_TIMEOUT" },
+        r1: { messageKey: "errors.requestTimeout", detail: "REQUEST_TIMEOUT", manualRead: true },
       },
     };
     const next = applyManualResult(state, "r1", fail(timeoutError()), "read");
     expect(next).toBe(state);
+  });
+
+  it("相同超时来自不同操作时，仅手动读失败保留重试提示", () => {
+    const empty = createEmptyRowStatusState();
+    const timeout = fail(timeoutError());
+    const read = applyManualResult(empty, "r1", timeout, "read");
+    const write = applyManualResult(read, "r1", timeout, "write");
+    expect(write.rowResults.r1?.manualRead).toBeUndefined();
+    const next = applyManualResult(write, "r1", timeout, "read");
+    expect(next.rowResults.r1?.manualRead).toBe(true);
+    expect(applyPollResultStatus(next, "r1", timeout).rowResults.r1?.manualRead).toBeUndefined();
+    expect(applyManualResult(next, "r1", ok(1), "read").rowResults.r1).toBeUndefined();
   });
 
   it("幂等：不同因子失败更新为新失败态", () => {
@@ -208,6 +224,7 @@ describe("applyManualResult（手动读/写结果）", () => {
     const next = applyManualResult(state, "r1", fail(modbusError()), "read");
     expect(next).not.toBe(state);
     expect(next.rowResults["r1"]).toEqual({
+      manualRead: true,
       messageKey: "errors.modbusException",
       detail: "MODBUS_EXCEPTION_02",
     });

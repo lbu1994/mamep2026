@@ -365,6 +365,7 @@ describe("row 状态点 actions", () => {
     store.recordManualResult("r1" as RowId, timeoutResult(), "read");
     const state = useAppStore.getState();
     expect(state.rowResults["r1" as RowId]).toEqual({
+      manualRead: true,
       messageKey: "errors.requestTimeout",
       detail: "REQUEST_TIMEOUT",
     });

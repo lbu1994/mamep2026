@@ -29,6 +29,7 @@ export const zhTable = {
     wpStateFailure: "轮询失败",
     wpStateFailureDetail: "轮询失败：{{detail}}",
     read: "读取",
+    retryRead: "重试",
     data: "数据",
     write: "写入",
     type: "类型",

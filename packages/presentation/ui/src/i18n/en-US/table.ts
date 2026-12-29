@@ -30,6 +30,7 @@ export const enTable = {
     wpStateFailure: "Polling failed",
     wpStateFailureDetail: "Polling failed: {{detail}}",
     read: "Read",
+    retryRead: "Retry",
     data: "Data",
     write: "Write",
     type: "Type",

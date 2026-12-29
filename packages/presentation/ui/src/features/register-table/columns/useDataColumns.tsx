@@ -36,7 +36,8 @@ export function useDataColumns(
         {
           title: t("table.data"),
           key: "data",
-          width: 124,
+          // 容纳大号等宽字体的双字读数（FFFF FFFF）及右侧结果图标。
+          width: 140,
           align: "right",
           className: "register-table__cell--reading register-table__cell--mono",
           // 单行不换行 + 超长省略 + hover title（框架列级 ellipsis，表头/正文统一生效）。

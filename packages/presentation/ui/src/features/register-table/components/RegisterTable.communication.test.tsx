@@ -34,7 +34,7 @@ describe("RegisterTable 行操作视觉权重", () => {
     });
   });
 
-  it("行级 READ/WRITE 使用默认描边按钮并保留完整文字，通信用主题色标识", () => {
+  it("行级 READ/WRITE 保留独立的文字按钮，通信用主题色标识", () => {
     render(<RegisterTable sheetId={sheetId()} />);
 
     const rowActions = [
@@ -51,6 +51,34 @@ describe("RegisterTable 行操作视觉权重", () => {
     expect(
       screen.getByRole("button", { name: "Comm" }).classList.contains("table-menu-trigger--comm"),
     ).toBe(true);
+  });
+
+  it("手动读失败只提示重试当前行，断开时恢复禁用的读取按钮", () => {
+    const workspace = createEmptyWorkspace();
+    const sheet = workspace.sheets[0];
+    const row = sheet?.rows[0];
+    const address = RegisterAddress.create(0);
+    if (!sheet || !row || !address.ok) throw new Error("Missing first row");
+    sheet.rows = [{ ...row, addressDraft: "0", addressValue: address.value, cellText: "000F" }];
+    useAppStore.setState({
+      workspace,
+      rowResults: {
+        [row.rowId]: { messageKey: "errors.requestTimeout", detail: "REQUEST_TIMEOUT", manualRead: true },
+      },
+    });
+    const view = render(<RegisterTable sheetId={sheet.sheetId} />);
+    const read = screen.getByRole("button", { name: "Read row 1, address 0 · Retry" });
+    expect(read.textContent).toBe("Retry");
+    expect(read.hasAttribute("data-retry")).toBe(true);
+    expect(screen.getByRole("button", { name: /^Write row 1/ }).textContent).toBe("Write");
+    expect(screen.getByText("000F")).toBeTruthy();
+    view.unmount();
+    useAppStore.setState({ connectionState: "disconnected" });
+    render(<RegisterTable sheetId={sheet.sheetId} />);
+    const disabled = screen.getByRole("button", { name: "Read row 1, address 0" });
+    expect(disabled.textContent).toBe("Read");
+    expect(disabled.hasAttribute("disabled")).toBe(true);
+    expect(disabled.hasAttribute("data-retry")).toBe(false);
   });
 });
 

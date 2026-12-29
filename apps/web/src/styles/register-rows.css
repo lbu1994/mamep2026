@@ -1,24 +1,26 @@
-/* 寄存器行操作结果状态点（Data 列，三态：成功/失败/编辑完成）。
-   纯颜色区分（§25.5 配 Tooltip 文字与 aria-label，非纯颜色状态）；
-   编辑态不显示（由 EditableCellValue 控制 trailing 仅在非编辑态渲染）；
-   灰点（编辑完成）用 text-tertiary，与「无状态（不显示点）」保持可辨识。 */
+/* 操作结果图标使用形状和颜色双重编码，保留 Tooltip 与可访问名称。 */
 .register-table__status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 14px;
+  height: 14px;
   flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .register-table__status-dot--success {
-  background: var(--ant-color-success);
+  color: color-mix(in srgb, var(--ant-color-success) 75%, var(--ant-color-text));
 }
 
 .register-table__status-dot--error {
-  background: var(--ant-color-error);
+  color: color-mix(in srgb, var(--ant-color-error) 75%, var(--ant-color-text));
 }
 
 .register-table__status-dot--dirty {
-  background: var(--mamep-text-tertiary);
+  color: var(--mamep-text-tertiary);
 }
 
 /* 寄存器表固定行高与单行不换行（虚拟滚动固定行高前提，表头与正文分别定高）：
@@ -108,9 +110,9 @@
   display: none;
 }
 
-.register-table__context .ant-table-thead th.register-table__cell--reading {
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th.register-table__cell--reading {
   text-align: right;
-  padding-inline-end: 14px;
+  padding-inline-end: 32px;
 }
 .register-table__context .ant-table-row > .register-table__cell--mono {
   font-size: calc(var(--ant-font-size) + 1px);

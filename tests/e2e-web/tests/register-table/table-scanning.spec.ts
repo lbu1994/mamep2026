@@ -46,6 +46,69 @@ async function switchToDarkTheme(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
+test("读写与类型胶囊在不同宽度下保持行高，读取后数据右边缘不动", async ({ page }) => {
+  await openApp(page);
+  const card = page.locator(".register-table-tabs > .ant-tabs-body-holder");
+  await expect(card).toHaveCSS("border-radius", "14px");
+  const row = card.locator(".ant-tabs-content-active .ant-table-row[data-row-key]").first();
+  const read = row.getByRole("button", { name: /^Read row 1\b/ });
+  const write = row.getByRole("button", { name: /^Write row 1\b/ });
+  const type = row.locator(".register-type-trigger");
+  for (const [width, height, control] of [[1366, 39, 28], [1600, 45, 28], [390, 44, 36]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(row).toHaveCSS("height", height + "px");
+    for (const button of [read, write, type]) {
+      await expect(button).toHaveCSS("height", control + "px");
+      await expect(button).toHaveCSS("border-radius", "999px");
+      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    for (const action of [read, write]) await expect(action).toHaveCSS("width", "56px");
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(row).toHaveCSS("height", "39px");
+  const data = row.locator('[data-column-key="data"] .register-table__editable-cell-value-wrap__text');
+  const rightEdge = () => data.evaluate((el) => el.getBoundingClientRect().right);
+  const before = await rightEdge();
+  await read.click();
+  const result = row.getByRole("img", { name: "Read successful" });
+  await expect(result).toBeVisible();
+  await expect(result).toHaveCSS("width", "14px");
+  expect(Math.abs(await rightEdge() - before)).toBeLessThan(1);
+  await type.click();
+  await expect(row.locator(".register-type-select")).toHaveCSS("border-radius", "999px");
+  await page.keyboard.press("Escape");
+});
+
+test("只写寄存器读取失败后保留数值，重试仍只执行读取", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("tab", { name: "Comm Log", exact: true }).click();
+  const clear = page.locator(".bottom-panel:visible").getByRole("button", { name: /Clear$/ });
+  const row = page.locator(".ant-table-row[data-row-key]").filter({ hasText: "WriteOnly_01" });
+  const data = row.locator('[data-register-cell="data"]');
+  await data.click();
+  await data.fill("00AB");
+  await data.press("Enter");
+  await expect(row.locator(".register-table__status-dot--dirty")).toBeVisible();
+  const read = row.getByRole("button", { name: /^Read row / });
+  // 通信日志使用虚拟列表，小高度面板只挂载最新几条。分别核对两次完整收发。
+  const log = page.locator(".comm-log .log-row");
+  for (const label of ["Read", "Retry"]) {
+    await clear.click();
+    await expect(log).toHaveCount(0);
+    await expect(read).toHaveText(label);
+    await read.click();
+    await expect(log).toHaveCount(2);
+    await expect(log.first()).toContainText("TX");
+    await expect(log.first()).toContainText("01 03 02 00 00 01");
+    await expect(log.last()).toContainText("RX");
+    await expect(log.last()).toContainText("01 83 02");
+    await expect(read).toHaveText("Retry");
+    await expect(row.locator(".register-table__status-dot--error")).toBeVisible();
+    await expect(data).toHaveText("00AB");
+    await expect(row.getByRole("button", { name: /^Write row / })).toHaveText("Write");
+  }
+});
+
 test("宽表行状态、区域层级和范围子行在深浅主题下保持清晰", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openApp(page);

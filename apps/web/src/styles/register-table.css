@@ -45,7 +45,7 @@
   overflow: hidden;
   background: var(--mamep-bg-panel);
   border: 1px solid var(--mamep-border-region);
-  border-radius: var(--mamep-radius-panel);
+  border-radius: 14px;
 }
 
 .register-table-empty__actions {

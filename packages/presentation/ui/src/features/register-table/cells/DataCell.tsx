@@ -30,6 +30,13 @@ interface DataStatusProps {
   success: RowSuccess | undefined;
 }
 
+// 静态路径由滚动占位和正式控件共用，无需为每个可见行加载图标组件。
+const statusPaths = {
+  success: "M2.5 8.5 6 12 13.5 4",
+  error: "M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 1 1 0-13 M8 4.5v4 M8 11v.1",
+  dirty: "M2 14l3.5-.8L14 4.7 11.3 2 2.8 10.5Z M9.5 3.8l2.7 2.7",
+};
+
 export const DataCell = memo(function DataCell(props: DataCellProps) {
   const { t } = useTableTranslation();
   const setRowDataType = useAppStore((s) => s.setRowDataType);
@@ -63,10 +70,13 @@ export const DataCell = memo(function DataCell(props: DataCellProps) {
       >
         <span className="register-table__editable-cell-value-wrap__text">{props.cellText}</span>
         {status === null ? null : (
-          <span
+          <svg
             className={`register-table__status-dot register-table__status-dot--${status}`}
+            viewBox="0 0 16 16"
             aria-hidden="true"
-          />
+          >
+            <path d={statusPaths[status]} />
+          </svg>
         )}
       </DeferredCellPlaceholder>
     ) : (
@@ -102,11 +112,11 @@ function DataControl({
   // 显示优先级：失败态 > 编辑完成态 > 成功态（§row-result）。
   const dot =
     failure !== undefined ? (
-      <RowStatusDot status="error" failure={failure} />
+      <RowStatusIcon status="error" failure={failure} />
     ) : dirty ? (
-      <RowStatusDot status="dirty" />
+      <RowStatusIcon status="dirty" />
     ) : success !== undefined ? (
-      <RowStatusDot status="success" kind={success.kind} />
+      <RowStatusIcon status="success" kind={success.kind} />
     ) : null;
   const errorTip =
     error !== undefined
@@ -132,16 +142,13 @@ function DataControl({
   );
 }
 
-/**
- * 寄存器行操作结果状态点（Data 列，三态）。
- * 纯颜色区分（§25.5 配 Tooltip 文字与 aria-label）；编辑态不显示（由 EditableCellValue 控制）。
- */
-function RowStatusDot({
+/** 编辑态由 EditableCellValue 隐藏图标。 */
+function RowStatusIcon({
   status,
   kind,
   failure,
 }: {
-  status: "success" | "dirty" | "error";
+  status: keyof typeof statusPaths;
   kind?: "read" | "write";
   failure?: { messageKey: string; detail: string | null };
 }): React.ReactNode {
@@ -158,11 +165,14 @@ function RowStatusDot({
   }
   return (
     <Tooltip title={tip}>
-      <span
+      <svg
         className={`register-table__status-dot register-table__status-dot--${status}`}
+        viewBox="0 0 16 16"
         role="img"
         aria-label={tip}
-      />
+      >
+        <path d={statusPaths[status]} />
+      </svg>
     </Tooltip>
   );
 }

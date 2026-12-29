@@ -5,7 +5,7 @@
 
 /**
  * Minimum column widths in pixels.
- * Compact action columns use 40; data columns use 80.
+ * Read and write reserve 56px for the action and 4px on each side.
  * Type uses 160 to fit the Type and Scale controls in one cell.
  * Actions uses 96 to keep its buttons on one line.
  */
@@ -15,8 +15,8 @@ export const COLUMN_MIN_WIDTHS: Record<string, number> = {
   addressAlias: 80,
   address: 80,
   wp: 40,
-  read: 40,
-  write: 40,
+  read: 64,
+  write: 64,
   data: 80,
   type: 160,
   comment: 80,

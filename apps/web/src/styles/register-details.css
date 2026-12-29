@@ -27,10 +27,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 为操作状态点预留相同空间，父行有状态点时数字仍与子行对齐。 */
-.register-table__cell--reading :is(.register-table__editable-cell-value-wrap, .register-table__virtual-placeholder--text):not(:has(.register-table__status-dot)),
-.register-table__cell--reading input[data-register-cell="data"] {
-  padding-inline-end: 15px;
+/* 固定留出图标与间隔，读数在编辑、占位、更新结果时都保持对齐。 */
+.register-table__context .register-table__cell--reading :is(.register-table__editable-cell-value-wrap, .register-table__virtual-placeholder--text) {
+  gap: 4px;
+}
+.register-table__context .register-table__cell--reading :is(.register-table__editable-cell-value-wrap, .register-table__virtual-placeholder--text):not(:has(.register-table__status-dot)),
+.register-table__context .register-table__cell--reading input.ant-input[data-register-cell="data"] {
+  padding-inline-end: 25px;
 }
 .register-table__bit-value {
   display: flex;
@@ -38,7 +41,7 @@
   justify-content: flex-end;
   gap: 6px;
   height: var(--register-control-height);
-  padding-inline: 8px 16px;
+  padding-inline: 8px 26px;
 }
 .register-table__bit-reading {
   min-width: 1ch;
@@ -111,12 +114,12 @@
   box-sizing: border-box;
   width: 100%;
   height: var(--register-control-height);
-  padding-inline: 7px;
-  background: var(--ant-color-fill-quaternary);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 6px;
+  padding-inline: 12px 10px;
+  background: color-mix(in srgb, var(--ant-color-text) 8%, var(--mamep-table-row-bg));
+  border: 1px solid transparent;
+  border-radius: 999px;
   color: var(--ant-color-text);
-  font: 500 var(--ant-font-size)/1.4 var(--mamep-font-ui);
+  font: 500 calc(var(--ant-font-size) - 1px)/1.4 var(--mamep-font-ui);
   text-align: start;
 }
 .register-table__virtual-placeholder--select,

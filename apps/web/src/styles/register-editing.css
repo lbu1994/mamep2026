@@ -9,35 +9,41 @@
   opacity: 1;
 }
 
-/* 行级 READ/WRITE 使用默认描边按钮，主色只留给批量操作与当前键盘焦点。 */
-/* Row buttons share native markup during deferred and active rendering.
-   Theme tokens preserve the compact control geometry without per-cell style hooks. */
+/* 默认 64px 操作列内保留 56px 胶囊。占位和实际按钮共用尺寸。 */
+.register-table__context .ant-table-wrapper .ant-table-small .ant-table-row >
+  .ant-table-cell:is([data-column-key="read"], [data-column-key="write"]) {
+  padding-inline: 4px;
+}
 .register-table__row-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 24px;
-  padding: 0 9px;
-  gap: 4px;
+  height: var(--register-control-height);
+  min-inline-size: 56px;
+  padding-inline: 5px;
   font-family: var(--mamep-font-ui);
   font-size: calc(var(--ant-font-size) - 1px);
-  font-weight: 400;
+  font-weight: 500;
   line-height: normal;
   white-space: nowrap;
   color: var(--ant-color-text);
-  background: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border);
-  border-radius: 4px;
-  box-shadow: var(--ant-button-default-shadow, 0 2px 0 rgb(0 0 0 / 2%));
+  background: var(--mamep-table-row-bg);
+  border: 1px solid var(--mamep-table-sticky-divider);
+  border-radius: 999px;
   cursor: pointer;
+}
+
+.register-table__row-action--read:enabled {
+  color: var(--mamep-accent-ink);
+  background: color-mix(in srgb, var(--ant-color-primary) 8%, var(--mamep-table-row-bg));
+  border-color: color-mix(in srgb, var(--ant-color-primary) 32%, var(--mamep-table-row-bg));
 }
 
 .register-table__row-action:disabled {
   color: var(--ant-color-text-tertiary);
   background: transparent;
-  border-color: var(--ant-color-border-secondary);
-  box-shadow: none;
+  border-color: var(--mamep-border-region);
   cursor: not-allowed;
 }
 
@@ -52,17 +58,16 @@
   border-color: var(--ant-color-primary-active);
 }
 
-.register-table__row-action {
-  height: var(--register-control-height);
-  min-inline-size: min(46px, 100%);
-  padding-inline: 6px;
-  border-radius: 6px;
-  font-weight: 500;
-  box-shadow: none;
+.register-table__row-action[data-retry]:enabled {
+  color: color-mix(in srgb, var(--ant-color-error) 70%, var(--ant-color-text));
+  border-color: currentColor;
+  background: var(--mamep-table-row-bg);
 }
-.register-table__row-action--read:enabled {
-  background-color: var(--ant-color-fill-tertiary);
-  border-color: var(--ant-color-border-secondary);
+.register-table__row-action[data-retry]:enabled:hover {
+  background: var(--ant-color-error-bg);
+}
+.register-table__row-action[data-retry]:enabled:active {
+  background: var(--ant-color-error-bg-hover);
 }
 
 th.ant-table-selection-column:has(.register-table__grip-heading) { position: relative; }
@@ -86,6 +91,20 @@ th.ant-table-selection-column:has(.register-table__grip-heading) { position: rel
   cursor: grab;
 }
 .register-table__row-grip:hover { background: var(--ant-color-bg-text-hover); }
+.ant-table-row-selected .register-table__row-grip > .anticon { visibility: hidden; }
+.ant-table-row-selected .register-table__row-grip::before {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 10px;
+  border: solid var(--mamep-accent-ink);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.ant-table-row-selected [data-column-key="no"] {
+  color: var(--mamep-accent-ink);
+  font-weight: 600;
+}
 .register-table__row-grip:focus-within,
 .register-table__row-action:focus-visible {
   outline: 2px solid var(--mamep-focus-ink);
@@ -213,7 +232,7 @@ th.ant-table-selection-column:has(.register-table__grip-heading) { position: rel
 .register-table__virtual-placeholder--button {
   box-sizing: border-box;
   width: 100%;
-  height: 24px;
+  height: var(--register-control-height);
   justify-content: center;
   padding: 0;
   background: transparent;

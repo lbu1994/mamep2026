@@ -1,9 +1,7 @@
 /**
- * RegisterTable 三态状态点渲染测试（jsdom）。
- * 失败态渲染路径与成功态同构（同一 RowStatusDot），此处重点验证：
- * - 失败态：红点 + Tooltip/aria-label 承载原因（messageKey 渲染）
- * - 编辑完成态：灰点 + aria-label「已编辑，未同步到设备」
- * - 编辑态隐藏：进入编辑后状态点不显示（由 EditableCellValue trailing 控制）
+ * RegisterTable 三态图标渲染测试（jsdom）。
+ * 失败、已编辑、成功使用不同图形，Tooltip 和 aria-label 承载状态及原因。
+ * 进入编辑后隐藏图标（由 EditableCellValue trailing 控制）。
  * 逻辑正确性（成功/失败/幂等/清除）由 row-result.test.ts 与 app-store.test.ts 覆盖。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,7 +45,7 @@ it("shows an error without changing rows when tree expansion exceeds the limit",
   }
 });
 
-describe("RegisterTable 三态状态点", () => {
+describe("RegisterTable 三态图标", () => {
   beforeEach(() => {
     initI18n();
     useAppStore.setState({
@@ -60,7 +58,7 @@ describe("RegisterTable 三态状态点", () => {
     });
   });
 
-  it("失败态：Data 列渲染红点，aria-label 承载 i18n 原因", () => {
+  it("失败态：Data 列渲染错误图标，aria-label 承载 i18n 原因", () => {
     useAppStore.setState({
       rowResults: {
         [firstRowId()]: {
@@ -70,23 +68,23 @@ describe("RegisterTable 三态状态点", () => {
       },
     });
     render(<RegisterTable sheetId={sheetId()} />);
-    expect(document.querySelector(".register-table__status-dot--error")).toBeTruthy();
+    expect(document.querySelector("svg.register-table__status-dot--error path")).toBeTruthy();
     expect(screen.getByLabelText("No response from the device within the timeout.")).toBeTruthy();
   });
 
-  it("编辑完成态：Data 列渲染灰点与 aria-label", () => {
+  it("编辑完成态：Data 列渲染铅笔图标与 aria-label", () => {
     useAppStore.setState({ rowDirty: { [firstRowId()]: true } });
     render(<RegisterTable sheetId={sheetId()} />);
-    expect(document.querySelector(".register-table__status-dot--dirty")).toBeTruthy();
+    expect(document.querySelector("svg.register-table__status-dot--dirty path")).toBeTruthy();
     expect(screen.getByLabelText("Edited, not synced to device")).toBeTruthy();
   });
 
-  it("成功态：Data 列渲染绿点与「Read successful」", () => {
+  it("成功态：Data 列渲染勾号与「Read successful」", () => {
     useAppStore.setState({
       rowSuccess: buildRowSuccess("read"),
     });
     render(<RegisterTable sheetId={sheetId()} />);
-    expect(document.querySelector(".register-table__status-dot--success")).toBeTruthy();
+    expect(document.querySelector("svg.register-table__status-dot--success path")).toBeTruthy();
     expect(screen.getByLabelText("Read successful")).toBeTruthy();
   });
 

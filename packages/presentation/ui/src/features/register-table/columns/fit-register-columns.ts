@@ -159,7 +159,8 @@ export function fitRegisterColumns({
     include("name", row.name, 22);
     if (addressAliasText) include("addressAlias", addressAliasText(row), 22);
     include("comment", row.comment, 22);
-    include("data", row.cellText, 28);
+    // 暂无已挂载单元格时也为两侧留白、结果图标和间隔预留空间。
+    include("data", row.cellText, 46);
     if (!bit) include("type", typeCaption(row.dataType), 56);
     if (expanded.has(row.rowId)) row.children?.forEach(visit);
   }

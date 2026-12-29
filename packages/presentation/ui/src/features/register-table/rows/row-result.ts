@@ -1,5 +1,5 @@
 /**
- * 寄存器行「操作结果三态状态点」纯函数（Data 列，docs/AGENTS.md §17/§18/§20）。
+ * 寄存器行操作结果三态（Data 列）。
  * - 失败态 rowResults：最近一次失败（messageKey + detail）；成功即清除；
  * - 编辑完成态 rowDirty：Data 编辑提交且值变化（尚未同步到设备）；
  * - 成功态 rowSuccess：手动读/写成功后（轮询成功不产生成功点，值更新即反馈）。
@@ -15,6 +15,8 @@ import type { WriteOutcome } from "@mamep2026/communication";
 export interface RowFailure {
   messageKey: string;
   detail: string | null;
+  /** 仅手动读取失败时提示再次读取。写入、回读校验和轮询失败均不提示。 */
+  manualRead?: true;
 }
 
 /** 行失败态映射（key = rowId）。undefined 表示该行无失败态。 */
@@ -94,6 +96,7 @@ export function applyManualResult(
 ): RowStatusState {
   if (!result.ok) {
     const rowResults = setFailure(state.rowResults, rowId, {
+      ...(kind === "read" ? { manualRead: true } : {}),
       messageKey: result.error.userMessageKey,
       detail: result.error.userMessageKey.startsWith("plugin-")
         ? result.error.technicalMessage
@@ -304,6 +307,7 @@ function setFailure(
   if (
     existing !== undefined &&
     existing.messageKey === failure.messageKey &&
+    existing.manualRead === failure.manualRead &&
     existing.detail === failure.detail
   ) {
     return current;

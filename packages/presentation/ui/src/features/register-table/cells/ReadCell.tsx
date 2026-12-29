@@ -22,25 +22,34 @@ interface ReadCellProps {
 export const ReadCell = memo(function ReadCell(props: ReadCellProps) {
   const { t } = useTableTranslation();
   const communicationAvailable = useAppStore((s) => isCommunicationAvailable(s.connectionState));
+  const failed = useAppStore((s) => s.rowResults[props.rowId]?.manualRead);
+  const disabled = !communicationAvailable || !props.hasAddress || !props.typeCountValid;
+  const retryLabel = failed && !disabled ? t("table.retryRead") : undefined;
   const placeholder = useDeferredCellPlaceholder();
   return placeholder ? (
     <DeferredCellPlaceholder className="register-table__virtual-placeholder--button">
       <button
         type="button"
         className="register-table__row-action register-table__row-action--read"
-        disabled={!communicationAvailable || !props.hasAddress || !props.typeCountValid}
+        data-retry={retryLabel ? true : undefined}
+        disabled={disabled}
         tabIndex={-1}
       >
-        {t("table.read")}
+        {retryLabel ?? t("table.read")}
       </button>
     </DeferredCellPlaceholder>
   ) : (
-    <ReadControl {...props} communicationAvailable={communicationAvailable} />
+    <ReadControl
+      {...props}
+      communicationAvailable={communicationAvailable}
+      retryLabel={retryLabel}
+    />
   );
 });
 
 interface ReadControlProps extends ReadCellProps {
   communicationAvailable: boolean;
+  retryLabel: string | undefined;
 }
 
 function ReadControl({
@@ -51,6 +60,7 @@ function ReadControl({
   typeCountValid,
   communicationReasonId,
   communicationAvailable,
+  retryLabel,
 }: ReadControlProps): React.ReactNode {
   const { t } = useTableTranslation();
   const localReasonId = useId();
@@ -78,16 +88,19 @@ function ReadControl({
     }
     void readRowById(host, rowId, { updateRow, recordManualResult });
   };
+  const action = t("table.read");
+  const target = rowControlAriaLabel(t, action, rowNumber, addressDraft);
   const button = (
     <button
       type="button"
       className="register-table__row-action register-table__row-action--read"
+      data-retry={retryLabel ? true : undefined}
       disabled={disabled}
-      aria-label={rowControlAriaLabel(t, t("table.read"), rowNumber, addressDraft)}
+      aria-label={retryLabel ? `${target} · ${retryLabel}` : target}
       aria-describedby={describedBy}
       onClick={handleRead}
     >
-      {t("table.read")}
+      {retryLabel ?? action}
     </button>
   );
   // 禁用元素不触发 Tooltip，需包一层 span；文本原因同时供 aria-describedby 读取。

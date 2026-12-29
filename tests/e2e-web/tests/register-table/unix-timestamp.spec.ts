@@ -32,6 +32,28 @@ async function setWords(page: Page, words: number[]) {
   }, words);
 }
 
+async function checkExactIntegerTrace(page: Page) {
+  await setWords(page, [0x20, 0, 0, 1]);
+  await page.getByTestId("new-trace").first().click();
+  const trace = page.locator(".ts-window");
+  const button = (name: string) => trace.getByRole("button", { name, exact: true }).first();
+  await button("Add channels").click();
+  await page.locator(".ts-choices input").first().check();
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await button("Data").click();
+  await button("Start").click();
+  await expect(trace.locator(".ts-readings")).toContainText("9007199254740993");
+  await button("Stop").click();
+  await button("Statistics").click();
+  await expect(trace.locator('[data-metric="mean"]')).toHaveText("--");
+  await button("Close").click();
+  await page.getByText("Discard samples", { exact: true }).click();
+  await expect(trace).toHaveCount(0);
+  // 关闭追踪窗后鼠标可能停在轮询开关上，先移开，避免提示层遮挡地址。
+  await page.locator(".table-heading strong:visible").first().hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Poll this row" })).toBeHidden();
+}
+
 for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
   test.describe(timezoneId, () => {
     test.use({ timezoneId });
@@ -116,12 +138,24 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
       await data.click();
       await input.click();
       await page.locator('.ant-picker-cell[title="2023-11-16"]').click();
-      await page
-        .locator(".ant-layout-header")
-        .click({ position: { x: 10, y: 10 } });
+      await expect(input).toHaveValue("2023-11-16 22:13:20.123");
+      // 折叠侧栏会重新挂载表格。显式点击按钮，避免固定坐标随布局漂移。
+      const collapse = page.locator(".sheet-sidebar__collapse");
+      await collapse.click();
+      await expect(collapse).toHaveAttribute("aria-expanded", "false");
       await expect(data).toHaveAttribute(
         "data-committed-value",
         "2023-11-16 22:13:20.123 UTC",
+      );
+      await collapse.click();
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
+      await data.click();
+      await input.click();
+      await page.locator('.ant-picker-cell[title="2023-11-17"]').click();
+      await page.locator(".table-heading strong:visible").first().click();
+      await expect(data).toHaveAttribute(
+        "data-committed-value",
+        "2023-11-17 22:13:20.123 UTC",
       );
       await data.click();
       await input.fill("2023-02-29 12:00:00.123");
@@ -156,23 +190,8 @@ for (const timezoneId of ["Asia/Shanghai", "America/New_York"]) {
         "data-committed-value",
         "9007199254740993",
       );
-      await setWords(page, [0x20, 0, 0, 1]);
-      await page.getByTestId("new-trace").first().click();
-const trace = page.locator(".ts-window");
-const button=(name:string)=>trace.getByRole("button",{name,exact:true}).first();
-await button("Add channels").click();
-await page.locator(".ts-choices input").first().check();
-await page.locator(".ant-modal-footer .ant-btn-primary").click();
-await button("Data").click();
-await button("Start").click();
-await expect(trace.locator(".ts-readings")).toContainText("9007199254740993");
-await button("Stop").click();
-await button("Statistics").click();
-await expect(trace.locator('[data-metric="mean"]')).toHaveText("--");
-await button("Close").click();
-await page.getByText("Discard samples",{exact:true}).click();
-await expect(trace).toHaveCount(0);
-await setCount(page, 3);
+      await checkExactIntegerTrace(page);
+      await setCount(page, 3);
       await expect(
         row(page).getByRole("button", { name: /^Read row/ }),
       ).toBeDisabled();

@@ -42,7 +42,7 @@ interface EditableCellValueProps {
   error?: boolean;
   /** 错误提示文案（error 时 Tooltip 内容）。 */
   errorTip?: string;
-  /** 非编辑态值右侧的附加节点（如 Data 列状态点）；编辑态不显示。 */
+  /** 非编辑态值右侧的附加节点（如 Data 列结果图标）；编辑态不显示。 */
   trailing?: React.ReactNode;
   /** 只读（位明细行）：禁用进入编辑，仅展示文本。 */
   disabled?: boolean;
@@ -53,6 +53,7 @@ interface EditableCellValueProps {
 function useCellEditor({
   value,
   readRowId,
+  timestampRegisterCount,
   columnKey,
   disabled = false,
   onCommit,
@@ -153,6 +154,12 @@ function useCellEditor({
     editingRef.current = false;
     if (restoreFocus) restoreFocusRef.current = true;
     const nextValue = draftRef.current;
+    // 日历失焦后，触发点击的布局操作可能卸载单元格并作废延迟任务。
+    if (timestampRegisterCount !== undefined && !restoreFocus) {
+      setEditing(false);
+      if (nextValue !== value) onCommit(nextValue);
+      return;
+    }
     const readAtCommit =
       readRowId === undefined ? undefined : useAppStore.getState().rowReadCompletions[readRowId];
     // 先同步结束编辑并显示提交值，让 1000 行表的可见单元格立即反馈；

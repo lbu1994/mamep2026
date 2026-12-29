@@ -22,6 +22,11 @@ describe("clampColumnWidth", () => {
     expect(clampColumnWidth("type", 10)).toBe(160);
   });
 
+  it.each(["read", "write"])("restores enough width for the %s capsule", (key) => {
+    expect(clampColumnWidth(key, 40)).toBe(64);
+    expect(clampColumnWidth(key, 80)).toBe(80);
+  });
+
   it("uses the fallback minimum for unknown column keys", () => {
     expect(clampColumnWidth("unknown", 10)).toBe(40);
     expect(clampColumnWidth("unknown", 120)).toBe(120);
