@@ -9,8 +9,8 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-/** 应用标识（与 apps/android/capacitor.config.json 一致）。 */
-export const APP_ID = "com.mamep2026.app";
+/** 仅操作独立测试包，避免覆盖或清空普通应用。 */
+export const APP_ID = "com.mamep2026.app.e2e";
 /** 手机侧调试端口（adb forward 到 WebView devtools socket）。 */
 export const CDP_PORT = 9222;
 /**
@@ -23,7 +23,7 @@ export const CDP_PORT = 9222;
 export const ADB_TARGET = process.env.MAMEP_ANDROID_ADB_TARGET ?? "";
 /** 仓库根（本文件位于 tests/e2e-android/helpers/）。 */
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-/** debug APK 产物路径（scripts/build/build-android.mjs 产出）。 */
+/** 独立真机测试包路径（scripts/build/build-android.mjs --e2e 产出）。 */
 export const APK_PATH = path.join(
   REPO_ROOT,
   "apps",
@@ -33,8 +33,8 @@ export const APK_PATH = path.join(
   "build",
   "outputs",
   "apk",
-  "debug",
-  "app-debug.apk",
+  "e2e",
+  "app-e2e.apk",
 );
 
 /**
@@ -63,6 +63,11 @@ function adbBinary(): string {
 /** 执行 adb 命令（失败即抛错——Android e2e 不静默跳过）。 */
 export function adb(args: string[]): string {
   return execFileSync(adbBinary(), args, { encoding: "utf8" }).trim();
+}
+
+/** 保留文件的换行和原始字节，供真机导出回读校验。 */
+export function readDeviceFile(path: string): Buffer {
+  return execFileSync(adbBinary(), ["exec-out", "cat", path], { maxBuffer: 16 * 1024 * 1024 });
 }
 
 /** 同步等待（Node 主线程可用；避免为一次性轮询引入异步签名）。 */
@@ -204,7 +209,7 @@ function installConfirmCenter(xml: string): { x: number; y: number } | null {
 /** 前台为系统安装确认框时，自动点击「继续安装」（幂等、可重入，失败不阻断）。 */
 async function tapInstallConfirmationIfPresent(): Promise<void> {
   const windows = await adbAsync(["shell", "dumpsys", "window"]).catch(() => "");
-  if (!windows.includes("com.android.packageinstaller")) return;
+  if (!/mCurrentFocus=.*com\.android\.packageinstaller\//.test(windows)) return;
 
   const xml = await adbAsync([
     "exec-out",
@@ -212,6 +217,7 @@ async function tapInstallConfirmationIfPresent(): Promise<void> {
     "dump",
     "/dev/tty",
   ]).catch(() => "");
+  if (!xml.includes('text="Mamep2026 E2E"')) return;
   const center = installConfirmCenter(xml);
   if (center === null) return;
   try {
@@ -268,7 +274,7 @@ function runInstallWithAutoConfirm(
   });
 }
 
-/** 安装（或覆盖安装）debug APK，并在安装确认框出现时自动点击「继续安装」。
+/** 安装（或覆盖安装）测试包，并在安装确认框出现时自动点击「继续安装」。
  *
  * 部分 OEM（如 vivo）每次 `adb install` 都会弹「未知来源安装」确认框；若未确认会
  * `INSTALL_FAILED_ABORTED: User rejected permissions`。这里先唤醒屏幕再启动安装，
@@ -277,7 +283,7 @@ function runInstallWithAutoConfirm(
 export async function installApk(apkPath: string = APK_PATH): Promise<void> {
   if (!existsSync(apkPath)) {
     throw new Error(
-      `APK 不存在：${apkPath}\n请先执行 pnpm build:android（或让 pretest 自动构建）。`,
+      `APK 不存在：${apkPath}\n请先执行 node scripts/build/build-android.mjs --e2e（或让 pretest 自动构建）。`,
     );
   }
   // 唤醒 + 关闭非安全锁屏：部分 OEM（vivo）在锁屏时无法展示安装确认框，会直接
@@ -331,38 +337,44 @@ export function forceStopApp(): void {
 }
 
 /** 清空应用数据（IndexedDB 工作区/插件持久化），保证每次 e2e 从干净状态启动。 */
-export function clearAppData(appId: string = APP_ID): void {
-  adb(["shell", "pm", "clear", appId]);
+export function clearAppData(): void {
+  const result = adb(["shell", "pm", "clear", APP_ID]);
+  if (result !== "Success") throw new Error(`清空测试应用数据失败：${result}`);
 }
 
 export function launchApp(): void {
-  adb(["shell", "am", "start", "-n", `${APP_ID}/.MainActivity`]);
+  // 清数据后首次启动会跟随系统语言。Android 13 起只为被测应用指定英文。
+  if (Number(adb(["shell", "getprop", "ro.build.version.sdk"])) >= 33) {
+    adb(["shell", "cmd", "locale", "set-app-locales", APP_ID, "--locales", "en-US"]);
+  }
+  adb(["shell", "am", "start", "-n", `${APP_ID}/com.mamep2026.app.MainActivity`]);
 }
+
+// 每个测试进程只登记自己成功建立的转发。保留其他调试会话的端口。
+const testForwards = new Set<number>();
+const testReverses = new Set<number>();
 
 /** 建立反向端口转发（设备 localhost:<port> → 宿主机 <port>）。 */
 export function reverseTcp(port: number): void {
-  adb(["reverse", `tcp:${port}`, `tcp:${port}`]);
+  adb(["reverse", "--no-rebind", `tcp:${port}`, `tcp:${port}`]);
+  testReverses.add(port);
 }
 
-export function removeAllReverses(): void {
-  try {
-    adb(["reverse", "--remove-all"]);
-  } catch {
-    // 无反向转发时 adb 会报错：清理阶段忽略。
-  }
-}
-
-export function removeAllForwards(): void {
-  try {
-    adb(["forward", "--remove-all"]);
-  } catch {
-    // 同上。
+export function removeTestForwards(): void {
+  for (const [direction, ports] of [
+    ["forward", testForwards],
+    ["reverse", testReverses],
+  ] as const) {
+    for (const port of ports) {
+      adb([direction, "--remove", `tcp:${port}`]);
+      ports.delete(port);
+    }
   }
 }
 
 /** 解析当前应用的 WebView devtools socket 名（形如 webview_devtools_remote_12345）。 */
 export function resolveWebviewSocket(appId: string = APP_ID): string | null {
-  let pid = "";
+  let pid: string;
   try {
     pid = adb(["shell", "pidof", appId]);
   } catch {
@@ -370,7 +382,7 @@ export function resolveWebviewSocket(appId: string = APP_ID): string | null {
   }
   if (pid === "") return null;
 
-  // 先按 pid 精确匹配，找不到再退回任意 webview devtools socket（进程重启竞态）。
+  // 冷启动期间等待测试包自己的调试端口，其他应用可能也开着 WebView。
   // 注意：/proc/net/unix 里抽象 socket 名带 `@` 前缀（如 @webview_devtools_remote_123），
   // 而 `adb forward localabstract:` 需要不带该前缀的名字，故解析时必须剥离。
   const sockets = adb(["shell", "cat", "/proc/net/unix"]);
@@ -378,13 +390,8 @@ export function resolveWebviewSocket(appId: string = APP_ID): string | null {
     .split(/\r?\n/)
     .map((line) => (line.split(/\s+/).pop() ?? "").replace(/^@/, ""))
     .filter((name) => name.startsWith("webview_devtools_remote_"));
-  return (
-    names.find(
-      (name) => name === `webview_devtools_remote_${pid.split(/\s+/)[0]}`,
-    ) ??
-    names[0] ??
-    null
-  );
+  const expected = `webview_devtools_remote_${pid.split(/\s+/)[0]}`;
+  return names.includes(expected) ? expected : null;
 }
 
 /** 把设备上的 WebView devtools socket 转发到宿主机 CDP 端口。 */
@@ -392,7 +399,8 @@ export function forwardDevtools(
   socketName: string,
   port: number = CDP_PORT,
 ): void {
-  adb(["forward", `tcp:${port}`, `localabstract:${socketName}`]);
+  adb(["forward", "--no-rebind", `tcp:${port}`, `localabstract:${socketName}`]);
+  testForwards.add(port);
 }
 
 /** 轮询直到 WebView devtools socket 出现（应用冷启动需要时间）。 */

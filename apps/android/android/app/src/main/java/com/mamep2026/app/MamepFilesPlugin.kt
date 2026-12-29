@@ -63,7 +63,8 @@ class MamepFilesPlugin : Plugin() {
         val name = call.getString("suggestedName")
         val content = call.getString("content")
         val mimeType = call.getString("mimeType")
-        if (name == null || !TextFileIo.validName(name) || content == null || mimeType !in TextFileIo.MIME_TYPES) {
+        if (name == null || !TextFileIo.validName(name) || content == null ||
+            mimeType == null || mimeType !in TextFileIo.MIME_TYPES) {
             call.reject("Invalid text file request", "FILE_REQUEST_INVALID")
             return
         }
@@ -88,7 +89,7 @@ class MamepFilesPlugin : Plugin() {
         val job = begin(call, bytes) ?: return
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = mimeType
+            type = TextFileIo.documentType(name, mimeType)
             putExtra(Intent.EXTRA_TITLE, name)
             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }

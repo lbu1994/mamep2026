@@ -19,7 +19,7 @@
 - `pnpm build:winform` — WinForm（WebView2）构建：`pnpm build:winform-web`（web `--mode winform` → `apps/web/dist-winform/`）+ `dotnet build apps/winform/WinFormHost.csproj`。使用 .NET SDK 8，通过 NuGet 获取 `net481` 参考库，无需 Visual Studio 或单独安装 Developer Pack；产物 `apps/winform/bin/Release/net481/Mamep2026.exe`。运行需 .NET Framework 4.8.1 和 WebView2 Runtime，不需要 .NET 8 Desktop Runtime；分发须保留整个输出目录，详见 `apps/winform/README.md`。
 - `pnpm build:android:release` — Android 发布打包：`assembleRelease` + `bundleRelease` → `app-release.apk`（有签名材料）/ `app-release-unsigned.apk`（无）+ `app-release.aab`。签名材料不入库：`apps/android/android/app/keystore.properties`（已 gitignore）或 `MAMEP_ANDROID_KEYSTORE_{PATH,STORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}`；`--aab-only` 仅产 AAB（见 `apps/android/README.md`「发布打包与签名」）
 - `pnpm test:e2e:android` — Android 真机 e2e（Playwright `connectOverCDP` 接 WebView devtools + `adb reverse` 真实 TCP 往返；**需真机 + USB 调试 或 无线调试（`MAMEP_ANDROID_ADB_TARGET=<ip:连接端口>` 自动 `adb connect`）+ 屏幕解锁不熄屏**，无设备即失败不静默跳过；
-  **不进 `test:all`**；会先 `pnpm build:plugins` 再构建安装 debug APK）
+  **不进 `test:all`**；会先 `pnpm build:plugins` 再构建安装独立测试包 `com.mamep2026.app.e2e`）
 - `pnpm lint` — ESLint（全仓）
 - `pnpm typecheck` — turbo 全包类型检查（各包 `tsc --noEmit`）
 - `pnpm test` — turbo 全包 vitest（各包单测）；排除验收包和四个 E2E 包，验收测试只由 `pnpm test:acceptance` 执行一次
@@ -213,8 +213,8 @@ pnpm --filter @mamep2026/web exec vitest run src/sync-registries.test.ts src/app
 离线回归入口：
 
 ```powershell
-pnpm --filter @mamep2026/platform-android exec vitest run src/android-text-file-host.test.ts
-pnpm --filter @mamep2026/web exec vitest run src/android-app-host.test.ts src/android-capabilities-probe.test.ts
+pnpm --filter @mamep2026/platform-android exec vitest run src/transport/android-text-file-host.test.ts
+pnpm --filter @mamep2026/web exec vitest run src/hosts/android
 pnpm --filter @mamep2026/platform-android typecheck
 pnpm --filter @mamep2026/web typecheck
 pnpm lint
@@ -394,7 +394,7 @@ Android 的 `tests/e2e-android/tests/plugin-runtime.spec.ts` 保留通用插件�
 
 ```powershell
 pnpm build:plugins
-pnpm build:android
+node scripts/build/build-android.mjs --e2e
 pnpm --filter @mamep2026/e2e-android exec playwright test tests/plugin-runtime.spec.ts
 ```
 
@@ -462,7 +462,7 @@ pnpm --filter @mamep2026/e2e-android exec playwright test tests/plugin-runtime.s
 ```
 
 真实运行命令见用例文档；`--list` 不构建、不安装、不运行设备用例。
-Android 沿用现有专用测试设备的清数据流程，运行前必须保存需保留的工作区和插件。
+Android 真机用例只清空独立测试包的数据。请勿在测试包内保存需保留的工作区和插件。
 
 ## Android USB 接收聚合专项
 

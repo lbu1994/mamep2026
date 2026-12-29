@@ -170,7 +170,7 @@ class MamepTransportPlugin : Plugin() {
             val device = driver.device
 
             if (!manager.hasPermission(device) && !requestUsbPermission(manager, device)) {
-                call.reject("USB_PERMISSION_DENIED", "usb permission denied for $deviceName")
+                call.reject("usb permission denied for $deviceName", "USB_PERMISSION_DENIED")
                 return
             }
 
@@ -474,11 +474,9 @@ class MamepTransportPlugin : Plugin() {
      */
     private fun requestUsbPermission(manager: UsbManager, device: UsbDevice): Boolean {
         val latch = CountDownLatch(1)
-        val result = booleanArrayOf(false)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != ACTION_USB_PERMISSION) return
-                result[0] = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                 latch.countDown()
             }
         }
@@ -505,14 +503,16 @@ class MamepTransportPlugin : Plugin() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             manager.requestPermission(device, pending)
-            latch.await(USB_PERMISSION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            // 不可变 PendingIntent 可能不带授权结果。回调只唤醒等待者，权限以目标设备为准。
+            return latch.await(USB_PERMISSION_TIMEOUT_MS, TimeUnit.MILLISECONDS) &&
+                permissionReceiver === receiver && manager.hasPermission(device)
         } catch (error: Exception) {
             Log.w(TAG, "usb permission request failed: ${error.message}")
+            return false
         } finally {
             unregisterReceiver(receiver)
             if (permissionReceiver === receiver) permissionReceiver = null
         }
-        return result[0]
     }
 
     private fun unregisterReceiver(receiver: BroadcastReceiver?) {

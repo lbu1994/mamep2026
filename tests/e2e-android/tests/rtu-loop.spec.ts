@@ -7,7 +7,7 @@
  *
  * 前置（缺一不可）：
  * 1. USB 转接器插在**手机**上（OTG），另一端接 PC 侧从站（或另一只 USB-TTL，TX↔RX 交叉 + 共地）；
- * 2. PC 侧先启动 RTU 从站：`pnpm slave`（端口/波特率见 `config/connections.json`）；
+ * 2. 启动 RTU 测试从站，非默认波特率通过 MAMEP_ANDROID_USB_BAUD_RATE 指定；
  * 3. 手机首次连接需在系统弹窗里确认 USB 权限（用例会等待，最长 30s）；
  * 4. 显式开启：`MAMEP_ANDROID_USB_SERIAL=1 pnpm test:e2e:android`。
  *
@@ -15,13 +15,11 @@
  */
 import { expect, test } from "@playwright/test";
 import {
-  clickConnect,
-  connectionModal,
+  connectUsbSerial,
   openAppSession,
-  openSerialPortDropdown,
   readRow,
-  selectRtuProtocol,
   setRowAddress,
+  setRowData,
   expectWriteVerify,
   setWriteVerify,
   writeRow,
@@ -51,22 +49,7 @@ test.afterAll(async () => {
 test("USB-RS485：枚举 → 连接 → FC03 读 → FC10 写（写后回读）→ 断开", async () => {
   const { page } = session;
 
-  // 切到 RTU 并选择第一个枚举串口；不绑定具体驱动标签、VID/PID 或芯片型号。
-  await selectRtuProtocol(page);
-  const dropdown = await openSerialPortDropdown(page);
-  const options = dropdown.locator(".ant-select-item-option");
-  await expect(options.first()).toBeVisible({ timeout: 15_000 });
-  await options.first().click();
-  await page.waitForTimeout(300);
-
-  await clickConnect(page);
-
-  // 连接成功：弹窗关闭 + 头部状态显示 Online（可能需用户在系统弹窗确认权限）。
-  await expect(connectionModal(page)).toBeHidden({ timeout: 60_000 });
-  const disconnectButton = page
-    .locator(".mamep-header")
-    .getByRole("button", { name: "Online · Disconnect" });
-  await expect(disconnectButton).toBeVisible({ timeout: 30_000 });
+  const disconnectButton = await connectUsbSerial(page);
 
   await expectWriteVerify(page, "OFF");
   await setWriteVerify(page, "ON");
@@ -79,6 +62,12 @@ test("USB-RS485：枚举 → 连接 → FC03 读 → FC10 写（写后回读）�
 
   // FC10 + 写后回读（显式 ON）：写入 1234 后回读一致。
   await writeRow(page, "1234");
+  await expect(dataInput).toHaveText("1234", { timeout: 30_000 });
+  await expect(page.locator(".register-table__status-dot--success").first()).toBeVisible();
+  // 排除仅显示本地输入的假阳性。只编辑表格，再单独读一次，必须从设备读回写入值。
+  await setRowData(page, "0000");
+  await expect(dataInput).toHaveText("0000");
+  await readRow(page);
   await expect(dataInput).toHaveText("1234", { timeout: 30_000 });
   await setWriteVerify(page, "OFF");
 

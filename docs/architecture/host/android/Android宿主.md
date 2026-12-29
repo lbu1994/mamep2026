@@ -12,6 +12,9 @@ Android 是第四平台，使用 Capacitor 容器和 `AndroidAppHost`。宿主�
 
 桥接协议采用版本化方法白名单、Zod 校验和 base64 字节载荷。原生侧只负责字节流、设备授权和连接生命周期，不实现功能码语义。
 
+USB 授权使用限定到应用包的不可变 `PendingIntent`。授权广播仅通知等待中的请求，
+收到回调后以 `UsbManager.hasPermission(device)` 核实目标设备的权限。拒绝或超时均不得打开串口。
+
 ## 2. 平台能力
 
 Android 能力矩阵由静态基线加必要的运行时探测生成：
@@ -88,7 +91,7 @@ Android 新建或回填连接 profile 时使用该平台的 300 ms 请求超时�
 - Capacitor 8 与 Gradle 8.14 需要 JDK 21/17；不得使用 JDK 25 直接构建；
 - `pnpm build:android` 执行 Web Android 产物、`cap sync` 和 Debug APK 构建；
 - Release 签名材料齐全时才绑定 release signing；缺失时生成 unsigned APK/AAB 并明确提示，禁止静默复用 Debug key；
-- 真机自动化通过 CDP 驱动 WebView，不依赖不可用的 `adb logcat`；
+- 真机自动化使用独立的 `com.mamep2026.app.e2e` 测试包。仅清理该包的数据，CDP 仅连接该包进程的 WebView；
 - 设备安装辅助应优先使用非流式安装，兼容 OEM 对流式安装的静默拒绝；
 - Android 真机 e2e 使用独立命令，不并入无设备环境可运行的全量套件。
 

@@ -1,4 +1,5 @@
 import {
+  closeSettings,
   dismissConnectionSettings,
   openAppSession,
   type AppSession,
@@ -57,23 +58,6 @@ async function openPluginsSection() {
   const section = page.getByTestId("plugin-manager");
   await expect(section).toBeVisible();
   return section;
-}
-
-/** 关闭 设置模态框：优先 Esc，失败回退点关闭按钮。 */
-async function closeSettings(): Promise<void> {
-  const page = session.page;
-  const wrapper = page.locator(".settings-modal");
-  if (await wrapper.isHidden()) return;
-  try {
-    await page.keyboard.press("Escape");
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  } catch {
-    await page
-      .locator(".settings-modal .ant-modal-close")
-      .first()
-      .evaluate((element) => (element as HTMLElement).click());
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  }
 }
 
 /** 打开表列表（移动布局下为左侧抽屉；分组只存在于抽屉内）。 */
@@ -150,7 +134,7 @@ async function uninstallPlugin(pluginName: string): Promise<void> {
     page.getByText("Plugin uninstalled.", { exact: true }).first(),
   ).toBeVisible({ timeout: 15_000 });
   await expect(section.getByText(pluginName, { exact: true })).toHaveCount(0);
-  await closeSettings();
+  await closeSettings(session.page);
 }
 
 /** 插件存储中的插件记录（按 id）。 */
@@ -195,7 +179,7 @@ test("same-process 插件贡献在真机生效，卸载后回收", async () => {
   await openPluginsSection();
   await installPluginByFile(artifact);
   expect((await storedPlugin(PLUGIN_ID))?.executionMode).toBe("same-process");
-  await closeSettings();
+  await closeSettings(session.page);
 
   // 重载后由存储重建同进程执行面 → 同步贡献（codec / tableType）注册 → 表列表出现分组。
   await page.reload({ waitUntil: "domcontentloaded" });

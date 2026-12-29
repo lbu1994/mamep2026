@@ -1,5 +1,5 @@
 /**
- * Android e2e 一次性前置：整个测试运行只安装一次 debug APK。
+ * Android e2e 一次性前置：整个测试运行只安装一次独立测试包。
  *
  * 此前每个 spec 的 `openAppSession()` 都会调用 `installApk()`，导致同一套件里
  * 每个 spec 各弹一次 vivo「未知来源安装」确认框（6 个 spec = 6 次弹窗），还会

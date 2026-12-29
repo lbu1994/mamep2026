@@ -1,4 +1,5 @@
 import {
+  closeSettings,
   dismissConnectionSettings,
   openAppSession,
   type AppSession,
@@ -81,23 +82,6 @@ async function openPluginsSection() {
   return section;
 }
 
-/** 关闭 设置模态框：优先 Esc，失败回退点关闭按钮。 */
-async function closeSettings(): Promise<void> {
-  const page = session.page;
-  const wrapper = page.locator(".settings-modal");
-  if (await wrapper.isHidden()) return;
-  try {
-    await page.keyboard.press("Escape");
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  } catch {
-    await page
-      .locator(".settings-modal .ant-modal-close")
-      .first()
-      .evaluate((element) => (element as HTMLElement).click());
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  }
-}
-
 /** 打开表列表（移动布局下为左侧抽屉；分组只存在于抽屉内）。 */
 async function openTableList(): Promise<void> {
   const page = session.page;
@@ -114,6 +98,7 @@ async function openTableList(): Promise<void> {
 /** 关闭表列表抽屉（等离场动画结束，避免遮罩吞掉后续点击）。 */
 async function closeTableList(): Promise<void> {
   const page = session.page;
+  if (!(await page.locator(".mamep-mobile-drawer--sidebar").isVisible())) return;
   await page.keyboard.press("Escape");
   await expect(page.locator(".mamep-mobile-drawer--sidebar")).toBeHidden({
     timeout: 10_000,
@@ -208,7 +193,7 @@ async function uninstallPlugin(pluginName: string): Promise<void> {
     page.getByText("Plugin uninstalled.", { exact: true }).first(),
   ).toBeVisible({ timeout: 15_000 });
   await expect(section.getByText(pluginName, { exact: true })).toHaveCount(0);
-  await closeSettings();
+  await closeSettings(session.page);
 }
 
 /** 插件存储中的插件记录（按 id）。 */
@@ -232,16 +217,12 @@ async function storedPlugin(pluginId: string): Promise<
     | undefined;
 }
 
-function executablePackage(manifest: object, entrySource: string): string {
-  return JSON.stringify(executableFixture(manifest, entrySource));
-}
-
 /** Wrap the real vendor module without changing its codec or wire format. */
 function vendorRevision(
   revision: number,
   failActivation = false,
   failImport = false,
-): string {
+) {
   const originalPackage = JSON.parse(
     readFileSync(
       findPluginArtifact(REPO_ROOT, PLUGIN_ID, `${PLUGIN_ID}.json`),
@@ -261,7 +242,7 @@ export function activate(ctx) {
 export function deactivate() { delete document.documentElement.dataset.vendorRevision; }
 export const executeCommand = original.executeCommand;
 `;
-  return executablePackage(
+  return executableFixture(
     { ...originalPackage.manifest, version: `1.0.${revision}` },
     failImport
       ? 'throw new Error("MEMOBUS import regression");\n' + entrySource
@@ -282,7 +263,7 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
       sameProcess: true,
     });
     expect((await storedPlugin(PLUGIN_ID))?.executionMode).toBe("same-process");
-    await closeSettings();
+    await closeSettings(session.page);
     await openTableList();
     await expect(contribution).toBeVisible();
     await closeTableList();
@@ -304,7 +285,7 @@ test("vendor MEMOBUS approval, disable, reload and uninstall remove stale contri
     await openPluginsSection();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await closeSettings();
+    await closeSettings(session.page);
     await openTableList();
     await expect(contribution).toBeVisible();
     await closeTableList();
@@ -328,19 +309,18 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     .filter({ hasText: TABLE_NAME });
   const installRevision = async (revision: number, fail = false) => {
     await openPluginsSection();
+    const fixture = vendorRevision(revision, fail);
     await installPluginByFile({
       sameProcess: true,
       source: {
         name: `vendor-${revision}.json`,
         mimeType: "application/json",
-        buffer: Buffer.from(vendorRevision(revision, fail)),
+        buffer: Buffer.from(JSON.stringify(fixture)),
       },
     });
     await expect
-      .poll(
-        async () => (await storedPlugin(PLUGIN_ID))?.resources?.[0]?.content,
-      )
-      .toBe(vendorRevision(revision, fail));
+      .poll(async () => (await storedPlugin(PLUGIN_ID))?.resources)
+      .toEqual(fixture.resources);
   };
   const disableVendor = async () => {
     const manager = await openPluginsSection();
@@ -363,14 +343,14 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
         buffer: Buffer.from(OTHER_PLUGIN_PACKAGE),
       },
     });
-    await closeSettings();
+    await closeSettings(session.page);
     await installRevision(1);
     await expect(page.locator("html")).toHaveAttribute(
       "data-vendor-revision",
       "1",
     );
     await disableVendor();
-    await closeSettings();
+    await closeSettings(session.page);
     await openTableList();
     await expect(vendorGroup).toHaveCount(0);
     expect(await storedPlugin(OTHER_PLUGIN_ID)).toBeDefined();
@@ -382,7 +362,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await page.getByTestId("plugin-manifest-file-input").setInputFiles({
       name: "vendor-2.json",
       mimeType: "application/json",
-      buffer: Buffer.from(vendorRevision(2)),
+      buffer: Buffer.from(JSON.stringify(vendorRevision(2))),
     });
     const dialog = page
       .locator(".ant-modal-container")
@@ -418,7 +398,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
       body: JSON.stringify(await readPluginStore(page)),
       contentType: "application/json",
     });
-    await closeSettings();
+    await closeSettings(session.page);
     await openTableList();
     await expect(vendorGroup).toHaveCount(0);
     expect(await storedPlugin(OTHER_PLUGIN_ID)).toBeDefined();
@@ -428,7 +408,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
       "data-vendor-revision",
       "4",
     );
-    await closeSettings();
+    await closeSettings(session.page);
     await openTableList();
     await expect(vendorGroup).toHaveCount(1);
     expect(await storedPlugin(OTHER_PLUGIN_ID)).toBeDefined();
@@ -438,7 +418,7 @@ test("vendor MEMOBUS source replacement and activation failure preserve other pl
     await page.getByTestId("plugin-manifest-file-input").setInputFiles({
       name: "vendor-import-failure.json",
       mimeType: "application/json",
-      buffer: Buffer.from(vendorRevision(5, false, true)),
+      buffer: Buffer.from(JSON.stringify(vendorRevision(5, false, true))),
     });
     const importDialog = page
       .locator(".ant-modal-container")

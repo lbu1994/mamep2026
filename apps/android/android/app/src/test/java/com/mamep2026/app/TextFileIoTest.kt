@@ -9,6 +9,15 @@ import java.nio.charset.CharacterCodingException
 
 class TextFileIoTest {
     @Test
+    fun preservesTraceExtensionsWithoutChangingOtherSaveTypes() {
+        assertEquals("application/vnd.mamep.mtrace", TextFileIo.documentType("sample.mtrace", "text/plain"))
+        assertEquals("application/vnd.mamep.mview", TextFileIo.documentType("sample.MVIEW", "text/plain"))
+        assertEquals("text/plain", TextFileIo.documentType("sample.mtrace.txt", "text/plain"))
+        assertEquals("text/csv", TextFileIo.documentType("sample.csv", "text/csv"))
+        assertEquals("application/json", TextFileIo.documentType("sample.mtrace", "application/json"))
+    }
+
+    @Test
     fun preservesUtf8BomNewlinesAndEmptyText() {
         val expectedBytes = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte(),
             0xe4.toByte(), 0xb8.toByte(), 0xad.toByte(), 0x2c, 0x31, 0x0d, 0x0a)

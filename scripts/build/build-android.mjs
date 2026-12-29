@@ -7,7 +7,8 @@
  * 都不可用时**明确报错并给出指引**（不静默降级、不尝试自行安装）。
  *
  * 用法：
- *   node scripts/build/build-android.mjs [--skip-web] # debug APK（默认；真机 e2e 用）
+ *   node scripts/build/build-android.mjs [--skip-web] # debug APK（默认）
+ *   node scripts/build/build-android.mjs --e2e # 真机测试专用 APK
  *   node scripts/build/build-android.mjs --release # release APK + AAB
  *   node scripts/build/build-android.mjs --release --aab-only # 仅 AAB
  *
@@ -22,14 +23,16 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const ANDROID_APP = path.join(ROOT, "apps", "android");
 const ANDROID_NATIVE = path.join(ANDROID_APP, "android");
+const e2e = process.argv.includes("--e2e");
+const debugVariant = e2e ? "e2e" : "debug";
 const APK_PATH = path.join(
   ANDROID_NATIVE,
   "app",
   "build",
   "outputs",
   "apk",
-  "debug",
-  "app-debug.apk",
+  debugVariant,
+  `app-${debugVariant}.apk`,
 );
 const RELEASE_APK_DIR = path.join(
   ANDROID_NATIVE,
@@ -146,6 +149,9 @@ function run(command, args, options = {}) {
 const skipWeb = process.argv.includes("--skip-web");
 const release = process.argv.includes("--release");
 const aabOnly = process.argv.includes("--aab-only");
+if (e2e && (release || aabOnly)) {
+  throw new Error("--e2e 不能与发布构建参数一起使用");
+}
 /** 是否具备发布签名材料（与 app/build.gradle 的判定口径一致，仅用于提示）。 */
 const hasSigningMaterial =
   existsSync(KEYSTORE_PROPERTIES_PATH) ||
@@ -160,7 +166,7 @@ const sdk = resolveAndroidSdk();
 console.log(`[build:android] JDK: ${jdk.home}（Java ${jdk.major}）`);
 console.log(`[build:android] Android SDK: ${sdk}`);
 console.log(
-  `[build:android] 变体: ${release ? "release" : "debug"}${aabOnly ? "（仅 AAB）" : ""}`,
+  `[build:android] 变体: ${release ? "release" : debugVariant}${aabOnly ? "（仅 AAB）" : ""}`,
 );
 if (release) {
   console.log(
@@ -181,22 +187,24 @@ if (!skipWeb) {
   run("pnpm", ["--filter", "@mamep2026/web", "build:android"], { cwd: ROOT });
 }
 
-run("npx", ["cap", "sync", "android"], { cwd: ANDROID_APP });
+run("pnpm", ["exec", "cap", "sync", "android"], { cwd: ANDROID_APP });
 
 /** Gradle 任务：默认 debug APK；--release 产出 APK + AAB；--aab-only 仅 AAB。 */
 const gradleTasks = aabOnly
   ? ["bundleRelease"]
   : release
     ? ["assembleRelease", "bundleRelease"]
-    : ["assembleDebug"];
+    : [e2e ? ":app:assembleE2e" : "assembleDebug"];
 
-// 清掉上一次同名产物：使「构建后存在」成为本次构建的可靠证据（避免陈旧文件造成假通过）。
-for (const stale of [
-  path.join(RELEASE_APK_DIR, "app-release.apk"),
-  path.join(RELEASE_APK_DIR, "app-release-unsigned.apk"),
-  RELEASE_AAB_PATH,
-]) {
-  rmSync(stale, { force: true });
+// 只清理本次会生成的产物，真机测试保留已有的发布包。
+if (release || aabOnly) {
+  if (!aabOnly) {
+    rmSync(path.join(RELEASE_APK_DIR, "app-release.apk"), { force: true });
+    rmSync(path.join(RELEASE_APK_DIR, "app-release-unsigned.apk"), { force: true });
+  }
+  rmSync(RELEASE_AAB_PATH, { force: true });
+} else {
+  rmSync(APK_PATH, { force: true });
 }
 
 const gradlew = process.platform === "win32" ? "gradlew.bat" : "./gradlew";

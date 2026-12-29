@@ -24,8 +24,7 @@ import {
   forceStopApp,
   forwardDevtools,
   launchApp,
-  removeAllForwards,
-  removeAllReverses,
+  removeTestForwards,
   requireDevice,
   reverseTcp,
   waitForWebviewSocket,
@@ -212,8 +211,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await browser?.close();
-  removeAllForwards();
-  removeAllReverses();
+  removeTestForwards();
   forceStopApp();
   await slave?.close();
   expectNoConsoleErrors(consoleErrors);
@@ -272,12 +270,14 @@ test("真机 WebView + 原生插件：TCP 连接 → FC03 读 → FC10 写（写
   expect(slave.requests).toContain("3:0");
 
   // FC10：改 Data 为 12AB 并提交，点击 Write → 宿主侧寄存器被改写（证明写在真实链路上）。
+  const beforeWrite = slave.requests.length;
   await writeRow(page, "12AB");
 
   await expect
     .poll(() => slave.registers.get(0), { timeout: 20_000 })
     .toBe(0x12ab);
   // 写后回读显式 ON：回读一致后单元格显示写入值。
+  await expect.poll(() => slave.requests.slice(beforeWrite)).toEqual(["10:0", "3:0"]);
   await expect(dataInput).toHaveText("12AB", { timeout: 20_000 });
   await setWriteVerify(page, "OFF");
 

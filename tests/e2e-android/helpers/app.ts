@@ -11,8 +11,7 @@ import {
   forceStopApp,
   forwardDevtools,
   launchApp,
-  removeAllForwards,
-  removeAllReverses,
+  removeTestForwards,
   requireDevice,
   waitForWebviewSocket,
 } from "./adb";
@@ -63,29 +62,26 @@ export async function openAppSession(): Promise<AppSession> {
     consoleErrors,
     close: async () => {
       await browser.close();
-      removeAllForwards();
-      removeAllReverses();
+      removeTestForwards();
       forceStopApp();
     },
   };
 }
 
-/** 收起启动时自动弹出的 Connection Settings（不连接，只关弹窗，供后续用例交互）。 */
+/** 首次启动或重载后，连接弹窗可能晚于表格挂载。等弹窗出现并取消后再操作主界面。 */
 export async function dismissConnectionSettings(page: Page): Promise<void> {
-  const modal = page.locator(".ant-modal-container:visible");
-  if ((await modal.count()) === 0) return;
-  try {
-    // 语言无关：连接弹窗 footer 为 [Cancel, CONNECT]（ConnectionSettingsModal），
-    // 故取 footer 第一个按钮，不用英文按钮名（界面语言随工作区偏好会变）。
-    await modal
-      .locator(".ant-modal-footer button")
-      .first()
-      .click({ timeout: 15_000 });
-  } catch {
-    // 兜底：antd Modal 默认可 Esc 关闭。
-    await page.keyboard.press("Escape");
-  }
-  await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
+  const modal = page.locator(".connection-settings");
+  await expect(modal).toBeVisible({ timeout: 30_000 });
+  await modal.getByRole("button", { name: /^(Cancel|取\s*消)$/ }).click();
+  await expect(modal).toBeHidden();
+}
+
+/** WebView 中按 Escape 不一定关闭设置。移开鼠标，避免顶部提示悬停遮挡关闭按钮。 */
+export async function closeSettings(page: Page): Promise<void> {
+  const settings = page.locator(".settings-modal");
+  await page.mouse.move(0, 0);
+  await settings.locator(".ant-modal-close").click();
+  await expect(settings).toBeHidden();
 }
 
 /** 首行填地址（默认表行地址为空，不填则读请求不会生成：RegisterTableService 直接报地址为空）。 */
@@ -114,8 +110,8 @@ export async function readRow(page: Page): Promise<void> {
     .evaluate((element) => (element as HTMLElement).click());
 }
 
-/** 首行填 Data（HEX）并点击 Write。 */
-export async function writeRow(page: Page, valueHex: string): Promise<void> {
+/** 仅编辑首行 Data，不向从站写入。 */
+export async function setRowData(page: Page, valueHex: string): Promise<void> {
   const cell = page.locator('[data-register-cell="data"]').first();
   await cell.click();
   const input = page.locator('[data-register-cell="data"]').first();
@@ -124,6 +120,11 @@ export async function writeRow(page: Page, valueHex: string): Promise<void> {
   await input.pressSequentially(valueHex, { delay: 10 });
   await expect(input).toHaveValue(valueHex);
   await input.press("Enter");
+}
+
+/** 首行填 Data（HEX）并点击 Write。 */
+export async function writeRow(page: Page, valueHex: string): Promise<void> {
+  await setRowData(page, valueHex);
   await page
     .getByRole("button", { name: /^Write row \d+\b/ })
     .first()
@@ -148,20 +149,26 @@ export async function tapControl(page: Page, control: Locator): Promise<void> {
   }
 }
 
-/** 从手机触摸菜单选择写后回读模式。 */
-export async function expectWriteVerify(page: Page, option: string) {
+/** 桌面驱动留下的鼠标指针不能悬停在即将打开的触摸菜单内。 */
+async function openWriteVerify(page: Page, option: "ON" | "OFF") {
+  await page.mouse.move(0, 0);
   await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
   await tapControl(page, page.getByRole("menuitem", { name: /write verification/i }));
-  const item = page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) });
-  await expect(item).toHaveAttribute("aria-checked", "true");
-  await tapControl(page, page.getByRole("columnheader", { name: "Name", exact: true }));
-  await expect(item).toBeHidden();
+  return page.getByRole("menuitemradio").filter({ hasText: option === "ON" ? /^ON$/ : /^OFF$/ });
 }
 
-export async function setWriteVerify(page: Page, option: string) {
+export async function expectWriteVerify(page: Page, option: "ON" | "OFF") {
+  const item = await openWriteVerify(page, option);
+  await expect(item).toHaveAttribute("aria-checked", "true");
+  // 窄屏下菜单会盖住表头，仍由可见的表格按钮收起整个菜单。
   await tapControl(page, page.getByRole("button", { name: "Table", exact: true }));
-  await tapControl(page, page.getByRole("menuitem", { name: /write verification/i }));
-  await tapControl(page, page.getByRole("menuitemradio").filter({ has: page.getByText(option, { exact: true }) }));
+  await expect(item).toBeHidden();
+  await expect(page.getByRole("menu", { name: "Table", exact: true })).toBeHidden();
+}
+
+export async function setWriteVerify(page: Page, option: "ON" | "OFF") {
+  await tapControl(page, await openWriteVerify(page, option));
+  await expect(page.getByRole("menu", { name: "Table", exact: true })).toBeHidden();
   await expectWriteVerify(page, option);
 }
 
@@ -215,4 +222,35 @@ export async function clickConnect(page: Page): Promise<void> {
     .locator(".ant-btn")
     .filter({ hasText: "CONNECT" })
     .click();
+}
+
+/** 使用测试环境指定的串口参数，等待手机 USB 授权与实际连接。 */
+export async function connectUsbSerial(page: Page): Promise<Locator> {
+  // 切到 RTU 并选择第一个枚举串口；不绑定具体驱动标签、VID/PID 或芯片型号。
+  await selectRtuProtocol(page);
+  const dropdown = await openSerialPortDropdown(page);
+  const options = dropdown.locator(".ant-select-item-option");
+  await expect(options.first()).toBeVisible({ timeout: 15_000 });
+  await options.first().click();
+  await expect(dropdown).toBeHidden();
+
+  const baudRate = process.env.MAMEP_ANDROID_USB_BAUD_RATE;
+  if (baudRate) {
+    const speed = connectionModal(page).locator(".ant-select").filter({
+      has: page.getByRole("combobox", { name: "Baud rate", exact: true }),
+    });
+    await speed.click();
+    await page.locator(".ant-select-dropdown:visible").getByText(baudRate, { exact: true }).click();
+    await expect(speed).toContainText(baudRate);
+  }
+
+  await clickConnect(page);
+
+  // 连接成功：弹窗关闭 + 头部状态显示 Online（可能需用户在系统弹窗确认权限）。
+  await expect(connectionModal(page)).toBeHidden({ timeout: 60_000 });
+  const disconnectButton = page
+    .locator(".mamep-header")
+    .getByRole("button", { name: "Online · Disconnect" });
+  await expect(disconnectButton).toBeVisible({ timeout: 30_000 });
+  return disconnectButton;
 }

@@ -45,21 +45,17 @@ test("USB 串口能力已声明：协议分组出现、RTU 表单完整、串口
 
   await selectRtuProtocol(page);
 
-  // RTU 表单字段（ConnectionField 自定义 label 不是 antd Form.Item label，
-  // 故按字段容器内容定位，避免依赖内部实现细节）。
+  // 按控件的可访问名称检查，避免匹配到相邻字段的文本。
   for (const label of [
     "Port",
-    "Speed",
-    "Data Length",
-    "Stop Bit",
-    "Parity Bit",
-    "Flow Control",
+    "Baud rate",
+    "Data bits",
+    "Stop bits",
+    "Parity",
+    "Flow control",
   ]) {
     await expect(
-      connectionModal(page)
-        .locator(".ant-form-item")
-        .filter({ hasText: label })
-        .first(),
+      connectionModal(page).getByRole("combobox", { name: label, exact: true }),
     ).toBeVisible();
   }
 

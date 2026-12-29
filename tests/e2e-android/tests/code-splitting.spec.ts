@@ -22,6 +22,7 @@
  */
 import { expect, test, type Locator } from "@playwright/test";
 import {
+  closeSettings,
   dismissConnectionSettings,
   openAppSession,
   type AppSession,
@@ -74,6 +75,8 @@ async function chunkSizes(
   names: string[],
 ): Promise<LoadedChunk[]> {
   return page.evaluate(async (list: string[]) => {
+    // 测量体积的 fetch 也会写入资源计时记录。为后续按需加载保留记录空间。
+    performance.setResourceTimingBufferSize(1024);
     const results: { name: string; bytes: number }[] = [];
     for (const name of list) {
       const response = await fetch(`./assets/${name}`);
@@ -96,13 +99,6 @@ async function waitForChunk(
       { timeout: 30_000, message: `等待懒加载 chunk「${prefix}*」加载` },
     )
     .toBe(true);
-}
-
-/** 关闭 antd 抽屉并等离场动画结束（动画期间遮罩会吞掉后续点击）。 */
-async function closeDrawer(drawer: Locator): Promise<void> {
-  await drawer.locator(".ant-modal-close").first().click();
-  await expect(drawer).toBeHidden({ timeout: 10_000 });
-  await drawer.page().waitForTimeout(600);
 }
 
 /**
@@ -186,7 +182,7 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   await settingsDrawer.getByRole("tab", { name: "Help", exact: true }).click();
   await waitForChunk(page, "HelpDrawer-");
   await expect(settingsDrawer.getByRole("tab", { name: "Getting Started" })).toBeVisible();
-  await closeDrawer(settingsDrawer);
+  await closeSettings(page);
   await settingsButton.click();
   await expect(settingsDrawer).toBeVisible();
 
@@ -203,8 +199,11 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   await expect(capabilityNotice(page, "export")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(settingsDrawer).toBeVisible();
-  await closeDrawer(settingsDrawer);
-
+  // 提示动画会经过设置关闭按钮，先移开鼠标并等两条提示消失再关闭。
+  await page.mouse.move(0, 0);
+  await expect(capabilityNotice(page, "import")).toBeHidden({ timeout: 10_000 });
+  await expect(capabilityNotice(page, "export")).toBeHidden({ timeout: 10_000 });
+  await closeSettings(page);
   const drawer = page.getByRole("button", { name: "Open table list" });
   if (await drawer.isVisible()) await drawer.click();
   await page.getByRole("region", { name: "Trace" }).getByTestId("new-trace").click();

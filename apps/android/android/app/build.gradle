@@ -76,6 +76,11 @@ android {
         }
     }
     buildTypes {
+        e2e {
+            initWith debug
+            applicationIdSuffix ".e2e"
+            matchingFallbacks = ["debug"]
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

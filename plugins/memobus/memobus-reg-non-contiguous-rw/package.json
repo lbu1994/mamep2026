@@ -16,7 +16,7 @@
     "test:e2e:winform": "pnpm --filter @mamep2026/e2e-winform test --project=memobus-reg-non-contiguous-rw",
     "test:e2e:vscode": "pnpm --filter @mamep2026/e2e-vscode exec playwright test -c playwright.storage.config.ts --project=memobus-reg-non-contiguous-rw",
     "pretest:e2e:vscode": "pnpm -w build:plugins && pnpm -w build:vscode",
-    "test:e2e:android": "pnpm --filter @mamep2026/e2e-android exec playwright test --project=memobus-reg-non-contiguous-rw",
+    "test:e2e:android": "pnpm --filter @mamep2026/e2e-android test --project=memobus-reg-non-contiguous-rw",
     "pretest:e2e:android": "pnpm -w build:plugins",
     "lint": "eslint ."
   },

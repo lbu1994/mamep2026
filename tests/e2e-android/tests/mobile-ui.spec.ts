@@ -31,6 +31,7 @@ let session: AppSession;
 
 test.beforeAll(async () => {
   session = await openAppSession();
+  await dismissConnectionSettings(session.page);
 });
 
 test.afterAll(async () => {
@@ -57,7 +58,6 @@ function foregroundWindow(): string {
 
 test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可触摸访问", async () => {
   const { page } = session;
-  await dismissConnectionSettings(page);
 
   // 移动布局：常驻侧栏不渲染（改由汉堡按钮打开左抽屉）。
   await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
@@ -101,7 +101,7 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
   expect(metrics.scrollWidth).toBeGreaterThanOrEqual(960);
   await expect(
     sheet
-      .locator(".ant-table-tbody-virtual-holder .ant-table-row .ant-table-cell")
+      .locator(".ant-table-row .ant-table-cell")
       .first(),
   ).toHaveCSS("height", "44px");
 
@@ -110,9 +110,6 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
 
 test("硬件返回键：先关抽屉（不离开应用），无覆盖层时才最小化到后台", async () => {
   const { page } = session;
-
-  // Playwright 在前一条失败后会重建 worker 并重新启动应用；此时连接弹窗会再次出现。
-  await dismissConnectionSettings(page);
 
   // 息屏会让焦点落在 keyguard、使前台断言失真，故交互前先唤醒。
   ensureScreenAwake();

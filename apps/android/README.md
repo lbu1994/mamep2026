@@ -124,6 +124,47 @@ adb shell am start -n com.mamep2026.app/.MainActivity
 
 ## 真机 E2E（`pnpm test:e2e:android`）
 
+`pnpm test:e2e:android` 构建并安装独立的 `Mamep2026 E2E`（`com.mamep2026.app.e2e`）。
+测试包继承 Debug 配置，使用独立的应用数据目录。每组测试会清空测试包的工作区和插件，
+请勿在其中保存需要保留的内容。普通应用可同时安装。Android 13 及以上会为测试包
+单独指定英文，其他应用和系统语言不变。旧版系统请使用英文测试环境。
+安装期间，脚本只在前台系统安装器显示 `Mamep2026 E2E` 时尝试点击「继续安装」。
+首次连接 USB 串口时，系统可能仍需单独授权。
+
+单独执行 Playwright 用例前，先运行 `pnpm build:plugins` 和
+`node scripts/build/build-android.mjs --e2e`，产物为
+`apps/android/android/app/build/outputs/apk/e2e/app-e2e.apk`。
+
+接入独立 RTU 测试板时，不需要另启 PC 从站。将手机的 USB 串口接到测试板 UART，
+设置 `MAMEP_ANDROID_USB_SERIAL=1`，并用 `MAMEP_ANDROID_USB_BAUD_RATE` 指定板端波特率
+（例如 `115200`，未设置时沿用应用默认值）。使用 8N1、站号 1，测试会向保持寄存器
+地址 0 写入 `0x1234` 并回读。仅连接允许写入的测试从站。
+
+### Trace 真机测试
+
+离线 CSV 测试只需手机。四路采样、触发和持续采样使用 ESP32 固件的只读站号 200，
+地址 0～3 依次为 Int16 正弦波、方波、锯齿波、三角波，周期 1 秒。只接一个 USB 串口。
+运行下列 PowerShell 命令可单独验证 Trace，无需启用会写寄存器的普通 RTU 测试。
+
+```powershell
+# 无线调试时将 MAMEP_ANDROID_ADB_TARGET 设为手机当前的 IP 和连接端口
+$env:MAMEP_ANDROID_TRACE_RTU = "1"
+$env:MAMEP_ANDROID_USB_BAUD_RATE = "115200"
+$env:MAMEP_ANDROID_TRACE_SECONDS = "120"
+# 仅在系统文件选择器使用本机「下载」目录时开启
+$env:MAMEP_ANDROID_TRACE_SAF = "1"
+pnpm --filter @mamep2026/e2e-android test trace
+```
+
+持续采样默认运行 120 秒，可设置为 60～3600 秒。用例核对缓存保留 128 轮并记录
+WebView 的 JavaScript 堆使用量。内存数据用于观察趋势，不能据此排除长期泄漏。
+文件用例通过 Android 系统选择器保存 `.mtrace`、`.mview` 和 CSV 文件组，只清理本次生成并回读的文件，
+再将原始字节交给 WebView 的文件输入框，验证历史、视图和 CSV 数据。保存前应让系统文件选择器停留在本机下载目录，
+设备需支持通过 ADB 读取该目录，选择器需使用中文或英文。
+Android 暂不支持持续写盘，测试检查限制提示及手动保存。
+
+### 设备准备
+
 前提：**真机 + USB 调试 或 无线调试**（本套件不静默跳过，无设备即失败），且：
 
 | 前置                                                                                         | 原因                                                                                                                                                                                                                                                                                                                                           |

@@ -111,6 +111,9 @@ Android composition root 因而使用 300 ms / 2 次的本平台默认值，不�
 
 保存使用 `ACTION_CREATE_DOCUMENT`，仅接受 `application/json`、`text/csv`、`text/plain`。
 JS 适配层移除 MIME 中的 `charset` 等参数；实际编码固定为 UTF-8，保留 BOM、换行和正文。
+Trace 的 `.mtrace` 历史和 `.mview` 视图以 `text/plain` 经过文件桥。原生层在打开保存选择器时
+分别指定 `application/vnd.mamep.mtrace` 和 `application/vnd.mamep.mview`，避免系统在文件名后
+追加 `.txt`。这一步只影响系统选择器，文件桥的输入校验和文件内容保持不变。
 文件名最多 255 个 UTF-16 代码单元，不允许路径分隔符、控制字符、空白名称或 `.`、`..`。
 系统选择器处理重名，不通过路径覆盖已有文件。只有写入、flush、关闭流和描述符全部成功后，
 才返回 `saved: true`；取消返回 `saved: false`。

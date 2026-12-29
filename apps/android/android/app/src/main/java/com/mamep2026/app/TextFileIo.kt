@@ -17,6 +17,16 @@ internal object TextFileIo {
 
     class TooLargeException : Exception("Text file exceeds the byte limit")
 
+    // DocumentsUI 会为 text/plain 自动补 .txt，导致 Trace 无法按文件扩展名识别历史和视图。
+    fun documentType(name: String, mimeType: String): String {
+        if (mimeType != "text/plain") return mimeType
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "mtrace" -> "application/vnd.mamep.mtrace"
+            "mview" -> "application/vnd.mamep.mview"
+            else -> mimeType
+        }
+    }
+
     fun validName(name: String): Boolean =
         name.isNotBlank() && name.length <= MAX_NAME_LENGTH && name != "." && name != ".." &&
             name.none { it == '/' || it == '\\' || it.code < 32 || it.code == 127 }

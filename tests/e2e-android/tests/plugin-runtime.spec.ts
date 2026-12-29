@@ -23,6 +23,7 @@
  */
 import { expect, test } from "@playwright/test";
 import {
+  closeSettings,
   dismissConnectionSettings,
   openAppSession,
   type AppSession,
@@ -112,23 +113,6 @@ async function openPluginsSection() {
   return section;
 }
 
-/** 关闭 设置模态框：优先 Esc（不依赖命中测试），失败回退点关闭按钮。 */
-async function closeSettings(): Promise<void> {
-  const page = session.page;
-  const wrapper = page.locator(".settings-modal");
-  if (await wrapper.isHidden()) return;
-  try {
-    await page.keyboard.press("Escape");
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  } catch {
-    await page
-      .locator(".settings-modal .ant-modal-close")
-      .first()
-      .evaluate((element) => (element as HTMLElement).click());
-    await expect(wrapper).toBeHidden({ timeout: 8_000 });
-  }
-}
-
 /** 经隐藏文件输入投递插件文件（绕过系统文件选择器）并在安全确认框中确认。 */
 async function installPluginByFile(options: {
   filePath?: string;
@@ -191,7 +175,7 @@ async function uninstallPlugin(pluginName: string): Promise<void> {
     page.getByText("Plugin uninstalled.", { exact: true }).first(),
   ).toBeVisible({ timeout: 15_000 });
   await expect(section.getByText(pluginName, { exact: true })).toHaveCount(0);
-  await closeSettings();
+  await closeSettings(session.page);
 }
 
 /** 插件存储中的插件记录（按 id）。 */
@@ -284,7 +268,7 @@ test("安装入口可用（pluginInstall: upload）：隐藏文件输入与 Inst
     section.getByRole("button", { name: "Install Plugin" }),
   ).toBeVisible();
 
-  await closeSettings();
+  await closeSettings(session.page);
 });
 
 test("纯清单插件安装闭环（.json）：安全确认 → Installed → 存储落盘", async () => {
@@ -304,7 +288,7 @@ test("纯清单插件安装闭环（.json）：安全确认 → Installed → �
   expect(stored?.enabled).toBe(true);
   expect(stored?.resources?.[0]?.content).toBeUndefined();
 
-  await closeSettings();
+  await closeSettings(session.page);
 });
 
 test("可执行插件安装闭环（JSON 包，隔离执行）：安全确认 → Installed → 存储带执行面", async () => {
@@ -326,7 +310,7 @@ test("可执行插件安装闭环（JSON 包，隔离执行）：安全确认 �
   expect(stored?.executionMode).toBe("isolated");
   expect((stored?.resources?.[0]?.content ?? "").length).toBeGreaterThan(0);
 
-  await closeSettings();
+  await closeSettings(session.page);
 });
 
 test("reload 后 isolated 可执行插件仍被真机加载（Blob Worker 路径），卸载后回收", async () => {
@@ -343,7 +327,7 @@ test("reload 后 isolated 可执行插件仍被真机加载（Blob Worker 路径
   await expect(
     section.getByText("Example Theme", { exact: true }),
   ).toBeVisible();
-  await closeSettings();
+  await closeSettings(session.page);
 
   await uninstallPlugin("Isolated reload regression");
   expect(await storedPlugin("isolated-reload-regression")).toBeUndefined();
