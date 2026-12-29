@@ -60,7 +60,7 @@ for (const entry of ["keyboard", "menu"] as const) {
     const sourceIds = await rowIds(page);
     await addHoldingTable(page);
     await expect(
-      page.locator(".register-table-tabs .ant-tabs-tab-active"),
+      page.locator(".workspace-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS 2");
     await resetRows(page, 1);
     const targetIds = await rowIds(page);

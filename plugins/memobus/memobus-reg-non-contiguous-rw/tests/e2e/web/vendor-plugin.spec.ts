@@ -131,8 +131,8 @@ test("an online browser reads register 1000 after install and reconnects after t
       .click();
     await page.getByRole("menuitem", { name: table, exact: true }).click();
   }
-  await expect(page.locator(".mamep-header__location")).toContainText(
-    "Plugin features",
+  await expect(page.locator(".mamep-header [aria-selected=true] .sheet-tab__label")).toHaveAttribute(
+    "title", /Workspace › Plugin features › /,
   );
   const toolbar = page.locator(".register-table__summary:visible");
   await page.setViewportSize({ width: 1388, height: 737 });
@@ -149,7 +149,7 @@ test("an online browser reads register 1000 after install and reconnects after t
     });
     return Math.max(...centers) - Math.min(...centers);
   })).toBeLessThanOrEqual(1);
-  const nav = page.locator(".register-table-tabs > .ant-tabs-nav");
+  const nav = page.locator(".workspace-tabs > .ant-tabs-nav");
   const sizes = await nav.locator(".sheet-tab__label > svg").evaluateAll(icons =>
     icons.map(icon => icon.getBoundingClientRect().width));
   expect(sizes.length).toBeGreaterThan(1);
@@ -157,11 +157,11 @@ test("an online browser reads register 1000 after install and reconnects after t
 
   // 保持桌面布局，验证窄桌面下的页签溢出菜单。
   await page.setViewportSize({ width: 1050, height: 737 });
-  await nav.locator(".ant-tabs-nav-more").hover();
-  const overflowLabel = page.locator(".ant-tabs-dropdown:visible .sheet-tab__label").first();
+  await page.getByRole("button", { name: "Switch tab" }).click();
+  const overflowLabel = page.locator(".tab-search:visible button[aria-current=false]").first();
   await expect(overflowLabel).toBeVisible();
   const centers = await overflowLabel.evaluate(label => Array.from(
-    label.querySelectorAll("svg, .sheet-tab__stem"), item => {
+    label.querySelectorAll("svg, .sheet-tab__label"), item => {
       const box = item.getBoundingClientRect();
       return box.y + box.height / 2;
     },
@@ -267,7 +267,7 @@ test("multiple plugin tables can be grouped independently in Plugin features", a
   await add.click();
   const instances = group.locator("li[data-sheet-id]");
   await expect(instances).toHaveText([`${type.toUpperCase()} 1`, `${type.toUpperCase()} 2`]);
-  await expect(page.locator(".mamep-header__page")).toHaveText("MEMOBUS REGISTERS · NON-CONTIGUOUS R/W 2");
+  await expect(page.locator(".mamep-header [aria-selected=true] .sheet-tab__label")).toHaveText("MEMOBUS REGISTERS · NON-CONTIGUOUS R/W 2");
   await expect(page.locator(".register-table-tabs .ant-tabs-content-active .ant-table-tbody [data-row-key]")).toHaveCount(5);
   const title = group.locator(".sheet-sidebar__group-title");
   await title.click();

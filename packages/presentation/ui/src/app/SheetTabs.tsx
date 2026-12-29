@@ -1,7 +1,6 @@
-import {DeviceDialogs} from "../features/devices/Toolbar";
-import {DeviceSplit} from "../features/devices/DeviceSplit";
-import {managerKey} from "../features/devices/state";
-import { useDevices } from "../features/devices/state";
+import { DeviceDialogs } from "../features/devices/Toolbar";
+import { DeviceSplit } from "../features/devices/DeviceSplit";
+import { managerKey, useDevices } from "../features/devices/state";
 import { DeviceBridge } from "../features/devices/Bridge";
 import { lazy, Suspense, type ReactNode } from "react";
 import Dropdown from "antd/es/dropdown";
@@ -11,8 +10,11 @@ import { useAppStore } from "../state/app-store";
 import Empty from "antd/es/empty";
 import Tabs from "antd/es/tabs";
 import Typography from "antd/es/typography";
-import { SidebarGlyph } from "../assets/SidebarGlyph";
-import type { SheetId } from "@mamep2026/domain";
+import { createPortal } from "react-dom";
+import { theme } from "antd";
+import { SheetGlyph } from "../assets/SidebarGlyph";
+import { TabPicker } from "./TabPicker";
+import { isCoreSheetType, type SheetId } from "@mamep2026/domain";
 import { SheetNameEditor } from "../features/sheet/SheetNameEditor";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
@@ -63,26 +65,54 @@ function EmptyTables() {
 
 export function SheetTabs({
   model,
+  tabSlot,
 }: {
+  tabSlot: HTMLDivElement | null;
   model: ReturnType<typeof useWorkbench>;
 }) {
+  const { hashId } = theme.useToken();
   const panel = useDevices((s) => s.panel);
   const { currentSheet, sheetMeta, renameSheet } = model.sheetGroupsModel;
   const { toolItems, activeTool, toolWindows, t, deferStartupContent } = model.toolPagesModel;
   const { workspaceContentReady, registerTableContentReady } = model.shellStartupModel;
   const { setActiveSheetId } = model.workspaceSelectionModel;
-  const { closeSheet, tabRenamingSheetId, setTabRenamingSheetId, isMobileLayout } = model.shellLayoutModel;
+  const { closeSheet, tabRenamingSheetId, setTabRenamingSheetId } = model.shellLayoutModel;
   const { sheetMenu, startTabRename } = model.sheetNavigationModel;
   const activeKey = activeTool ?? currentSheet?.sheetId ?? "";
+  const loading = (
+    <div className="register-table-startup" role="status" aria-label={t("app.loading")}>
+      <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
+    </div>
+  );
   const openSheets = sheetMeta
     .map((sheet, index) => ({ sheet, index }))
     .filter(({ sheet }) => sheet.open);
+  function closeTab(key: string) {
+    if (key.startsWith("tool:")) toolWindows.close(key);
+    else closeSheet(key as SheetId);
+  }
   function activateTab(key: string) {
     if (key.startsWith("tool:")) toolWindows.activate(key);
     else {
       toolWindows.activate(null);
       setActiveSheetId(key as SheetId);
     }
+  }
+  // 仅展开搜索浮层时解析类型名称，避免启动时遍历表和插件分组。
+  function tabEntries() {
+    const titles = new Map(model.sheetGroupsModel.sheetGroups.map((group) => [group.sheetType, group.titleKey]));
+    return [
+      ...openSheets.map(({ sheet }) => ({
+        key: sheet.sheetId,
+        name: sheet.name,
+        detail: t(titles.get(sheet.type) ?? "sidebar.registerTables"),
+        icon: <SheetGlyph type={sheet.type} />,
+      })),
+      ...toolItems.map(({ key, title }) => ({
+        key, name: title,
+        detail: key === managerKey ? t("sidebar.workspace") : t("sidebar.pluginFeatures"),
+      })),
+    ];
   }
   return (
     <div className="register-table-wrap">
@@ -99,31 +129,22 @@ export function SheetTabs({
           activeKey={activeKey}
           onChange={activateTab}
           tabBarGutter={4}
-          tabBarExtraContent={isMobileLayout && openSheets.length + toolItems.length > 1 ? (
-            <label className="sheet-tab__picker">
-              <SidebarGlyph name="right" />
-              <select
-                aria-label={t("mobile.switchTab")}
-                value={activeKey}
-                onChange={(event) => activateTab(event.currentTarget.value)}
-              >
-                {openSheets.map(({ sheet }) => (
-                  <option key={sheet.sheetId} value={sheet.sheetId}>{sheet.name}</option>
-                ))}
-                {toolItems.map(({ key, title }) => (
-                  <option key={key} value={key}>{title}</option>
-                ))}
-              </select>
-            </label>
-          ) : undefined}
-          onEdit={(targetKey) => {
-            // 页签「×」= 非破坏性关闭（表仍保留在侧边栏，可从侧边栏重新打开）。
-            // hideAdd 后不存在 add 动作，此处仅处理 remove。
-            if (typeof targetKey === "string") {
-              if (targetKey.startsWith("tool:")) toolWindows.close(targetKey);
-              else closeSheet(targetKey as SheetId);
-            }
-          }}
+          // 只把导航移到外壳。内容仍归 Tabs 管理，设备浏览器只分割表格区。
+          renderTabBar={(props, Bar) => tabSlot ? createPortal(
+            <div className={`workspace-tabs ant-tabs ant-tabs-top ant-tabs-card ant-tabs-small ${hashId}`}>
+              <Bar {...props} />
+              {openSheets.length + toolItems.length > 1 && (
+                <TabPicker
+                  activeKey={activeKey}
+                  activate={activateTab}
+                  close={closeTab}
+                  entries={tabEntries}
+                />
+              )}
+            </div>,
+            tabSlot,
+          ) : <></>}
+          onEdit={(key) => { if (typeof key === "string") closeTab(key); }}
           items={[
             ...openSheets.map(({ sheet, index }) => ({
                 key: sheet.sheetId,
@@ -148,53 +169,28 @@ export function SheetTabs({
                     ) : (
                       <span
                         className="sheet-tab__label"
-                        title={sheet.name}
+                        title={[t("sidebar.workspace"), t(isCoreSheetType(sheet.type)
+                          ? "sidebar.registerTables" : "sidebar.pluginFeatures"), sheet.name].join(" › ")}
                         onDoubleClick={() => startTabRename(sheet.sheetId)}
                       >
-                        <SidebarGlyph name="sheet" className="sheet-item__glyph" />
+                        <SheetGlyph type={sheet.type} />
                         <TabName name={sheet.name} />
                       </span>
                     )}
                   </Dropdown>
                 ),
-                children: (
-                  <>
-                    {registerTableContentReady && (activeTool === null || activeTool === managerKey) ? (
-                      <Suspense
-                        fallback={
-                          <div
-                            className="register-table-startup"
-                            role="status"
-                            aria-label={t("app.loading")}
-                          >
-                            <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
-                          </div>
-                        }
-                      >
-                        <RegisterTable sheetId={sheet.sheetId} deferBody={deferStartupContent} />
-                      </Suspense>
-                    ) : (
-                      <div
-                        className="register-table-startup"
-                        role="status"
-                        aria-label={t("app.loading")}
-                      >
-                        <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
-                      </div>
-                    )}
-                  </>
-                ),
+                children: registerTableContentReady && (activeTool === null || activeTool === managerKey) ? (
+                  <Suspense fallback={loading}>
+                    <RegisterTable sheetId={sheet.sheetId} deferBody={deferStartupContent} />
+                  </Suspense>
+                ) : loading,
               })),
             ...toolItems,
           ]}
         />
       ) : currentSheet === undefined && workspaceContentReady ? (
         <EmptyTables />
-      ) : (
-        <div className="register-table-startup" role="status" aria-label={t("app.loading")}>
-          <Typography.Text type="secondary">{t("app.loading")}</Typography.Text>
-        </div>
-      )}
+      ) : loading}
       </DeviceSplit>
     </div>
   );

@@ -201,7 +201,7 @@ test("close left counts open tabs, supports cancellation and keeps sheets in the
   await openApp(page);
   const first = page.getByRole("tab", { name: "HOLDING REGISTERS 1" });
   const openLeftCount = await page
-    .locator(".register-table-tabs > .ant-tabs-nav [role=tab]")
+    .locator(".workspace-tabs > .ant-tabs-nav [role=tab]")
     .count();
   await addHoldingTable(page);
   const second = page.getByRole("tab", { name: "HOLDING REGISTERS 2" });

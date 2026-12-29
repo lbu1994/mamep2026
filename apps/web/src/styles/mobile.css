@@ -94,23 +94,32 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 1023px) {
+  .mamep-header.ant-layout-header { padding-top: 4px; min-height: 52px; gap: 6px; }
+  .mamep-header__group, .mamep-header__connection { gap: 4px; }
+  .mamep-header .ant-btn-icon-only { width: 44px; height: 44px; }
+  .mamep-header .ant-btn.connection-cluster__button { height: 44px; }
+}
+@media (max-width: 700px) {
   .mamep-header.ant-layout-header {
-    min-height: 50px;
-    height: auto;
-    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
-    gap: 6px;
+    width: 100%;
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    gap: 2px;
   }
-  .mamep-header__location, .mamep-header__group, .mamep-header__connection { gap: 6px; }
-  .mamep-header__location > .ant-btn { margin-inline-end: 0; }
-  .mamep-header__device { padding-inline-end: 7px; }
+  .mamep-header__group { gap: 0; }
+  .mamep-header__connection, .mamep-header .ant-btn-icon-only {
+    padding: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .mamep-header__device { display: none; }
+  .mamep-header .ant-btn.connection-cluster__button { min-width: 0; padding-inline: 6px; gap: 4px; }
 }
-
-@media (max-width: 900px) {
-  .mamep-header__workspace, .mamep-header__section, .mamep-header__separator { display: none; }
-}
-
-@media (max-width: 460px) {
-  .mamep-header__group { justify-content: flex-end; max-width: 78%; }
-  .mamep-header__location:has(.mamep-header__section) + .mamep-header__group { max-width: 67%; }
+@media (max-width: 380px) {
+  .mamep-header .connection-cluster__state {
+    max-width: 25vw;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
 }

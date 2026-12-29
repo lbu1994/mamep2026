@@ -227,7 +227,7 @@ test("真实串口安装插件并通过 FC65/FC66 读写", async () => {
     // 新建插件表：FC65 读保持寄存器 1 → 12AB。
     await groupButton.first().click();
     await expect(
-      page.locator(".register-table-tabs .ant-tabs-tab-active"),
+      page.locator(".workspace-tabs .ant-tabs-tab-active"),
     ).toContainText(GROUP_LABEL_PATTERN);
     await setRadixHex(page);
     await page.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();

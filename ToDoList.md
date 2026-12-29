@@ -6,6 +6,7 @@
 
 > **持久化兼容门槛** 主程序正式发布 `1.0.0` 前，工作区、插件存储和插件安装包的 `schemaVersion` 均固定为数字 `0`，包内 `manifest.apiVersion` 固定为字符串 `"0.0"`。插件自身发布版本、宿主消息协议和恢复原文归档格式独立编号。 低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。 见[兼容性设计 §1.3](docs/architecture/quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)。
 
+- [ ] 重新设计图标
 - [ ] [refactor] **设计可组合的表格列实现**：剩余为统一列元数据和消费路径；[tableType 贡献 Schema](packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts) 的 columns 字符串列表尚不能描述渲染、校验与类型约束。建议先写设计及迁移步骤，定义 ColumnDefinition/TableDefinition，包含顺序、可见/可编辑、允许类型、单位/scale、宽度和默认值；再让领域校验、核心 UI 和插件贡献消费同一模型。先迁移四种核心表，保持 BOOL 和范围宽度规则；插件列经受控渲染协议提供，不注入任意 DOM。
 - [ ] [feat] **支持字节序和字序配置**：待确认 P2 范围；[转换设计](docs/architecture/domain/data-conversion/转换设计.md) 仍规定固定大端。建议定义可组合的字节交换与 word 排列，表设默认、行可覆盖，所有解释先从原始 word 数组读取；切换只重新解释，不改原值。同步持久化迁移、撤销、导入导出、宽度校验和日志；用独立向量覆盖 32/64 位整数、float32 与多寄存器字符串，16 位维持默认行为。
 - [ ] [feat] **确认多标签页连接复用的产品规则**：剩余为绑定期望配置、切表差异提示、插件独立连接权限及多协议共享同一连接的策略。建议在多连接设计中持久化 profile 引用而非运行时 connectionId，切表只切上下文；插件默认不能私自打开连接。明确同一物理通道多协议是否允许以及繁忙/跳过展示，不兼容路由应提示并拒绝，不能隐式重连；以 [会话设计](docs/architecture/application/communication/会话与连接.md) 为变更起点。
@@ -19,16 +20,12 @@
 - [ ] [feat] **实现配置模板**：未实现；[工作区模型](packages/domain/domain/src/workspace/workspace-model.ts) 没有模板模型。建议在 workspace 包定义独立版本化配置投影，只提取表/行配置，排除连接授权、本机路径和运行值；待字节序、轮询字段确定后纳入对应 Schema。提供双语名称描述、保存/重命名/删除及新建/合并预览；相对地址须定义基址和越界规则，用户确认前不修改目标表。
 - [ ] [feat] **补齐项目文件的依赖预览与完整配置交换**：剩余为分组、新配置字段、插件缺失/断链及逐项冲突预览；[当前导入界面](packages/presentation/ui/src/features/workspace/WorkspaceImportModal.tsx) 主要预览数量并确认整体覆盖。建议扩展既有 [工作区交换路径](packages/application/workspace/src/exchange.ts)，不另建重复格式；依赖分组、连接绑定等模型落定后增加迁移和非敏感配置投影，明确剔除绝对路径、临时连接 ID 和未声明插件状态。公开文件损坏检测与备份策略单独定义，不能把内部仓储备份等同于外部项目文件备份。
 - [ ] [feat] **实现配置差异比较**：未实现；[workspace 包](packages/application/workspace/src/index.ts) 没有语义 diff/apply 服务。建议两侧先解析迁移为统一版本，再按表/行/连接配置匹配，明确跨文件 ID 不一致及重名时的配对规则；分别表示新增、删除、字段变化和顺序变化，忽略时间戳、运行值与本机信息。应用所选差异前检查当前版本是否变化，整组操作可撤销；依赖模板与项目配置模型。
-- [x] [feat] **实现 Trace 手动 CSV 导出**　[导出窗口](packages/presentation/ui/src/features/trace/studio/ExportDialog.tsx)固定快照与范围，生成数据、配置、事件和可选统计文件。仅在宿主确认完整写入后解除未保存保护。持续写入归入长期记录。
-- [x] [feat] **实现多寄存器数据曲线**　[多通道 Trace](packages/presentation/ui/src/features/trace/studio/Studio.tsx)支持波形、数据、分屏、多轴、双游标、区间统计和工作区配置恢复。[触发采样](packages/presentation/ui/src/features/trace/studio/trigger/)支持单次和连续捕获、重叠事件、保存重试与独立分析。见[使用说明](docs/ref/Trace使用说明.md)。
 - [ ] [feat] **实现 Register Dump**：未实现，属于 [PRD 增强/插件边界](docs/ref/PRD.md)。建议先确认承载位置，再建立一次性快照用例，通过 Host 受控读取并收集成功与失败项；记录连接名称、表/行身份、时间、Unit ID、地址、原始值及类型。快照与实时表分离，支持取消、版本化文件重载及 CSV；断线后只读保留，不继续采集。
 - [ ] [feat] **实现 Register Sequence**：未实现，属于 [PRD 增强/插件边界](docs/ref/PRD.md)。建议先定义版本化步骤 Schema，再建立应用层状态机，通过 Host 执行读/写/等待/有限重复；Pause 保留步骤位置，Stop 取消等待和后续请求。写步骤只由用户主动启动，不自动重放已发出的写入；每步关联 requestId，明确失败停止/继续、最大步数/重复次数及总时长上限，支持保存与导入导出。
 - [ ] [feat] **实现可持久化自定义快捷键重绑**：剩余为覆盖配置和编辑界面；[shortcuts](packages/presentation/ui/src/shared/keyboard/shortcuts.ts) 仍为静态注册表。建议在 Preferences 增加版本化 override，缺省沿用默认，显式空值表示禁用；统一解析后的绑定供按钮提示、全局/表格分发及帮助使用。保存前检测组合冲突和系统保留键，提供恢复默认与迁移；输入框、Modal/Drawer 的守卫不变。
 - [ ] [feat] **确认并实现诊断包导出**：未实现；[日志设计](docs/architecture/application/logging/日志.md) 只给出可选独立能力。建议先确认产品范围，再定义白名单导出 DTO：应用/平台/Schema 版本、插件摘要、能力和脱敏错误分类；不直接序列化错误对象或工作区。设备地址、原始报文、寄存器值、IP 和用户路径默认排除；先预览并由用户确认，再经 Host 保存。补敏感字段泄漏与取消/失败检查，导出不改变通信状态。
 - [ ] [feat] **实现系统通知与通知中心**：未实现；[能力模型](packages/domain/domain/src/connection/capabilities.ts) 和共享 Host 尚无通知端口。建议先定义用户偏好、事件级别、去重键与频率上限，再提供浏览器授权、Electron/VSCode 宿主适配和 UI 中心；Android 维持不支持系统通知。按用户选择通知长任务、断线及关键错误，拒绝权限后不反复请求；消息不含报文、寄存器值或设备标识，点击只能定位受控 UI。
-- [x] [feat] **长期 Trace 的历史存储与资源预算**　[历史与分析](packages/presentation/ui/src/features/trace/studio/history/)支持独立历史、分析视图、CSV 映射、跨段读取和实时监测。[本地记录服务](packages/platform/platform-node/src/host/trace-disk.ts)在 Electron 和受信任的本地 VSCode 环境提供分段写入、容量与空闲保护和可选的任务内循环清理。浏览器和 WinForm 在获得目录授权时可单独写出触发文件。平台限制和待补能力见[实施计划](docs/ref/Trace实施计划.md#6-交付边界)。
 - [ ] [feat] **增加 Android BLE UART 与经典蓝牙 SPP 传输**：未实现；[原生桥白名单](packages/platform/platform-android/src/bridge/bridge-contract.ts) 没有蓝牙方法。建议分别定义 BLE profile（设备、服务 UUID、特征、分片参数）和 SPP profile，明确权限、配对与重连边界并提供迁移；原生适配器只输出受控字节流，继续交给共享 Transport/会话。覆盖拒绝授权、断线、取消、重连及资源释放；没有对应能力时不暴露可用入口。
-- [x] [feat] **实现设备描述文件**　[产品规格](docs/ref/设备描述文件产品规格.md)及[设计与实施计划](docs/ref/设备描述文件实施计划.md)涵盖 JSON 直装和插件分发、按表关联与字段覆盖、Register Browser、Device Manager、依赖恢复与版本更新。保留用户备注及现有 CSV 格式，不含连接模板或 Excel 转换工具。
 - [ ] [test] **设备描述文件跨宿主验收**　在 Electron、VSCode、Android 和 WinForm 实际宿主上核对文件导出与取消、设备更新、工作区恢复及通信隔离。
 - [ ] [feat] **实现多设备并行监控**：未实现，依赖多活动连接、表绑定及分范围轮询。按 [PRD 探索范围](docs/ref/PRD.md) 先确认研发调试用途；建议只新增设备总览与操作编排，复用各连接队列，显示状态、最后成功时间、错误和数据年龄。启动/暂停/停止按设备作用，故障不阻塞其他连接；停止总览时取消其拥有的任务，不能连带停止用户单独开启的轮询。
 - [ ] [refactor] [verify] **Android 端完全禁用 ToolTip**：新增。Android 触屏交互不应挂载或触发任何 Tooltip，需在共享 UI 中引入平台感知的全局禁用机制，确保 Android 下不渲染 Tooltip 节点、不注册悬停/焦点触发，也不保留不可见的热区。原有通过 Tooltip 承载的校验错误、禁用原因和状态说明必须改为 Android 可见的内联提示或等价可访问反馈；覆盖 Android WebView 真机/E2E 路径与组件测试，避免仅靠 CSS 隐藏或跳过测试制造假禁用。

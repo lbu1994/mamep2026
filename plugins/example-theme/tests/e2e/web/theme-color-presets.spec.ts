@@ -137,24 +137,23 @@ function hexToRgb(hex: string): string {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-/** Check the capsule fill independently of the tab tokens and the marker against the label. */
+/** Check the capsule fill independently of the tab tokens and the inset rim against the theme. */
 async function expectActiveTab(page: Page, primary: string, dark = false): Promise<void> {
-  const tab = page.locator(".register-table-tabs > .ant-tabs-nav .ant-tabs-tab-active");
-  const background = await page.evaluate(({ primary, text }) => {
+  const tab = page.locator(".workspace-tabs > .ant-tabs-nav .ant-tabs-tab-active");
+  const [background, rim] = await page.evaluate(({ primary, panel, border }) => {
     const swatch = document.createElement("span");
-    swatch.style.backgroundColor = `color-mix(in srgb, ${primary} 55%, ${text})`;
     document.body.append(swatch);
-    const color = getComputedStyle(swatch).backgroundColor;
+    const colors = [`${primary} 19%, ${panel}`, `${primary} 45%, ${border}`].map((mix) => {
+      swatch.style.backgroundColor = `color-mix(in srgb, ${mix})`;
+      return getComputedStyle(swatch).backgroundColor;
+    });
     swatch.remove();
-    return color;
-  }, { primary, text: dark ? "#e2eaf2" : "#192737" });
-  const foreground = hexToRgb(dark ? "#1c252f" : "#f3f6f9");
-  await expect(tab).toHaveCSS("background-color", background);
-  await expect(tab.getByRole("tab")).toHaveCSS("color", foreground);
-  await expect.poll(() => tab.evaluate((el) => {
-    const marker = getComputedStyle(el, "::after");
-    return [marker.width, marker.height, marker.backgroundColor];
-  })).toEqual(["3px", "16px", foreground]);
+    return colors;
+  }, { primary, panel: dark ? "#1c252f" : "#f3f6f9", border: dark ? "#394858" : "#c6d1dc" });
+  await expect(tab).toHaveCSS("background-color", background ?? "");
+  await expect(tab.getByRole("tab")).toHaveCSS("color", hexToRgb(dark ? "#e2eaf2" : "#192737"));
+  await expect.poll(() => tab.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(rim);
+  await expect(tab).toHaveCSS("font-weight", "600");
 }
 
 /** 主题色 Select（aria-label = "Accent color"）。 */

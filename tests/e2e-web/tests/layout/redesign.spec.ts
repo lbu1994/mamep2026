@@ -58,7 +58,7 @@ test("bottom panel collapses to the tab bar and expands again", async ({
 
 test("桌面与窄屏按视口切换侧栏和真实行高", async ({ page }) => {
   await openApp(page);
-  const activeTab = page.locator(".register-table-tabs > .ant-tabs-nav").getByRole("tab", { selected: true });
+  const activeTab = page.locator(".workspace-tabs > .ant-tabs-nav").getByRole("tab", { selected: true });
   const row = page.locator(".register-table-tabs .ant-table-row").first();
   for (const [width, rowHeight, sidebar] of [
     [390, 44, 0],

@@ -161,7 +161,7 @@ test("修改工作区 → 主进程自动保存落盘为 userData/workspace.json
     // 结构性操作：新增表（侧边栏 New Table）→ 触发自动保存。
     await addHoldingTable(page);
     await expect(
-      page.locator(".register-table-tabs .ant-tabs-tab-active"),
+      page.locator(".workspace-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS 2", { timeout: 5000 });
     // 自动保存落盘（debounce 500ms）→ 主文件包含新表名。
     await waitForWorkspaceFile(userDataDir, '"HOLDING REGISTERS 2"');
@@ -186,7 +186,7 @@ test("关闭后同 userData 重启 → 会话恢复（新表仍在）", async ()
     await closeConnectionModal(first.page);
     await addHoldingTable(first.page);
     await expect(
-      first.page.locator(".register-table-tabs .ant-tabs-tab-active"),
+      first.page.locator(".workspace-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS 2", { timeout: 5000 });
     await waitForWorkspaceFile(userDataDir, '"HOLDING REGISTERS 2"');
   } finally {
@@ -203,7 +203,7 @@ test("关闭后同 userData 重启 → 会话恢复（新表仍在）", async ()
       { timeout: 5000 },
     );
     await expect(
-      second.page.locator(".register-table-tabs .ant-tabs-tab-active"),
+      second.page.locator(".workspace-tabs .ant-tabs-tab-active"),
     ).toContainText("HOLDING REGISTERS 2");
     expect(firstConsoleErrors).toEqual([]);
     expect(second.consoleErrors).toEqual([]);

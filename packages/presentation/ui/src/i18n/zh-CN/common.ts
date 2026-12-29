@@ -1,6 +1,8 @@
 export const zhCommon = {
   app: { title: "Mamep2026", loading: "正在启动…" },
   topbar: {
+    findTab: "查找已打开的标签页",
+    noTabsFound: "没有匹配的标签页",
     connectionSettings: "连接设置",
     connect: "连接",
     disconnect: "断开",

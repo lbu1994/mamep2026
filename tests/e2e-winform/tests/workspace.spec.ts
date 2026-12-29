@@ -17,7 +17,7 @@ test("IndexedDB autosave restores the new table after closing and reopening the 
   await addHoldingTable(app);
   const title = "HOLDING REGISTERS 2";
   await expect(
-    app.locator(".register-table-tabs .ant-tabs-tab-active"),
+    app.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText(title);
   await expect
     .poll(async () => (await readApplicationStorage(app)).workspace)
@@ -30,7 +30,7 @@ test("IndexedDB autosave restores the new table after closing and reopening the 
   const next = await host.restart();
   await dismissConnection(next);
   await expect(
-    next.locator(".register-table-tabs .ant-tabs-tab-active"),
+    next.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText(title);
   await expect(next.locator(".ant-layout-sider")).toContainText(title);
 });

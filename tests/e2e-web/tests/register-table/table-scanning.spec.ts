@@ -58,11 +58,11 @@ test("宽表行状态、区域层级和范围子行在深浅主题下保持清�
     rows.nth(index).locator(".ant-table-cell").nth(3);
 
   // The sidebar, tab bar and content card each use their own theme surface.
-  await expect(page.locator(".mamep-header")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-nav"));
+  await expect(page.locator(".mamep-header")).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-app"));
   const sidebar = page.locator(".sheet-sidebar");
   await expect(sidebar).toHaveCSS("background-image", "none");
   await expect(sidebar).toHaveCSS("background-color", await resolveCssColor(page, "--mamep-bg-sidebar"));
-  const bar = page.locator(".register-table-tabs > .ant-tabs-nav");
+  const bar = page.locator(".workspace-tabs > .ant-tabs-nav");
   const card = page.locator(".register-table-tabs > .ant-tabs-body-holder");
   const barFill = await resolveCssColor(page, "--mamep-tab-bar-bg");
   expect(barFill).not.toBe(await resolveCssColor(page, "--mamep-bg-app"));

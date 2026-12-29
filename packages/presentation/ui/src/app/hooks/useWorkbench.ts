@@ -1,7 +1,6 @@
 import type { MamepAppProps } from "../MamepApp";
 import { useSheetNavigation, useSheetMenuItem } from "../SheetNavigation";
 import { useTableGroups, useGroupMenu, useSidebarTools, useSidebar } from "../AppSidebar";
-import { useHeader } from "../AppHeader";
 import { useToolPages } from "./useToolPages";
 import { useShellStartup } from "./useShellStartup";
 import { useWorkspaceSelection } from "./useWorkspaceSelection";
@@ -76,15 +75,6 @@ export function useWorkbench(props: MamepAppProps) {
     sheetGroupsModel,
     sidebarToolsModel,
   );
-  const headerModel = useHeader(
-    toolPagesModel,
-    sheetGroupsModel,
-    shellLayoutModel,
-    shellStartupModel,
-    sidebarModel,
-    connectionActionsModel,
-    workspaceSelectionModel,
-  );
   return {
     sheetGroupsModel,
     toolPagesModel,
@@ -92,7 +82,7 @@ export function useWorkbench(props: MamepAppProps) {
     workspaceSelectionModel,
     shellLayoutModel,
     sheetNavigationModel,
-    headerModel,
+    connectionActionsModel,
     sidebarToolsModel,
     sidebarModel,
     appThemeModel,

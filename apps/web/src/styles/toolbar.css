@@ -3,62 +3,45 @@
 .mamep-header.ant-layout-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex: none;
-  height: 58px;
-  padding-inline: clamp(18px, 3vw, 52px);
-  border-bottom: 1px solid var(--mamep-border-region);
-  background: var(--mamep-bg-nav);
+  width: calc(min(100%, 1510px) - 2 * var(--workbench-content-gutter));
+  margin-inline: auto;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 0 0;
+  background: var(--mamep-bg-app);
   font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
-  color: var(--ant-color-text-secondary);
+  color: var(--mamep-text-secondary);
 }
-
-.mamep-header__location,
-.mamep-header__group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.mamep-header__tabs {
+  flex: 1;
   min-width: 0;
+  container-type: inline-size;
 }
-
-.mamep-header__location { flex: 1; }
-.mamep-header__location > .ant-btn { margin-inline: -6px 6px; }
-.mamep-header__separator { width: 11px; flex: none; }
-
-.mamep-header__section,
-.mamep-header__workspace { flex: none; white-space: nowrap; }
-
-.mamep-header__page {
-  display: flex;
-  min-width: 0;
+.mamep-header__tabs > strong {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ant-color-text);
-  font-weight: 550;
 }
-
-.mamep-header__page .sheet-tab__stem {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mamep-header__page .sheet-tab__suffix { flex: none; white-space: pre; }
-
-.mamep-header__connection {
+.mamep-header__group, .mamep-header__connection {
   display: flex;
   align-items: center;
-  min-width: 0;
-  gap: 12px;
+  gap: 10px;
+  flex: none;
 }
-
+.mamep-header__connection {
+  min-height: 40px;
+  padding: 2px 3px 2px 14px;
+  border-radius: 999px;
+  background: var(--mamep-bg-nav);
+  box-shadow: inset 0 0 0 1px var(--mamep-border-region);
+}
 .mamep-header__device {
-  min-width: 0;
-  max-width: 28vw;
+  max-width: 16vw;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-inline-end: 13px;
-  border-inline-end: 1px solid var(--mamep-border-region);
   white-space: nowrap;
 }
 
@@ -66,9 +49,11 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--mamep-bg-nav);
+  box-shadow: inset 0 0 0 1px var(--mamep-border-region);
   padding: 0;
   color: var(--ant-color-text-secondary);
   font-size: 16px;
@@ -96,17 +81,17 @@
 .mamep-header .ant-btn.connection-cluster__button {
   --status-ink: var(--ant-color-text-secondary);
   --status-fill: var(--ant-color-fill-tertiary);
-  --status-border: var(--ant-color-border);
+  --status-border: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
   gap: 7px;
-  height: 32px;
+  height: 34px;
   min-width: 72px;
   padding-inline: 11px;
   border: 1px solid var(--status-border);
-  border-radius: 16px;
+  border-radius: 999px;
   background: var(--status-fill);
   color: var(--status-ink);
   box-shadow: none;

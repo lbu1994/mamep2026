@@ -28,7 +28,7 @@ import { makeHost } from "../test/make-app-host";
 
 function tabRenameInput(): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>(
-    ".register-table-tabs .sheet-tab__input",
+    ".workspace-tabs .sheet-tab__input",
   );
 }
 
@@ -39,7 +39,7 @@ function sidebarRenameInput(): HTMLInputElement | null {
 }
 
 function tabLabel(): HTMLElement | null {
-  return document.querySelector(".register-table-tabs .sheet-tab__label");
+  return document.querySelector(".workspace-tabs .sheet-tab__label");
 }
 
 function tabLabelText(): string {

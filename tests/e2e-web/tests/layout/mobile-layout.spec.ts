@@ -52,7 +52,7 @@ test("移动顶栏显示设备与连接状态，侧栏打开连接设置", async
   await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
 });
 
-test("手机窄屏顶栏保留设备名称与连接状态且不横向溢出", async ({
+test("手机窄屏收起设备名称，活动标签与连接状态同排且不横向溢出", async ({
   page,
 }) => {
   await page.setViewportSize(PHONE_VIEWPORT);
@@ -73,6 +73,9 @@ test("手机窄屏顶栏保留设备名称与连接状态且不横向溢出", as
     header.locator(".mamep-header__device"),
   ).toHaveText("Simulated device");
 
+  await expect(header.locator(".mamep-header__device")).toBeHidden();
+  await expect(header.getByRole("tab", { selected: true })).toBeInViewport({ ratio: 0.99 });
+  await expect(connectionButton).toBeInViewport({ ratio: 0.99 });
   const overflow = await header.evaluate(
     (element) => element.scrollWidth - element.clientWidth,
   );

@@ -62,7 +62,7 @@ test("installed custom function plugin contributes a table and selectable data t
     })
     .click();
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("CUSTOM FC 65H/66H (EXAMPLE PLUGIN) 1");
   const first = page
     .locator(

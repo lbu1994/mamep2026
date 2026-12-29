@@ -124,7 +124,7 @@ test("Address Adjust 每表独立且刷新后恢复", async ({ page }, info) => 
   // 新建表是最后一次数据变更：紧跟其后等待自动保存。之后的面板展开等点击不是数据变更，不能作为等待基准。
   await waitForAutosave(page);
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("HOLDING REGISTERS 2");
   const container2 = await adjustControl(page);
   await expect(container2.locator(".ant-select-content")).toHaveText("OFF");

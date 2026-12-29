@@ -107,7 +107,7 @@ test("table list options menu stays inside a short window and keeps every item c
   await lastItem.click();
   // 初始活动表是 HOLDING REGISTERS，切到新建的 INPUT REGISTERS 表即证明末尾项真的生效。
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("INPUT REGISTERS");
 });
 
@@ -135,10 +135,10 @@ test("register table tab bar shows the active sheet tab", async ({ page }) => {
   await openApp(page);
 
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("HOLDING REGISTERS 1");
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab").first(),
+    page.locator(".workspace-tabs .ant-tabs-tab").first(),
   ).toContainText("HOLDING REGISTERS 1");
 });
 
@@ -181,7 +181,7 @@ test("sidebar context menu duplicates, moves and deletes sheets", async ({
     "HOLDING REGISTERS 1 Copy",
   );
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("HOLDING REGISTERS 1 Copy");
 
   // Move Down：HOLDING REGISTERS 1 → 第二位。
@@ -273,9 +273,9 @@ test("menu rename enters inline edit and updates title bar", async ({
   await input.fill("Inverter A");
   await input.press("Enter");
   await expect(page.locator(".ant-layout-sider")).toContainText("Inverter A");
-  await expect(page.locator(".mamep-header__page")).toHaveText("Inverter A");
+  await expect(page.locator(".mamep-header [aria-selected=true] .sheet-tab__label")).toHaveAttribute("title", "Workspace › Register tables › Inverter A");
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("Inverter A");
 });
 
@@ -299,7 +299,7 @@ test("tab bar context menu opens the sheet menu", async ({ page }) => {
     .getByRole("menuitem", { name: "Duplicate" })
     .evaluate((el) => (el as HTMLElement).click());
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-tab-active"),
+    page.locator(".workspace-tabs .ant-tabs-tab-active"),
   ).toContainText("HOLDING REGISTERS 1 Copy");
   await expect(page.locator("li.sheet-item--active")).toContainText(
     "HOLDING REGISTERS 1 Copy",
@@ -360,7 +360,7 @@ test("tabs add, switch and close register table sheets", async ({ page }) => {
 
   // 页签栏不提供 "+" 新建入口（新建走侧边栏，避免与未来多表类型添加入口冲突）。
   await expect(
-    page.locator(".register-table-tabs .ant-tabs-nav-list .ant-tabs-nav-add"),
+    page.locator(".workspace-tabs .ant-tabs-nav-list .ant-tabs-nav-add"),
   ).toHaveCount(0);
 
   // 侧边栏 "+" 新建 Sheet 2 并自动激活。
@@ -379,7 +379,7 @@ test("tabs add, switch and close register table sheets", async ({ page }) => {
 
   // 页签 "×" 关闭 Sheet 2：非破坏性关闭，无确认弹窗。
   await page
-    .locator(".register-table-tabs .ant-tabs-tab", {
+    .locator(".workspace-tabs .ant-tabs-tab", {
       hasText: "HOLDING REGISTERS 2",
     })
     .locator(".ant-tabs-tab-remove")

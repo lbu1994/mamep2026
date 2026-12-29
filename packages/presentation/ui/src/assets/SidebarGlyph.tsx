@@ -1,9 +1,14 @@
+import { isCoreSheetType, type SheetType } from "@mamep2026/domain";
 import type { ReactNode } from "react";
 
 const paths: Record<
-  "wave" | "sheet" | "plug" | "right" | "sidebar",
+  "holding-register" | "input-register" | "coil" | "discrete-input" | "wave" | "sheet" | "plug" | "right" | "sidebar",
   ReactNode
 > = {
+  "holding-register": <path d="M4 4h16v6H4zM4 14h16v6H4zM7 7h1m-1 10h1" />,
+  "input-register": <path d="M3 5h18v14H3zM12 8v8m-3-3 3 3 3-3" />,
+  coil: <path d="M2 16h4V7h6v9h6V7h4" />,
+  "discrete-input": <path d="M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6ZM7 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" />,
   wave: <path d="M2 13h4l3-8 4.5 15 3.2-11 2 4H22" />,
   sheet: (
     <>
@@ -44,4 +49,9 @@ export function SidebarGlyph({
       {paths[name]}
     </svg>
   );
+}
+
+export function SheetGlyph({ type }: { type: SheetType }) {
+  const name = isCoreSheetType(type) ? type : "sheet";
+  return <SidebarGlyph name={name} className="sheet-item__glyph" />;
 }

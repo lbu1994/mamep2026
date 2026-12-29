@@ -153,9 +153,10 @@
    弹窗 portal 由 MamepApp 注入 effect（同源 antd 令牌）覆盖。 */
 .ant-app {
   --mamep-brand-primary: var(--ant-color-primary);
-  --mamep-tab-bar-bg: color-mix(in srgb, var(--mamep-text-primary) 14%, var(--mamep-bg-app));
-  --mamep-tab-active-bg: var(--mamep-accent-ink);
-  --mamep-tab-active-text: var(--mamep-bg-panel);
+  --mamep-tab-bar-bg: var(--mamep-bg-nav);
+  --mamep-tab-active-bg: color-mix(in srgb, var(--ant-color-primary) 19%, var(--mamep-bg-panel));
+  --mamep-tab-active-text: var(--mamep-text-primary);
+  --mamep-tab-rim: color-mix(in srgb, var(--ant-color-primary) 45%, var(--mamep-border-region));
   --mamep-table-row-selected-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-tint), var(--mamep-table-row-bg));
   --mamep-table-row-selected-hover-bg: color-mix(in srgb, var(--mamep-brand-primary) var(--mamep-table-selection-hover-tint), var(--mamep-table-row-bg));
   --mamep-status-info: var(--ant-color-info);

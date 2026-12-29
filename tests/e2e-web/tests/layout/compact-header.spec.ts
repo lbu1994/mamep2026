@@ -1,0 +1,86 @@
+import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
+import { expect, test } from "../helpers/test";
+
+const url = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible();
+});
+
+test("单行顶栏与内容卡片对齐，打开多张表或收起侧栏不会增加高度", async ({ page }) => {
+  const header = page.locator(".mamep-header");
+  const card = page.locator(".register-table-tabs > .ant-tabs-body-holder");
+  const picker = header.getByRole("button", { name: "Switch tab" });
+  await expect(picker).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await addHoldingTable(page);
+  await expect(picker).toBeVisible();
+  for (const width of [1920, 1366, 1024, 900, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const active = header.getByRole("tab", { selected: true });
+    await expect(active).toHaveAccessibleName("HOLDING REGISTERS 6");
+    await expect(active).toBeInViewport({ ratio: 0.99 });
+    await expect(active.locator(".sheet-tab__suffix")).toHaveText("6");
+    await expect(header.locator(".connection-cluster__state")).toHaveText("Online");
+    await expect(header.getByRole("button", { name: "Settings", exact: true })).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => card.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(56);
+    if (width >= 1024) {
+      const bounds = await header.boundingBox();
+      expect(bounds?.height).toBe(48);
+      expect((await card.boundingBox())?.x).toBe(bounds?.x);
+      await header.getByRole("button", { name: "Toggle sidebar" }).click();
+      await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
+      await expect(active).toBeInViewport({ ratio: 0.99 });
+      await header.getByRole("button", { name: "Toggle sidebar" }).click();
+      await expect(page.locator(".sheet-sidebar")).toBeVisible();
+    }
+    expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("标签搜索支持键盘、无匹配、取消和窄屏关闭，关闭后表仍可重新打开", async ({ page }) => {
+  await addHoldingTable(page);
+  await addHoldingTable(page);
+  const header = page.locator(".mamep-header");
+  const picker = header.getByRole("button", { name: "Switch tab" });
+  const list = page.getByRole("dialog", { name: "Switch tab" });
+  const search = list.getByRole("textbox", { name: "Find open tabs" });
+  await picker.click();
+  await expect(search).toBeFocused();
+  await search.fill("missing");
+  await expect(list.getByRole("status")).toHaveText("No matching tabs");
+  await search.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(header.getByRole("tab", { selected: true })).toHaveAccessibleName("HOLDING REGISTERS 3");
+  await picker.click();
+  await search.fill("registers 1");
+  await search.press("ArrowDown");
+  await expect(list.locator("button[aria-current]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const first = header.getByRole("tab", { name: "HOLDING REGISTERS 1" });
+  await expect(first).toHaveAttribute("aria-selected", "true");
+  await expect(first).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await picker.click();
+  await expect(list).toBeInViewport({ ratio: 0.99 });
+  await search.fill("registers 2");
+  await search.press("Enter");
+  // Ant Design 为获得键盘焦点的标签加上位置播报。
+  const second = header.getByRole("tab", { selected: true });
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAccessibleName("Tab 2 of 3 HOLDING REGISTERS 2");
+  await picker.click();
+  await list.getByRole("button", { name: "Close HOLDING REGISTERS 2", exact: true }).click();
+  await expect(list).toBeHidden();
+  await expect(header.getByRole("tab", { selected: true })).toBeFocused();
+  await picker.click();
+  await list.getByRole("button", { name: "Close HOLDING REGISTERS 3", exact: true }).press("Enter");
+  await expect(picker).toHaveCount(0);
+  const remaining = header.getByRole("tab", { selected: true });
+  await expect(remaining).toBeFocused();
+  await expect(remaining.locator(".sheet-tab__label")).toHaveText("HOLDING REGISTERS 1");
+  await page.setViewportSize({ width: 1600, height: 800 });
+  const closed = page.locator(".sheet-item--closed").filter({ hasText: "HOLDING REGISTERS 2" });
+  await closed.click();
+  await expect(header.getByRole("tab", { selected: true })).toHaveAccessibleName("HOLDING REGISTERS 2");
+});

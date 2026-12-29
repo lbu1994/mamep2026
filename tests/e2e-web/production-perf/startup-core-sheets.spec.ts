@@ -41,7 +41,7 @@ for (const scenario of ["fresh", "restore"] as const) {
       await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.locator(".register-table-tabs [role=tab]")).toHaveCount(
+      await expect(page.locator(".workspace-tabs [role=tab]")).toHaveCount(
         1,
       );
       await expect

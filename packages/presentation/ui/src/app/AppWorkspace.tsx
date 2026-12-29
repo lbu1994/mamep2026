@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import Splitter from "antd/es/splitter";
+import { AppHeader } from "./AppHeader";
 import { SheetTabs } from "./SheetTabs";
 import { COLLAPSED_BOTTOM_PANEL_HEIGHT } from "./hooks/shell-layout";
 import type { useWorkbench } from "./hooks/useWorkbench";
@@ -17,7 +18,7 @@ export const BottomPanel = lazy(() =>
 );
 
 export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench> }) {
-  const { header } = model.headerModel;
+  const [tabSlot, setTabSlot] = useState<HTMLDivElement | null>(null);
   const {
     recoveryBannerMounted,
     setDragPanelHeight,
@@ -32,7 +33,7 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
   const { workspaceRecovery, bottomPanelReady } = model.shellStartupModel;
   return (
     <div className="mamep-body">
-      {header}
+      <AppHeader model={model} setTabSlot={setTabSlot} />
       {/* 工作区恢复提示：从备份恢复 / 恢复失败重建为空时展示 */}
       {recoveryBannerMounted && (
         <Suspense fallback={null}>
@@ -61,7 +62,7 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
         }}
       >
         <Splitter.Panel>
-          <SheetTabs model={model} />
+          <SheetTabs model={model} tabSlot={tabSlot} />
         </Splitter.Panel>
         {!isMobileLayout && (
           <Splitter.Panel

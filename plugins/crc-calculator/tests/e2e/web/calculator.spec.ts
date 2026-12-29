@@ -13,18 +13,18 @@ import {
 test("the calculator and register tables share the tab bar and content card", async ({ page }) => {
   await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
   const tabs = page.locator(".register-table-tabs");
-  const bar = tabs.locator(":scope > .ant-tabs-nav");
+  const bar = page.locator(".mamep-header .workspace-tabs > .ant-tabs-nav");
   const card = tabs.locator(":scope > .ant-tabs-body-holder");
   const selected = bar.locator(".ant-tabs-tab-active");
   const header = card.locator(".ant-tabs-content-active .ant-table-header");
   await expect(header).toBeVisible({ timeout: 30_000 });
   await install(page);
-  const tableName = await selected.locator(".sheet-tab__label").getAttribute("title");
+  const tableName = await selected.locator(".sheet-tab__label").textContent();
   if (!tableName) throw new Error("Missing table name");
 
   async function appearance() {
     return {
-      bar: await bar.boundingBox(),
+      bar: await bar.evaluate((el) => ({ top: el.getBoundingClientRect().top, height: el.clientHeight })),
       card: await card.boundingBox(),
       background: await bar.evaluate((node) => getComputedStyle(node).backgroundColor),
       capsule: await selected.evaluate((node) => {
@@ -45,13 +45,16 @@ test("the calculator and register tables share the tab bar and content card", as
   await expect.poll(appearance).toEqual(table);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const picker = bar.getByRole("combobox", { name: "Switch tab" });
+  const picker = page.getByRole("button", { name: "Switch tab" });
+  const list = page.getByRole("dialog", { name: "Switch tab" });
   await expect(selected).toHaveCSS("height", "44px");
-  await picker.selectOption({ label: tableName });
+  await picker.click();
+  await list.locator("button[aria-current]").filter({ hasText: tableName }).click();
   await expect(header).toBeVisible();
   await expect(selected).toBeInViewport({ ratio: 0.99 });
   const narrowTable = await appearance();
-  await picker.selectOption({ label: "CRC Calculator" });
+  await picker.click();
+  await list.locator("button[aria-current]").filter({ hasText: "CRC Calculator" }).click();
   await expect(selected).toContainText("CRC Calculator");
   await expect(selected).toBeInViewport({ ratio: 0.99 });
   await expect.poll(appearance).toEqual(narrowTable);

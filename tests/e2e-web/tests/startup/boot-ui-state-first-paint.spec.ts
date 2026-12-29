@@ -22,7 +22,7 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
   const bottom = document.querySelector(".bottom-panel");
   const round = (value) => Math.round(value);
   const activeTab = document.querySelector(
-    ".register-table-tabs .ant-tabs-tab-active .sheet-tab__label",
+    ".workspace-tabs .ant-tabs-tab-active .sheet-tab__label",
   );
   const activeBottom = document.querySelector(".bottom-panel .ant-tabs-tab-active");
   const rowCountNode = document.querySelector(
@@ -33,7 +33,7 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
       sider === null,
     sidebarWidth: sider === null ? null : round(sider.getBoundingClientRect().width),
     sheetItems: document.querySelectorAll(".sheet-sidebar .sheet-item").length,
-    tabCount: document.querySelectorAll(".register-table-tabs .ant-tabs-tab").length,
+    tabCount: document.querySelectorAll(".workspace-tabs .ant-tabs-tab").length,
     activeTabLabel: activeTab === null ? "" : activeTab.textContent.trim(),
     rows: document.querySelectorAll(
       // 仅统计**活动面板**的行数：antd Tabs 的其余面板在首次激活前不挂载（懒挂载是预期行为，
@@ -229,7 +229,7 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
   await addHoldingSheet(page);
   await addRow(page);
   await addRow(page);
-  await expect(page.locator(".register-table-tabs .ant-tabs-tab")).toHaveCount(
+  await expect(page.locator(".workspace-tabs .ant-tabs-tab")).toHaveCount(
     3,
   );
 

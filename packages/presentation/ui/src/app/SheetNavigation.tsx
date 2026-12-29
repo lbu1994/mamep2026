@@ -1,7 +1,7 @@
 import type { MenuProps } from "antd/es/menu";
 import Button from "antd/es/button";
 import Dropdown from "antd/es/dropdown";
-import { SidebarGlyph } from "../assets/SidebarGlyph";
+import { SheetGlyph } from "../assets/SidebarGlyph";
 import { MoreOutlined } from "@ant-design/icons";
 import type { SheetId } from "@mamep2026/domain";
 import { SheetNameEditor } from "../features/sheet/SheetNameEditor";
@@ -169,7 +169,7 @@ export function useSheetMenuItem(
   const { sheetMenu } = sheetNavigationModel;
   const { sidebarRenamingSheetId, setSidebarRenamingSheetId } = shellLayoutModel;
   const sheetMenuItem = (
-    sheet: { sheetId: SheetId; name: string; open: boolean },
+    sheet: (typeof sheetGroupsModel.sheetMeta)[number],
     index: number,
     groupKey: string,
   ): NonNullable<MenuProps["items"]>[number] => ({
@@ -195,7 +195,7 @@ export function useSheetMenuItem(
         }}
       >
         <span className="sheet-item__label-wrap">
-          <SidebarGlyph name="sheet" className="sheet-item__glyph" />
+          <SheetGlyph type={sheet.type} />
           {sidebarRenamingSheetId === sheet.sheetId ? (
             <SheetNameEditor
               className="sheet-item__input"

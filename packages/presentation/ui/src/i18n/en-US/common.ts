@@ -5,6 +5,8 @@ export const enCommon = {
     loading: "Starting…",
   },
   topbar: {
+    findTab: "Find open tabs",
+    noTabsFound: "No matching tabs",
     connectionSettings: "Connection Settings",
     connect: "Connect",
     disconnect: "Disconnect",
