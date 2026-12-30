@@ -76,7 +76,7 @@
     border: 0;
   }
 
-  /* 侧栏抽屉：与常驻侧栏同一套内部结构（表列表可滚动 + 底部版本信息）。 */
+  /* 侧栏抽屉：与常驻侧栏同一套内部结构（固定品牌区和可滚动的分组列表）。 */
   .mamep-mobile-drawer--sidebar .ant-drawer-body {
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -96,7 +96,9 @@
 
 @media (max-width: 1023px) {
   .mamep-header.ant-layout-header { padding-top: 4px; min-height: 52px; gap: 6px; }
-  .mamep-header__group, .mamep-header__connection { gap: 4px; }
+  .mamep-header__group { gap: 4px; }
+  .mamep-header__connection { padding: 1px; }
+  .connection-target { height: 44px; }
   .mamep-header .ant-btn-icon-only { width: 44px; height: 44px; }
   .mamep-header .ant-btn.connection-cluster__button { height: 44px; }
 }
@@ -106,20 +108,44 @@
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
     gap: 2px;
   }
-  .mamep-header__group { gap: 0; }
+  .mamep-header__group, .mamep-header__connection { gap: 0; }
   .mamep-header__connection, .mamep-header .ant-btn-icon-only {
     padding: 0;
     box-shadow: none;
     background: transparent;
   }
-  .mamep-header__device { display: none; }
+  .connection-target { width: 44px; padding: 0; color: var(--mamep-accent-ink); }
+  .connection-target > :is(.mamep-header__device, .connection-target__protocol, .connection-target__arrow) {
+    display: none;
+  }
+  .connection-target svg { width: 20px; height: 20px; }
   .mamep-header .ant-btn.connection-cluster__button { min-width: 0; padding-inline: 6px; gap: 4px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 460px) {
   .mamep-header .connection-cluster__state {
-    max-width: 25vw;
+    min-width: 0;
+    max-width: calc(100vw - 290px);
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.15;
   }
+}
+/* 最窄窗口给活动表留出编号空间，状态文字和两个独立按钮仍然可见。 */
+@media (max-width: 370px) {
+  .mamep-header.ant-layout-header {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    gap: 0;
+  }
+  .mamep-header .ant-btn.connection-cluster__button {
+    padding-inline: 3px;
+    min-width: 44px;
+    max-width: 60px;
+  }
+  .mamep-header .connection-cluster__state { max-width: 100%; }
+  .mamep-header .ant-btn.connection-cluster__button:not([data-conn-action="connect"], [data-conn-action="disconnect"]) {
+    max-width: 72px;
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+  .mamep-header .conn-btn__dot { display: none; }
 }

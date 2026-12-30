@@ -405,7 +405,7 @@ describe("键盘快捷键（PRD §8.3 P1，2026-08-30）", () => {
 });
 
 describe("侧边栏品牌区", () => {
-  it.each(["browser", "electron", "vscode", "android"] as const)(
+  it.each(["browser", "electron", "vscode", "android", "winform"] as const)(
     "%s 显示产品名与工作台说明，侧栏不展示应用版本",
     (platform) => {
       const { host } = makeHost({}, { platform });
@@ -414,6 +414,7 @@ describe("侧边栏品牌区", () => {
 
       const sidebar = document.querySelector(".sheet-sidebar");
       const brand = sidebar?.querySelector(".sheet-sidebar__head");
+      expect(brand?.querySelector(".sheet-sidebar__mark svg")?.getAttribute("aria-hidden")).toBe("true");
       expect(brand?.textContent).toContain("MAMEP 2026");
       expect(brand?.textContent).toContain("Modbus workbench");
       expect(sidebar?.textContent).not.toContain(host.appVersion);

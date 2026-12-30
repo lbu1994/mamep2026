@@ -17,6 +17,7 @@
     "@mamep2026/typescript-config": "workspace:*"
   },
   "dependencies": {
+    "@mamep2026/ui-theme": "workspace:*",
     "@mamep2026/plugin-api": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",

@@ -103,11 +103,58 @@
   min-height: 0;
   overflow: auto;
 }
-.bottom-panel--collapsed > .ant-tabs > .ant-tabs-body-holder { display: none; }
-.bottom-panel--collapsed > .ant-tabs > .ant-tabs-nav {
-  flex: 1;
-  min-height: 0;
-  border-bottom: 0;
+.workspace-content {
+  position: relative;
+}
+.workspace--undocked > .workspace-bottom,
+.workspace--undocked > .ant-splitter-bar {
+  display: none;
+}
+.panel-launcher:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--mamep-accent-ink);
+  background: var(--mamep-bg-panel);
+  border: 1px solid var(--mamep-border-region);
+  border-radius: 50%;
+  box-shadow: var(--mamep-shadow-overlay), 0 2px 6px #10192424;
+  cursor: pointer;
+}
+.panel-launcher:not([hidden]):is(:hover, :focus-visible) {
+  background: var(--mamep-sidebar-selected-bg);
+}
+.panel-launcher:focus-visible {
+  outline: 2px solid var(--mamep-focus-ink);
+  outline-offset: 2px;
+}
+.panel-launcher__dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mamep-status-error);
+  box-shadow: 0 0 0 2px var(--mamep-bg-panel);
+}
+/* 只延伸可滚动内容，表格视口和每行的高度保持不变。 */
+.workspace--undocked .register-table__context {
+  --panel-clearance: calc(52px + max(16px, env(safe-area-inset-bottom)));
+}
+.workspace--undocked .register-table__context .ant-table-body::after {
+  content: "";
+  display: block;
+  height: var(--panel-clearance);
+}
+.workspace--undocked .ant-table-tbody-virtual-holder .register-table__row--last {
+  margin-bottom: var(--panel-clearance);
 }
 .bottom-panel__actions, .comm-log__toolbar, .comm-log__autoscroll {
   display: flex;

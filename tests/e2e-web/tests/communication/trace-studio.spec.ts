@@ -206,7 +206,7 @@ test("Multi-channel sampling shares live, frozen and split data", async ({ page 
   expect(errors).toEqual([]);
 });
 
-test("A failed block leaves the other channel intact and fixed length stops", async ({ page }) => {
+test("A failed block leaves the other channel intact and fixed length stops", async ({ page }, info) => {
   const studio = await open(page);
   await studio.getByRole("button", { name: "Add channels" }).first().click();
   const choices = page.locator(".ts-choices");
@@ -214,7 +214,25 @@ test("A failed block leaves the other channel intact and fixed length stops", as
   await choices.locator("label").filter({ hasText: "WriteOnly" }).first().click();
   await page.locator(".ant-modal-footer .ant-btn-primary").click();
   await studio.getByRole("button", { name: "Sampling settings" }).click();
-  await page.locator(".ts-dialog select").first().selectOption("single");
+  const mode = page.locator(".ts-dialog select").first();
+  if (await mode.evaluate(() => CSS.supports("appearance", "base-select"))) {
+    await expect(mode).toHaveCSS("appearance", "base-select");
+    expect(await mode.evaluate((el) => getComputedStyle(el, "::picker(select)").borderRadius)).toBe("16px");
+    await expect(mode.locator("option:checked")).toHaveCSS("border-radius", "11px");
+    await expect(mode.locator("option:checked")).toHaveCSS("font-weight", "600");
+    await mode.click();
+    await expect(mode.locator("option:checked")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("trace-mode.png"), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(mode).toBeVisible();
+    await expect(page.locator(".ts-dialog select:open")).toHaveCount(0);
+    await mode.click();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+  } else {
+    await mode.selectOption("single");
+  }
+  await expect(mode).toHaveValue("single");
   await page.locator(".ts-dialog input[type=number]").nth(1).fill("4");
   await page.locator(".ant-modal-footer .ant-btn-primary").click();
   await studio.getByRole("button", { name: "Data", exact: true }).click();

@@ -28,13 +28,16 @@
   font-family: var(--ant-font-family);
 }
 .plugin-tool__page {
-  max-width: 76rem;
-  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  min-height: 100%;
   padding: clamp(0.625rem, 2cqi, 1rem);
 }
 .plugin-tool__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
   gap: clamp(0.75rem, 1.5cqi, 1rem);
 }
 .plugin-tool__panel {
@@ -379,7 +382,11 @@
 }
 @container plugin-tool (min-width: 48.01rem) {
   .plugin-tool__layout {
-    grid-template-columns: minmax(0, 1.45fr) minmax(20rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 40%, 36rem);
+  }
+  .plugin-tool__panel--parameters .plugin-tool__fields {
+    flex: auto;
+    align-content: space-between;
   }
   .plugin-tool__panel--results {
     display: grid;

@@ -85,8 +85,7 @@ async function waitForWebviewFrame(page: Page): Promise<Frame> {
  * VSCode webview 是否处于移动布局（视口 < 1024px）。
  *
  * VS Code 面板为窄窗口（实测两侧栏同时展开时编辑区 < 1024px），共享 UI 因此走移动分支：
- * 底部面板 → 底部抽屉（Header「Open panel」入口）、低频表格配置 → Table settings。
- * 桌面布局下下列 helper 自动退化为 no-op，两套布局共用同一份用例（不依赖窗口宽度）。
+ * 隐藏的底栏和窄屏抽屉都从右下角展开，只有抽屉需要主动关闭。
  */
 async function isMobileLayout(frame: Frame): Promise<boolean> {
   return await frame.evaluate(
@@ -94,11 +93,11 @@ async function isMobileLayout(frame: Frame): Promise<boolean> {
   );
 }
 
-/** 移动布局下的底部面板抽屉内容（antd v6 Drawer：className 落在 .ant-drawer-section）。 */
 async function openBottomPanel(frame: Frame): Promise<void> {
-  if (!(await isMobileLayout(frame))) return;
-  await frame.getByRole("button", { name: "Open panel" }).click();
-  await expect(frame.locator(".bottom-panel--drawer")).toBeVisible({
+  const launcher = frame.getByRole("button", { name: /^(Expand panel|展开底栏)$/ });
+  if (await launcher.isVisible()) await launcher.click();
+  const panel = (await isMobileLayout(frame)) ? ".bottom-panel--drawer" : ".bottom-panel:not(.bottom-panel--drawer)";
+  await expect(frame.locator(panel)).toBeVisible({
     timeout: 10_000,
   });
 }

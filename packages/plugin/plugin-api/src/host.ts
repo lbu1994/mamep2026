@@ -20,6 +20,7 @@ export * from "./runtime/remote-runtime";
 export * from "./runtime/host-plugin-state";
 export * from "./resources/binary";
 export * from "./contributions/pages";
+export type { PageThemeSnapshot } from "./contributions/page-theme";
 export * from "./resources/resources";
 
 export * from "./communication/device-transfer";

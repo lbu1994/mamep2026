@@ -23,10 +23,9 @@ function output(
     prominent,
     copy: {
       title: messages.copy,
-      copied: messages.copied,
       failed: messages.copyFailed,
       accessibleTitle: title("Copy " + name["en-US"], "复制 " + name["zh-CN"]),
-      copiedAccessibleTitle: title(
+      copied: title(
         "Copied " + name["en-US"],
         "已复制 " + name["zh-CN"],
       ),
@@ -184,7 +183,6 @@ export const calculator: ViewDefinition = {
           ],
         },
         { type: "progress", visibleWhen: { phase: "running" } },
-        { type: "error" },
       ],
     },
     {

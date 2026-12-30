@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { App as AntApp } from "antd";
 import { theme } from "antd";
@@ -10,6 +10,7 @@ import type { BottomPanelProps } from "./BottomPanel";
 
 export function usePanelLayout(props: BottomPanelProps) {
   const { variant = "docked", onMinHeightChange } = props;
+  const collapsed = props.visible === false;
   const { t, i18n } = useTranslation();
   const { message, modal } = AntApp.useApp();
   const { token } = theme.useToken();
@@ -24,7 +25,7 @@ export function usePanelLayout(props: BottomPanelProps) {
   const inlineActions = widePanel && variant === "docked";
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!panel) return;
+    if (!panel || collapsed) return;
     const measure = () => {
       const wide = panel.clientWidth >= 760;
       setWidePanel(wide);
@@ -37,9 +38,10 @@ export function usePanelLayout(props: BottomPanelProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [logRowHeight, onMinHeightChange]);
-  const messages = useAppStore((s) => s.messages);
-  const commLog = useAppStore((s) => s.commLog);
+  }, [logRowHeight, onMinHeightChange, collapsed]);
+  // 隐藏时停止订阅高频数据，日志仍由 store 接收。重新展开时直接取最新列表。
+  const messages = useAppStore((s) => collapsed ? useAppStore.getInitialState().messages : s.messages);
+  const commLog = useAppStore((s) => collapsed ? useAppStore.getInitialState().commLog : s.commLog);
   const clearCommLog = useAppStore((s) => s.clearCommLog);
   const notes = useAppStore((s) => s.workspace.notes);
   const setNotes = useAppStore((s) => s.setNotes);
@@ -52,8 +54,6 @@ export function usePanelLayout(props: BottomPanelProps) {
   // 插件面板贡献：有贡献时显示「插件」页签。
   const pluginPanels = usePluginContributions<PanelContribution[]>(host, "panels");
 
-  // drawer 形态下抽屉自身控制高度，忽略持久化的折叠态（否则抽屉内会出现“只剩标签栏”的空白）。
-  const collapsed = variant === "drawer" ? false : panelLayout.bottomPanelCollapsed;
   // 可用页签集合：`plugins` 仅在有插件面板贡献时存在。
   const tabKeys = [
     "messages",
@@ -72,31 +72,22 @@ export function usePanelLayout(props: BottomPanelProps) {
       setPanelLayout({ activeBottomTab: activeTab });
     }
   }, [activeTab, panelLayout.activeBottomTab, setPanelLayout]);
-  // 折叠时新错误到达 → Messages 标签红点（事件驱动，避免在 effect 中 setState）。
-  const [seenCount, setSeenCount] = useState(0);
-  const lastErrorIndex = useMemo(() => {
-    let index = -1;
-    messages.forEach((message, i) => {
-      if (message.level === "error") index = i;
-    });
-    return index;
-  }, [messages]);
-  const unseenError = lastErrorIndex >= seenCount && (collapsed || activeTab !== "messages");
-
-  const markSeen = (): void => setSeenCount(messages.length);
-
-  const toggleCollapsed = (): void => {
-    if (collapsed) markSeen();
-    setPanelLayout({ bottomPanelCollapsed: !collapsed });
-  };
+  const unread = useAppStore((s) => s.unreadPanelError !== null);
+  const unseenError = unread && (collapsed || activeTab !== "messages");
+  useLayoutEffect(() => {
+    if (unread && !unseenError) useAppStore.getState().markPanelErrorsRead();
+  }, [unread, unseenError]);
+  const { focusTabRef } = props;
+  useLayoutEffect(() => {
+    if (collapsed || !focusTabRef?.current) return;
+    focusTabRef.current = false;
+    panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus({ preventScroll: true });
+  }, [focusTabRef, collapsed]);
 
   const handleTabChange = (key: string): void => {
-    // 折叠状态点击标签：展开并切换（折叠时内容不可见）。
-    if (key === "messages") markSeen();
-    setPanelLayout({ activeBottomTab: key, bottomPanelCollapsed: false });
+    setPanelLayout({ activeBottomTab: key });
   };
-
-  // 通信日志：自动滚动开关（会话级，不持久化）+ 跟随状态。
 
   return {
     panelRef,
@@ -106,7 +97,6 @@ export function usePanelLayout(props: BottomPanelProps) {
     handleTabChange,
     inlineActions,
     t,
-    toggleCollapsed,
     unseenError,
     pluginPanels,
     host,
@@ -118,7 +108,6 @@ export function usePanelLayout(props: BottomPanelProps) {
     properties,
     message,
     modal,
-    setSeenCount,
     setNotes,
     clearCommLog,
     logRowHeight,

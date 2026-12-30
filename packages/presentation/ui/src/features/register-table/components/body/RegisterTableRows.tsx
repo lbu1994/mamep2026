@@ -17,6 +17,8 @@ import {
 } from "../../shared/table-layout";
 import type { useRegisterTable } from "../../hooks/useRegisterTable";
 
+type TableRow = RegisterRow & { children?: TableRow[] };
+
 export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegisterTable> }) {
   const { tableRef, rowHeight, isMobileLayout } = model.tableControlsModel;
   const { columns, tableScrollWidth } = model.tableColumnsModel;
@@ -41,6 +43,12 @@ export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegis
   const { MemoRow, columnOrderSignature } = model.tableRowModel;
   const { t } = model.tableContributionsModel;
   useDeviceLocation(model);
+  const expanded = searchResult ? (searchExpandedKeys ?? searchResult.expandedKeys) : expandedKeys;
+  // 虚拟表 DOM 末行随滚动变化，只给最后一条实际展开的记录留出悬浮按钮的滚动余量。
+  let lastRow: TableRow | undefined = visibleRows.at(-1);
+  while (lastRow?.children?.length && expanded.includes(lastRow.rowId)) {
+    lastRow = lastRow.children.at(-1);
+  }
   return (
     <Table<RegisterRow>
       ref={tableRef}
@@ -49,24 +57,23 @@ export function RegisterTableRows({ model }: { model: ReturnType<typeof useRegis
       columns={columns}
       dataSource={visibleRows}
       expandable={{
-        expandedRowKeys: searchResult
-          ? (searchExpandedKeys ?? searchResult.expandedKeys)
-          : expandedKeys,
+        expandedRowKeys: expanded,
         onExpandedRowsChange: searchResult ? setSearchExpandedKeys : setExpandedKeys,
       }}
       pagination={false}
       style={{
         ...(tableBodyHeight > 0 || virtualScrollingEnabled ? { flex: 1, minHeight: 0 } : {}),
       }}
-      rowClassName={(_record, index) =>
-        isVirtualBitRow(_record)
+      rowClassName={(record, index) => {
+        const style = isVirtualBitRow(record)
           ? "register-table__row--bit"
-          : isVirtualChildRow(_record)
+          : isVirtualChildRow(record)
             ? "register-table__row--child"
             : index % 2 === 1
               ? "register-table__row--striped"
-              : ""
-      }
+              : "";
+        return record === lastRow ? style + " register-table__row--last" : style;
+      }}
       // antd v6 Virtual BodyGrid 支持先扁平化 tree children，再渲染可见行。
       virtual={virtualScrollingEnabled}
       {...(tableBodyHeight > 0 || rows.length > virtualScrollThreshold

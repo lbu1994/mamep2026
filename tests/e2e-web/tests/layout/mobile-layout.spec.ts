@@ -24,7 +24,7 @@ async function openMobileApp(page: Page): Promise<void> {
   await expect(page.locator('[data-startup-hydrated="true"]')).toHaveCount(1);
 }
 
-test("移动顶栏显示设备与连接状态，侧栏打开连接设置", async ({ page }) => {
+test("移动顶栏显示设备与协议，点击设备打开设置并保持连接", async ({ page }) => {
   await openMobileApp(page);
 
   const header = page.locator(".mamep-header");
@@ -46,10 +46,11 @@ test("移动顶栏显示设备与连接状态，侧栏打开连接设置", async
   await expect(connectionButton.locator(".anticon-disconnect")).toHaveCount(0);
 
   await expect(header.locator(".mamep-header__device")).toHaveText("Simulated device");
-  await expect(header.getByRole("button", { name: "Connection settings" })).toHaveCount(0);
-  await header.getByRole("button", { name: "Open table list" }).click();
-  await page.locator(".sheet-sidebar--drawer").getByRole("button", { name: "Connection settings" }).click();
+  const target = header.getByRole("button", { name: "Connection Settings" });
+  await expect(target).toContainText("RTU");
+  await target.click();
   await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
+  await expect(connectionButton).toHaveAttribute("data-conn-state", "connected");
 });
 
 test("手机窄屏收起设备名称，活动标签与连接状态同排且不横向溢出", async ({
@@ -80,6 +81,14 @@ test("手机窄屏收起设备名称，活动标签与连接状态同排且不�
     (element) => element.scrollWidth - element.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  const target = header.getByRole("button", { name: "Connection Settings" });
+  await expect(target).toHaveCSS("width", "44px");
+  await expect(target).toHaveCSS("height", "44px");
+  await expect(target.locator("svg").first()).toBeVisible();
+  await expect(target).toHaveAccessibleDescription("Simulated device · Modbus RTU · Online");
+  await target.click();
+  await expect(page.getByRole("dialog", { name: "Connection Settings" })).toBeVisible();
+  await expect(connectionButton).toHaveAttribute("data-conn-state", "connected");
 });
 
 test("移动布局：侧栏收起为左抽屉，选中表后自动关闭", async ({ page }) => {
@@ -102,6 +111,7 @@ test("移动布局：侧栏收起为左抽屉，选中表后自动关闭", async
       ".mamep-mobile-drawer--sidebar .sheet-sidebar--drawer",
     ),
   ).toBeVisible();
+  await expect(sidebarDrawer.getByRole("button", { name: "Connection Settings" })).toHaveCount(0);
   const sheetItems = sidebarDrawer.locator(".ant-menu-item");
   await expect(sheetItems.first()).toBeVisible();
 
@@ -119,7 +129,11 @@ test("移动布局：底部面板成为底部抽屉", async ({ page }) => {
   // 常驻底部面板不渲染。
   await expect(page.locator(".bottom-panel")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Open panel" }).click();
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  await expect(page.locator(".mamep-header .panel-launcher")).toHaveCount(0);
+  await expect(launcher).toBeInViewport({ ratio: 1 });
+  await launcher.click();
+  await expect(launcher).toBeHidden();
   const panelDrawer = page.locator(
     ".ant-drawer:has(.mamep-mobile-drawer--panel)",
   );
@@ -127,6 +141,51 @@ test("移动布局：底部面板成为底部抽屉", async ({ page }) => {
   // drawer 形态：不套折叠类，也不渲染折叠按钮（高度由抽屉控制）。
   await expect(panelDrawer.locator(".bottom-panel--drawer")).toBeVisible();
   await expect(panelDrawer.locator(".ant-tabs-tab").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panelDrawer).not.toHaveClass(/ant-drawer-open/);
+  await expect(panelDrawer.locator(".bottom-panel--drawer")).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await page.keyboard.press("Control+Alt+l");
+  await expect(panelDrawer.getByRole("tab", { name: "Comm Log", selected: true })).toBeVisible();
+  await expect(launcher).toBeHidden();
+});
+
+test("窄屏抽屉切换标签不改写桌面底栏显隐", async ({ page }) => {
+  await openMobileApp(page);
+  const desktop = { width: 1366, height: 768 };
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  await page.setViewportSize(desktop);
+  await page.getByRole("button", { name: "Hide panel" }).click();
+  await page.setViewportSize(MOBILE_VIEWPORT);
+  await launcher.click();
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await page.keyboard.press("Escape");
+  await expect(launcher).toBeFocused();
+  await page.setViewportSize(desktop);
+  await expect(page.locator(".sheet-sidebar")).toBeVisible();
+  await expect(launcher).toBeVisible();
+  await launcher.click();
+  await expect(page.getByRole("tab", { name: "Notes", selected: true })).toBeVisible();
+});
+
+test("窄屏悬浮按钮固定在右下角，虚拟表最后一行能完整滚到按钮上方", async ({ page }) => {
+  await openMobileApp(page);
+  await page.setViewportSize(PHONE_VIEWPORT);
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  const card = page.locator(".register-table-wrap");
+  const bounds = await card.boundingBox();
+  const button = await launcher.boundingBox();
+  if (!bounds || !button) throw new Error("表格或悬浮按钮未显示");
+  expect(bounds.x + bounds.width - button.x - button.width).toBeCloseTo(16, 0);
+  expect(bounds.y + bounds.height - button.y - button.height).toBeCloseTo(16, 0);
+  await page.locator(".ant-table-tbody-virtual-holder").hover();
+  await page.mouse.wheel(0, 2000);
+  const last = page.locator(".register-table__row--last");
+  await expect(last).toBeInViewport({ ratio: 0.1 });
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => last.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThan(button.y);
+  expect(await launcher.boundingBox()).toEqual(button);
 });
 
 test("移动表格：横向滚动 + 无固定列 + 行高 44", async ({ page }) => {

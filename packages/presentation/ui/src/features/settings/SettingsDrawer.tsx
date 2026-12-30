@@ -203,7 +203,6 @@ export function SettingsDrawer({
       <div className="settings-field">
         <Typography.Text>{t("settings.fieldPerformanceZoom")}</Typography.Text>
         <Select
-          classNames={{ popup: { root: "settings-select-popup" } }}
           aria-label={t("settings.fieldPerformanceZoom")}
           title=""
           value={performanceSettings.zoomPercent}
@@ -219,7 +218,6 @@ export function SettingsDrawer({
           {t("settings.fieldPerformanceNetwork")}
         </Typography.Text>
         <Select
-          classNames={{ popup: { root: "settings-select-popup" } }}
           aria-label={t("settings.fieldPerformanceNetwork")}
           title=""
           value={performanceSettings.networkProfile}

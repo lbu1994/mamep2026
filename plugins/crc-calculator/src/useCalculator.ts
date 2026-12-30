@@ -10,7 +10,8 @@ import {
   type FormControl,
 } from "./model";
 import type { FileSource as BinaryFileSource } from "@mamep2026/plugin-sdk";
-import type { Services } from "./services";
+import { messages } from "./i18n";
+import { notify, type Services } from "./services";
 import { readPreferences, savePreferences } from "./preferences";
 
 type ToolErrorText = string | ViewDefinition["title"];
@@ -24,9 +25,10 @@ class ViewUpdateError extends Error {
   }
 }
 
-function errorText(cause: unknown): ToolErrorText {
-  if (cause instanceof ViewUpdateError) return cause.text;
-  return cause instanceof Error ? cause.message : String(cause);
+function errorText(cause: unknown, fallback: ViewDefinition["title"]) {
+  return cause instanceof ViewUpdateError && typeof cause.text !== "string"
+    ? cause.text
+    : fallback;
 }
 
 type FormTool = Extract<ViewDefinition, { mode: "form" }>;
@@ -38,12 +40,9 @@ export function useCalculator(
   const [initial] = useState(() => readPreferences(services, tool));
   const [values, setValues] = useState(initial.values);
   const [text, setText] = useState(initial.text);
-  const [copied, setCopied] = useState<{ id: string; value: string } | null>(
-    null,
-  );
   const [outputs, setOutputs] = useState<Record<string, string>>({});
   const [details, setDetails] = useState("");
-  const [error, setError] = useState<ToolErrorText>("");
+  const configurationError = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [configuring, setConfiguring] = useState(tool.fields.length > 0);
   const [progress, setProgress] = useState(0);
@@ -65,7 +64,6 @@ export function useCalculator(
   const invalidate = () => {
     setComplete(false);
     setOutputs({});
-    setCopied(null);
   };
   const invoke = async (request: ActionData) => {
     const reply = await services.invoke({
@@ -101,12 +99,17 @@ export function useCalculator(
       const patched = { ...next, ...reply.values };
       setValues(patched);
       setDetails(reply.details ?? "");
-      setError("");
+      configurationError.current = null;
       persist(patched, current.current.text);
     } catch (cause) {
       if (mounted.current && sequence.current === revision) {
         setDetails("");
-        setError(errorText(cause));
+        // 自定义参数每次按键都会校验，同一错误修正前只提示一次。
+        const message = errorText(cause, messages.configurationFailed);
+        if (configurationError.current !== message["en-US"]) {
+          configurationError.current = message["en-US"];
+          notify(services, message, "error");
+        }
       }
     } finally {
       if (mounted.current && sequence.current === revision)
@@ -144,7 +147,7 @@ export function useCalculator(
       !services.context.env.hasPermission("file-read") ||
       services.openBinaryFile === undefined
     ) {
-      setError(control.unavailable);
+      notify(services, control.unavailable, "error");
       return;
     }
     try {
@@ -165,10 +168,9 @@ export function useCalculator(
         fileRef.current = selected;
         setFile(selected);
         invalidate();
-        setError("");
       }
-    } catch (cause) {
-      if (mounted.current) setError(errorText(cause));
+    } catch {
+      if (mounted.current) notify(services, messages.fileFailed, "error");
     }
   };
   const run = async (
@@ -176,7 +178,7 @@ export function useCalculator(
   ) => {
     if (job.current !== null || configuring) return;
     if (action.input?.type === "file" && file === null) {
-      setError(action.input.missing);
+      notify(services, action.input.missing, "error");
       return;
     }
     const bytes =
@@ -186,14 +188,13 @@ export function useCalculator(
       bytes !== null &&
       bytes.length > TOOL_LIMITS.textBytes
     ) {
-      setError(action.input.tooLarge);
+      notify(services, action.input.tooLarge, "error");
       return;
     }
     const id = `${Date.now()}-${++sequence.current}`;
     job.current = id;
     setActiveAction(action.id);
     setBusy(true);
-    setError("");
     invalidate();
     setProgress(0);
     try {
@@ -240,7 +241,7 @@ export function useCalculator(
       }
     } catch (cause) {
       if (job.current === id) {
-        setError(errorText(cause));
+        notify(services, errorText(cause, messages.calculationFailed), "error");
         // Release the accumulator after a services read failure; revoked runtimes may reject cleanup.
         void invoke({ event: "cancel", sessionId: id }).catch(() => {});
       }
@@ -260,12 +261,11 @@ export function useCalculator(
   };
   const onText = (next: string, tooLarge: ViewDefinition["title"]) => {
     if (new TextEncoder().encode(next).length > TOOL_LIMITS.textBytes) {
-      setError(tooLarge);
+      notify(services, tooLarge, "error");
       return;
     }
     setText(next);
     invalidate();
-    setError("");
     persist(values, next);
   };
   const onAction = (action: FormButton["action"]) => {
@@ -279,7 +279,6 @@ export function useCalculator(
       case "clearInput":
         setText("");
         invalidate();
-        setError("");
         fileRef.current?.close();
         fileRef.current = null;
         setFile(null);
@@ -295,10 +294,10 @@ export function useCalculator(
     try {
       const result = await services.copyTextToClipboard(value);
       if (!mounted.current) return;
-      if (result.ok) setCopied({ id: control.id, value });
-      else setError(control.copy.failed);
+      if (result.ok) notify(services, control.copy.copied, "success");
+      else notify(services, control.copy.failed, "error");
     } catch {
-      if (mounted.current) setError(control.copy.failed);
+      if (mounted.current) notify(services, control.copy.failed, "error");
     }
   };
   return {
@@ -307,12 +306,10 @@ export function useCalculator(
     file: file && { name: file.name, size: file.size },
     outputs,
     details,
-    error,
     progress,
     busy,
     configuring,
     activeAction,
-    copied,
     visible,
     onField,
     onText,

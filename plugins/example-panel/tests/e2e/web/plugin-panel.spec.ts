@@ -64,7 +64,7 @@ test("panel contribution renders after installation and disappears after uninsta
 
   await installExamplePanel(page);
 
-  // 安装后底部面板出现「Plugins」页签（点击页签同时展开面板）。
+  // 安装后底部面板出现「Plugins」页签。
   await expect(bottomPluginsTab(page)).toHaveCount(1);
   await bottomPluginsTab(page).click();
 
@@ -76,6 +76,11 @@ test("panel contribution renders after installation and disappears after uninsta
   const counter = panels.frameLocator("iframe").getByRole("button");
   await expect(counter).toHaveText("Clicks 0");
   await counter.click();
+  await expect(counter).toHaveText("Clicks 1");
+  // 默认 keep-alive，隐藏底栏再展开后同一实例仍保留内部状态。
+  await page.getByRole("button", { name: "Hide panel" }).click();
+  await expect(panels).toBeHidden();
+  await page.getByRole("button", { name: "Expand panel" }).click();
   await expect(counter).toHaveText("Clicks 1");
   await openPluginsSection(page);
   const settings = page.getByTestId("plugin-settings");

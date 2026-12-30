@@ -14,7 +14,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@mamep2026/e2e-web/helpers/test";
 import { waitForAutosave } from "@mamep2026/e2e-web/helpers/autosave";
 
-const BASE_URL = "http://localhost:5173/?mockTransport=1";
+const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 const INDIGO = "#4f46e5";
 /** example-theme 手动安装清单工件路径（自插件测试目录上跳三级到插件根）。 */
 const EXAMPLE_THEME_MANIFEST = path.resolve(
@@ -137,8 +137,12 @@ function hexToRgb(hex: string): string {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-/** Check the capsule fill independently of the tab tokens and the inset rim against the theme. */
-async function expectActiveTab(page: Page, primary: string, dark = false): Promise<void> {
+/** 侧栏图标和选中标签跟随主题，浏览器标签页始终使用固定图标。 */
+async function expectThemeAccents(page: Page, primary: string, dark = false): Promise<void> {
+  const mark = page.locator(".sheet-sidebar__mark");
+  await expect(mark).toHaveCSS("background-color", hexToRgb(primary));
+  await expect(mark).toHaveCSS("background-image", "none");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
   const tab = page.locator(".workspace-tabs > .ant-tabs-nav .ant-tabs-tab-active");
   const [background, rim] = await page.evaluate(({ primary, panel, border }) => {
     const swatch = document.createElement("span");
@@ -179,7 +183,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用", async ({
   // 默认主题色 = 运行时 antd 默认令牌。
   const antdBlue = await antdPrimary(page);
   await expect.poll(() => brandPrimary(page)).toBe(antdBlue);
-  await expectActiveTab(page, antdBlue);
+  await expectThemeAccents(page, antdBlue);
 
   // 安装前：Settings 选择器仅内置默认蓝（example-theme 未安装）。
   await openSettings(page);
@@ -207,7 +211,7 @@ test("默认仅内置 Ant Design 默认蓝；插件色不自动应用", async ({
   await page.keyboard.press("Escape");
   await closeSettings(page);
 
-  await expectActiveTab(page, antdBlue);
+  await expectThemeAccents(page, antdBlue);
 
   expect(errors).toEqual([]);
 });
@@ -263,7 +267,7 @@ test("选中插件色：antd token 与 CSS 变量同步 + reload 持久化", asy
     })
     .toContain(INDIGO);
   await expect.poll(() => brandPrimary(page)).toBe(INDIGO);
-  await expectActiveTab(page, INDIGO);
+  await expectThemeAccents(page, INDIGO);
 
   // 持久化：等自动保存落盘 → 关闭弹窗 → 刷新 → 仍是靛蓝。
   // 选色后立即 reload 会赶在防抖自动保存之前，重载后回落默认蓝（与 plugin-theme-color-first-paint 同源）。
@@ -309,7 +313,7 @@ test("选中插件色后切深色：主色由 antd 算法派生，CSS 变量与 
     .not.toBe(INDIGO);
   // --mamep-brand-primary（.ant-app 映射 var(--ant-color-primary)）与 antd 实际渲染一致。
   await expect.poll(() => brandPrimary(page)).toBe(darkAntd);
-  await expectActiveTab(page, darkAntd, true);
+  await expectThemeAccents(page, darkAntd, true);
   await closeSettings(page);
   expect(errors).toEqual([]);
 });
@@ -337,7 +341,7 @@ test("禁用插件后选项消失、已选色回退默认", async ({ page }) => 
   // 回退默认蓝（运行时 antd 令牌）；选择器仅剩内置默认蓝选项。
   const antdBlue = await antdPrimary(page);
   await expect.poll(() => brandPrimary(page)).toBe(antdBlue);
-  await expectActiveTab(page, antdBlue);
+  await expectThemeAccents(page, antdBlue);
   await openSettings(page);
   await themeColorSelect(page).click();
   const options = page.locator(

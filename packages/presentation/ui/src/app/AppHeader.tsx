@@ -2,7 +2,7 @@ import Button from "antd/es/button";
 import Layout from "antd/es/layout";
 import Tooltip from "antd/es/tooltip";
 import { SidebarGlyph } from "../assets/SidebarGlyph";
-import { MessageOutlined, SettingOutlined } from "@ant-design/icons";
+import { SettingOutlined } from "@ant-design/icons";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
 export function AppHeader({
@@ -14,7 +14,7 @@ export function AppHeader({
 }) {
   const {
     toolPagesModel, sheetGroupsModel, shellLayoutModel, shellStartupModel,
-    sidebarModel, connectionActionsModel, workspaceSelectionModel,
+    connectionActionsModel, workspaceSelectionModel,
   } = model;
   const { t, toolItems } = toolPagesModel;
   const {
@@ -23,17 +23,19 @@ export function AppHeader({
     sidebarCollapsed,
     setMobileSidebarOpen,
     setPanelLayout,
-    setMobilePanelOpen,
   } = shellLayoutModel;
-  const { deviceName } = sidebarModel;
   const {
+    deviceName,
+    protocolLabel,
     connectionActionLabel,
     handleConnectToggle,
     connectionControlLabel,
     connSpec,
     headerStateLabel,
   } = connectionActionsModel;
-  const { connectionState, openSettings } = workspaceSelectionModel;
+  const { connectionState, openConnectionSettings, openSettings } = workspaceSelectionModel;
+  const settingsLabel = t("topbar.connectionSettings");
+  const summary = `${deviceName} · Modbus ${protocolLabel} · ${headerStateLabel}`;
   return (
     <Layout.Header className="mamep-header">
       <Button
@@ -57,9 +59,21 @@ export function AppHeader({
       </div>
       <div className="mamep-header__group">
         <div className="mamep-header__connection">
-          <span className="mamep-header__device" title={deviceName || undefined}>
-            {deviceName || t("connection.noDeviceSelected")}
-          </span>
+          <Tooltip title={`${settingsLabel} · ${summary}`} trigger={["hover", "focus"]}>
+            <button
+              type="button"
+              className="connection-target"
+              aria-label={settingsLabel}
+              aria-description={summary}
+              aria-haspopup="dialog"
+              onClick={openConnectionSettings}
+            >
+              <SidebarGlyph name="plug" />
+              <span className="mamep-header__device">{deviceName}</span>
+              <span className="connection-target__protocol">{protocolLabel}</span>
+              <SidebarGlyph name="right" className="connection-target__arrow" />
+            </button>
+          </Tooltip>
           <Tooltip title={connectionActionLabel} trigger={["hover", "focus"]}>
             <Button
               size="small"
@@ -81,16 +95,6 @@ export function AppHeader({
             </Button>
           </Tooltip>
         </div>
-        {isMobileLayout && (
-          <Tooltip title={t("mobile.openPanel")} trigger={["hover", "focus"]}>
-            <Button
-              type="text"
-              icon={<MessageOutlined />}
-              aria-label={t("mobile.openPanel")}
-              onClick={() => setMobilePanelOpen(true)}
-            />
-          </Tooltip>
-        )}
         <Tooltip title={t("topbar.settings")} trigger={["hover", "focus"]}>
           <Button
             type="text"

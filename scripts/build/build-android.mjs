@@ -179,7 +179,7 @@ if (release) {
 }
 
 // 图标随构建同步：mipmap 各密度由 scripts/build/generate-icons.mjs 从
-// assets/icons/AppIcon.svg 生成（白底 + 黑色线条），避免改了源 SVG 却忘记重跑 pnpm icons
+// assets/icons/AppIcon.svg 生成，避免改了源 SVG 却忘记重跑 pnpm icons
 // 导致 APK 里仍是旧图标。与 dist:portable / dist:vscode 同一约定。
 run("node", ["scripts/build/generate-icons.mjs"], { cwd: ROOT });
 

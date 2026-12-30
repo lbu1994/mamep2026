@@ -1,0 +1,192 @@
+/* 宿主和隔离页面共用。iframe 按宿主布局选择密度，避免侧栏挤窄页面时误切换。 */
+:root {
+  --mamep-menu-radius: 16px;
+  --mamep-menu-padding: 5px;
+  --mamep-menu-item-radius: calc(var(--mamep-menu-radius) - var(--mamep-menu-padding));
+  --mamep-menu-item-height: 34px;
+  --mamep-menu-inset: 10px;
+  --mamep-menu-icon: 16px;
+  --mamep-menu-gap: 8px;
+  --mamep-menu-hover: rgb(20 36 56 / 6%);
+}
+:root[data-mamep-theme="dark"] {
+  --mamep-menu-hover: rgb(255 255 255 / 8%);
+}
+@media (max-width: 1023px) {
+  :root:not([data-mamep-mobile]) { --mamep-menu-item-height: 44px; }
+}
+:root[data-mamep-mobile="true"] { --mamep-menu-item-height: 44px; }
+
+/* 在弹层自身解析变量，兼顾挂在 body 的 Portal 和不使用 React 的插件。 */
+:root :is(.ant-dropdown-menu, .ant-select-dropdown, .mamep-menu, select) {
+  --menu-bg: var(--mamep-page-elevated, var(--ant-color-bg-elevated));
+  --menu-text: var(--mamep-page-text, var(--ant-color-text));
+  --menu-border: var(--mamep-page-divider, var(--ant-color-border-secondary));
+  --menu-primary: var(--mamep-page-primary, var(--ant-color-primary));
+  --menu-disabled: var(--mamep-page-disabled, var(--ant-color-text-disabled));
+  --menu-accent: color-mix(in srgb, var(--menu-primary) 55%, var(--menu-text));
+  --menu-selected: color-mix(in srgb, var(--menu-primary) 12%, var(--menu-bg));
+  --menu-active: color-mix(in srgb, var(--menu-primary) 19%, var(--menu-bg));
+  --menu-shadow: var(--mamep-shadow-overlay, 0 6px 16px rgb(0 0 0 / 8%));
+  --menu-font: var(--mamep-page-size, var(--ant-font-size)) / 1.4
+    var(--mamep-page-font, var(--ant-font-family));
+}
+
+:root body :is(.ant-dropdown-menu, .ant-select-dropdown, .mamep-menu) {
+  box-sizing: border-box;
+  padding: var(--mamep-menu-padding);
+  color: var(--menu-text);
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--mamep-menu-radius);
+  box-shadow: var(--menu-shadow);
+  font: var(--menu-font);
+  max-inline-size: calc(100dvw - 12px);
+}
+:root body .ant-dropdown-menu {
+  /* 矮窗口尽量展示一个完整分组，超长菜单仍在视口内滚动。 */
+  max-block-size: min(max(70dvh, 280px), 100dvh - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:root body .ant-cascader-dropdown {
+  padding: 0;
+  overflow: hidden;
+}
+:root body .ant-cascader-dropdown .ant-cascader-menu {
+  padding: var(--mamep-menu-padding);
+}
+:root .ant-dropdown-menu .ant-dropdown-menu-item-group-list { margin: 0; }
+:root .ant-dropdown-menu .ant-dropdown-menu-item-group-title,
+:root .ant-select-dropdown .ant-select-item-group {
+  padding: 6px var(--mamep-menu-inset) 3px;
+  font-size: calc(1em - 1px);
+  font-weight: 600;
+  color: var(--mamep-page-textSecondary, var(--ant-color-text-secondary));
+}
+:root .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin: 4px var(--mamep-menu-inset);
+  background: var(--menu-border);
+}
+:root .ant-dropdown-menu .ant-dropdown-menu-item-icon {
+  font-size: var(--mamep-menu-icon);
+  min-width: var(--mamep-menu-icon);
+  margin-inline-end: var(--mamep-menu-gap);
+}
+:root .ant-dropdown-menu .ant-dropdown-menu-submenu-expand-icon {
+  inset-inline-end: var(--mamep-menu-inset);
+}
+
+:root :is(.ant-dropdown-menu, .ant-select-dropdown, .mamep-menu)
+  :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title,
+      .ant-select-item-option, .ant-cascader-menu-item, .mamep-menu-item),
+:root select:where(:not([multiple], [size])) option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--mamep-menu-item-height);
+  padding: 4px var(--mamep-menu-inset);
+  border-radius: var(--mamep-menu-item-radius);
+  font: var(--menu-font);
+  color: var(--menu-text);
+  background: transparent;
+  cursor: pointer;
+}
+:root select option[hidden] { display: none; }
+:root .ant-dropdown-menu .ant-dropdown-menu-submenu-title { padding-inline-end: 30px; }
+:root .ant-select-dropdown .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 留出相同宽度的勾号栏，不改变可访问名称。多选保留组件自带的标记。 */
+:root .ant-select-dropdown .ant-select-item-option:where(:not(:has(.ant-select-item-option-state > *)))::before,
+:root .ant-dropdown-menu:where(:has(.ant-dropdown-menu-item-selected))
+  .ant-dropdown-menu-item:where(:not(:has(.ant-dropdown-menu-item-icon)))::before,
+:root .ant-cascader-dropdown .ant-cascader-menu-item::before,
+:root .mamep-menu-item:where([data-current])::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 10px;
+  margin: -2px 12px 0 3px;
+  visibility: hidden;
+  border: solid var(--menu-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+:root .ant-dropdown-menu .ant-dropdown-menu-item-selected::before,
+:root .ant-select-dropdown .ant-select-item-option-selected::before,
+:root .ant-cascader-dropdown .ant-cascader-menu-item[data-current="true"]::before,
+:root .mamep-menu-item[data-current="true"]::before {
+  visibility: visible;
+}
+
+:root :is(.ant-dropdown-menu, .ant-select-dropdown, .mamep-menu, select:not([multiple], [size])) {
+  & :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title,
+         .ant-select-item-option, .ant-cascader-menu-item, .mamep-menu-item, option) {
+    &:is(:hover, .ant-dropdown-menu-item-active, .ant-dropdown-menu-submenu-title-active,
+         .ant-select-item-option-active, .ant-cascader-menu-item-active) {
+      background: var(--mamep-menu-hover);
+    }
+    &:is(.ant-dropdown-menu-item-selected, [aria-checked="true"],
+         .ant-select-item-option-selected, [data-current="true"], [aria-current="true"], :checked) {
+      color: var(--menu-text);
+      font-weight: 600;
+      background: var(--menu-selected);
+      &:hover { background: var(--menu-active); }
+    }
+    &.ant-dropdown-menu-item-danger {
+      color: var(--mamep-page-error, var(--ant-color-error));
+      &:is(:hover, .ant-dropdown-menu-item-active) {
+        background: color-mix(in srgb, currentColor 10%, var(--menu-bg));
+      }
+    }
+    &:is([aria-disabled="true"], .ant-dropdown-menu-item-disabled,
+         .ant-dropdown-menu-submenu-title-disabled, .ant-select-item-option-disabled,
+         .ant-cascader-menu-item-disabled, :disabled) {
+      color: var(--menu-disabled);
+      background: transparent;
+      cursor: not-allowed;
+    }
+    &:focus-visible, &.mamep-menu-item[aria-selected="true"] {
+      outline: 2px solid var(--menu-accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+/* 不支持自定义选择器的 WebView 保留系统弹层和键盘交互。 */
+@supports (appearance: base-select) {
+  select:not([multiple], [size]),
+  select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple], [size])::picker(select) {
+    margin-block: 4px;
+    padding: var(--mamep-menu-padding);
+    border: 1px solid var(--menu-border);
+    border-radius: var(--mamep-menu-radius);
+    background: var(--menu-bg);
+    box-shadow: var(--menu-shadow);
+    max-height: 70dvh;
+    max-width: calc(100dvw - 12px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  select:not([multiple], [size]) option {
+    gap: var(--mamep-menu-gap);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  select:not([multiple], [size]) option::checkmark {
+    color: var(--menu-accent);
+    font-weight: 700;
+  }
+}
+
+@media (forced-colors: active) {
+  :root :is(.ant-dropdown-menu, .ant-select-dropdown, .mamep-menu, select) {
+    --menu-accent: Highlight;
+  }
+}

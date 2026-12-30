@@ -5,7 +5,7 @@ import Button from "antd/es/button";
 import Dropdown from "antd/es/dropdown";
 import Menu from "antd/es/menu";
 import Tooltip from "antd/es/tooltip";
-import { SidebarGlyph } from "../assets/SidebarGlyph";
+import { BrandGlyph, SidebarGlyph } from "../assets/SidebarGlyph";
 import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import type { SheetId } from "@mamep2026/domain";
 import { DEFAULT_SIDEBAR_WIDTH } from "@mamep2026/domain";
@@ -14,10 +14,8 @@ import type { useSheetNavigation, useSheetMenuItem } from "./SheetNavigation";
 import { SIDEBAR_MENU_ALIGN } from "./hooks/shell-layout";
 import type { useToolPages } from "./hooks/useToolPages";
 import type { useShellStartup } from "./hooks/useShellStartup";
-import type { useWorkspaceSelection } from "./hooks/useWorkspaceSelection";
 import type { useSheetGroups } from "./hooks/useSheetGroups";
 import type { useShellLayout } from "./hooks/useShellLayout";
-import type { useConnectionActions } from "./hooks/useConnectionActions";
 
 export function useTableGroups(
   sheetGroupsModel: ReturnType<typeof useSheetGroups>,
@@ -290,7 +288,7 @@ export function useSidebarTools(
   const sidebarBrand = (
     <div className="sheet-sidebar__head">
       <span className="sheet-sidebar__mark">
-        <SidebarGlyph name="wave" />
+        <BrandGlyph />
       </span>
       <div className="sheet-sidebar__wordmark">
         <strong>
@@ -305,67 +303,18 @@ export function useSidebarTools(
 }
 
 export function useSidebar(
-  connectionActionsModel: ReturnType<typeof useConnectionActions>,
   toolPagesModel: ReturnType<typeof useToolPages>,
-  workspaceSelectionModel: ReturnType<typeof useWorkspaceSelection>,
   shellLayoutModel: ReturnType<typeof useShellLayout>,
   tableGroupsModel: ReturnType<typeof useTableGroups>,
   groupMenuModel: ReturnType<typeof useGroupMenu>,
   sheetGroupsModel: ReturnType<typeof useSheetGroups>,
   sidebarToolsModel: ReturnType<typeof useSidebarTools>,
 ) {
-  const { connected, connectionStateLabel } = connectionActionsModel;
-  const { host, t } = toolPagesModel;
-  const { connectionProfile, selectedSerialHandle, openConnectionSettings } =
-    workspaceSelectionModel;
   const { setMobileSidebarOpen, isMobileLayout, sidebarListRef } = shellLayoutModel;
   const { sidebarMounted, tablesSection } = tableGroupsModel;
   const { renderSheetMenu } = groupMenuModel;
   const { coreGroups, groupTables } = sheetGroupsModel;
   const { toolsSection } = sidebarToolsModel;
-  const liveConnection = connected ? host?.getCommProperties() : undefined;
-  const protocol = liveConnection?.protocol ?? connectionProfile?.protocol ?? "rtu";
-  const configuredTarget =
-    connectionProfile?.protocol === "tcp"
-      ? `${connectionProfile.host}:${connectionProfile.port}`
-      : selectedSerialHandle?.label || connectionProfile?.recentPortHint;
-  const portLabel = liveConnection?.portLabel || configuredTarget;
-  const deviceName = host?.isMockMode
-    ? t("sidebar.mockDevice")
-    : portLabel === "USB unknown:unknown"
-      ? t("connection.serialDevice")
-      : portLabel;
-  const target = deviceName || connectionStateLabel;
-  const connectionSummary = deviceName
-    ? `${deviceName} · ${connectionStateLabel}`
-    : connectionStateLabel;
-  const sidebarFooter = (
-    <div className="sheet-sidebar__panel sheet-sidebar__footer">
-      <div className="sheet-sidebar__section-title">{t("sidebar.currentConnection")}</div>
-      <Tooltip title={connectionSummary}>
-        <Button
-          className="sheet-sidebar__port"
-          type="text"
-          aria-label={t("topbar.connectionSettings")}
-          aria-description={connectionSummary}
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            openConnectionSettings();
-          }}
-        >
-          <span className="sheet-sidebar__port-icon">
-            <SidebarGlyph name="plug" />
-          </span>
-          <span className="sheet-sidebar__port-label">
-            <strong>{target}</strong>
-            <small>Modbus {protocol.toUpperCase()}</small>
-          </span>
-          <SidebarGlyph name="right" className="sheet-sidebar__chevron" />
-        </Button>
-      </Tooltip>
-    </div>
-  );
-
   const sidebarNav = sidebarMounted && (
     <div ref={isMobileLayout ? undefined : sidebarListRef} className="sheet-sidebar__groups">
       <div className="sheet-sidebar__panel">
@@ -381,5 +330,5 @@ export function useSidebar(
     </div>
   );
 
-  return { sidebarNav, sidebarFooter, deviceName };
+  return { sidebarNav };
 }

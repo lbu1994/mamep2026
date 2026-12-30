@@ -1,3 +1,4 @@
+import { openConnectionSettings } from "@mamep2026/e2e-fixtures/desktop-app";
 /**
  * 工作区导入/导出 e2e（mockTransport=1，浏览器端，PRD §8.3 P1）。
  * 覆盖：
@@ -218,10 +219,7 @@ test("导入含 connectionProfiles 的工作区：Connection Settings 恢复连�
   await closeSettings(page);
 
   // 打开 Connection Settings：默认表单值来自 connectionProfiles[0]（baudRate=19200）。
-  await page
-    .getByRole("button", { name: "Connection settings" })
-    .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".ant-modal-container:visible", { timeout: 5000 });
+  await openConnectionSettings(page);
   const modal = page.locator(".ant-modal-container:visible");
   await expect(
     modal

@@ -32,6 +32,7 @@ export async function buildPage(
     define: { "process.env.NODE_ENV": '"production"' },
     nodePaths: [path.resolve(import.meta.dirname, "../node_modules")],
     alias: {
+      "@mamep2026/ui-theme/menu.css": resolve("@mamep2026/ui-theme/menu.css"),
       "@mamep2026/plugin-ui/worker": resolve("@mamep2026/plugin-ui/worker"),
       "@mamep2026/plugin-ui": resolve("@mamep2026/plugin-ui"),
       ...alias,
@@ -58,7 +59,7 @@ export async function buildPage(
   }
   await compile(
     "page",
-    'import {mount} from "./page";import {startPage} from "@mamep2026/plugin-sdk";export function start(root,port,initial){return startPage(mount,root,port,initial)}',
+    'import "@mamep2026/ui-theme/menu.css";import {mount} from "./page";import {startPage} from "@mamep2026/plugin-sdk";export function start(root,port,initial){return startPage(mount,root,port,initial)}',
   );
   for (const { id, entry } of manifest.workers ?? []) {
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || !entry.endsWith(".js"))

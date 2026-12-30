@@ -21,7 +21,6 @@
   min-height: 34px;
 }
 .settings-fields .ant-select-single .ant-select-content,
-.settings-select-popup .ant-select-item-option-content,
 .settings-fields .ant-btn > span:not(.ant-btn-icon) {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -85,12 +84,6 @@
 .settings-field .ant-select {
   height: 34px;
   padding: 5px;
-  line-height: 22px;
-}
-.settings-select-popup .ant-select-item-option {
-  min-height: 34px;
-  padding: 5px 8px;
-  font-size: var(--ant-font-size);
   line-height: 22px;
 }
 .settings-dialog :is(.ant-segmented, .ant-segmented-item, .ant-segmented-thumb),
@@ -345,10 +338,10 @@
   border-inline-end-color: var(--mamep-border-subtle);
 }
 @media (min-width: 1024px) {
-  .mamep-body > .ant-splitter {
+  .mamep-body > .workspace--docked {
     --panel-gap: 20px;
   }
-  .register-table-wrap {
+  .workspace--docked .register-table-wrap {
     height: calc(100% - var(--panel-gap));
   }
   .mamep-body .ant-splitter-bar .bottom-panel__resize {

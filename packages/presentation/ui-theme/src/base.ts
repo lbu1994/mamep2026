@@ -1,3 +1,4 @@
+import { menuComponents } from "./menu-theme";
 import type { ThemeConfig } from "antd";
 import { theme as antdTheme } from "antd";
 
@@ -102,6 +103,7 @@ export function buildTheme(dark: boolean): ThemeConfig {
       marginLG: 16,
     },
     components: {
+      ...menuComponents,
       Modal: { titleFontSize: 19 },
       Drawer: { footerPaddingBlock: 12 },
       Popover: { titleMinWidth: 140 },

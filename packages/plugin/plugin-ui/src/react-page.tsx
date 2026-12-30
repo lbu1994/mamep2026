@@ -1,3 +1,4 @@
+import { menuComponents } from "@mamep2026/ui-theme/menu-theme";
 import { createRoot } from "react-dom/client";
 import { ConfigProvider, theme, App } from "antd";
 import zhCN from "antd/es/locale/zh_CN";
@@ -17,7 +18,7 @@ export function renderPage(
     const style = element.style;
     style.setProperty("--mamep-bg-app", colors.background);
     style.setProperty("--mamep-bg-panel", colors.surface);
-    style.setProperty("--mamep-bg-elevated", colors.surface);
+    style.setProperty("--mamep-bg-elevated", colors.elevated);
     style.setProperty("--mamep-border-region", colors.border);
     style.setProperty("--mamep-radius-region", "8px");
     style.setProperty("--mamep-font-mono", "Consolas, monospace");
@@ -30,11 +31,17 @@ export function renderPage(
           cssVar: { key: "plugin" },
           algorithm:
             mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
+          components: menuComponents,
           token: {
             fontFamily,
             fontSize,
             colorPrimary: colors.primary,
             colorText: colors.text,
+            colorTextSecondary: colors.textSecondary,
+            colorTextDisabled: colors.disabled,
+            colorBgElevated: colors.elevated,
+            colorBorderSecondary: colors.divider,
+            colorError: colors.error,
             colorBgLayout: colors.background,
             colorBgContainer: colors.surface,
             colorBorder: colors.border,

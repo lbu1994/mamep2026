@@ -222,7 +222,6 @@
     align-items: center;
   }
 }
-.ant-dropdown-menu,
 .ant-popover-container,
 .ant-picker-dropdown .ant-picker-panel-container {
   outline: 1px solid var(--ant-color-border-secondary);
@@ -232,7 +231,7 @@
   background: var(--ant-color-bg-elevated);
 }
 [data-mamep-theme]
-  :is(.ant-modal, .ant-drawer, .ant-popover, .ant-dropdown)
+  :is(.ant-modal, .ant-drawer, .ant-popover)
   :focus-visible {
   outline: 2px solid var(--mamep-focus-ink);
   outline-offset: 1px;

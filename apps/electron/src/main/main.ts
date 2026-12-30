@@ -361,6 +361,7 @@ function createWindow(): void {
     width: 1280,
     height: 800,
     title: "mamep2026",
+    icon: path.join(__dirname, "../assets/icons/icon.ico"),
     webPreferences: {
       additionalArguments: [`--mamep-language=${initialLanguage(app.getPreferredSystemLanguages()[0])}`],
       preload: path.join(__dirname, "preload.js"),

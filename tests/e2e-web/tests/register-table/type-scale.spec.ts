@@ -29,6 +29,9 @@ for (const mobile of [false, true]) {
     );
     await trigger.click();
     await expect(option("HEX")).toHaveAttribute("data-current", "true");
+    await expect(menu).toHaveCSS("border-radius", "16px");
+    await expect(option("HEX")).toHaveCSS("min-height", mobile ? "44px" : "34px");
+    await expect(option("HEX")).toHaveCSS("border-radius", "11px");
     await option("Unsigned Dec.").click();
     await expect(option("Scale ×0.01")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -44,6 +47,8 @@ for (const mobile of [false, true]) {
     await trigger.click();
     await expect(option("Signed Dec.")).toHaveAttribute("data-current", "true");
     await expect(option("Scale ×0.01")).toHaveAttribute("data-current", "true");
+    const factor = option("Scale ×0.0001").locator(".ant-cascader-menu-item-content");
+    await expect.poll(() => factor.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const column = await menu.getByRole("menu").first().boundingBox();
     const control = await trigger.boundingBox();
     const popup = await menu.boundingBox();

@@ -47,17 +47,7 @@
   cursor: pointer;
   text-overflow: ellipsis;
 }
-:is(.ts-dialog, .tt-cards, .th-find) option {
-  background: var(--mamep-bg-elevated);
-  color: var(--mamep-text-primary);
-}
-
-/* Keep native keyboard navigation and the platform picker on older WebViews. */
 @supports (appearance: base-select) {
-  :is(.ts-dialog, .tt-cards, .th-find) select,
-  :is(.ts-dialog, .tt-cards, .th-find) select::picker(select) {
-    appearance: base-select;
-  }
   :is(.ts-dialog, .tt-cards, .th-find) select::picker-icon {
     content: "";
     flex: none;
@@ -72,39 +62,8 @@
     transform: rotate(225deg);
     margin-block-start: 4px;
   }
-  :is(.ts-dialog, .tt-cards, .th-find) select::picker(select) {
-    margin-block: 4px;
-    padding: 4px;
-    border: 1px solid var(--mamep-border-region);
-    border-radius: 15px;
-    background: var(--mamep-bg-elevated);
-    box-shadow: var(--mamep-shadow-overlay);
-    max-height: min(45dvh, 24em);
-    max-width: calc(100vw - 24px);
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  :is(.ts-dialog, .tt-cards, .th-find) option {
-    min-height: var(--ts-control-height);
-    padding: 5px 12px 5px 8px;
-    border-radius: 10px;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    cursor: pointer;
-  }
-  :is(.ts-dialog, .tt-cards, .th-find) option:checked {
-    background: var(--ts-selection);
-    font-weight: 600;
-  }
-  :is(.ts-dialog, .tt-cards, .th-find) option::checkmark {
-    color: var(--action);
-    font-weight: 700;
-  }
-  :is(.ts-dialog, .tt-cards, .th-find) option:enabled:hover {
-    background: color-mix(in srgb, var(--ant-color-primary) 16%, var(--mamep-bg-elevated));
-  }
 }
-:is(.ts-dialog, .tt-cards, .th-find) :is(select, option):disabled {
+:is(.ts-dialog, .tt-cards, .th-find) select:disabled {
   color: var(--mamep-text-disabled);
   cursor: default;
 }
@@ -181,7 +140,7 @@
 :is(.ts-dialog, .tt-cards, .th-find) select:enabled:hover {
   border-color: var(--ant-color-primary);
 }
-:is(.ts-dialog, .tt-cards, .th-find) :is(select, option, .ts-stepper button):focus-visible,
+:is(.ts-dialog, .tt-cards, .th-find) :is(select, .ts-stepper button):focus-visible,
 .ts-number:has(input:focus),
 :is(.ts-dialog, .tt-cards, .th-find) select:open {
   outline: 2px solid var(--ts-focus);

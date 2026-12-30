@@ -32,28 +32,36 @@ test("empty sheet shows a guided empty state with an Add Row CTA", async ({
   ).toBeVisible();
 });
 
-test("bottom panel collapses to the tab bar and expands again", async ({
+test("隐藏底栏释放整个面板和拖动区，悬浮按钮恢复笔记、焦点和高度", async ({
   page,
 }) => {
   await openApp(page);
   const panel = page.locator(".bottom-panel");
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  const table = page.locator(".register-table-wrap");
+  const height = () => table.evaluate((el) => el.clientHeight);
   await expect(panel).toHaveCSS("height", "104px");
-  await page
-    .getByRole("button", { name: "Collapse panel" })
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".bottom-panel--collapsed")).toHaveCSS("height", "40px");
-  await expect(
-    page.locator(".bottom-panel .ant-tabs-body-holder"),
-  ).toBeHidden();
-  // 折叠后标签栏仍可见。
-  await expect(page.getByRole("tab", { name: /Messages/ })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Expand panel" })
-    .evaluate((el) => (el as HTMLElement).click());
-  await expect(
-    page.locator(".bottom-panel .ant-tabs-body-holder"),
-  ).toBeVisible();
+  await expect(launcher).toBeHidden();
+  const initialHeight = await height();
+  await panel.getByRole("tab", { name: "Notes" }).click();
+  await panel.getByRole("textbox").fill("panel draft");
+  await page.getByRole("button", { name: "Hide panel" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator(".bottom-panel__resize")).toBeHidden();
+  await expect(page.getByRole("tab", { name: "Notes" })).toHaveCount(0);
+  await expect.poll(height).toBe(initialHeight + 124);
+  await expect(launcher).toBeFocused();
+  await expect(launcher).toHaveCSS("width", "44px");
+  await expect(launcher).toHaveCSS("height", "44px");
+  await launcher.press("Enter");
+  await expect(launcher).toBeHidden();
+  await expect(panel.getByRole("tab", { name: "Notes" })).toBeFocused();
+  await expect(panel.getByRole("textbox")).toHaveValue("panel draft");
   await expect(panel).toHaveCSS("height", "104px");
+  await page.getByRole("button", { name: "Hide panel" }).click();
+  await page.keyboard.press("Control+Alt+l");
+  await expect(panel.getByRole("tab", { name: "Comm Log", selected: true })).toBeVisible();
+  await expect(launcher).toBeHidden();
 });
 
 test("桌面与窄屏按视口切换侧栏和真实行高", async ({ page }) => {

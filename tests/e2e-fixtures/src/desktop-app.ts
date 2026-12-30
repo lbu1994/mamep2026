@@ -25,14 +25,12 @@ const root = path.resolve(import.meta.dirname, "../../..");
 const require = createRequire(import.meta.url);
 
 export async function openConnectionSettings(ui: Page | Frame) {
-  const button = ui.getByRole("button", {
+  const button = ui.locator(".mamep-header").getByRole("button", {
     name: /^(Connection Settings|连接设置)$/,
     exact: true,
   });
-  if (!(await button.isVisible())) {
-    await ui.getByRole("button", { name: /^(Open table list|Toggle sidebar)$/i }).click();
-  }
   await button.click();
+  await waitForDialogOpen(ui.getByRole("dialog", { name: /^(Connection Settings|连接设置)$/ }));
 }
 
 /**
@@ -50,9 +48,8 @@ export async function connectDesktopTcp(ui: Page | Frame, port: number) {
   const dialog = ui.getByRole("dialog", {
     name: /^(Connection Settings|连接设置)$/,
   });
-  if (!(await dialog.isVisible()))
-    await openConnectionSettings(ui);
-  await waitForDialogOpen(dialog);
+  if (await dialog.isVisible()) await waitForDialogOpen(dialog);
+  else await openConnectionSettings(ui);
   await dialog.locator(".ant-segmented-item").filter({ hasText: "Modbus TCP" }).click();
   await dialog.getByPlaceholder("192.168.1.10").fill("127.0.0.1");
   await dialog

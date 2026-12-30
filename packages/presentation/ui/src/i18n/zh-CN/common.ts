@@ -4,6 +4,7 @@ export const zhCommon = {
     findTab: "查找已打开的标签页",
     noTabsFound: "没有匹配的标签页",
     connectionSettings: "连接设置",
+    mockDevice: "模拟设备",
     connect: "连接",
     disconnect: "断开",
     reconnect: "重连",
@@ -26,8 +27,6 @@ export const zhCommon = {
     pluginTableOptions: "插件表选项",
     groupByType: "按表类型分组",
     flatList: "平铺显示表",
-    currentConnection: "当前连接",
-    mockDevice: "模拟设备",
     newTable: "新建表格",
     toggleGroup: "点击展开/折叠",
     // 分组标题统一由 table.tableType.* 提供（列语义泛化）。
@@ -36,7 +35,6 @@ export const zhCommon = {
   mobile: {
     openTables: "打开表列表",
     switchTab: "切换标签页",
-    openPanel: "打开面板",
     panelTitle: "活动面板",
   },
 };

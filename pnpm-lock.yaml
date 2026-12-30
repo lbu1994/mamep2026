@@ -725,6 +725,9 @@ importers:
       '@mamep2026/plugin-sdk':
         specifier: workspace:*
         version: link:../plugin-sdk
+      '@mamep2026/ui-theme':
+        specifier: workspace:*
+        version: link:../../presentation/ui-theme
       antd:
         specifier: 'catalog:'
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

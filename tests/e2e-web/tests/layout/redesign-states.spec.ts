@@ -132,14 +132,12 @@ test("narrow header opens settings with plugin management and help", async ({
 
   await page.locator(".settings-modal .ant-modal-close").click();
 
-  // 连接状态始终可见：窄窗口收起文字，但保留状态点、完整可访问名称和动作属性。
+  // 连接状态始终可见：此宽度保留状态文字、状态点、完整可访问名称和动作属性。
   const connBtn = page.locator(".connection-cluster__button");
   await expect(connBtn).toHaveAttribute("data-conn-state", "connected");
   await expect(connBtn).toHaveAttribute("data-conn-action", "disconnect");
   await expect(connBtn).toHaveAccessibleName("Online · Disconnect");
   await expect(connBtn.locator(".conn-btn__dot")).toBeVisible();
-  await header.getByRole("button", { name: "Open table list" }).click();
-  await expect(
-    page.getByRole("button", { name: "Connection settings" }),
-  ).toBeVisible();
+  await expect(connBtn).toHaveText("Online");
+  await expect(header.getByRole("button", { name: "Connection Settings" })).toBeVisible();
 });

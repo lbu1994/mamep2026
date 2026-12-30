@@ -8,6 +8,7 @@ export const enCommon = {
     findTab: "Find open tabs",
     noTabsFound: "No matching tabs",
     connectionSettings: "Connection Settings",
+    mockDevice: "Simulated device",
     connect: "Connect",
     disconnect: "Disconnect",
     reconnect: "Reconnect",
@@ -30,8 +31,6 @@ export const enCommon = {
     pluginTableOptions: "Plugin table options",
     groupByType: "Group by Table Type",
     flatList: "Show Flat List",
-    currentConnection: "Current connection",
-    mockDevice: "Simulated device",
     newTable: "New Table",
     toggleGroup: "Click to expand/collapse",
     // 分组标题统一由 table.tableType.* 提供（列语义泛化）：侧边栏不再持有分组文案。
@@ -40,7 +39,6 @@ export const enCommon = {
   mobile: {
     openTables: "Open table list",
     switchTab: "Switch tab",
-    openPanel: "Open panel",
     panelTitle: "Activity",
   },
 };

@@ -1,3 +1,4 @@
+import { menuItemHeight } from "@mamep2026/ui-theme/menu-theme";
 import { useCallback, useRef, useState } from "react";
 import { type DropdownProps } from "antd/es/dropdown";
 import type { MenuProps } from "antd/es/menu";
@@ -46,7 +47,7 @@ export function useTableControls(
   // 最新列宽镜像：拖拽事件内同步更新（不经渲染），保证 mouseup 提交时拿到完整最终值。
   const colWidthsRef = useRef(colWidths);
   const isMobileLayout = useIsMobileLayout();
-  const addressOptionHeight = isMobileLayout ? 44 : 32;
+  const addressOptionHeight = menuItemHeight(isMobileLayout);
   const wideLayout = useLayoutQuery(WIDE_LAYOUT_MEDIA_QUERY);
   const largeText = useAppStore((s) => s.workspace.preferences.textSize === "large");
   const rowHeight = isMobileLayout ? 44 : wideLayout || largeText ? 45 : 39;

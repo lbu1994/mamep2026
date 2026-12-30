@@ -66,9 +66,7 @@ export function useWorkbench(props: MamepAppProps) {
     shellLayoutModel,
   );
   const sidebarModel = useSidebar(
-    connectionActionsModel,
     toolPagesModel,
-    workspaceSelectionModel,
     shellLayoutModel,
     tableGroupsModel,
     groupMenuModel,

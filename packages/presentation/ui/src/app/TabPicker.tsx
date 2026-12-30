@@ -78,7 +78,7 @@ function TabSearch({
   );
   return (
     <section
-      className="tab-search"
+      className="tab-search mamep-menu"
       role="dialog"
       aria-label={t("mobile.switchTab")}
       onKeyDown={(event) => {
@@ -109,7 +109,7 @@ function TabSearch({
         {!results.length && <p role="status">{t("topbar.noTabsFound")}</p>}
         {results.map(({ key, name, detail, icon }) => (
           <div className="tab-search__row" key={key}>
-            <button type="button" aria-current={key === activeKey} onClick={() => activate(key)}>
+            <button className="mamep-menu-item" type="button" aria-current={key === activeKey} onClick={() => activate(key)}>
               {icon}
               <span className="sheet-tab__label">
                 <span className="sheet-tab__stem">{name}</span>
@@ -119,7 +119,7 @@ function TabSearch({
             </button>
             <button
               type="button"
-              className="tab-search__close"
+              className="tab-search__close mamep-menu-item"
               aria-label={`${t("table.closeSheet")} ${name}`}
               onClick={() => close(key)}
             >

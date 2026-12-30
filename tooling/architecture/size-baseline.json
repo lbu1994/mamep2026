@@ -42,7 +42,7 @@
     144
   ],
   "packages/plugin/plugin-sdk/src/index.ts | createContext": [
-    240
+    229
   ],
   "packages/plugin/plugin-ui/src/controller.ts | createController": [
     108
@@ -54,7 +54,7 @@
     164
   ],
   "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost": [
-    313
+    296
   ],
   "packages/presentation/ui/src/features/plugin/PluginPageHost.tsx | PluginPageHost.useEffect.callback": [
     225
@@ -72,13 +72,13 @@
     149
   ],
   "packages/presentation/ui/src/features/register-table/components/RegisterTypePicker.tsx | RegisterTypePicker": [
-    176
+    171
   ],
   "packages/presentation/ui/src/features/register-table/rows/row-io.ts | writeRowById": [
     110
   ],
   "packages/presentation/ui/src/features/settings/SettingsDrawer.tsx | SettingsDrawer": [
-    310
+    308
   ],
   "packages/presentation/ui/src/features/trace/TraceWindow.tsx | TraceWindow": [
     424
@@ -90,6 +90,6 @@
     133
   ],
   "plugins/crc-calculator/src/useCalculator.ts | useCalculator": [
-    290
+    284
   ]
 }

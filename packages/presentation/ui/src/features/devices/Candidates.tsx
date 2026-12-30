@@ -1,7 +1,7 @@
 import { reference } from "./reference";
 import { useEffect, useState, useLayoutEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
-import { App, theme } from "antd";
+import { App } from "antd";
 import type { AddressAliasHandlers } from "@mamep2026/plugin-api/host";
 import type { RowId } from "@mamep2026/domain";
 import {
@@ -127,7 +127,6 @@ export default function Candidates({
   finish: (value?: string) => void;
 }) {
   const { message } = App.useApp();
-  const { token } = theme.useToken();
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const [cursor, move] = useState(-1),
@@ -178,20 +177,15 @@ export default function Candidates({
       role="listbox"
       ref={listRef}
       id={listId}
-      className="device-candidates"
+      className="device-candidates mamep-menu"
       aria-label={input.getAttribute("aria-label") ?? undefined}
-      style={{
-        background: token.colorBgElevated,
-        color: token.colorText,
-        boxShadow: token.boxShadowSecondary,
-        borderColor: token.colorBorderSecondary,
-      }}
     >
       {hint && <div className="device-reference">{hint}</div>}
       {options.map((opt, i) => (
         <div
           key={i}
           id={listId + "-" + i}
+          className="mamep-menu-item"
           role="option"
           data-current={opt.current}
           aria-selected={cursor === i}

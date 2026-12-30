@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useRef, useState } from "react";
 import type { DefaultOptionType } from "antd/es/cascader";
-import { CheckOutlined, DownOutlined } from "@ant-design/icons";
+import { DownOutlined } from "@ant-design/icons";
 import type { DataType } from "@mamep2026/domain";
 import {
   combineRadixScale,
@@ -185,16 +185,11 @@ export function RegisterTypePicker({
             }
           }}
           classNames={{ popup: { root: "register-type-menu" } }}
+          popupAlign={{ overflow: { adjustX: true, adjustY: true, shiftX: true } }}
           expandTrigger="click"
           value={scaled ? [value, scale] : [value]}
           displayRender={() => caption}
           options={choices}
-          optionRender={(option) => (
-            <span className="register-type-option">
-              <span>{option.label}</span>
-              {option["data-current"] && <CheckOutlined aria-hidden />}
-            </span>
-          )}
           onChange={(_path, selected) => {
             const leaf = selected.at(-1);
             if (typeof leaf?.dataType === "string") onChange(leaf.dataType);

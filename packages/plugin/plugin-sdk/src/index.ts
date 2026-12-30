@@ -1,22 +1,11 @@
-import type { DevicePdu, PageNotificationType } from "@mamep2026/plugin-api/sdk";
-export type { PageNotificationType } from "@mamep2026/plugin-api/sdk";
-export interface ThemeSnapshot {
-  mode: "light" | "dark";
-  colors: Record<
-    | "primary"
-    | "text"
-    | "textSecondary"
-    | "background"
-    | "surface"
-    | "border"
-    | "success"
-    | "warning"
-    | "error",
-    string
-  >;
-  fontFamily: string;
-  fontSize: number;
-}
+import {
+  isPageThemeSnapshot,
+  type DevicePdu,
+  type PageNotificationType,
+  type PageThemeSnapshot as ThemeSnapshot,
+} from "@mamep2026/plugin-api/sdk";
+import { applyTheme } from "./theme";
+export type { PageNotificationType, ThemeSnapshot };
 export interface ConnectionSnapshot {
   state: string;
   transport: "rtu" | "tcp" | null;
@@ -74,6 +63,26 @@ function createNotifications(send: (payload: { type: PageNotificationType; messa
       send({ type, message }),
   };
 }
+function createEnvironment(
+  initial: InitialState,
+  theme: ReturnType<typeof signal<ThemeSnapshot>>,
+  language: ReturnType<typeof signal<string>>,
+) {
+  return {
+    platform: initial.platform,
+    get language() {
+      return initial.language;
+    },
+    get theme() {
+      return initial.theme;
+    },
+    hasCapability: (name: string) => initial.capabilities.includes(name),
+    hasPermission: (id: string) => initial.permissions.includes(id),
+    onDidChangeTheme: theme.subscribe,
+    onDidChangeLanguage: language.subscribe,
+  };
+}
+
 export function createContext(port: MessagePort, initial: InitialState) {
   const events = {
     active: signal<boolean>(),
@@ -151,19 +160,7 @@ export function createContext(port: MessagePort, initial: InitialState) {
   };
   const context = {
     lifecycle,
-    env: {
-      platform: initial.platform,
-      get language() {
-        return initial.language;
-      },
-      get theme() {
-        return initial.theme;
-      },
-      hasCapability: (name: string) => initial.capabilities.includes(name),
-      hasPermission: (id: string) => initial.permissions.includes(id),
-      onDidChangeTheme: events.theme.subscribe,
-      onDidChangeLanguage: events.language.subscribe,
-    },
+    env: createEnvironment(initial, events.theme, events.language),
     connection: {
       getState: async () => initial.connection,
       onDidChange: events.connection.subscribe,
@@ -274,6 +271,7 @@ export function createContext(port: MessagePort, initial: InitialState) {
         events.connection.emit(data.value);
         break;
       case "theme":
+        if (!isPageThemeSnapshot(data.value)) return;
         initial.theme = data.value;
         events.theme.emit(data.value);
         break;
@@ -334,7 +332,11 @@ export async function startPage(
       style.textContent = value;
       document.head.append(style);
     }
+  if (!isPageThemeSnapshot(initial.theme)) throw new Error("Invalid page theme.");
   const context = createContext(port, initial);
+  applyTheme(initial.theme);
+  const subscription = context.env.onDidChangeTheme(applyTheme);
+  context.lifecycle.onDispose(() => subscription.dispose());
   const view = await mount(root, context);
   context.lifecycle.onDispose(() => view.dispose());
   port.postMessage({ version: 0, type: "ready" });

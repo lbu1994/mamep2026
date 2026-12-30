@@ -5,7 +5,8 @@ import {
   type ViewDefinition,
   type Fields,
 } from "./model";
-import type { Services } from "./services";
+import { messages } from "./i18n";
+import { notify, type Services } from "./services";
 
 const stateSchema = z
   .object({
@@ -61,5 +62,5 @@ export function savePreferences(
     return;
   void services.context.storage.workspace
     .set("preferences", checked.data)
-    .catch((cause: unknown) => services.notify(String(cause)));
+    .catch(() => notify(services, messages.saveFailed, "error"));
 }

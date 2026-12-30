@@ -50,13 +50,17 @@ const rootPkg = JSON.parse(
 await rm(STAGING, { recursive: true, force: true });
 await mkdir(STAGING, { recursive: true });
 
-// 2. 主进程 + preload
+// 2. 主进程、preload 和 BrowserWindow 使用的图标
 await cp(
   path.join(ROOT, "dist-electron"),
   path.join(STAGING, "dist-electron"),
   {
     recursive: true,
   },
+);
+await cp(
+  path.join(ROOT, "assets", "icons", "icon.ico"),
+  path.join(STAGING, "assets", "icons", "icon.ico"),
 );
 
 // 3. 渲染器（保持 main.ts 的 __dirname 相对路径结构：<app>/apps/web/dist-electron/index.html）

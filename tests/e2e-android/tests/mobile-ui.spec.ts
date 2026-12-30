@@ -2,7 +2,7 @@
  * Android 移动布局 + 硬件返回键 e2e——**需要真机，不需要串口硬件**。
  *
  * 覆盖手机竖屏（< 1024px 断点）下的可观察结果：
- * - 侧栏 / 底部面板由顶栏按钮打开的抽屉呈现；
+ * - 侧栏和底部面板分别由顶栏、右下角悬浮按钮打开；
  * - 表头保留从站地址选择器，表格菜单提供进制、写后回读、撤销和自适应列布局，
  *   The offline Comm menu disables Read All and omits Connect Device.
  * - 硬件返回键（`@capacitor/app`）：有覆盖层时关抽屉且不离开应用，无覆盖层时最小化到后台。
@@ -62,6 +62,13 @@ test("移动布局：侧栏/底部面板改为抽屉，表格与通信菜单可�
   // 移动布局：常驻侧栏不渲染（改由汉堡按钮打开左抽屉）。
   await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
   await expect(page.locator(".bottom-panel")).toHaveCount(0);
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  await tapControl(page, launcher);
+  await expect(page.locator(".bottom-panel--drawer")).toBeVisible();
+  await expect(launcher).toBeHidden();
+  await tapControl(page, page.locator(".mamep-mobile-drawer--panel .ant-drawer-close"));
+  await expect(page.locator(".bottom-panel--drawer")).toBeHidden();
+  await expect(launcher).toBeVisible();
 
   await page.getByRole("button", { name: "Open table list" }).click();
   const sidebarDrawer = page.locator(

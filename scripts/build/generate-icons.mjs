@@ -2,23 +2,9 @@
 /**
  * 应用图标生成脚本：assets/icons/AppIcon.svg（单一事实源）→ 各端打包所需格式。
  *
- * 产出：
- *   - apps/vscode-extension/icon.png VSCode 扩展图标（VS Code 市场要求 PNG，256×256）
- *   - assets/icons/icon.ico Electron Windows 图标（多尺寸 PNG 压缩 ICO，
- *                                      electron-builder 的 win.icon 指向，rcedit 写入 exe 资源）
- *   - Android 启动图标（新增，用户要求"全白底 + 黑色线条"）：
- *       apps/android/android/app/src/main/res/mipmap-<density>/ic_launcher.png （白底方形）
- *       apps/android/android/app/src/main/res/mipmap-<density>/ic_launcher_round.png （白底圆形）
- *       apps/android/android/app/src/main/res/mipmap-<density>/ic_launcher_foreground.png（透明底，自适应图标前景）
- *       apps/android/android/app/src/main/res/values/ic_launcher_background.xml （背景色 #FFFFFF）
- *
- * 说明：源 SVG 线条为黑色、背景透明；打包图标（exe/市场/VSIX/Android）需在暗黑模式下可读，
- *       渲染时统一 flatten 合成白色背景（黑色线条 + 白底）。
- *       Android 自适应前景必须保持**透明底**（背景由 adaptive-icon 的 background 提供）。
- *
- * 实现说明：
- *   - SVG → PNG 用 sharp（libvips 渲染，含 metadata/rdf 的 SVG 可正常解析）；
- *     flatten({ background: '#ffffff' }) 把透明背景合成到白色。
+ *   - Web 标签页和 VSCode 面板使用 SVG，扩展市场使用 256×256 PNG。
+ *   - Electron 与 WinForm 的程序和窗口共用 ICO。保留圆角外的透明区域。
+ *   - Android 生成五档密度的普通、圆形和自适应启动图标。
  *   - ICO 为容器格式：6 字节头 + 16 字节×N 目录项 + 各尺寸 PNG 数据
  *     （Vista+ 支持 PNG 压缩条目；width/height 0 表示 256），纯 Node 封装，无额外图像依赖。
  *   - 运行：node scripts/build/generate-icons.mjs
@@ -34,23 +20,21 @@ const VSCODE_ICON = path.join(ROOT, "apps", "vscode-extension", "icon.png");
 const ELECTRON_ICO = path.join(ROOT, "assets", "icons", "icon.ico");
 
 const svg = await readFile(SRC);
+const background = /<rect\b[^>]*\bfill="(#[0-9a-f]{6})"/i.exec(svg.toString("utf8"))?.[1];
+if (!background) throw new Error("AppIcon.svg 缺少图标底色");
 
-// 1. VSCode 扩展图标：256×256 PNG（市场要求 PNG，方形；白底保证暗黑模式可读）
+// 1. Web 标签页、VSCode 面板与扩展市场。
+await writeFile(path.join(ROOT, "apps/web/public/favicon.svg"), svg);
 await mkdir(path.dirname(VSCODE_ICON), { recursive: true });
-await sharp(svg)
-  .resize(256, 256)
-  .flatten({ background: "#ffffff" })
-  .png()
-  .toFile(VSCODE_ICON);
+await sharp(svg).resize(256, 256).png().toFile(VSCODE_ICON);
 
-// 2. Electron：多尺寸 PNG → ICO（16/24/32/48/64/128/256）
+// 2. Electron 与 WinForm：多尺寸 PNG → ICO（16/24/32/48/64/128/256）
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 const pngs = await Promise.all(
   sizes.map(async (size) => ({
     size,
     data: await sharp(svg)
       .resize(size, size)
-      .flatten({ background: "#ffffff" })
       .png()
       .toBuffer(),
   })),
@@ -85,14 +69,7 @@ function buildIco(entries) {
 await mkdir(path.dirname(ELECTRON_ICO), { recursive: true });
 await writeFile(ELECTRON_ICO, buildIco(pngs));
 
-// 3. Android 启动图标（用户要求：全白底 + 黑色线条）
-//
-//    - legacy `ic_launcher.png` / `ic_launcher_round.png`：白底 + 黑线条；
-//      图形占画布 LEGACY_CONTENT_RATIO（留白，避免图形贴边显得过大）。
-//    - 自适应图标前景 `ic_launcher_foreground.png`：**透明底** + 黑线条；
-//      图形占画布 FOREGROUND_CONTENT_RATIO（Android 自适应安全区为中央 66/108 ≈ 61%，
-//      超出部分会被系统遮罩裁掉，故前景内容必须小于该比例）。
-//    - 自适应图标背景由 `values/ic_launcher_background.xml` 提供（本脚本一并写入，保证确定性）。
+// 3. Android 的圆形和自适应图标由系统遮罩裁切，外侧补齐同色背景。
 const ANDROID_RES = path.join(
   ROOT,
   "apps",
@@ -103,14 +80,13 @@ const ANDROID_RES = path.join(
   "main",
   "res",
 );
-const ANDROID_BACKGROUND_COLOR = "#FFFFFF";
 const ANDROID_BACKGROUND_XML = path.join(
   ANDROID_RES,
   "values",
   "ic_launcher_background.xml",
 );
-/** legacy 图标中图形占画布的比例（其余为白底留白）。 */
-const LEGACY_CONTENT_RATIO = 0.76;
+/** 圆形图标保留底部三个按键。 */
+const ROUND_CONTENT_RATIO = 0.76;
 /** 自适应前景中图形占画布的比例（须 < 安全区 61%）。 */
 const FOREGROUND_CONTENT_RATIO = 0.55;
 /** Android 各密度目录与对应像素尺寸（legacy 48dp 网格 / 自适应 108dp 网格）。 */
@@ -131,29 +107,16 @@ function circleMask(size) {
   );
 }
 
-/** 把源 SVG 渲染为边长 `size` 的位图；`flatten` 为 true 时合成白底，否则保留透明底。 */
-async function renderAndroidBitmap(size, flatten) {
-  const pipeline = sharp(svg).resize(size, size);
-  return (
-    flatten
-      ? pipeline.flatten({ background: ANDROID_BACKGROUND_COLOR })
-      : pipeline
-  )
-    .png()
-    .toBuffer();
-}
-
-/** 在 `size×size` 画布上居中放置图形（`background` 为 #fff 或透明）。 */
-async function composeAndroidIcon(size, contentSize, { flatten }) {
-  const content = await renderAndroidBitmap(contentSize, flatten);
+/** 自适应前景在透明画布中居中，背景另由系统填充。 */
+async function centeredIcon(size, ratio) {
+  const edge = Math.round(size * ratio);
+  const content = await sharp(svg).resize(edge, edge).png().toBuffer();
   return sharp({
     create: {
       width: size,
       height: size,
       channels: 4,
-      background: flatten
-        ? ANDROID_BACKGROUND_COLOR
-        : { r: 0, g: 0, b: 0, alpha: 0 },
+      background: "transparent",
     },
   })
     .composite([{ input: content, gravity: "center" }])
@@ -164,59 +127,31 @@ async function composeAndroidIcon(size, contentSize, { flatten }) {
 for (const { dir, legacy, foreground } of ANDROID_DENSITIES) {
   const outDir = path.join(ANDROID_RES, dir);
   await mkdir(outDir, { recursive: true });
-
-  // 白底方形（系统会在旧版本上自行加圆角/圆形遮罩）。
-  await writeFile(
-    path.join(outDir, "ic_launcher.png"),
-    await composeAndroidIcon(
-      legacy,
-      Math.round(legacy * LEGACY_CONTENT_RATIO),
-      {
-        flatten: true,
-      },
-    ),
-  );
-
-  // 白底圆形：先渲染白底方形，再用圆形遮罩裁掉圆外（圆外透明）。
-  await writeFile(
-    path.join(outDir, "ic_launcher_round.png"),
-    await sharp(
-      await composeAndroidIcon(
-        legacy,
-        Math.round(legacy * LEGACY_CONTENT_RATIO),
-        {
-          flatten: true,
-        },
-      ),
-    )
-      .composite([{ input: circleMask(legacy), blend: "dest-in" }])
-      .png()
-      .toBuffer(),
-  );
-
-  // 自适应图标前景：透明底（背景由 ic_launcher_background 提供）。
+  await sharp(svg).resize(legacy, legacy).png().toFile(path.join(outDir, "ic_launcher.png"));
+  await sharp(await centeredIcon(legacy, ROUND_CONTENT_RATIO))
+    .flatten({ background })
+    .ensureAlpha()
+    .composite([{ input: circleMask(legacy), blend: "dest-in" }])
+    .png()
+    .toFile(path.join(outDir, "ic_launcher_round.png"));
   await writeFile(
     path.join(outDir, "ic_launcher_foreground.png"),
-    await composeAndroidIcon(
-      foreground,
-      Math.round(foreground * FOREGROUND_CONTENT_RATIO),
-      { flatten: false },
-    ),
+    await centeredIcon(foreground, FOREGROUND_CONTENT_RATIO),
   );
 }
 
-// 自适应图标背景色（与本脚本常量同源，避免手改漂移）。
+// 自适应图标背景色（取自源 SVG，避免手改漂移）。
 await mkdir(path.dirname(ANDROID_BACKGROUND_XML), { recursive: true });
 await writeFile(
   ANDROID_BACKGROUND_XML,
-  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${ANDROID_BACKGROUND_COLOR}</color>\n</resources>\n`,
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${background}</color>\n</resources>\n`,
 );
 
 console.log(
   `[generate-icons] VSCode: ${path.relative(ROOT, VSCODE_ICON)}\n` +
-    `[generate-icons] Electron: ${path.relative(ROOT, ELECTRON_ICO)}\n` +
+    `[generate-icons] Electron / WinForm: ${path.relative(ROOT, ELECTRON_ICO)}\n` +
     `[generate-icons] Android: ${ANDROID_DENSITIES.length} 个密度 × ` +
-    `ic_launcher / ic_launcher_round / ic_launcher_foreground（背景 ${ANDROID_BACKGROUND_COLOR}）`,
+    `ic_launcher / ic_launcher_round / ic_launcher_foreground（背景 ${background}）`,
 );
 
 const vstat = (await import("node:fs/promises")).stat;

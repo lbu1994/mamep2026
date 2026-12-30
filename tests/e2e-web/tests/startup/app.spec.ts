@@ -29,8 +29,9 @@ async function closeModal(page: Page): Promise<void> {
 
 async function openConnectionModal(page: Page): Promise<void> {
   await page
-    .getByRole("button", { name: "Connection settings" })
-    .evaluate((el) => (el as HTMLElement).click());
+    .locator(".mamep-header")
+    .getByRole("button", { name: "Connection Settings", exact: true })
+    .click();
   await page.waitForSelector(".ant-modal-container:visible", { timeout: 5000 });
 }
 
@@ -48,7 +49,7 @@ test("mock startup skips Connection Settings and auto-connects", async ({
 
   // 启动即进主界面：不出现 Connection Settings 弹窗。
   await expect(page.locator(".ant-modal-container:visible")).toHaveCount(0);
-  // 自动连接 mock：MOCK 徽标、Online 状态、独立连接设置入口；动作文案不进入可见文本。
+  // 自动连接 mock：模拟设备名称、Online 状态、独立连接设置入口；动作文案不进入可见文本。
   const header = page.locator(".ant-layout-header");
   await expect(header).toContainText("Simulated device");
   await expect(header).toContainText("Online");
@@ -56,10 +57,11 @@ test("mock startup skips Connection Settings and auto-connects", async ({
   await expect(
     header.locator(".connection-cluster__button"),
   ).toHaveAccessibleName("Online · Disconnect");
-  await expect(
-    header.getByRole("button", { name: "Connection settings" }),
-  ).toHaveCount(0);
-  await expect(page.locator(".sheet-sidebar__port")).toHaveAccessibleName("Connection Settings");
+  const target = header.getByRole("button", { name: "Connection Settings", exact: true });
+  await expect(target).toBeVisible();
+  await expect(target).toHaveAccessibleDescription("Simulated device · Modbus RTU · Online");
+  await expect(target).toContainText("RTU");
+  await expect(page.getByRole("button", { name: "Connection Settings", exact: true })).toHaveCount(1);
 });
 
 test("non-mock startup opens Connection Settings modal with RTU defaults", async ({
@@ -93,6 +95,7 @@ test("non-mock startup opens Connection Settings modal with RTU defaults", async
   await expect(page.getByRole("tooltip")).toHaveText("Browsers cannot open a direct TCP connection.");
   await expect(modal).not.toContainText("Host / IP");
   await closeModal(page);
+  await expect(page.locator(".mamep-header__device")).toHaveText("No device selected");
   await expect(page.getByRole("button", { name: /^Data, row 1,/ })).toHaveText("");
   await page.getByRole("tab", { name: "Messages" }).click();
   const started = page.locator(".log-row").filter({ hasText: "Application started." });
@@ -122,7 +125,7 @@ test("register table has the fixed column set and full READ/WRITE labels", async
   }
   // No Status column.
   await expect(header).not.toContainText("Status");
-  // Mock 模式下徽章显示 MOCK；不出现 Modbus TCP。
+  // Mock 模式下显示模拟设备；不出现 Modbus TCP。
   await expect(page.locator(".ant-layout-header")).toContainText("Simulated device");
   await expect(page.locator(".ant-layout-header")).not.toContainText(
     "Modbus TCP",

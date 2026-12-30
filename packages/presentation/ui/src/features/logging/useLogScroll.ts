@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ListyRef } from "antd/es/listy";
 import { isNearBottom } from "./log-scroll";
+import { useAppStore } from "../../state/app-store";
 import type { usePanelLayout } from "./usePanelLayout";
 
 export function useLogScroll(panelLayoutModel: ReturnType<typeof usePanelLayout>) {
   const { collapsed, activeTab, commLog } = panelLayoutModel;
-  const [autoScroll, setAutoScroll] = useState(true);
-  const stickToBottom = useRef(true);
+  const autoScroll = useAppStore((s) => s.commLogAutoScroll);
+  const setAutoScroll = useAppStore((s) => s.setCommLogAutoScroll);
+  const stickToBottom = useRef(autoScroll);
   const listyRef = useRef<ListyRef | null>(null);
   // Listy 的 height 是数字 prop，必须跟随面板内容区实际高度（面板高度可拖拽调节）。
   const [commLogArea, setCommLogArea] = useState<HTMLDivElement | null>(null);

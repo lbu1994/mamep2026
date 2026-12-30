@@ -113,7 +113,7 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
   } = model.shellLayoutModel;
   const { t, host, performanceSettings, showPerformanceSettings } = model.toolPagesModel;
   const { sidebarBrand } = model.sidebarToolsModel;
-  const { sidebarNav, sidebarFooter } = model.sidebarModel;
+  const { sidebarNav } = model.sidebarModel;
   const { bottomPanelReady } = model.shellStartupModel;
   const { documentationContributions, sheetMeta } = model.sheetGroupsModel;
   const { confirmDeleteSheet, closeLabel, confirmBulkClose, bulkCloseCount } =
@@ -148,7 +148,6 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
           <div className="sheet-sidebar sheet-sidebar--drawer">
             {sidebarBrand}
             {sidebarNav}
-            {sidebarFooter}
           </div>
         </Drawer>
       )}
@@ -158,13 +157,18 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
           aria-label={t("mobile.panelTitle")}
           open={isMobileLayout && mobilePanelOpen}
           onClose={() => setMobilePanelOpen(false)}
+          afterOpenChange={(open) => {
+            if (!open && isMobileLayout) {
+              model.shellLayoutModel.launcher.current?.focus({ preventScroll: true });
+            }
+          }}
           size="60vh"
           className="mamep-mobile-drawer mamep-mobile-drawer--panel"
           styles={{ body: { padding: 0 } }}
         >
           {bottomPanelReady && (
             <Suspense fallback={null}>
-              <BottomPanel variant="drawer" />
+              <BottomPanel variant="drawer" visible={isMobileLayout && mobilePanelOpen} />
             </Suspense>
           )}
         </Drawer>
@@ -230,7 +234,10 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
         </Modal>
       )}
 
-      <AppShortcutLayer onOpenHelp={() => setHelpOpen(true)} />
+      <AppShortcutLayer
+        onOpenHelp={() => setHelpOpen(true)}
+        openDrawer={isMobileLayout ? setMobilePanelOpen : undefined}
+      />
     </>
   );
 }

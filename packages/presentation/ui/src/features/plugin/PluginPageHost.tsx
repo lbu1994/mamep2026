@@ -8,9 +8,11 @@ import {
   keybindingsSchema,
   isPluginMessageWithinBudget,
   type PageContribution,
+  type PageThemeSnapshot,
 } from "@mamep2026/plugin-api/host";
 import { useAppStore } from "../../state/app-store";
 import type { AppHost } from "../../host/host";
+import { useIsMobileLayout } from "../../shared/layout/breakpoints";
 import { isAnyModalOpen, isTextInputTarget } from "../../shared/keyboard/guards";
 import { createPageSession } from "./page-session";
 import { closePageHooks, useToolWindows } from "./tool-windows";
@@ -62,6 +64,33 @@ function pageResources(
   );
   return { resources, source, workers };
 }
+
+function usePagePalette() {
+  const mode = useAppStore((state) => state.theme);
+  const { token: t } = theme.useToken();
+  const mobileLayout = useIsMobileLayout();
+  return JSON.stringify({
+    mobileLayout,
+    mode,
+    fontFamily: t.fontFamily,
+    fontSize: t.fontSize,
+    colors: {
+      primary: t.colorPrimary,
+      text: t.colorText,
+      textSecondary: t.colorTextSecondary,
+      background: t.colorBgLayout,
+      surface: t.colorBgContainer,
+      elevated: t.colorBgElevated,
+      disabled: t.colorTextDisabled,
+      divider: t.colorBorderSecondary,
+      border: t.colorBorder,
+      success: t.colorSuccess,
+      warning: t.colorWarning,
+      error: t.colorError,
+    },
+  } satisfies PageThemeSnapshot);
+}
+
 export function PluginPageHost({
   host,
   page,
@@ -82,29 +111,12 @@ export function PluginPageHost({
   const [attempt, retry] = useState(0);
   const { i18n } = useTranslation();
   const { message } = AntApp.useApp();
-  const mode = useAppStore((state) => state.theme);
   const workspace = useAppStore((state) => state.workspace.workspaceId);
-  const { token: t } = theme.useToken();
   const language = i18n.language;
   const title = language.startsWith("zh")
     ? (page.title["zh-CN"] ?? page.title["en-US"])
     : page.title["en-US"];
-  const palette = JSON.stringify({
-    mode,
-    fontFamily: t.fontFamily,
-    fontSize: t.fontSize,
-    colors: {
-      primary: t.colorPrimary,
-      text: t.colorText,
-      textSecondary: t.colorTextSecondary,
-      background: t.colorBgLayout,
-      surface: t.colorBgContainer,
-      border: t.colorBorder,
-      success: t.colorSuccess,
-      warning: t.colorWarning,
-      error: t.colorError,
-    },
-  });
+  const palette = usePagePalette();
   const state = useRef({ isActive, language, palette, title, message });
   const send = useRef<(type: string, value?: unknown) => void>(() => {});
   useEffect(() => {

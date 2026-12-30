@@ -81,7 +81,7 @@ for (const width of DESKTOP_WIDTHS) {
   });
 }
 
-test("表格菜单可用键盘进入地址子菜单、查看当前进制并返回触发器", async ({ page }) => {
+test("表格菜单可用键盘进入地址子菜单、查看当前进制并返回触发器", async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await openApp(page);
 
@@ -105,11 +105,39 @@ test("表格菜单可用键盘进入地址子菜单、查看当前进制并返�
     await page.keyboard.press("ArrowDown");
   }
   await expect(address).toBeFocused();
+  await expect(menu).toHaveCSS("border-radius", "16px");
+  await expect(address).toHaveCSS("min-height", "34px");
+  await expect(address).toHaveCSS("border-radius", "11px");
+  await menu.screenshot({ path: info.outputPath("commands.png"), animations: "disabled" });
   await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveCSS("font-weight", "600");
   await expect(page.getByRole("menuitemradio", { checked: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(address).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();
+});
+
+test("页签右键菜单与地址选择器使用默认菜单样式，地址能滚到末项", async ({ page }, info) => {
+  await openApp(page);
+  await page.locator(".workspace-tabs .ant-tabs-tab").first().click({ button: "right" });
+  const commands = page.locator(".ant-dropdown-menu:visible");
+  await expect(commands).toHaveCSS("border-radius", "16px");
+  await expect(commands.getByRole("menuitem", { name: "Rename" })).toHaveCSS("min-height", "34px");
+  await commands.screenshot({ path: info.outputPath("context.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  const input = page.getByRole("combobox", { name: "Slave Address", exact: true });
+  await input.click();
+  const menu = page.locator(".ant-select-dropdown:visible");
+  await expect(menu).toHaveCSS("border-radius", "16px");
+  await expect(menu.locator(".ant-select-item-option-selected")).toHaveCSS("height", "34px");
+  await menu.locator(".ant-select-dropdown-list-holder").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const last = menu.getByText("255", { exact: true });
+  await expect(last).toBeInViewport();
+  await expect.poll(() => last.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await last.click();
+  await expect(page.locator(".table-toolbar__address-select")).toContainText("255");
 });

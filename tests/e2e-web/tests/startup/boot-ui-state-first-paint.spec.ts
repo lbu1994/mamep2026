@@ -7,7 +7,7 @@ import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
  * 本用例记录“完整可交互外壳”首次出现时的状态。
  *
  * 验证：构造一组全非默认状态（多表 + 多行 + 活动 Tab + 侧栏折叠或拖宽 + 底部面板
- * 折叠或拖高 + 活动底部页签），记录外壳首次出现时的快照，与刷新前稳定态快照比对。
+ * 隐藏或拖高 + 活动底部页签），记录外壳首次出现时的快照，与刷新前稳定态快照比对。
  *
  * 全程无 console 错误。
  */
@@ -19,12 +19,12 @@ const BASE_URL = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTr
 /** 外壳快照读取表达式（**单一事实源**）：测试侧 `page.evaluate(string)`、记录器内嵌复用。 */
 const SHELL_SNAPSHOT_EXPRESSION = `(() => {
   const sider = document.querySelector(".ant-layout-sider");
-  const bottom = document.querySelector(".bottom-panel");
+  const bottom = document.querySelector(".workspace--docked .bottom-panel");
   const round = (value) => Math.round(value);
   const activeTab = document.querySelector(
     ".workspace-tabs .ant-tabs-tab-active .sheet-tab__label",
   );
-  const activeBottom = document.querySelector(".bottom-panel .ant-tabs-tab-active");
+  const activeBottom = bottom?.querySelector(".ant-tabs-tab-active") ?? null;
   const rowCountNode = document.querySelector(
     ".register-table-tabs .ant-tabs-content-active [data-row-count]",
   );
@@ -46,8 +46,7 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
       rowCountNode === null
         ? null
         : Number(rowCountNode.getAttribute("data-row-count")),
-    bottomCollapsed:
-      bottom === null ? null : bottom.classList.contains("bottom-panel--collapsed"),
+    bottomCollapsed: document.querySelector(".panel-launcher:not([hidden])") !== null,
     bottomHeight: bottom === null ? null : round(bottom.getBoundingClientRect().height),
     activeBottomTabLabel:
       activeBottom === null ? "" : activeBottom.textContent.trim(),
@@ -56,10 +55,9 @@ const SHELL_SNAPSHOT_EXPRESSION = `(() => {
 
 /**
  * 首帧记录器：外壳首次出现时的快照 + 是否经过启动骨架。
- * `waitForBottomPanel` 为真时，还要等底部面板挂载后才记录：底部面板在首帧之后挂载
- * （MamepApp 的 bottomPanelReady 与 React.lazy），仅底部面板用例需要等待它就绪。
+ * 底栏隐藏时不挂载面板，直接检查悬浮按钮和可用空间。
  */
-const recorderScript = (waitForBottomPanel: boolean) => `(() => {
+const RECORDER_SCRIPT = `(() => {
   const record = { shellAtFirstAppearance: null, sawSkeleton: false };
   window.__mamepShellBoot = record;
   const readShell = () => ${SHELL_SNAPSHOT_EXPRESSION};
@@ -69,7 +67,6 @@ const recorderScript = (waitForBottomPanel: boolean) => `(() => {
     if (record.shellAtFirstAppearance !== null) return;
   // 主壳先提交，寄存器表在下一帧挂载；记录“完整可交互外壳”首次出现的快照。
   if (document.querySelector('[data-startup-hydrated="true"]') === null) return;
-  ${waitForBottomPanel ? 'if (document.querySelector(".bottom-panel") === null) return;' : ""}
     record.shellAtFirstAppearance = readShell();
     window.clearInterval(pollTimer);
   };
@@ -90,10 +87,6 @@ const recorderScript = (waitForBottomPanel: boolean) => `(() => {
   };
   start();
 })();`;
-
-const RECORDER_SCRIPT = recorderScript(false);
-/** 底部面板用例专用：等待底部面板挂载后再记录首帧快照。 */
-const BOTTOM_PANEL_RECORDER_SCRIPT = recorderScript(true);
 
 interface ShellSnapshot {
   sidebarCollapsed: boolean | null;
@@ -205,9 +198,10 @@ async function toggleSidebar(page: Page): Promise<void> {
 
 async function collapseBottomPanel(page: Page): Promise<void> {
   await page
-    .getByRole("button", { name: "Collapse panel" })
+    .getByRole("button", { name: "Hide panel" })
     .evaluate((el) => (el as HTMLElement).click());
-  await expect(page.locator(".bottom-panel--collapsed")).toBeVisible();
+  await expect(page.locator(".bottom-panel")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Expand panel" })).toBeVisible();
 }
 
 /** 切换底部面板活动页签（未折叠时点击即生效）。 */
@@ -280,15 +274,17 @@ test("多表 / 活动 Tab / 行数据：刷新后外壳首帧即持久化状态"
   expect(errors).toEqual([]);
 });
 
-test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧即持久化状态", async ({
+test("侧栏折叠和底栏隐藏刷新后首帧即生效，展开恢复上次页签和高度", async ({
   page,
 }) => {
   const errors = await openApp(page);
   await addHoldingSheet(page);
   await addRow(page);
   await addRow(page);
-  // 非默认底部页签（先切页签再折叠：切换会自动展开底部面板），随后折叠底部面板与侧栏。
+  await dragBottomPanelUp(page, 80);
   await selectBottomTab(page, "Comm Log");
+  const savedHeight = (await readShellSnapshot(page)).bottomHeight;
+  expect(savedHeight).toBeGreaterThan(144);
   await collapseBottomPanel(page);
   await toggleSidebar(page);
   await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
@@ -297,9 +293,9 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
   const settled = await readShellSnapshot(page);
   expect(settled.sidebarCollapsed).toBe(true);
   expect(settled.bottomCollapsed).toBe(true);
-  expect(settled.activeBottomTabLabel).toContain("Comm Log");
+  expect(settled.bottomHeight).toBeNull();
 
-  await page.addInitScript(BOTTOM_PANEL_RECORDER_SCRIPT);
+  await page.addInitScript(RECORDER_SCRIPT);
   await page.reload();
   await expect(page.locator(".ant-layout-header")).toContainText("Online", {
     timeout: 15000,
@@ -314,9 +310,11 @@ test("侧栏折叠 / 底部面板折叠 / 活动底部页签：刷新后首帧�
   expect(record.shellAtFirstAppearance?.bottomCollapsed).toBe(true);
   // The initial holding table and the newly added table both remain open.
   expect(record.shellAtFirstAppearance?.tabCount).toBe(2);
-  expect(record.shellAtFirstAppearance?.activeBottomTabLabel).toContain(
-    "Comm Log",
-  );
+  expect(record.shellAtFirstAppearance?.bottomHeight).toBeNull();
+  await expect(page.locator(".bottom-panel, .bottom-panel__resize")).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand panel" }).click();
+  await expect(page.locator(".bottom-panel .ant-tabs-tab-active")).toContainText("Comm Log");
+  await expect.poll(async () => (await readShellSnapshot(page)).bottomHeight).toBe(savedHeight);
 
   expect(errors).toEqual([]);
 });
@@ -389,7 +387,29 @@ for (const width of [1600, 390]) {
       await expect(brand).toHaveCount(0);
       await page.getByRole("button", { name: "Open table list" }).click();
     }
-    await expect(brand.locator(".sheet-sidebar__mark svg")).toBeVisible();
+    const icon = brand.locator(".sheet-sidebar__mark svg");
+    await expect(icon).toBeVisible();
+    const favicon = await page.locator('link[rel="icon"]').evaluate(async (link: HTMLLinkElement) => {
+      const response = await fetch(link.href);
+      if (!response.ok) throw new Error(`favicon: ${response.status}`);
+      return response.text();
+    });
+    // 比较波形、分隔线和三个按键，避免内外图标在后续调整中分叉。
+    const glyphs = await icon.evaluate((element, source) => {
+      const fixed = new DOMParser().parseFromString(source, "image/svg+xml");
+      const paths = (root: ParentNode) => Array.from(root.querySelectorAll("path"), (path) =>
+        ["d", "transform", "stroke-width", "stroke-opacity"].map((key) => path.getAttribute(key)),
+      );
+      return {
+        fill: fixed.querySelector("rect")?.getAttribute("fill"),
+        fixed: paths(fixed),
+        themed: paths(element),
+      };
+    }, favicon);
+    expect(glyphs.fill).toBe("#1E88A8");
+    expect(glyphs.fixed).toHaveLength(3);
+    expect(glyphs.themed).toEqual(glyphs.fixed);
+    await expect(icon).toHaveCSS("stroke", "rgb(255, 255, 255)");
     await expect(brand.locator("strong")).toHaveText("MAMEP 2026");
   });
 }

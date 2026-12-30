@@ -156,36 +156,10 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
   outline-offset: 1px;
 }
 
-.ant-select-dropdown.table-address-popup {
-  padding: 3px;
-  border-radius: 8px;
-}
-.table-address-popup .ant-select-item-option {
-  align-items: center;
-  min-height: 0;
-  padding: 0 3px;
-  border-radius: 5px;
-  color: var(--ant-color-text);
-  font: 400 var(--ant-font-size)/1.4 var(--mamep-font-ui);
+/* 地址需要容纳三位数字与选中标记，触发器仍保持紧凑。 */
+.table-address-popup.ant-select-dropdown {
+  min-inline-size: calc(3ch + 58px);
   font-variant-numeric: tabular-nums;
-}
-.table-address-option {
-  display: grid;
-  grid-template-columns: calc(3ch + 4px) 12px;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-}
-.table-address-option .anticon {
-  font-size: var(--ant-font-size);
-}
-.table-address-popup .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
-  color: var(--mamep-accent-ink);
-  background: var(--ant-color-primary-bg);
-  font-weight: 650;
-}
-.table-address-popup .ant-select-item-option-active:not(.ant-select-item-option-selected) {
-  background: var(--ant-color-fill-secondary);
 }
 .table-address-popup:has(.ant-empty) {
   min-inline-size: max-content;
@@ -268,16 +242,8 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
   color: var(--ant-color-text-secondary);
 }
 
-.register-command-menu .ant-dropdown-menu,
-.register-command-submenu .ant-dropdown-menu-sub {
-  padding: 5px;
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 10px;
-}
 .trace-row-targets .ant-dropdown-menu-sub {
-  max-block-size: min(70vh, 460px);
   max-inline-size: min(92vw, 32em);
-  overflow-y: auto;
 }
 .trace-row-targets .register-command-label > :first-child {
   max-inline-size: min(36vw, 16em);
@@ -290,23 +256,7 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
   white-space: normal;
 }
 .register-command-menu .ant-dropdown-menu:not(.ant-dropdown-menu-sub) {
-  min-inline-size: 212px;
-  max-block-size: min(70vh, 460px);
-  overflow-y: auto;
-}
-:is(.register-command-menu, .register-command-submenu)
-  :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title) {
-  box-sizing: border-box;
-  align-items: center;
-  min-height: 34px;
-  padding-inline: 9px;
-  border-radius: 6px;
-  font-size: var(--ant-font-size);
-}
-.register-command-menu .ant-dropdown-menu-item-group-title {
-  padding: 6px 9px 3px;
-  color: var(--ant-color-text-secondary);
-  font: 600 calc(var(--ant-font-size) - 1px)/1.4 var(--mamep-font-ui);
+  min-inline-size: min(212px, 100dvw - 12px);
 }
 .register-command-label {
   display: flex;
@@ -323,10 +273,6 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
 .ant-dropdown-menu-item-disabled .register-command-detail {
   color: inherit;
 }
-.register-command-submenu [aria-checked="true"] {
-  color: var(--ant-color-primary-text);
-  background: var(--ant-color-primary-bg);
-}
 .table-menu-trigger.ant-btn, .table-menu-trigger .ant-btn-icon {
   display: inline-flex;
   align-items: center;
@@ -334,12 +280,6 @@ th[aria-sort="ascending"] .register-table__address-sort { transform: rotate(180d
 }
 .table-menu-trigger .anticon-down {
   font-size: 10px;
-}
-@media (max-width: 600px) {
-  :is(.register-command-menu, .register-command-submenu)
-    :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title) {
-    min-height: 44px;
-  }
 }
 .table-toolbar__adjust {
   display: grid;

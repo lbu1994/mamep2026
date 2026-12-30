@@ -8,8 +8,8 @@ Android 客户端使用 Capacitor 容器承载**同一份共享 UI**；平台差
 - 页面 URL：`https://localhost/`（Capacitor `androidScheme: "https"` → 安全上下文）
 - **版本号**：`versionName` / `versionCode` 由 `android/app/build.gradle` 从**仓库根 `package.json`** 读取；
   `versionCode = major*10000 + minor*100 + patch`，如 `0.4.2` → `402`。改版本只需改根 `package.json`。
-- **启动图标**：由 `scripts/build/generate-icons.mjs` 从 `assets/icons/AppIcon.svg` 生成（全白底 + 黑色线条；
-  legacy 白底方形/圆形 + 自适应图标透明底前景，背景色 `res/values/ic_launcher_background.xml` = `#FFFFFF`）。
+- **启动图标**：由 `scripts/build/generate-icons.mjs` 从 `assets/icons/AppIcon.svg` 生成。
+  普通图标保留透明圆角，圆形和自适应图标用源图底色 `#1E88A8` 填充遮罩范围，保留波形和三个按键。
   `pnpm build:android` 会自动同步生成，**不要手改 mipmap PNG**（改图形请改源 SVG）。
 - 支持 **Modbus TCP**（原生 socket）与 **USB-RS485 串口**（USB Host + `usb-serial-for-android`）；
 - 提供移动布局与生命周期能力（抽屉布局 / 工具栏「更多」面板 / 硬件返回键 / 前后台挂起 / 屏幕常亮）。

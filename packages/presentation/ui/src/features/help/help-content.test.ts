@@ -8,6 +8,7 @@ describe("帮助正文与界面术语", () => {
     const zhConnection = resolveHelpContent("connection", "zh-CN");
     const zhTable = resolveHelpContent("register-table", "zh-CN");
 
+    expect(enConnection).toContain("plug icon or device name in the top bar");
     expect(enConnection).toContain("**Slave Address:**");
     expect(enConnection).toContain("**Unit ID:**");
     expect(enTable).toContain("**Address**");
@@ -15,6 +16,7 @@ describe("帮助正文与界面术语", () => {
     expect(enTable).toContain("**Unit ID**");
     expect(enTable).toContain("**Write verification**");
 
+    expect(zhConnection).toContain("顶栏的插头图标或设备名");
     expect(zhConnection).toContain("**从站地址：**");
     expect(zhConnection).toContain("**单元 ID：**");
     expect(zhTable).toContain("**地址**");

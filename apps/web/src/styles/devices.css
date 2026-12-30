@@ -200,16 +200,9 @@
   z-index: 1100;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid;
-  border-radius: 10px;
-  padding: 4px;
-  box-sizing: border-box;
-  font: var(--ant-font-size)/1.5 var(--mamep-font-ui);
   font-variant-numeric: tabular-nums;
 }
-.device-candidates [role="option"] { padding: 7px 10px; cursor: pointer; border-radius: 6px; overflow-wrap: anywhere; }
-.device-candidates [role="option"]:hover { background: var(--mamep-bg-hover); }
-.device-candidates [aria-selected=true] { background: var(--ant-color-primary-bg); box-shadow: inset 3px 0 var(--mamep-focus-ink,Highlight); }
+.device-candidates [role="option"] { overflow-wrap: anywhere; }
 
 @media (max-width: 1023px) {
   .device-browser button, .device-manager button {min-height:36px;}
@@ -232,7 +225,7 @@
 .device-anchor {position:absolute;inset:0;pointer-events:none;}
 .device-detail {max-height: min(60vh,420px);width:min(310px,78vw);overflow:auto;overflow-wrap:anywhere;}
 .device-detail header {display:flex;justify-content:space-between;align-items:center;}
-.device-detail [data-current=true],.device-candidates [data-current=true]{font-weight:600;color:var(--mamep-accent-ink);background:var(--ant-color-primary-bg);}
+.device-detail [data-current=true]{font-weight:600;color:var(--mamep-accent-ink);background:var(--ant-color-primary-bg);}
 .device-reference {padding:6px 9px;color:var(--ant-color-text-secondary);}
 .register-table__device-label > input ~ .device-info-wrap {display:none;}
 @media (prefers-reduced-motion:no-preference) {

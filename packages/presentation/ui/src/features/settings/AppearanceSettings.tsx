@@ -65,7 +65,6 @@ export function AppearanceSettings({ host }: { host: AppHost | null }) {
       <div className="settings-field">
         <Typography.Text>{t("settings.themeColor")}</Typography.Text>
         <Select
-          classNames={{ popup: { root: "settings-select-popup" } }}
           aria-label={t("settings.themeColor")}
           value={themePrimary ?? DEFAULT_THEME_COLOR_ID}
           onChange={(value) =>
@@ -102,7 +101,6 @@ export function AppearanceSettings({ host }: { host: AppHost | null }) {
       <div className="settings-field">
         <Typography.Text>{t("settings.language")}</Typography.Text>
         <Select<"en-US" | "zh-CN">
-          classNames={{ popup: { root: "settings-select-popup" } }}
           data-testid="settings-language-select"
           aria-label={t("settings.language")}
           title=""

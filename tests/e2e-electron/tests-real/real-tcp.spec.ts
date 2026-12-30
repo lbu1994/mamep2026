@@ -1,3 +1,4 @@
+import { openConnectionSettings } from "@mamep2026/e2e-fixtures/desktop-app";
 import { expectCommFrame } from "@mamep2026/e2e-fixtures/comm-log";
 import { expectWriteVerify, setRadixHex, setWriteVerify } from "@mamep2026/e2e-fixtures/register-menus";
 /**
@@ -65,14 +66,14 @@ let page: Page;
 let userDataDir: string | undefined;
 const consoleErrors: string[] = [];
 
-/** 打开底部通信日志；桌面端默认可能折叠，移动端则由布局自行展开。 */
+/** 桌面隐藏底栏和窄屏抽屉共用悬浮入口。 */
 async function openCommLog(p: Page): Promise<void> {
-  await p.getByRole("tab", { name: /^(Comm Log|通信日志)$/ }).click();
-  const clear = p.getByRole("button", { name: /Clear|清空/i });
-  if (!(await clear.isVisible())) {
-    await p.locator(".bottom-panel__actions button").click();
-  }
-  await expect(clear).toBeVisible();
+  const launcher = p.getByRole("button", { name: /^(Expand panel|展开底栏)$/ });
+  const tab = p.getByRole("tab", { name: /^(Comm Log|通信日志)$/ });
+  await expect(launcher.or(tab).first()).toBeVisible();
+  if (await launcher.isVisible()) await launcher.click();
+  await tab.click();
+  await expect(p.locator(".bottom-panel:visible").getByRole("button", { name: /Clear|清空/i })).toBeVisible();
 }
 
 
@@ -446,12 +447,7 @@ test("断开连接 → Offline，重连 → Online（稳定性）", async () => 
   ).toBeVisible({ timeout: CONNECTED_TIMEOUT });
 
   // 重连：重新打开 Connection Settings，切 TCP 并重填（值仍来自 config）。
-  await page
-    .getByRole("button", { name: /^(Connection settings|连接设置)$/ })
-    .evaluate((el) => (el as HTMLElement).click());
-  await page.waitForSelector(".ant-modal-container:visible", {
-    timeout: 8000,
-  });
+  await openConnectionSettings(page);
   const modal = page.locator(".ant-modal-container:visible");
   const tcp = tcpConfig();
   const tcpProtocolItem = modal

@@ -1,5 +1,5 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import { expect, test } from "../helpers/test";
+import { expect, test, waitForModalSettled } from "../helpers/test";
 
 const url = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
@@ -15,13 +15,17 @@ test("单行顶栏与内容卡片对齐，打开多张表或收起侧栏不会�
   await expect(picker).toHaveCount(0);
   for (let i = 0; i < 5; i++) await addHoldingTable(page);
   await expect(picker).toBeVisible();
-  for (const width of [1920, 1366, 1024, 900, 390, 320]) {
+  for (const width of [1920, 1366, 1024, 900, 701, 700, 390, 370, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const active = header.getByRole("tab", { selected: true });
     await expect(active).toHaveAccessibleName("HOLDING REGISTERS 6");
     await expect(active).toBeInViewport({ ratio: 0.99 });
     await expect(active.locator(".sheet-tab__suffix")).toHaveText("6");
+    await expect(active.locator(".sheet-tab__suffix")).toBeInViewport({ ratio: 0.99 });
     await expect(header.locator(".connection-cluster__state")).toHaveText("Online");
+    const target = header.getByRole("button", { name: "Connection Settings" });
+    await expect(target).toBeInViewport({ ratio: 0.99 });
+    await expect(target.locator(".mamep-header__device")).toBeVisible({ visible: width > 700 });
     await expect(header.getByRole("button", { name: "Settings", exact: true })).toBeInViewport({ ratio: 0.99 });
     await expect.poll(() => card.evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(56);
     if (width >= 1024) {
@@ -36,6 +40,53 @@ test("单行顶栏与内容卡片对齐，打开多张表或收起侧栏不会�
     }
     expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   }
+});
+
+test("折叠侧栏后可用键盘打开连接设置，关闭后焦点返回且连接保持", async ({ page }) => {
+  const header = page.locator(".mamep-header");
+  await header.getByRole("button", { name: "Toggle sidebar" }).click();
+  await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
+  const target = header.getByRole("button", { name: "Connection Settings" });
+  await target.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Simulated device · Modbus RTU · Online");
+  await target.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Connection Settings" });
+  await waitForModalSettled(dialog);
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(target).toBeFocused();
+  await expect(header.getByRole("button", { name: "Online · Disconnect" })).toBeVisible();
+});
+
+test("极窄窗口使用深色和大字号时仍能识别活动表并操作连接", async ({ page }) => {
+  await addHoldingTable(page);
+  const header = page.locator(".mamep-header");
+  await header.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.locator(".settings-modal");
+  await waitForModalSettled(settings);
+  await settings.getByText("Dark", { exact: true }).click();
+  await settings.getByText("Large", { exact: true }).click();
+  await settings.locator(".ant-modal-close").click();
+  await expect(settings).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 720 });
+  const target = header.getByRole("button", { name: "Connection Settings" });
+  const active = header.getByRole("tab", { selected: true });
+  await expect(target).toHaveCSS("width", "44px");
+  await expect(active.locator(".sheet-tab__suffix")).toBeInViewport({ ratio: 0.99 });
+  await expect(header.getByRole("button", { name: "Switch tab" })).toBeInViewport({ ratio: 0.99 });
+  await expect(header).toHaveCSS("height", "52px");
+  const status = header.locator(".connection-cluster__button");
+  await status.click();
+  await expect(status).toHaveAccessibleName("Offline · Connect");
+  await target.click();
+  const dialog = page.getByRole("dialog", { name: "Connection Settings" });
+  await waitForModalSettled(dialog);
+  await expect(status).toHaveAttribute("data-conn-state", "disconnected");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await status.click();
+  await expect(status).toHaveAccessibleName("Online · Disconnect");
 });
 
 test("标签搜索支持键盘、无匹配、取消和窄屏关闭，关闭后表仍可重新打开", async ({ page }) => {

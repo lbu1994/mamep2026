@@ -7,6 +7,7 @@ type CommLogStoreHandle = {
   getState(): {
     commLog: { seq: number }[];
     appendCommLog(entry: Record<string, unknown>): void;
+    appendMessage(entry: Record<string, unknown>): void;
   };
 };
 
@@ -73,6 +74,38 @@ async function expectLatestLog(page: Page, seq: number): Promise<void> {
   );
   await expect(latest).toBeInViewport();
 }
+
+test("隐藏时继续接收日志，错误只提示一次，恢复原页签和自动滚动设置", async ({ page }) => {
+  await openApp(page);
+  await openCommLogTab(page);
+  const auto = page.getByRole("switch", { name: "Auto scroll" });
+  const hide = page.getByRole("button", { name: "Hide panel" });
+  const launcher = page.getByRole("button", { name: "Expand panel" });
+  await auto.click();
+  await hide.click();
+  await expect(launcher).toBeVisible();
+  await appendLogBatch(page, 1);
+  await expect(launcher.locator(".panel-launcher__dot")).toHaveCount(0);
+  await page.evaluate(() => {
+    const store = (window as unknown as { __mamepAppStore: CommLogStoreHandle }).__mamepAppStore;
+    store.getState().appendMessage({
+      timestamp: Date.now(), level: "error", messageKey: "messages.deviceDisconnected", detail: null,
+    });
+  });
+  await expect(launcher.locator(".panel-launcher__dot")).toBeVisible();
+  await expect(launcher).toHaveAccessibleDescription("Unread error");
+  await expect(page.locator(".bottom-panel")).toBeHidden();
+  await launcher.click();
+  await expect(auto).not.toBeChecked();
+  await expect(page.locator(".comm-log .log-row")).toHaveCount(1);
+  const messages = page.getByRole("tab", { name: /Messages/ });
+  await expect(messages.locator(".ant-badge-dot")).toBeVisible();
+  await messages.click();
+  await expect(page.locator(".message-list .log-row--error")).toBeVisible();
+  await hide.click();
+  await expect(launcher).toBeVisible();
+  await expect(launcher.locator(".panel-launcher__dot")).toHaveCount(0);
+});
 
 test("comm log follows sustained batches through the retention limit", async ({
   page,

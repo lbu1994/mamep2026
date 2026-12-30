@@ -10,6 +10,7 @@ import { initI18n } from "../../i18n";
 import { useAppStore } from "../../state/app-store";
 import type { AppHost, CommProperties } from "../../host/host";
 import { BottomPanel } from "./BottomPanel";
+import { PanelLauncher } from "../../app/PanelLauncher";
 import { makeHost } from "../../test/make-app-host";
 
 // BottomPanel 使用 App.useApp()（antd message），测试渲染必须包 <AntApp>。
@@ -186,19 +187,20 @@ describe("BottomPanel unseen error dot", () => {
         },
       },
       messages: [],
+      unreadPanelError: null,
       commLog: [],
     });
   });
 
   it("shows an antd Badge dot on the Messages tab when an unseen error arrives while on another tab", () => {
-    useAppStore.setState({ messages: [errorMessage()] });
+    useAppStore.getState().appendMessage(errorMessage());
     const { container } = renderPanel();
     expect(
       container.querySelector('.ant-badge-dot[data-show="true"]'),
     ).toBeTruthy();
   });
 
-  it("shows the dot when the panel is collapsed even if the Messages tab is active", () => {
+  it("隐藏时消息页也保留未读错误，恢复到消息页后再次隐藏不重复提醒", () => {
     useAppStore.setState({
       workspace: {
         ...useAppStore.getState().workspace,
@@ -208,12 +210,34 @@ describe("BottomPanel unseen error dot", () => {
           bottomPanelCollapsed: true,
         },
       },
-      messages: [errorMessage()],
     });
-    const { container } = renderPanel();
-    expect(
-      container.querySelector('.ant-badge-dot[data-show="true"]'),
-    ).toBeTruthy();
+    useAppStore.getState().appendMessage(errorMessage());
+    const launcher = <PanelLauncher visible onOpen={vi.fn()} />;
+    const view = render(launcher);
+    expect(view.container.querySelector(".panel-launcher__dot")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand panel" }).getAttribute("aria-description"))
+      .toBe("Unread error");
+    view.rerender(<AntApp><BottomPanel variant="drawer" visible={false} /></AntApp>);
+    expect(useAppStore.getState().unreadPanelError).not.toBeNull();
+    view.rerender(<AntApp><BottomPanel variant="drawer" visible /></AntApp>);
+    view.rerender(launcher);
+    expect(view.container.querySelector(".panel-launcher__dot")).toBeNull();
+  });
+
+  it("消息已满时仍能提示新错误，淘汰或清空错误后取消提示", () => {
+    const info = { ...errorMessage(), level: "info" as const };
+    const { appendMessage, clearMessages } = useAppStore.getState();
+    useAppStore.setState({ messages: Array(2000).fill(info) });
+    const error = errorMessage();
+    appendMessage(error);
+    expect(useAppStore.getState().messages).toHaveLength(2000);
+    expect(useAppStore.getState().unreadPanelError).toBe(error);
+    useAppStore.setState({ messages: [error, ...Array(1999).fill(info)] });
+    appendMessage(info);
+    expect(useAppStore.getState().unreadPanelError).toBeNull();
+    appendMessage(error);
+    clearMessages();
+    expect(useAppStore.getState().unreadPanelError).toBeNull();
   });
 
   it("does not show the dot while the Messages tab is open", async () => {
@@ -225,8 +249,8 @@ describe("BottomPanel unseen error dot", () => {
           activeBottomTab: "messages",
         },
       },
-      messages: [errorMessage()],
     });
+    useAppStore.getState().appendMessage(errorMessage());
     const { container } = renderPanel();
     await waitFor(() => {
       expect(
@@ -236,7 +260,7 @@ describe("BottomPanel unseen error dot", () => {
   });
 
   it("hides the dot after switching to the Messages tab", async () => {
-    useAppStore.setState({ messages: [errorMessage()] });
+    useAppStore.getState().appendMessage(errorMessage());
     const { container } = renderPanel();
     fireEvent.click(screen.getByRole("tab", { name: /Messages/i }));
     await waitFor(() => {

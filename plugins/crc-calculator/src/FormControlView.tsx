@@ -1,5 +1,4 @@
 import { useId } from "react";
-import Alert from "antd/es/alert";
 import Button from "antd/es/button";
 import Form from "antd/es/form";
 import Input from "antd/es/input";
@@ -7,7 +6,6 @@ import Select from "antd/es/select";
 import Switch from "antd/es/switch";
 import Progress from "antd/es/progress";
 import CopyOutlined from "@ant-design/icons/es/icons/CopyOutlined";
-import CheckOutlined from "@ant-design/icons/es/icons/CheckOutlined";
 import UploadOutlined from "@ant-design/icons/es/icons/UploadOutlined";
 import FunctionOutlined from "@ant-design/icons/es/icons/FunctionOutlined";
 import CalculatorOutlined from "@ant-design/icons/es/icons/CalculatorOutlined";
@@ -34,7 +32,6 @@ export function FormControlView({
     text,
     file,
     details,
-    error,
     progress,
     busy,
     configuring,
@@ -150,17 +147,6 @@ export function FormControlView({
             <FunctionOutlined aria-hidden />
             <span>{details}</span>
           </div>
-        )
-      );
-    case "error":
-      return (
-        error && (
-          <Alert
-            type="error"
-            showIcon
-            title={typeof error === "string" ? error : label(error)}
-            className="plugin-tool__error"
-          />
         )
       );
     case "progress":
@@ -293,10 +279,8 @@ function FieldGroup({
 
 function Result({ control, session, label }: TypedControl<"output">) {
   const prefix = useId();
-  const { outputs, copied, onCopy } = session;
+  const { outputs, onCopy } = session;
   const value = outputs[control.id];
-  const wasCopied =
-    value !== undefined && copied?.id === control.id && copied.value === value;
   const copy = control.copy;
   return (
     <div
@@ -324,16 +308,12 @@ function Result({ control, session, label }: TypedControl<"output">) {
         <Button
           size="small"
           type="text"
-          icon={wasCopied ? <CheckOutlined /> : <CopyOutlined />}
-          aria-label={label(
-            wasCopied
-              ? (copy.copiedAccessibleTitle ?? copy.copied)
-              : (copy.accessibleTitle ?? copy.title),
-          )}
+          icon={<CopyOutlined />}
+          aria-label={label(copy.accessibleTitle ?? copy.title)}
           disabled={value === undefined}
           onClick={() => value !== undefined && onCopy(control, value)}
         >
-          {label(wasCopied ? copy.copied : copy.title)}
+          {label(copy.title)}
         </Button>
       )}
     </div>

@@ -5,7 +5,7 @@ test.use({ locale: "en-US", colorScheme: "light" });
 
 test("text size, row height and theme survive workspace restore", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("http://localhost:5173/?mockTransport=1");
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
   await expect(page.locator(".ant-layout-header")).toContainText("Online", { timeout: 15000 });
   const row = page.locator(".ant-table-row").first();
   const data = row.locator('[data-register-cell="data"]');

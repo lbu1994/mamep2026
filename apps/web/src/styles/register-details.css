@@ -156,50 +156,18 @@
   border-color: var(--ant-color-error);
   color: var(--ant-color-error);
 }
-.register-type-menu.ant-cascader-dropdown {
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 10px;
-  overflow: hidden;
-}
 .register-type-menu .ant-cascader-menus { align-items: stretch; }
 .register-type-menu .ant-cascader-menu {
   box-sizing: border-box;
-  width: min(var(--register-type-width), calc(100dvw - 112px));
+  width: min(var(--register-type-width), calc(100dvw - 14px - 8.5em));
   min-width: 0;
   height: auto;
   max-height: min(320px, 48dvh);
-  padding: 4px;
 }
 .register-type-menu .ant-cascader-menu + .ant-cascader-menu {
-  width: 100px;
+  width: 8.5em;
   font-variant-numeric: tabular-nums;
 }
-.register-type-menu .ant-cascader-menu-item {
-  min-height: 32px;
-  padding: 4px 8px;
-  font: 400 var(--ant-font-size)/1.4 var(--mamep-font-ui);
-  border-radius: 6px;
-}
-.register-type-menu .ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled):not([data-current]) {
-  background: var(--ant-color-fill-tertiary);
-  color: var(--ant-color-text);
-}
-.register-type-menu .ant-cascader-menu-item[data-current]:not(.ant-cascader-menu-item-disabled) {
-  background: var(--ant-color-primary-bg);
-  color: var(--mamep-accent-ink);
-  font-weight: 600;
-}
-.register-type-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-.register-type-option > .anticon { flex: none; color: var(--ant-color-primary-text); }
-@media (max-width: 1023px) {
-  .register-type-menu .ant-cascader-menu-item { min-height: 44px; }
-}
-
 /* 数据字体角色：Register/Data 列（含表头与编辑态输入）使用等宽字体；
    Name/Comment/Type 与控件使用 UI 无衬线字体（antd 全局 fontFamily）。 */
 .register-table-tabs .register-table__cell--mono,

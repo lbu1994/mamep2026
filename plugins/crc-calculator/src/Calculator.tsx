@@ -6,6 +6,7 @@ import type { ViewDefinition } from "./model";
 import type { Services } from "./services";
 import { FormControlView } from "./FormControlView";
 import { useCalculator } from "./useCalculator";
+import { localize } from "./i18n";
 import "./plugin-tool.css";
 
 const sectionIcons: Record<string, React.ReactNode> = {
@@ -26,9 +27,7 @@ export function Calculator({
   const i18n = services.context.env;
   const session = useCalculator(services, pluginId, tool);
   const label = (value: ViewDefinition["title"]) =>
-    i18n.language.startsWith("zh")
-      ? (value["zh-CN"] ?? value["en-US"])
-      : value["en-US"];
+    localize(value, i18n.language);
   return (
     <section
       className="plugin-tool"

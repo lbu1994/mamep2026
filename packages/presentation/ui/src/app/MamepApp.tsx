@@ -43,7 +43,7 @@ const MAX_SIDEBAR_RATIO = 0.4;
 function DesktopSidebar({ model }: { model: ReturnType<typeof useWorkbench> }) {
   const { expandedSidebarWidth, setPanelLayout } = model.shellLayoutModel;
   const { sidebarBrand } = model.sidebarToolsModel;
-  const { sidebarNav, sidebarFooter } = model.sidebarModel;
+  const { sidebarNav } = model.sidebarModel;
   const sidebar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; x: number; width: number; max: number } | null>(null);
   const [width, setWidth] = useState<number | null>(null);
@@ -75,7 +75,6 @@ function DesktopSidebar({ model }: { model: ReturnType<typeof useWorkbench> }) {
       >
         {sidebarBrand}
         {sidebarNav}
-        {sidebarFooter}
       </div>
       <div
         role="separator"

@@ -148,6 +148,8 @@ export interface AppStoreState {
   undoStack: UndoEntry[];
   redoStack: UndoEntry[];
   messages: ApplicationMessage[];
+  unreadPanelError: ApplicationMessage | null;
+  commLogAutoScroll: boolean;
   commLog: CommunicationLogEntry[];
   traceWindows: Record<string, TraceWindowModel>;
   /** Back-to-front window order, independent of row ID spelling. */
@@ -343,6 +345,8 @@ export interface AppStoreState {
   appendMessage: (message: ApplicationMessage) => void;
   appendCommLog: (entry: CommunicationLogEntry) => void;
   clearMessages: () => void;
+  markPanelErrorsRead: () => void;
+  setCommLogAutoScroll: (enabled: boolean) => void;
   clearCommLog: () => void;
   setNotes: (notes: string) => void;
 

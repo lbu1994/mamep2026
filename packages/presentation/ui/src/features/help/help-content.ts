@@ -69,7 +69,9 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
     "en-US": md([
       "# Connection",
       "",
-      "Open **Connection settings** from the current connection card at the bottom of the sidebar. Choose the protocol and parameters, then click **Connect**. The header status control shows only the current state, such as **Offline**, **Connecting…**, or **Online**, using text and a semantic color.",
+      "Click the plug icon or device name in the top bar to open **Connection Settings**. On narrow screens, use the plug icon. Opening settings keeps the current connection active. Choose the protocol and parameters, then click **Connect**.",
+      "",
+      "Use the adjacent status button to connect, disconnect, or reconnect. Hover over it or focus it with Tab to see the available action.",
       "",
       "## Modbus RTU",
       "",
@@ -90,7 +92,9 @@ export const HELP_CONTENT: Record<HelpTabId, LocalizedText> = {
     "zh-CN": md([
       "# 连接",
       "",
-      "点击侧栏底部的「当前连接」卡片打开 **连接设置**。选择协议与参数后点击 **连接**。顶栏按钮显示 **未连接**、**连接中…** 或 **已连接** 等状态。将鼠标移到按钮上，或用 Tab 键聚焦按钮，即可查看当前可执行的操作。",
+      "点击顶栏的插头图标或设备名打开 **连接设置**。窄屏下只显示插头图标。打开设置不会断开当前连接。选择协议和参数后，点击 **连接**。",
+      "",
+      "旁边的状态按钮显示 **未连接**、**连接中…** 或 **已连接** 等状态。点击可连接、断开或重连。将鼠标移到按钮上或用 Tab 键聚焦，可查看当前能执行的操作。",
       "",
       "## Modbus RTU",
       "",

@@ -1,5 +1,5 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   calculatorView,
   install,
@@ -9,6 +9,25 @@ import {
   closeSettings,
   waitForBrowserSave,
 } from "../helpers";
+
+const invalidHex = "HEX requires complete byte pairs without a 0x prefix.";
+
+async function expectNotice(
+  page: Page,
+  level: "success" | "error",
+  text: string,
+  subject = "CRC Calculator",
+) {
+  const toast = page.locator(`.page-notification .ant-message-${level}`);
+  await expect(toast.locator(".message-content__body")).toHaveText(text);
+  await expect(toast.locator(".message-content__subject")).toHaveText(subject);
+  const record = page.locator(".message-list .log-row").filter({ hasText: text });
+  await expect(record).toHaveCount(1);
+  await expect(record.locator(".log-row__level")).toHaveText(level);
+  await expect(record.locator(".message-content__subject")).toHaveText(subject);
+  await expect(record.locator(".message-content__body")).toHaveText(text);
+  await expect(calculatorView(page).getByRole("alert")).toHaveCount(0);
+}
 
 test("the calculator and register tables share the tab bar and content card", async ({ page }) => {
   await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
@@ -91,11 +110,7 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
   await calculatorView(page)
     .getByRole("button", { name: "Calculate", exact: true })
     .click();
-  await expect(
-    calculatorView(page)
-      .getByRole("region", { name: "CRC Calculator", exact: true })
-      .getByRole("alert"),
-  ).toContainText("complete byte pairs");
+  await expectNotice(page, "error", invalidHex);
   await checkCalculation(page);
   await waitForBrowserSave(page);
   await page.reload();
@@ -126,6 +141,39 @@ test("installed calculator keeps one tab, calculates, validates and restores inp
     0,
   );
   expect(errors).toEqual([]);
+});
+
+test("the calculator fills the tab and gives extra height to the editor", async ({ page }) => {
+  await page.setViewportSize({ width: 1420, height: 851 });
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
+  await install(page);
+  await openCalculator(page);
+  await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  await expect(page.locator(".sheet-sidebar__tools")).toBeHidden();
+
+  const tool = calculatorView(page);
+  const region = tool.getByRole("region", { name: "CRC Calculator", exact: true });
+  const results = tool.getByRole("region", { name: "Results", exact: true });
+  const editor = tool.getByLabel("Input data", { exact: true });
+  await expect.poll(async () => {
+    const area = await region.boundingBox();
+    const card = await results.boundingBox();
+    if (!area || !card) return Infinity;
+    return Math.max(
+      Math.abs(card.x - area.x),
+      Math.abs(area.x + area.width - card.x - card.width),
+      Math.abs(area.y + area.height - card.y - card.height),
+    );
+  }).toBeLessThanOrEqual(20);
+
+  const height = await editor.evaluate((element) => element.clientHeight);
+  await page.setViewportSize({ width: 1420, height: 1051 });
+  await expect.poll(() => editor.evaluate((element) => element.clientHeight))
+    .toBeGreaterThanOrEqual(height + 199);
+  await page.setViewportSize({ width: 1420, height: 460 });
+  await results.scrollIntoViewIfNeeded();
+  await expect(results).toBeInViewport({ ratio: 0.99 });
 });
 
 test("format capsules support keyboard selection and keep the result in sync", async ({ page }) => {
@@ -171,6 +219,10 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await expect(
     calculatorView(page).getByRole("button", { name: "Choose file" }),
   ).toBeVisible();
+  await calculatorView(page)
+    .getByRole("button", { name: "Calculate", exact: true })
+    .click();
+  await expectNotice(page, "error", "Choose a file first.");
   const chooser = page.waitForEvent("filechooser");
   await calculatorView(page)
     .getByRole("button", { name: "Choose file" })
@@ -212,6 +264,41 @@ test("binary file input preserves bytes and supports cancellation", async ({
   await expect(
     calculatorView(page).getByLabel("HEX", { exact: true }),
   ).toHaveValue("");
+});
+
+test("repeated invalid edits and clipboard failure use host notifications", async ({ page }) => {
+  await page.goto(`http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`);
+  await expect(page.locator('[data-startup-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
+  await install(page);
+  await checkCalculation(page);
+  const tool = calculatorView(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: () => Promise.reject(new Error("Clipboard access denied")),
+    });
+  });
+  await tool.getByRole("button", { name: "Copy HEX", exact: true }).click();
+  await expectNotice(page, "error", "Could not copy. Select the result and copy it manually.");
+  await expect(tool.getByLabel("HEX", { exact: true })).toHaveValue("4B37");
+
+  const algorithm = tool.getByLabel("Algorithm", { exact: true });
+  await algorithm.click();
+  await algorithm.fill("Custom");
+  await tool.getByTitle("Custom", { exact: true }).click();
+  const init = tool.getByLabel("INIT (HEX)", { exact: true });
+  const invalidInit = "INIT must be a HEX value within the selected width.";
+  await init.fill("Z");
+  await expectNotice(page, "error", invalidInit);
+  await init.fill("ZZ");
+  const calculate = tool.getByRole("button", { name: "Calculate", exact: true });
+  await expect(calculate).toBeEnabled();
+  await init.fill("0000");
+  await calculate.click();
+  await expect(tool.getByLabel("HEX", { exact: true })).toHaveValue("BB3D");
+  const failures = page.locator(".message-list .log-row").filter({ hasText: invalidInit });
+  await expect(failures).toHaveCount(1);
+  await init.fill("Z");
+  await expect(failures).toHaveCount(2);
 });
 
 test("custom parameters and theme tokens work in a narrow layout", async ({
@@ -273,10 +360,10 @@ test("custom parameters and theme tokens work in a narrow layout", async ({
     await fontSize(results.getByLabel("HEX", { exact: true })),
   ).toBeGreaterThan(await fontSize(results.getByLabel("BIN", { exact: true })));
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await results.getByRole("button", { name: "Copy HEX", exact: true }).click();
-  await expect(
-    results.getByRole("button", { name: "Copied HEX", exact: true }),
-  ).toBeVisible();
+  const copy = results.getByRole("button", { name: "Copy HEX", exact: true });
+  await copy.click();
+  await expectNotice(page, "success", "Copied HEX");
+  await expect(copy).toBeEnabled();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     "BB3D",
   );
@@ -396,9 +483,7 @@ test("switching to Chinese localizes the active calculator and its validation er
   await calculatorView(page)
     .getByRole("button", { name: "Calculate", exact: true })
     .click();
-  await expect(
-    calculatorView(page).locator(".plugin-tool").getByRole("alert"),
-  ).toContainText("complete byte pairs");
+  await expectNotice(page, "error", invalidHex);
   await openSettings(page);
   await page
     .locator(".settings-modal")
@@ -406,7 +491,7 @@ test("switching to Chinese localizes the active calculator and its validation er
     .click();
   await page.getByTestId("settings-language-select").click();
   await page
-    .locator(".settings-select-popup")
+    .locator(".ant-select-dropdown:visible")
     .getByText("中文", { exact: true })
     .click();
   await closeSettings(page);
@@ -414,10 +499,19 @@ test("switching to Chinese localizes the active calculator and its validation er
     name: "CRC 计算器",
     exact: true,
   });
-  await expect(tool.getByRole("alert")).toContainText(
-    "HEX 输入须每两位组成一个字节，请去掉 0x 前缀。",
-  );
   await expect(tool.getByRole("heading", { name: "计算结果" })).toBeVisible();
+  const notices = page
+    .locator(".message-list .message-content")
+    .filter({ has: page.locator(".message-content__subject", { hasText: /^CRC / }) })
+    .locator(".message-content__body");
+  await expect(notices).toHaveText([invalidHex]);
+  await tool.getByRole("button", { name: "计算", exact: true }).click();
+  await expectNotice(
+    page,
+    "error",
+    "HEX 输入须每两位组成一个字节，请去掉 0x 前缀。",
+    "CRC 计算器",
+  );
   await tool
     .getByLabel("输入数据", { exact: true })
     .fill("31 32 33 34 35 36 37 38 39");

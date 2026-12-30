@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CheckOutlined, DownOutlined } from "@ant-design/icons";
+import { DownOutlined } from "@ant-design/icons";
 import { Select } from "../body/DeferredSelect";
 import type { useRegisterTable } from "../../hooks/useRegisterTable";
 
@@ -46,12 +46,6 @@ export function TableHeading({ model }: { model: ReturnType<typeof useRegisterTa
               listItemHeight={addressOptionHeight}
               listHeight={addressOptionHeight * 6}
               styles={{ popup: { listItem: { height: addressOptionHeight } } }}
-              optionRender={({ value, label }) => (
-                <span className="table-address-option">
-                  <span>{label}</span>
-                  {value === slaveAddress && <CheckOutlined aria-hidden />}
-                </span>
-              )}
               suffixIcon={<DownOutlined aria-hidden />}
               aria-label={activeProtocol === "tcp" ? t("table.unitId") : t("table.slaveAddress")}
               showSearch={{ optionFilterProp: "label" }}

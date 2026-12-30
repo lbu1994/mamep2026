@@ -124,7 +124,6 @@ const control = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("details"), visibleWhen }).strict(),
   z.object({ type: z.literal("progress"), visibleWhen }).strict(),
-  z.object({ type: z.literal("error"), visibleWhen }).strict(),
   z
     .object({
       type: z.literal("output"),
@@ -137,7 +136,6 @@ const control = z.discriminatedUnion("type", [
           title,
           copied: title,
           accessibleTitle: title.optional(),
-          copiedAccessibleTitle: title.optional(),
           failed: title,
         })
         .strict()

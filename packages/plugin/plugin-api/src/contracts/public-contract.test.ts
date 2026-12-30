@@ -51,6 +51,7 @@ describe("公开插件契约", () => {
       "definePlugin",
       "devicePduSchema",
       "encodeToolBytes",
+      "isPageThemeSnapshot",
     ]);
     expectTypeOf<keyof sdk.PluginContributions>().toEqualTypeOf<
       (typeof names)[number]

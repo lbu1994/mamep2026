@@ -1,8 +1,9 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import Splitter from "antd/es/splitter";
 import { AppHeader } from "./AppHeader";
 import { SheetTabs } from "./SheetTabs";
-import { COLLAPSED_BOTTOM_PANEL_HEIGHT } from "./hooks/shell-layout";
+import { PanelLauncher } from "./PanelLauncher";
+import { useOpenedOnce } from "../shared/overlay/opened-once";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
 const RecoveryBanner = lazy(() =>
@@ -24,6 +25,9 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
     setDragPanelHeight,
     setPanelLayout,
     isMobileLayout,
+    mobilePanelOpen,
+    launcher,
+    setMobilePanelOpen,
     bottomPanelCollapsed,
     minPanelHeight,
     dragPanelHeight,
@@ -31,6 +35,17 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
     setMinPanelHeight,
   } = model.shellLayoutModel;
   const { workspaceRecovery, bottomPanelReady } = model.shellStartupModel;
+  const docked = !isMobileLayout && !bottomPanelCollapsed;
+  // 首次显示前不加载底栏；已打开的插件由自身 retention 决定隐藏时是否销毁。
+  const panelMounted = useOpenedOnce(docked && bottomPanelReady);
+  const restoreFocus = useRef(false);
+  const focusTabRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!docked && restoreFocus.current) {
+      restoreFocus.current = false;
+      launcher.current?.focus({ preventScroll: true });
+    }
+  }, [docked, launcher]);
   return (
     <div className="mamep-body">
       <AppHeader model={model} setTabSlot={setTabSlot} />
@@ -41,6 +56,7 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
         </Suspense>
       )}
       <Splitter
+        className={docked ? "workspace--docked" : "workspace--undocked"}
         orientation="vertical"
         style={{ flex: 1, minHeight: 0 }}
         classNames={{ dragger: "bottom-panel__resize" }}
@@ -61,22 +77,39 @@ export function AppWorkspace({ model }: { model: ReturnType<typeof useWorkbench>
           }
         }}
       >
-        <Splitter.Panel>
+        <Splitter.Panel className="workspace-content">
           <SheetTabs model={model} tabSlot={tabSlot} />
+          <PanelLauncher
+            ref={launcher}
+            visible={isMobileLayout ? !mobilePanelOpen : bottomPanelCollapsed}
+            onOpen={() => {
+              if (isMobileLayout) setMobilePanelOpen(true);
+              else {
+                focusTabRef.current = true;
+                setPanelLayout({ bottomPanelCollapsed: false });
+              }
+            }}
+          />
         </Splitter.Panel>
-        {!isMobileLayout && (
+        {!isMobileLayout && (docked || panelMounted) && (
           <Splitter.Panel
-            size={
-              bottomPanelCollapsed
-                ? COLLAPSED_BOTTOM_PANEL_HEIGHT
-                : Math.max(minPanelHeight, dragPanelHeight ?? bottomPanelHeight)
-            }
-            resizable={!bottomPanelCollapsed}
-            {...(bottomPanelCollapsed ? {} : { min: minPanelHeight, max: "60%" })}
+            className="workspace-bottom"
+            size={docked ? Math.max(minPanelHeight, dragPanelHeight ?? bottomPanelHeight) : 0}
+            resizable={docked}
+            min={docked ? minPanelHeight : 0}
+            max="60%"
           >
-            {bottomPanelReady && (
+            {panelMounted && (
               <Suspense fallback={null}>
-                <BottomPanel onMinHeightChange={setMinPanelHeight} />
+                <BottomPanel
+                  visible={docked}
+                  onMinHeightChange={setMinPanelHeight}
+                  focusTabRef={focusTabRef}
+                  onHide={() => {
+                    restoreFocus.current = true;
+                    setPanelLayout({ bottomPanelCollapsed: true });
+                  }}
+                />
               </Suspense>
             )}
           </Splitter.Panel>

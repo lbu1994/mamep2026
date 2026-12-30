@@ -252,6 +252,7 @@ const SHARED_RUNTIME_PATTERNS: readonly RegExp[] = [
   /\/use-sync-external-store\/(?:shim\/index\.js|cjs\/use-sync-external-store-shim\.production\.js)$/,
   /\/antd\/es\/theme\/(?:getDesignToken|index)\.js$/,
   /\/antd\/es\/theme\/themes\/(?:compact\/(?:genCompactSizeMapToken|index)|dark\/(?:colorAlgorithm|colors|index))\.js$/,
+  /\/ui-theme\/src\/menu-theme\.ts$/,
   /\/antd\/es\/badge\//,
   /\/antd\/es\/popover\//,
   /\/antd\/es\/_util\/getRenderPropValue\.js$/,

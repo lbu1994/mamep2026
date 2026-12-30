@@ -16,10 +16,12 @@ import { useWorkspaceTransfer } from "../../features/workspace/workspace-transfe
 interface AppShortcutLayerProps {
   /** 打开帮助弹窗（MamepApp 经 store.helpModalOpen 控制，这里只是触发回调）。 */
   onOpenHelp: () => void;
+  openDrawer: ((open: boolean) => void) | undefined;
 }
 
 export function AppShortcutLayer({
   onOpenHelp,
+  openDrawer,
 }: AppShortcutLayerProps): React.ReactNode {
   const host = useAppStore((s) => s.host);
   const connectionState = useAppStore((s) => s.connectionState);
@@ -84,11 +86,13 @@ export function AppShortcutLayer({
       exportWorkspace: handleExportWorkspace,
       importWorkspace: handleImportWorkspace,
       toggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"),
-      focusCommLog: () =>
+      focusCommLog: () => {
         setPanelLayout({
           activeBottomTab: "commlog",
-          bottomPanelCollapsed: false,
-        }),
+          ...(!openDrawer && { bottomPanelCollapsed: false }),
+        });
+        openDrawer?.(true);
+      },
     };
   }, [
     openSheetIds,
@@ -104,6 +108,7 @@ export function AppShortcutLayer({
     setTheme,
     theme,
     setPanelLayout,
+    openDrawer,
     handleExportWorkspace,
     handleImportWorkspace,
   ]);

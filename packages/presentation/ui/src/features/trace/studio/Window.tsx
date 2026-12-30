@@ -43,6 +43,18 @@ export function Grip({
     />
   );
 }
+// 原生选择器先处理 Esc，避免同一次按键还关闭采样设置。
+function keepPickerEscapeLocal(event: React.KeyboardEvent) {
+  if (
+    event.key === "Escape" &&
+    event.target instanceof Element &&
+    CSS.supports?.("selector(select:open)") &&
+    event.target.closest("select:open")
+  ) {
+    event.stopPropagation();
+  }
+}
+
 interface Props {
   capture: Capture;
   layer: number;
@@ -129,13 +141,13 @@ export function Window({ capture, layer, number, keyboard, close, children, comp
         height: initial?.height,
         zIndex: 810 + layer,
       }}
+      onKeyDownCapture={keepPickerEscapeLocal}
       onPointerDownCapture={() => focusWindow(capture.id)}
       onFocusCapture={() => focusWindow(capture.id)}
       onKeyDown={(e) => {
         keyboard(e);
         if (e.key !== "Escape") e.stopPropagation();
-        if (e.isPropagationStopped()) return;
-        if (e.key === "Escape" && max) {
+        else if (!e.isPropagationStopped() && max) {
           setMax(false);
           e.stopPropagation();
         }

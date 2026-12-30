@@ -1,6 +1,3 @@
-/** 折叠时底部面板仅保留标签栏的高度（px）。 */
-export const COLLAPSED_BOTTOM_PANEL_HEIGHT = 40;
-
 export const OVERLAY_FOCUS_CONFIG = { focusable: { focusTriggerAfterClose: true } };
 
 /**

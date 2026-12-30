@@ -87,6 +87,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   undoStack: [],
   redoStack: [],
   messages: [],
+  unreadPanelError: null,
+  commLogAutoScroll: true,
   commLog: [],
   traceWindows: {},
   traceWindowOrder: [],

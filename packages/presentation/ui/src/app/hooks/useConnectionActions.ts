@@ -27,13 +27,26 @@ export function useConnectionActions(
   const connected = connectionState === "connected";
   // 连接状态规格：视觉只显示状态；action 仅用于可访问名称、标题和展示数据属性。
   const connSpec = connectionButtonSpec(connectionState);
-  const connectionStateLabel = t(connSpec.stateLabelKey);
   const headerStateLabel = t(connSpec.stateLabelKey, { context: "topbar" });
   const connectionActionLabel = connSpec.action === null ? null : t(connSpec.action.labelKey);
   const connectionControlLabel =
     connectionActionLabel === null
       ? headerStateLabel
       : `${headerStateLabel} · ${connectionActionLabel}`;
+
+  const liveConnection = connected ? host?.getCommProperties() : undefined;
+  const protocol = liveConnection?.protocol ?? connectionProfile?.protocol ?? "rtu";
+  const configuredTarget =
+    connectionProfile?.protocol === "tcp"
+      ? `${connectionProfile.host}:${connectionProfile.port}`
+      : selectedSerialHandle?.label || connectionProfile?.recentPortHint;
+  const portLabel = liveConnection?.portLabel || configuredTarget;
+  const target = host?.isMockMode
+    ? t("topbar.mockDevice")
+    : portLabel === "USB unknown:unknown"
+      ? t("connection.serialDevice")
+      : portLabel;
+  const deviceName = target || t("connection.noDeviceSelected");
 
   // Android 串口直连与连接设置弹窗使用同一个表协议。
   const directSheetProtocol = protocolForSheetType(
@@ -102,8 +115,8 @@ export function useConnectionActions(
   };
 
   return {
-    connected,
-    connectionStateLabel,
+    deviceName,
+    protocolLabel: protocol.toUpperCase(),
     connectionActionLabel,
     handleConnectToggle,
     connectionControlLabel,

@@ -21,7 +21,7 @@ async function addSheet(page: Page): Promise<void> {
   await addHoldingTable(page);
 }
 
-test("sidebar shows workspace and register-table sections plus footer", async ({
+test("侧栏保留表和追踪，连接设置只在顶栏显示", async ({
   page,
 }) => {
   await openApp(page);
@@ -29,7 +29,8 @@ test("sidebar shows workspace and register-table sections plus footer", async ({
   const sider = page.locator(".ant-layout-sider");
   await expect(sider).toContainText("Register tables");
   await expect(sider).toContainText("HOLDING REGISTERS 1");
-  await expect(sider.getByRole("button", { name: "Connection settings" })).toBeVisible();
+  await expect(sider.getByRole("button", { name: "Connection Settings" })).toHaveCount(0);
+  await expect(page.locator(".mamep-header").getByRole("button", { name: "Connection Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
   await settings.getByRole("tab", { name: "About", exact: true }).click();
@@ -48,7 +49,7 @@ test("sidebar panels and the active capsule follow the theme in the desktop and 
     const style = getComputedStyle(item, "::before");
     return [style.width, style.height, style.backgroundColor];
   });
-  await expect(panels).toHaveCount(3);
+  await expect(panels).toHaveCount(2);
   await expect(panels.nth(1)).toHaveAccessibleName("Trace");
   await expect(panels.nth(1).getByRole("button", { name: "New Trace" })).toBeVisible();
   await expect(panels.first()).toHaveCSS("background-color", "rgb(243, 246, 249)");
@@ -75,6 +76,7 @@ test("sidebar panels and the active capsule follow the theme in the desktop and 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open table list" }).click();
+  await expect(panels).toHaveCount(2);
   await expect(selected).toHaveCSS("height", "44px");
   await expect(selected).toHaveCSS("background-color", darkFill);
   await expect(panels.last()).toHaveCSS("background-color", "rgb(28, 37, 47)");

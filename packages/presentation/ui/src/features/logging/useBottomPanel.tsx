@@ -17,7 +17,7 @@ export function usePanelActions(
   logScrollModel: ReturnType<typeof useLogScroll>,
   panelExportModel: ReturnType<typeof usePanelExport>,
 ) {
-  const { activeTab, t, setSeenCount, setNotes, clearCommLog, host } = panelLayoutModel;
+  const { activeTab, t, setNotes, clearCommLog, host } = panelLayoutModel;
   const { autoScroll, changeAutoScroll } = logScrollModel;
   const { hasContent, handleCopy, handleExport } = panelExportModel;
   const tabActions = (
@@ -40,7 +40,6 @@ export function usePanelActions(
           icon={<ClearOutlined />}
           onClick={() => {
             if (activeTab === "messages") {
-              setSeenCount(0);
               useAppStore.getState().clearMessages();
             } else if (activeTab === "notes") setNotes("");
             else clearCommLog();

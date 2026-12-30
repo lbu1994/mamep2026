@@ -71,12 +71,13 @@ export function useShellLayout(
   // 移动端两个抽屉的开合（会话内状态，不入持久化）：返回键优先关它们（见 overlay-close）。
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
   // 移动抽屉在首次打开前不挂载，避免启动时为关闭状态构建两份侧栏/底部面板。
   const mobileSidebarMounted = useOpenedOnce(mobileSidebarOpen);
   const mobilePanelMounted = useOpenedOnce(mobilePanelOpen);
   useOverlayClose(settingsOpen, () => setSettingsOpen(false));
   useOverlayClose(mobileSidebarOpen, () => setMobileSidebarOpen(false));
-  useOverlayClose(mobilePanelOpen, () => setMobilePanelOpen(false));
+  useOverlayClose(isMobileLayout && mobilePanelOpen, () => setMobilePanelOpen(false));
   // Splitter 受控 size 拖拽过程缓冲：onResize 更新本地，onResizeEnd 才持久化到 panelLayout（避免高频写 store）。
   const [dragPanelHeight, setDragPanelHeight] = useState<number | null>(null);
   const [minPanelHeight, setMinPanelHeight] = useState(DEFAULT_BOTTOM_PANEL_HEIGHT);
@@ -106,6 +107,7 @@ export function useShellLayout(
     setMobileSidebarOpen,
     mobilePanelMounted,
     mobilePanelOpen,
+    launcher,
     setMobilePanelOpen,
     traceWindowKeys,
     settingsMounted,
