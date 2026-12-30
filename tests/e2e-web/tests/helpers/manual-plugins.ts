@@ -1,3 +1,4 @@
+import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 import { findPluginArtifact } from "@mamep2026/e2e-fixtures/plugin-projects";
 /**
  * Helpers for manual plugin installation in E2E tests.
@@ -23,18 +24,14 @@ export function pluginArtifact(pluginId: string, fileName: string): string {
 
 /** 打开 设置模态框的 Plugins 页签，返回插件管理区块定位器。 */
 export async function openPluginsSection(page: Page) {
-  if ((await page.locator(".settings-modal:visible").count()) === 0) {
+  const modal = page.locator(".settings-modal");
+  if (!(await modal.isVisible())) {
     await page
       .getByRole("button", { name: "Settings", exact: true })
       .evaluate((el) => (el as HTMLElement).click());
-    await page.waitForSelector(".settings-modal:visible", {
-      timeout: 15_000,
-    });
   }
-  await page
-    .locator(".settings-modal")
-    .getByRole("tab", { name: "Plugins" })
-    .click();
+  await waitForModalSettled(modal);
+  await modal.getByRole("tab", { name: "Plugins" }).click();
   const section = page.getByTestId("plugin-manager");
   await expect(section).toBeVisible();
   return section;

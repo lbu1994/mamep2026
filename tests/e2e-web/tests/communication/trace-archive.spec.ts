@@ -1,10 +1,19 @@
-import { test, expect, type Page } from "../helpers/test";
+import { test, expect, waitForModalSettled, type Page } from "../helpers/test";
 
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
 import { shot, start, traceUrl } from "./trace-fixture";
 test.use({ locale: "zh-CN" });
+async function historyAction(page: Page, name: "读取预览" | "打开分析窗口") {
+  const dialog = page.getByRole("dialog", { name: "打开历史", exact: true });
+  await waitForModalSettled(dialog);
+  // 加载结束后，正在退场的图标仍可能将 loading 加入按钮的无障碍名称。
+  const button = dialog.getByRole("button").filter({ hasText: new RegExp(`^${name}$`) });
+  await expect(button).not.toHaveClass(/\bant-btn-loading\b/);
+  await button.click();
+}
+
 async function download(page: Page, ext: string) {
   const done = page.waitForEvent("download");
   await page.locator(".ant-modal-footer .ts-download").click();
@@ -39,10 +48,9 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
   const source = await download(page, "mtrace");
   await button("打开历史").click();
   const input = page.locator(".ant-modal input[type=file]");
-  const modal = (name: string) => page.locator(".ant-modal").getByRole("button", { name, exact: true });
   await input.setInputFiles(source);
-  await modal("读取预览").click();
-  await modal("打开分析窗口").click();
+  await historyAction(page, "读取预览");
+  await historyAction(page, "打开分析窗口");
   const offline = page.locator(".ts-window").last();
   const action = (name: string) => offline.getByRole("button", { name, exact: true }).first();
   await expect(offline.locator(".ts-state")).toHaveText("离线分析");
@@ -60,10 +68,10 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
     view,
     { ...source, name: "relocated.mtrace", buffer: source.buffer.subarray(0, source.buffer.length - 15) },
   ]);
-  await modal("读取预览").click();
+  await historyAction(page, "读取预览");
   await expect(page.locator(".ant-modal")).toContainText("记录不完整");
   await shot(page, "recover");
-  await modal("打开分析窗口").click();
+  await historyAction(page, "打开分析窗口");
   await expect(page.locator(".ts-window")).toHaveCount(3);
   await offline.press("Control+g");
   await offline.getByLabel("目标位置").fill("5");
@@ -92,20 +100,20 @@ test("Preview third-party CSV time errors and map channels after column 32", asy
   const dialog = page.locator(".ant-modal");
   await dialog.locator("select").nth(1).selectOption("0");
   await dialog.locator(".th-columns label").last().click();
-  await dialog.getByText("读取预览", { exact: true }).click();
+  await historyAction(page, "读取预览");
   await expect(dialog).toContainText("时间缺失");
   await shot(page, "csv-preview");
   await dialog.getByText("按时间稳定排序", { exact: false }).click();
-  await dialog.getByText("读取预览", { exact: true }).click();
+  await historyAction(page, "读取预览");
   await expect(dialog).toContainText("异常数据");
-  await dialog.getByText("打开分析窗口", { exact: true }).click();
+  await historyAction(page, "打开分析窗口");
   await expect(page.locator(".ts-window").last()).toContainText("CH34");
   await page.locator(".ts-window").last().getByRole("button", { name: "打开历史" }).click();
   await expect(dialog.locator(".th-columns label").last().locator("input")).toBeChecked();
   await dialog.locator("select").nth(1).selectOption("-1");
   await dialog.locator(".th-columns label").last().click();
-  await dialog.getByText("读取预览", { exact: true }).click();
-  await dialog.getByText("打开分析窗口", { exact: true }).click();
+  await historyAction(page, "读取预览");
+  await historyAction(page, "打开分析窗口");
   await expect(page.locator(".ts-window")).toHaveCount(3);
   await expect(page.locator(".ts-window").last().locator(".ts-readings")).not.toContainText("采样时间");
 });

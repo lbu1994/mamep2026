@@ -1,5 +1,11 @@
 import path from "node:path";
-import { expect, test, type Locator, type Page } from "@mamep2026/e2e-web/helpers/test";
+import {
+  expect,
+  test,
+  waitForModalSettled,
+  type Locator,
+  type Page,
+} from "@mamep2026/e2e-web/helpers/test";
 import { installPluginFile } from "@mamep2026/e2e-web/helpers/manual-plugins";
 
 test.use({ locale: "en-US" });
@@ -114,6 +120,7 @@ test("binds the device, matches typed rows and browses registers without communi
     })
     .click();
   const preview = page.locator(".device-preview");
+  await waitForModalSettled(preview);
   await preview
     .getByRole("button", {
       name: /^(Link only|Apply [0-9]+ changes?|Link device)$/,

@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { expect, test, type Page } from "../helpers/test";
+import { expect, test, waitForModalSettled, type Page } from "../helpers/test";
 import { installPluginFile } from "../helpers/manual-plugins";
 test.use({ locale: "en-US" });
 const url =
@@ -36,11 +36,12 @@ test.beforeEach(async ({ page }) => {
   await page
     .getByRole("menuitem", { name: "Motor monitor · 1.2.0", exact: true })
     .click();
-  await page
-    .locator(".device-preview")
+  const preview = page.locator(".device-preview");
+  await waitForModalSettled(preview);
+  await preview
     .getByRole("button", { name: "Link device", exact: true })
     .click();
-  await expect(page.locator(".device-preview")).toBeHidden();
+  await expect(preview).toBeHidden();
 });
 test("The linked device appears left of the address and the menu keeps its action label", async ({
   page,
@@ -119,6 +120,7 @@ test("Custom preview counts only applied fields and keeps a personal name", asyn
   await name.press("Enter");
   await command(page, "Match All Registers");
   const modal = page.locator(".device-preview");
+  await waitForModalSettled(modal);
   await modal.getByText("Custom fields", { exact: true }).click();
   await expect(
     modal.getByRole("button", { name: "Apply 0 changes" }),

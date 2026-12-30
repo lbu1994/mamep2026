@@ -1,3 +1,4 @@
+import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 import { expect, type Frame, type Page } from "@playwright/test";
 import path from "node:path";
 export type ToolPage = Page | Frame;
@@ -41,13 +42,15 @@ export async function waitForBrowserSave(page: ToolPage): Promise<void> {
 }
 
 export async function openSettings(page: ToolPage): Promise<void> {
-  if (await page.locator(".settings-modal:visible").count()) return;
-  const settings = page.getByRole("button", { name: /^(Settings|设置)$/ });
-  if (!(await settings.isVisible())) {
-    await page.getByRole("button", { name: /^(More|更多)$/ }).click();
+  const modal = page.locator(".settings-modal");
+  if (!(await modal.isVisible())) {
+    const settings = page.getByRole("button", { name: /^(Settings|设置)$/ });
+    if (!(await settings.isVisible())) {
+      await page.getByRole("button", { name: /^(More|更多)$/ }).click();
+    }
+    await settings.click();
   }
-  await settings.click();
-  await expect(page.locator(".settings-modal:visible")).toBeVisible();
+  await waitForModalSettled(modal);
 }
 export async function closeSettings(page: ToolPage): Promise<void> {
   await page.locator(".settings-modal .ant-modal-close").click();

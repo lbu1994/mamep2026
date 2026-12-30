@@ -114,6 +114,14 @@ export async function run(): Promise<void> {
   // 7. 面板关闭释放：连接 → 关闭面板 → 会话释放 → 可重连。
   await runPanelCloseRelease();
 
+  // 重开的 Webview 会在启动恢复后写回插件快照。先关闭它，避免覆盖下一个用例的宿主 RPC 写入。
+  const reopened = await vscode.commands.executeCommand<vscode.WebviewPanel | undefined>(
+    "mamep2026.debug:getPanel",
+  );
+  assert.ok(reopened, "panel should be open after reconnect");
+  reopened.dispose();
+  assert.strictEqual(await vscode.commands.executeCommand("mamep2026.debug:getPanel"), undefined);
+
   // 8. 宿主侧插件执行面：安装同进程插件 → 地址变换在 Extension Host 生效 → 卸载后不再生效。
   //    置于最后：本用例会改写插件存储（已自行清理，避免影响其它用例）。
   await runPluginHostLoop();

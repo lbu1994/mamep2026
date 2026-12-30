@@ -5,7 +5,13 @@ import {
   installPluginFile,
   openPluginsSection,
 } from "../helpers/manual-plugins";
-import { expect, test, type Locator, type Page } from "../helpers/test";
+import {
+  expect,
+  test,
+  waitForModalSettled,
+  type Locator,
+  type Page,
+} from "../helpers/test";
 
 const url =
   "http://localhost:" +
@@ -139,6 +145,7 @@ async function bind(page: Page, label: string) {
   await page.getByRole("menuitem", { name: /Select device/ }).hover();
   await page.getByRole("menuitem", { name: label, exact: true }).click();
   const preview = page.locator(".device-preview");
+  await waitForModalSettled(preview);
   await preview
     .getByRole("button", {
       name: /^(Link only|Apply [0-9]+ changes?|Link device)$/,
@@ -464,6 +471,7 @@ test.describe("Device workflows", () => {
     await edit(row, "name", "Bench current");
     await tableAction(page, "Match All Registers");
     const preview = page.locator(".device-preview");
+    await waitForModalSettled(preview);
     const records = preview.locator("tbody tr");
     await expect(records).toHaveCount(1);
     await preview.getByText("All", { exact: true }).click();

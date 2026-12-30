@@ -3,6 +3,7 @@ import { installWriteProbe } from "./autosave";
 
 export type { Locator, Page } from "@playwright/test";
 export { expect } from "@playwright/test";
+export { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
 
 /**
  * 带写入探针的 test：每个页面在脚本运行前安装 IndexedDB 写入探针，供 waitForAutosave 使用。

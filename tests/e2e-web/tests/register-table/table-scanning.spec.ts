@@ -67,7 +67,16 @@ test("读写与类型胶囊在不同宽度下保持行高，读取后数据右�
   await page.setViewportSize({ width: 1366, height: 900 });
   await expect(row).toHaveCSS("height", "39px");
   const data = row.locator('[data-column-key="data"] .register-table__editable-cell-value-wrap__text');
-  const rightEdge = () => data.evaluate((el) => el.getBoundingClientRect().right);
+  // 切换布局时虚拟行会重建。在同一次页面执行中定位并测量，避免读到已脱离文档的节点。
+  const rightEdge = async () => {
+    return data.evaluateAll((elements) => {
+      const rect = elements[0]?.getBoundingClientRect();
+      if (elements.length !== 1 || !rect?.width) throw new Error("Expected one measured Data cell");
+      return rect.right;
+    });
+  };
+  // 读取前文本为空，高度可以为零，检查承载它的单元格是否可见。
+  await expect(row.locator('[data-register-cell="data"]')).toBeVisible();
   const before = await rightEdge();
   await read.click();
   const result = row.getByRole("img", { name: "Read successful" });

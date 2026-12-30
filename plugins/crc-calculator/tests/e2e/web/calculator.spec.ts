@@ -26,6 +26,7 @@ test("the calculator and register tables share the tab bar and content card", as
     return {
       bar: await bar.evaluate((el) => ({ top: el.getBoundingClientRect().top, height: el.clientHeight })),
       card: await card.boundingBox(),
+      cardRadius: await card.evaluate((node) => getComputedStyle(node).borderRadius),
       background: await bar.evaluate((node) => getComputedStyle(node).backgroundColor),
       capsule: await selected.evaluate((node) => {
         const style = getComputedStyle(node);
@@ -34,7 +35,7 @@ test("the calculator and register tables share the tab bar and content card", as
     };
   }
 
-  await expect(card).toHaveCSS("border-radius", "12px");
+  await expect(card).toHaveCSS("border-radius", "14px");
   await expect(header).toHaveCSS("border-radius", "0px");
   await expect(card.locator(".register-table__summary")).toHaveCSS("border-radius", "0px");
   await expect(selected).toHaveCSS("border-radius", "999px");

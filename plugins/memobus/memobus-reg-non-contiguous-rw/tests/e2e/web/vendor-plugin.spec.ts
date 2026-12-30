@@ -136,7 +136,10 @@ test("an online browser reads register 1000 after install and reconnects after t
   );
   const toolbar = page.locator(".register-table__summary:visible");
   await page.setViewportSize({ width: 1388, height: 737 });
-  await page.getByRole("combobox", { name: "Type", exact: true }).first().click();
+  // 新表测得高度后会启用固定表头并重建表体，过早点击会丢失已打开的类型菜单。
+  const activeTable = page.locator(".register-table-tabs .ant-tabs-content-active");
+  await expect(activeTable.locator(".ant-table-header")).toBeVisible();
+  await activeTable.getByRole("combobox", { name: "Type", exact: true }).first().click();
   const typeMenu = page.locator(".register-type-menu:visible");
   await expect(typeMenu.getByRole("menuitemcheckbox", { name: "Binary" })).toBeVisible();
   await expect(typeMenu.getByRole("menuitemcheckbox", { name: "Bool" })).toHaveCount(0);
