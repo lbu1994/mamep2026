@@ -80,8 +80,6 @@ export function useShellLayout(
   // Splitter 受控 size 拖拽过程缓冲：onResize 更新本地，onResizeEnd 才持久化到 panelLayout（避免高频写 store）。
   const [dragPanelHeight, setDragPanelHeight] = useState<number | null>(null);
   const [minPanelHeight, setMinPanelHeight] = useState(DEFAULT_BOTTOM_PANEL_HEIGHT);
-  // 侧边栏宽度拖拽缓冲：与底部面板同模式，onResize 更新本地、onResizeEnd 才写 store。
-  const [dragSidebarWidth, setDragSidebarWidth] = useState<number | null>(null);
   const dragIndex = useRef<number | null>(null);
   const dragGroup = useRef<string | null>(null);
   // 侧边栏分组容器：antd Menu 无法通过 items 配置直接给 <li> 设 draggable，
@@ -118,9 +116,7 @@ export function useShellLayout(
     pendingBulkClose,
     setPendingBulkClose,
     setHelpOpen,
-    setDragSidebarWidth,
     sidebarCollapsed,
-    dragSidebarWidth,
     expandedSidebarWidth,
     sidebarListRef,
     sidebarRenamingSheetId,

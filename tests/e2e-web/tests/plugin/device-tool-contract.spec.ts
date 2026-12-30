@@ -17,9 +17,50 @@ async function confirmInstall(page: Page): Promise<void> {
   await install.evaluate((el) => (el as HTMLElement).click());
 }
 
-test("device-only installation keeps its exchange across an unrelated install, cancels, exports bytes and uninstalls", async ({
-  page,
-}) => {
+test("device page keeps its frame and read result across sidebar and viewport changes", async ({ page }) => {
+  await openDeviceWithResult(page);
+  const iframe = page.locator('iframe[title="Neutral device"]');
+  const original = await iframe.elementHandle();
+  const result = iframe.contentFrame().locator("output");
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  const sidebar = page.locator(".mamep-main > .sheet-sidebar");
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("Missing browser viewport");
+
+  async function checkResult() {
+    expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(result).toHaveText("Received response");
+  }
+
+  await toggle.click();
+  await expect(sidebar).toHaveCount(0);
+  await checkResult();
+  await toggle.click();
+  await expect(sidebar).toBeVisible();
+  await checkResult();
+  await page.setViewportSize({ ...viewport, width: 1024 });
+  await expect(sidebar).toBeVisible();
+  await page.setViewportSize({ ...viewport, width: 1023 });
+  await expect(page.locator(".mamep-header__menu")).toBeVisible();
+  await checkResult();
+  await page.setViewportSize(viewport);
+  await expect(sidebar).toBeVisible();
+  await checkResult();
+
+  // Jump directly into the plugin frame before the sidebar can follow the pointer.
+  const handle = await page.locator(".sidebar-panel__resize").boundingBox();
+  const frame = await iframe.boundingBox();
+  if (!handle || !frame) throw new Error("Missing sidebar handle or plugin frame");
+  const y = frame.y + frame.height / 2;
+  await page.mouse.move(handle.x + handle.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width / 2, y);
+  await page.mouse.up();
+  await expect(sidebar).toHaveCSS("width", `${Math.floor(viewport.width * 0.4)}px`);
+  await checkResult();
+});
+
+async function openDeviceWithResult(page: Page) {
   await page.goto(
     "http://localhost:" +
       (process.env.MAMEP_E2E_PORT ?? "5173") +
@@ -103,6 +144,13 @@ test("device-only installation keeps its exchange across an unrelated install, c
   await expect(
     view.getByText("Received response", { exact: true }),
   ).toBeVisible();
+  return { view, open };
+}
+
+test("device-only installation keeps its exchange across an unrelated install, cancels, exports bytes and uninstalls", async ({
+  page,
+}) => {
+  const { view, open } = await openDeviceWithResult(page);
   await view.getByRole("tab", { name: "HEX", exact: true }).click();
   await expect(view.locator(".device-tool__code")).toHaveText("00 FF 80");
   await view.getByRole("tab", { name: "Files", exact: true }).click();

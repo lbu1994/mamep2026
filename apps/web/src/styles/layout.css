@@ -70,19 +70,23 @@ body {
 }
 
 .mamep-main {
-  /* 主区域现为水平 Splitter（侧边栏可拖宽）：作为外层 Layout 列的方向弹性项，
-     Splitter 自身负责 display:flex；flex:1 填满 Header 以下剩余高度。 */
+  display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
 
+.mamep-main > .sheet-sidebar {
+  flex: none;
+  overflow: hidden;
+}
+
 .mamep-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  /* Splitter 面板并非 flex 容器，height:100% 确保内容被面板高度约束（同 .register-table-wrap 先例） */
   height: 100%;
   overflow: hidden;
 }

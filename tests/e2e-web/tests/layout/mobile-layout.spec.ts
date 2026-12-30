@@ -3,7 +3,7 @@ import { openCommandMenu, setRadixHex } from "@mamep2026/e2e-fixtures/register-m
  * 移动布局 E2E。
  *
  * 浏览器端以 900×800 视口（< 1024 断点）验证移动布局：侧栏 → 左抽屉、底部面板 → 底部抽屉、
- * 移动端不渲染 Splitter 的侧栏/底部面板面板、表格横向滚动 + 固定前两列 + 行高 44。
+ * 移动端不渲染桌面侧栏和底部面板，表格横向滚动 + 固定前两列 + 行高 44。
  * 桌面（≥1024）行为由既有用例（1600×900 视口）守住，本文件不重复。
  */
 import type { Page } from "@playwright/test";
@@ -85,9 +85,9 @@ test("手机窄屏收起设备名称，活动标签与连接状态同排且不�
 test("移动布局：侧栏收起为左抽屉，选中表后自动关闭", async ({ page }) => {
   await openMobileApp(page);
 
-  // 常驻侧栏不渲染（移动端由抽屉承担），Splitter 的侧栏面板同样不在 DOM。
+  // The drawer replaces the desktop sidebar and its resize handle.
   await expect(page.locator(".sheet-sidebar")).toHaveCount(0);
-  // 单子面板的 Splitter 不渲染拖拽条（antd useResizable 循环 i < len-1）。
+  await expect(page.locator(".sidebar-panel__resize")).toHaveCount(0);
   await expect(page.locator(".mamep-main .ant-splitter-bar")).toHaveCount(0);
 
   // 汉堡按钮打开表列表抽屉。

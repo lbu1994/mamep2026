@@ -1,7 +1,7 @@
 import { App as AntApp } from "antd";
 import ConfigProvider from "antd/es/config-provider";
 import Layout from "antd/es/layout";
-import Splitter from "antd/es/splitter";
+import { useRef, useState, type PointerEvent } from "react";
 import { useAfterFirstPaint } from "./after-first-paint";
 import { AppStartupBootstrap } from "../startup";
 import { useAppStore } from "../state/app-store";
@@ -37,20 +37,81 @@ export function MamepApp(props: MamepAppProps = {}): React.ReactNode {
   return <MamepAppContent {...props} deferStartupContent={deferContent} />;
 }
 
+const MIN_SIDEBAR_WIDTH = 120;
+const MAX_SIDEBAR_RATIO = 0.4;
+
+function DesktopSidebar({ model }: { model: ReturnType<typeof useWorkbench> }) {
+  const { expandedSidebarWidth, setPanelLayout } = model.shellLayoutModel;
+  const { sidebarBrand } = model.sidebarToolsModel;
+  const { sidebarNav, sidebarFooter } = model.sidebarModel;
+  const sidebar = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ pointerId: number; x: number; width: number; max: number } | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  function resize(event: PointerEvent<HTMLDivElement>, commit: boolean) {
+    const start = drag.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const requested = start.width + Math.round(event.clientX - start.x);
+    const next = Math.max(MIN_SIDEBAR_WIDTH, Math.min(start.max, requested));
+    if (commit) {
+      drag.current = null;
+      setWidth(null);
+      if (next !== start.width) setPanelLayout({ sidebarWidth: next });
+    } else {
+      setWidth(next);
+    }
+  }
+
+  return (
+    <>
+      <div
+        ref={sidebar}
+        className="sheet-sidebar ant-layout-sider"
+        style={{
+          width: width ?? expandedSidebarWidth,
+          minWidth: MIN_SIDEBAR_WIDTH,
+          maxWidth: `${MAX_SIDEBAR_RATIO * 100}%`,
+        }}
+      >
+        {sidebarBrand}
+        {sidebarNav}
+        {sidebarFooter}
+      </div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        className="sidebar-panel__resize"
+        onPointerDown={(event) => {
+          const panel = sidebar.current;
+          if (!panel?.parentElement || event.button !== 0 || drag.current) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            width: panel.offsetWidth,
+            max: Math.floor(panel.parentElement.clientWidth * MAX_SIDEBAR_RATIO),
+          };
+        }}
+        onPointerMove={(event) => resize(event, false)}
+        onPointerUp={(event) => resize(event, true)}
+        onLostPointerCapture={(event) => {
+          if (drag.current?.pointerId !== event.pointerId) return;
+          drag.current = null;
+          setWidth(null);
+        }}
+      >
+        <span className="sidebar-panel__grip" aria-hidden="true" />
+      </div>
+    </>
+  );
+}
+
 function MamepAppContent(props: MamepAppProps): React.ReactNode {
   const model = useWorkbench(props);
   const { effectiveThemeConfig } = model.appThemeModel;
   const { shellBodyReady } = model.shellStartupModel;
-  const {
-    setDragSidebarWidth,
-    setPanelLayout,
-    isMobileLayout,
-    sidebarCollapsed,
-    dragSidebarWidth,
-    expandedSidebarWidth,
-  } = model.shellLayoutModel;
-  const { sidebarBrand } = model.sidebarToolsModel;
-  const { sidebarNav, sidebarFooter } = model.sidebarModel;
+  const { isMobileLayout, sidebarCollapsed } = model.shellLayoutModel;
   return (
     <ConfigProvider
       theme={effectiveThemeConfig}
@@ -60,41 +121,11 @@ function MamepAppContent(props: MamepAppProps): React.ReactNode {
       <AntApp>
         <Layout className="workbench-shell">
           {shellBodyReady ? (
-            <Splitter
-              orientation="horizontal"
-              className="mamep-main"
-              style={{ flex: 1, minHeight: 0, minWidth: 0 }}
-              classNames={{ dragger: "sidebar-panel__resize" }}
-              draggerIcon={<span className="sidebar-panel__grip" aria-hidden="true" />}
-              onResize={(sizes) => {
-                const w = sizes[0];
-                if (w !== undefined) setDragSidebarWidth(Math.round(w));
-              }}
-              onResizeEnd={(sizes) => {
-                const w = sizes[0];
-                if (w !== undefined) {
-                  setPanelLayout({ sidebarWidth: Math.round(w) });
-                  setDragSidebarWidth(null);
-                }
-              }}
-            >
-              {!isMobileLayout && !sidebarCollapsed && (
-                <Splitter.Panel
-                  key="sidebar"
-                  className="sheet-sidebar ant-layout-sider"
-                  size={dragSidebarWidth ?? expandedSidebarWidth}
-                  min={120}
-                  max="40%"
-                >
-                  {sidebarBrand}
-                  {sidebarNav}
-                  {sidebarFooter}
-                </Splitter.Panel>
-              )}
-              <Splitter.Panel key="workspace">
-                <AppWorkspace model={model} />
-              </Splitter.Panel>
-            </Splitter>
+            <div className="mamep-main">
+              {!isMobileLayout && !sidebarCollapsed && <DesktopSidebar model={model} />}
+              {/* Keep plugin frames mounted when the sidebar appears or disappears. */}
+              <AppWorkspace model={model} />
+            </div>
           ) : (
             <AppStartupBootstrap />
           )}

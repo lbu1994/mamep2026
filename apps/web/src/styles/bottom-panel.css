@@ -15,8 +15,7 @@
   touch-action: none;
 }
 
-.ant-splitter-bar > .bottom-panel__resize::before,
-.ant-splitter-bar > .sidebar-panel__resize::before {
+.ant-splitter-bar > .bottom-panel__resize::before {
   display: none;
 }
 
@@ -31,7 +30,7 @@
   writing-mode: vertical-rl;
 }
 .bottom-panel__resize:is(:hover, .ant-splitter-bar-dragger-active) .bottom-panel__grip,
-.sidebar-panel__resize:is(:hover, .ant-splitter-bar-dragger-active) .sidebar-panel__grip {
+.sidebar-panel__resize:is(:hover, :active) .sidebar-panel__grip {
   inline-size: 48px;
   background: var(--mamep-accent-ink);
 }
@@ -46,8 +45,22 @@
   }
 }
 .sidebar-panel__resize {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 12px;
+  margin-inline: -6px;
   cursor: col-resize;
   touch-action: none;
+}
+
+/* Keep fast drags over plugin frames in the host document. */
+.sidebar-panel__resize:active::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  cursor: col-resize;
 }
 
 .bottom-panel {
