@@ -167,10 +167,21 @@ test("the calculator fills the tab and gives extra height to the editor", async 
     );
   }).toBeLessThanOrEqual(20);
 
+  const readings = tool.locator(".plugin-tool__reading");
+  await expect(readings).toHaveCount(6);
+  const parameterOffsets = () =>
+    readings.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().top));
+  const offsets = await parameterOffsets();
+  const outputs = results.locator(".plugin-tool__output");
+  await expect(outputs).toHaveCount(3);
+  expect(await outputs.evaluateAll((items) =>
+    new Set(items.map((item) => item.getBoundingClientRect().top)).size,
+  )).toBe(1);
   const height = await editor.evaluate((element) => element.clientHeight);
   await page.setViewportSize({ width: 1420, height: 1051 });
   await expect.poll(() => editor.evaluate((element) => element.clientHeight))
     .toBeGreaterThanOrEqual(height + 199);
+  expect(await parameterOffsets()).toEqual(offsets);
   await page.setViewportSize({ width: 1420, height: 460 });
   await results.scrollIntoViewIfNeeded();
   await expect(results).toBeInViewport({ ratio: 0.99 });
