@@ -37,6 +37,7 @@ const names = [
   "panels",
   "protocols",
   "settingsPages",
+  "simulationGenerators",
   "tableTypes",
   "themes",
 ] as const;

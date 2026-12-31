@@ -47,6 +47,7 @@ import {
 import { handleInvoke, type IpcDeps } from "./ipc";
 import { ElectronSessionHost } from "./session-host";
 import { WorkspaceFileRepository } from "./workspace-file-repository";
+import { installSimulation, notifySimulation } from "./simulation";
 import { PluginFileStore } from "./plugin-file-store";
 import {
   deriveAllowedOrigins,
@@ -321,7 +322,10 @@ const ipcDeps: IpcDeps = {
   pluginStore: ensurePluginStore(),
   // 保存成功即同步宿主侧插件执行面：新增/卸载/启停插件后，
   // 主进程会话内的插件同步能力（codec / addressTransform）随之更新。
-  onPluginStoreSaved: () => ensureHostPlugins().sync(),
+  onPluginStoreSaved: () => {
+    notifySimulation();
+    return ensureHostPlugins().sync();
+  },
   hostPluginState: async (check) => {
     const runtime = ensureHostPlugins();
     await runtime.sync();
@@ -424,6 +428,12 @@ app.whenReady().then(() => {
     },
   );
 
+  installSimulation(
+    () => mainWindow,
+    RENDERER_INDEX,
+    path.join(__dirname, "preload.js"),
+    () => ensurePluginStore().load(true),
+  );
   ipcMain.handle(MAMEP_IPC_INVOKE_CHANNEL, handleInvokeEvent);
 
   // 宿主侧插件执行面：启动时同步一次（已安装的 same-process 插件立即生效）；

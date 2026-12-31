@@ -1,3 +1,4 @@
+import { SimulationLauncher } from "./SimulationLauncher";
 import { useDevices } from "../devices/state";
 import { AppearanceSettings } from "./AppearanceSettings";
 /** 应用设置按需加载。通用、插件与帮助共用一个模态框，偏好设置即时生效。 */
@@ -101,60 +102,10 @@ export function SettingsDrawer({
   const setHelpOpen = useAppStore((s) => s.setHelpModalOpen);
   const [settingsPage,setSettingsPage]=useSettingsPage(open);
   const setOpen = useAppStore((s) => s.setSettingsModalOpen);
-  const setWorkspace = useAppStore((s) => s.setWorkspace);
-  const appendMessage = useAppStore((s) => s.appendMessage);
   // Plugin settings pages load only after an explicit open.
   const settingsContributions = usePluginContributions<PageContribution>(
     host,
     "settingsPages",
-  );
-
-  const handleResetWorkspace = (): void => {
-    if (host === null || host === undefined) return;
-    void host.resetWorkspace().then((result) => {
-      if (result.ok) {
-        // Publish the reset workspace with all core types in one update.
-        setWorkspace(result.value);
-        useAppStore
-          .getState()
-          .setWorkspaceRecovery(host.getWorkspaceRecoveryInfo());
-        appendMessage({
-          timestamp: Date.now(),
-          level: "info",
-          messageKey: "messages.workspaceReset",
-          detail: null,
-        });
-      } else {
-        appendMessage({
-          timestamp: Date.now(),
-          level: "error",
-          messageKey: "messages.resetFailed",
-          params: { detail: result.error.code },
-          detail: result.error.code,
-        });
-      }
-    });
-  };
-
-  const workspaceTab = (
-    <div className="settings-fields">
-      <WorkspaceFileActions />
-      <div className="settings-field">
-        <span>{t("settings.restoreDefaults")}</span>
-        <SettingsConfirmation
-          title={t("settings.resetConfirmTitle")}
-          description={t("settings.resetConfirmContent")}
-          okText={t("settings.resetOk")}
-          cancelText={t("connection.cancel")}
-          okButtonProps={{ danger: true }}
-          onConfirm={() => void handleResetWorkspace()}
-        >
-          <Button danger icon={<UndoOutlined aria-hidden="true" />}>
-            {t("settings.resetWorkspace")}
-          </Button>
-        </SettingsConfirmation>
-      </div>
-    </div>
   );
 
   const performanceTab = showPerformanceSettings && performanceSettings && (
@@ -344,9 +295,9 @@ export function SettingsDrawer({
           {
             key: "workspace",
             label: t("help.tabWorkspace"),
-            children: workspaceTab,
+            children: <WorkspaceSettings host={host} />,
           },
-          {
+          ...(host?.simulation ? [] : [{
             key: "plugins",
             label: (
               <span
@@ -357,7 +308,7 @@ export function SettingsDrawer({
               </span>
             ),
             children: pluginsTab,
-          },
+          }]),
           ...(performanceTab
             ? [
                 {
@@ -411,4 +362,58 @@ function useSettingsPage(open: boolean) {
     setPage(value);
   }
   return [settingsPage, setSettingsPage] as const;
+}
+
+function WorkspaceSettings({ host }: { host: AppHost | null }) {
+  const { t } = useTranslation();
+  const setWorkspace = useAppStore((s) => s.setWorkspace);
+  const appendMessage = useAppStore((s) => s.appendMessage);
+  const handleResetWorkspace = (): void => {
+    if (host === null || host === undefined) return;
+    void host.resetWorkspace().then((result) => {
+      if (result.ok) {
+        // Publish the reset workspace with all core types in one update.
+        setWorkspace(result.value);
+        useAppStore
+          .getState()
+          .setWorkspaceRecovery(host.getWorkspaceRecoveryInfo());
+        appendMessage({
+          timestamp: Date.now(),
+          level: "info",
+          messageKey: "messages.workspaceReset",
+          detail: null,
+        });
+      } else {
+        appendMessage({
+          timestamp: Date.now(),
+          level: "error",
+          messageKey: "messages.resetFailed",
+          params: { detail: result.error.code },
+          detail: result.error.code,
+        });
+      }
+    });
+  };
+
+  return (
+    <div className="settings-fields">
+      {host?.openSimulation && <SimulationLauncher host={host} />}
+      <WorkspaceFileActions />
+      <div className="settings-field">
+        <span>{t("settings.restoreDefaults")}</span>
+        <SettingsConfirmation
+          title={t("settings.resetConfirmTitle")}
+          description={t("settings.resetConfirmContent")}
+          okText={t("settings.resetOk")}
+          cancelText={t("connection.cancel")}
+          okButtonProps={{ danger: true }}
+          onConfirm={() => void handleResetWorkspace()}
+        >
+          <Button danger icon={<UndoOutlined aria-hidden="true" />}>
+            {t("settings.resetWorkspace")}
+          </Button>
+        </SettingsConfirmation>
+      </div>
+    </div>
+  );
 }

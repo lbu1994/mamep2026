@@ -15,6 +15,7 @@ import {
   isFieldPerformanceSettingsVisible,
 } from "../performance/field-performance-config";
 import { scheduleAfterPaint } from "./main-thread-scheduler";
+import { isSimulationPage } from "../platform/simulation-mode";
 import { detectAppPlatform } from "../platform/platform-detect";
 
 // 完整界面由入口在 Host/Worker 启动后空闲预取；这里仅保留 lazy 边界，避免完整
@@ -22,6 +23,15 @@ import { detectAppPlatform } from "../platform/platform-detect";
 const MamepApp = lazy(() =>
   import("@mamep2026/ui/MamepApp").then((m) => ({ default: m.MamepApp })),
 );
+
+function SimulationFailure() {
+  const language = useAppStore((s) => s.workspace.preferences.language);
+  const detail = useAppStore((s) => s.messages.find((m) => m.messageKey === "messages.hostLoadFailed")?.detail);
+  return <main className="simulation-card" role="alert">
+    <strong>{language === "zh-CN" ? "无法启动仿真，请检查是否已经打开其他仿真页。" : "Cannot start simulation. Check for another open simulation page."}</strong>
+    <p>{detail}</p>
+  </main>;
+}
 
 const MOCK_FLAG = "mockTransport";
 const COMPAT_MISS_FLAG = "compatMiss";
@@ -129,7 +139,7 @@ export default function App(): React.ReactNode {
           globalObject: globalThis,
         });
         setShowPerformanceSettings(
-          platform === "browser" &&
+          !isSimulationPage() && platform === "browser" &&
             isFieldPerformanceSettingsVisible(window.location.search),
         );
         let performanceImport: Promise<
@@ -166,7 +176,7 @@ export default function App(): React.ReactNode {
             });
         };
         requestFieldPerformanceRef.current = ensureFieldPerformanceLoaded;
-        if (isFieldPerformanceOptInEnabled()) ensureFieldPerformanceLoaded();
+        if (!isSimulationPage() && isFieldPerformanceOptInEnabled()) ensureFieldPerformanceLoaded();
         const [
           { startAppHost },
           { createPlatformHostContext },
@@ -177,7 +187,7 @@ export default function App(): React.ReactNode {
           import("./store-sinks"),
         ]);
         if (controller.signal.aborted) return;
-        const serial = navigator.serial;
+        const serial = isSimulationPage() ? undefined : navigator.serial;
         // 浏览器兼容性检测输入（PRD §8.3 / §15.7）：默认真实环境；?compatMiss=1 强制缺失（dev）。
         const compatibilityEnv: CompatibilityEnv = isCompatMissMode()
           ? { serial: undefined, isSecureContext: true }
@@ -299,9 +309,8 @@ export default function App(): React.ReactNode {
     };
   }, []);
 
-  if (hostStatus === "assembling") {
-    return <AppStartupBootstrap />;
-  }
+  if (hostStatus === "assembling") return <AppStartupBootstrap />;
+  if (hostStatus === "failed" && isSimulationPage()) return <SimulationFailure />;
 
   return (
     <Suspense fallback={<AppStartupBootstrap />}>

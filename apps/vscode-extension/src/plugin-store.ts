@@ -65,14 +65,14 @@ export class GlobalStatePluginStore implements PluginStorePort {
   }
 
   /** Serialize reads and writes to keep the index consistent with its sources. */
-  load(): Promise<Result<PluginStoreData>> {
+  load(readOnly = false): Promise<Result<PluginStoreData>> {
     const read = this.pendingWrite.then(async (): Promise<Result<PluginStoreData>> => {
       try {
         if (this.recoveryRequired)
           throw new Error(
             "Plugin index restoration failed; retry save or restart the Extension Host",
           );
-        if (this.discardLegacy) {
+        if (!readOnly && this.discardLegacy) {
           await this.removeHistoricalSources();
           if (this.memento.get("mamep2026.plugins") !== undefined)
             await this.memento.update("mamep2026.plugins", undefined);
@@ -101,7 +101,7 @@ export class GlobalStatePluginStore implements PluginStorePort {
             });
           }
         }
-        if (!retired.length) await this.cleanup(parsed.value);
+        if (!readOnly && !retired.length) await this.cleanup(parsed.value);
         return ok({ schemaVersion: parsed.value.schemaVersion, plugins });
       } catch (cause) {
         return fail(storeError("PLUGIN_STORE_READ_FAILED", cause));

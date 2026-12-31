@@ -1,4 +1,5 @@
-import { memo, useId } from "react";
+import { memo, useId, useSyncExternalStore } from "react";
+import type { SimulationControls } from "@mamep2026/simulation";
 import type { RowId, SheetId } from "@mamep2026/domain";
 import { useAppStore } from "../../../state/app-store";
 import { writeRowById } from "../rows/row-io";
@@ -11,7 +12,9 @@ import { CellTooltip } from "./PollingCell";
 
 interface WriteCellProps {
   sheetId: SheetId;
-  writable: boolean;
+  simulation: SimulationControls | undefined;
+  address: number | undefined;
+  registerCount: number;
   rowId: RowId;
   rowNumber: number;
   addressDraft: string;
@@ -22,6 +25,30 @@ interface WriteCellProps {
 }
 
 export const WriteCell = memo(function WriteCell(props: WriteCellProps) {
+  if (props.simulation) return <SimulationWriteCell {...props} controls={props.simulation} />;
+  return <WriteButton {...props} writable />;
+});
+
+function SimulationWriteCell(props: WriteCellProps & { controls: SimulationControls }) {
+  const { controls, sheetId, address, registerCount } = props;
+  const slave = useAppStore((s) =>
+    s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.slaveAddress,
+  );
+  const transform = useAppStore((s) =>
+    s.workspace.sheets.find((sh) => sh.sheetId === sheetId)?.addressTransform ?? null,
+  );
+  const readOnly = useSyncExternalStore(controls.subscribeRules, () =>
+    slave !== undefined && address !== undefined &&
+    controls.isReadOnly(slave, address, registerCount, transform),
+  );
+  return <WriteButton {...props} writable={!readOnly} />;
+}
+
+interface ButtonProps extends WriteCellProps {
+  writable: boolean;
+}
+
+function WriteButton(props: ButtonProps) {
   const { t } = useTableTranslation();
   const communicationAvailable = useAppStore((s) => isCommunicationAvailable(s.connectionState));
   const placeholder = useDeferredCellPlaceholder();
@@ -41,9 +68,9 @@ export const WriteCell = memo(function WriteCell(props: WriteCellProps) {
   ) : (
     <WriteControl {...props} communicationAvailable={communicationAvailable} />
   );
-});
+}
 
-interface WriteControlProps extends WriteCellProps {
+interface WriteControlProps extends ButtonProps {
   communicationAvailable: boolean;
 }
 
@@ -72,7 +99,7 @@ function WriteControl({
       : !typeCountValid
         ? t("table.typeInvalidTooltip")
         : !writable
-          ? t("table.readOnlyTable")
+          ? t("simulation.readOnly")
           : null;
   const disabled = reason !== null;
   const describedBy =

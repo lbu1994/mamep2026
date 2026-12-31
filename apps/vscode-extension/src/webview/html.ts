@@ -120,7 +120,7 @@ export function getDevHtml({ devUrl, theme, language }: DevHtmlOptions): string 
           return;
         }
         // 宿主 → iframe（response/error/event Envelope）。
-        if (isHostEnvelope(e.data)) {
+        if (isHostEnvelope(e.data) || (e.data && e.data.channel === "simulation" && e.data.version === 1)) {
           // 主题变化事件转发时顺带同步最新主题色（iframe 重读变量即生效）。
           if (e.data.kind === "color-theme-changed") {
             relayThemeColors();

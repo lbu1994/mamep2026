@@ -29,6 +29,7 @@
     "@mamep2026/platform-api": "workspace:*",
     "@mamep2026/plugin-api": "workspace:*",
     "@mamep2026/register-table": "workspace:*",
+    "@mamep2026/simulation": "workspace:*",
     "@mamep2026/ui-theme": "workspace:*",
     "@mamep2026/workspace": "workspace:*",
     "antd": "catalog:",

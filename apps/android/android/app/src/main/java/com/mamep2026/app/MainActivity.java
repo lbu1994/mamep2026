@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         // 插件名 "MamepTransport" 与 packages/platform-android 的桥契约一一对应。
         registerPlugin(MamepTransportPlugin.class);
         registerPlugin(MamepFilesPlugin.class);
+        registerPlugin(SimulationPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

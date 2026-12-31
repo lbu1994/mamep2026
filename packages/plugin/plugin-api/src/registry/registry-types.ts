@@ -69,6 +69,7 @@ export const PLUGIN_BUILTIN_NOT_REMOVABLE = "PLUGIN_BUILTIN_NOT_REMOVABLE";
 export const PLUGIN_ACTION_NOT_HANDLED = "PLUGIN_ACTION_NOT_HANDLED";
 
 export interface PluginRegistryOptions {
+  simulationOnly?: boolean;
   /** 贡献点注册表：未提供则跳过 contributes 校验与聚合。 */
   contributionRegistry?: ContributionPointRegistry;
   /** 插件通信面：未提供则使用「无会话」兜底（返回能力错误）。 */

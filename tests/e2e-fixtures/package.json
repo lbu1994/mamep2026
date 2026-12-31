@@ -11,6 +11,7 @@
     "./storage-probe": "./src/storage-probe.ts",
     "./storage-helpers": "./src/storage-helpers.ts",
     "./register-menus": "./src/register-menus.ts",
+    "./simulation": "./src/simulation.ts",
     "./desktop-app": "./src/desktop-app.ts",
     "./winform": "./src/winform.ts"
   },

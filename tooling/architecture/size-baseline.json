@@ -1,6 +1,6 @@
 {
   "apps/web/src/app/App.tsx | App": [
-    200
+    199
   ],
   "apps/web/src/platform/host-assembly.ts | startDeferredServices": [
     114
@@ -78,7 +78,7 @@
     110
   ],
   "packages/presentation/ui/src/features/settings/SettingsDrawer.tsx | SettingsDrawer": [
-    308
+    261
   ],
   "packages/presentation/ui/src/features/trace/TraceWindow.tsx | TraceWindow": [
     424

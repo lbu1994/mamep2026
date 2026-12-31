@@ -59,7 +59,8 @@ export interface AppHostOptions {
    * 运行平台标识（默认 "browser"）。WinForm（WebView2）宿主继承本类，以 "winform" 标识自身；
    * 其余行为（Web Serial / IndexedDB）与浏览器路径一致。
    */
-  platformName?: "browser" | "winform" | undefined;
+  platformName?:
+    "browser" | "electron" | "vscode" | "android" | "winform" | undefined;
   /**
    * 浏览器兼容性检测输入（PRD §8.3 / §15.7）：默认从真实 window/navigator 读取；
    * 单测与 e2e 开发覆盖（?compatMiss=1）可注入。桌面端不适用。
@@ -68,6 +69,7 @@ export interface AppHostOptions {
   platform: PlatformHost | null;
   repository: WorkspaceRepositoryPort;
   mockTransport: boolean;
+  simulationOnly?: boolean;
   /**
    * 插件存储端口：提供时启动时加载已安装插件并按 executionMode
    * 装配执行面、在注册/启用变化时持久化。浏览器=IndexedDB、Electron/VSCode=主进程/扩展宿主
@@ -163,7 +165,7 @@ export abstract class BrowserEnvironment {
 
   readonly appVersion = __APP_VERSION__;
 
-  readonly platform: "browser" | "winform";
+  readonly platform: NonNullable<AppHostOptions["platformName"]>;
 
   readonly pluginRegistry: PluginRegistry;
 
@@ -209,7 +211,7 @@ export abstract class BrowserEnvironment {
   protected readonly codecRegistry: CodecRegistry | null;
 
   /** 地址变换解析：地址变换插件注册表经装配注入。 */
-  private readonly resolveAddressTransform:
+  protected readonly resolveAddressTransform:
     ((transformId: string) => AddressTransform | null) | null;
 
   private readonly getDataTypeResolver: (() => DataTypeResolver) | null;
@@ -262,9 +264,12 @@ export abstract class BrowserEnvironment {
     this.isMockMode = options.mockTransport;
     // 浏览器兼容性检测（PRD §8.3 / §15.7）：mock 为 dev 模拟传输，不依赖 Web Serial，
     // 视为全部可用；否则按注入环境（默认真实 window/navigator）检测。
-    this.browserCompatibility = this.isMockMode
-      ? FULL_BROWSER_COMPATIBILITY
-      : detectBrowserCompatibility(options.compatibilityEnv ?? detectFromBrowser());
+    this.browserCompatibility =
+      this.isMockMode || options.simulationOnly
+        ? FULL_BROWSER_COMPATIBILITY
+        : detectBrowserCompatibility(
+            options.compatibilityEnv ?? detectFromBrowser(),
+          );
     // 贡献点注册表：注册 10 个内置贡献点，插件 contributes 按点校验；
     // 消费方由 UI 层经 host.pluginRegistry.getContributions(id) 读取（启用/失败过滤）。
     this.contributionRegistry = new ContributionPointRegistry();
@@ -341,6 +346,7 @@ export abstract class BrowserEnvironment {
   private createRegistry(options: AppHostOptions) {
     const pluginSession = options.pluginSession ?? (() => this.rtu.getSession());
     return new PluginRegistry({
+      simulationOnly: options.simulationOnly === true,
       commandAvailable: () => pluginSession() !== null,
       executionPlatform: (manifest) =>
         !manifest.platform.web && this.baseCapabilities.hostPlugins ? "node" : "web",

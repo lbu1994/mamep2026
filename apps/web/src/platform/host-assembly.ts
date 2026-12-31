@@ -18,6 +18,8 @@
  *   表现为通信日志一条变两条（已修 bug 的回归防护）。
  * - 释放由本模块的 abort 监听统一负责（退订 visibilitychange + `host.dispose()`）。
  */
+import { isSimulationPage } from "./simulation-mode";
+import { openSimulation } from "./launch-simulation";
 import { watchSystemTheme } from "../bootstrap/environment";
 import type {
   RegisterRow,
@@ -178,7 +180,12 @@ export async function startAppHost(
   const { context, sinks } = deps;
   let host: AppHost | null = null;
   try {
-    const load = deps.loadHostFactory ?? loadPlatformHostFactory;
+    const load =
+      deps.loadHostFactory ??
+      (isSimulationPage()
+        ? async () =>
+            (await import("../hosts/simulation/host")).createSimulationHost
+        : loadPlatformHostFactory);
     markStartup("host-load-start");
     const factory = await load(deps.platform);
     markStartup("host-loaded");
@@ -191,6 +198,11 @@ export async function startAppHost(
       void host.dispose();
       return null;
     }
+    if (!host.simulation)
+      Object.assign(host, {
+        runtimeMode: "normal",
+        openSimulation: (preferences: Workspace["preferences"]) => openSimulation(deps.platform, preferences),
+      });
     wireHost(host, deps, signal);
     return host;
   } catch (error) {
@@ -290,7 +302,7 @@ function wireHost(
         detail: `timeout=${timedOutAfterMs}ms`,
       });
     }
-    if (!host.isMockMode && shouldPromptConnection) {
+    if (!host.simulation && !host.isMockMode && shouldPromptConnection) {
       // 先让主界面完成首帧，再在短暂空闲后打开连接设置。弹窗行为不变，
       // 但表单依赖不再抢占首屏传输与绘制预算；已有内容的工作区不打断用户。
       const cancelModal = (deps.scheduleAfterPaint ?? scheduleAfterPaint)(
@@ -505,12 +517,12 @@ async function applyWorkspace(
       messageKey: "messages.appStarted",
       detail: null,
     });
-    if (host.isMockMode) {
-      // Mock 模式：跳过 Connection Settings，用默认 RTU 配置直接连接模拟设备。
+    if (host.isMockMode || host.simulation) {
+      // Only a virtual transport can start with the page.
       const profile =
         (result.ok ? result.value.connectionProfiles[0] : undefined) ??
         createDefaultRtuProfile();
-      // Mock 模式仅浏览器（RTU 连接）；工作区若存了 TCP profile 则回退默认 RTU。
+      // Imported TCP profiles never select a real connection.
       const rtuProfile =
         profile.protocol === "rtu" ? profile : createDefaultRtuProfile();
       const connectResult = await host.connect(rtuProfile, null);

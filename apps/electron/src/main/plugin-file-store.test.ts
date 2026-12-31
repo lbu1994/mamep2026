@@ -89,6 +89,8 @@ describe("PluginFileStore", () => {
       value: data,
     });
     await writeFile(path.join(dir, MAIN_FILE), "broken", "utf8");
+    expect((await new PluginFileStore(dir).load(true)).ok).toBe(false);
+    expect(await readFile(path.join(dir, MAIN_FILE), "utf8")).toBe("broken");
     const recovered = await new PluginFileStore(dir).load();
     expect(recovered).toEqual({ ok: true, value: data });
     if (!recovered.ok || recovered.value.plugins[0] === undefined)

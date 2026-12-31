@@ -63,8 +63,11 @@
   outline-offset: -2px;
 }
 
-.mamep-header__device {
+.connection-target .mamep-header__device {
   color: var(--mamep-text-primary);
+}
+
+.mamep-header__device {
   font-weight: 550;
   max-width: 16vw;
   overflow: hidden;

@@ -7,6 +7,12 @@ self.onmessage = function (event) {
   var msg = event.data;
   if (!msg || typeof msg.type !== "string") return;
   if (msg.type === "ping") { self.postMessage({ version: 0, type: "pong", id: msg.id }); return; }
+  if (msg.type === "generate" && msg.version === 0) {
+    Promise.resolve().then(function(){return generateFn(msg.generator,msg.request);})
+      .then(function(values){self.postMessage({version:0,type:"generated",id:msg.id,values:values});})
+      .catch(function(e){self.postMessage({version:0,type:"error",message:String(e).slice(0,512)});});
+    return;
+  }
   if (msg.type === "init") {
     void init(msg.entrySource);
     return;
@@ -31,6 +37,7 @@ self.onmessage = function (event) {
 
 var manifestValue = null;
 var activateFn = null;
+var generateFn = null;
 var deactivateFn = null;
 var nextId = 1;
 var pendingMap = Object.create(null);
@@ -61,6 +68,7 @@ function init(entrySource) {
         throw new Error("plugin entry must export a manifest");
       }
       manifestValue = mod.manifest;
+      generateFn = typeof mod.generate === "function" ? mod.generate : null;
       activateFn = typeof mod.activate === "function" ? mod.activate : null;
       deactivateFn = typeof mod.deactivate === "function" ? mod.deactivate : null;
       self.postMessage({ version: 0, type: "ready", manifest: manifestValue });

@@ -6,6 +6,10 @@ import type {
   PLUGIN_API_VERSION,
 } from "./manifest/manifest";
 
+export type {
+  SimulationGenerator,
+  SimulationGenerationRequest,
+} from "./runtime/simulation";
 export type PluginContributions = {
   [K in keyof typeof contributionSchemas]?: z.input<
     (typeof contributionSchemas)[K]

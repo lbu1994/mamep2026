@@ -91,7 +91,7 @@ export function BottomPanel(props: BottomPanelProps = {}): React.ReactNode {
           {
             key: "commlog",
             icon: <SwapOutlined aria-hidden />,
-            label: t("panel.commLog"),
+            label: host?.simulation ? t("simulation.log") : t("panel.commLog"),
             children: commLogTab,
           },
           {

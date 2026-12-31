@@ -66,7 +66,7 @@ export function AppShortcutLayer({
         setSettingsOpen(true);
       },
       toggleConnect: () => {
-        if (connectionState === "connected") {
+        if (!host?.simulation && connectionState === "connected") {
           void host?.disconnect();
         } else {
           setConnectionModalOpen(true);

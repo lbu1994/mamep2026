@@ -19,7 +19,7 @@ export function AppHeader({
     toolPagesModel, sheetGroupsModel, shellLayoutModel, shellStartupModel,
     connectionActionsModel, workspaceSelectionModel,
   } = model;
-  const { t, toolItems } = toolPagesModel;
+  const { t, toolItems, host } = toolPagesModel;
   const {
     isMobileLayout,
     mobileSidebarOpen,
@@ -62,7 +62,10 @@ export function AppHeader({
       </div>
       <div className="mamep-header__group">
         <div className="mamep-header__connection">
-          <Tooltip title={`${settingsLabel} · ${summary}`} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
+          {host?.simulation ? <Button shape="round" type="primary" className="simulation-status" title={t("simulation.options")} onClick={openConnectionSettings}>
+            <span aria-hidden="true">◈</span><span className="mamep-header__device">{t("simulation.device")} · </span>
+            <span role="status">{t(connectionState === "connected" ? "simulation.active" : "simulation.error")}</span>
+          </Button> : <><Tooltip title={`${settingsLabel} · ${summary}`} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
             <button
               type="button"
               className="connection-target"
@@ -96,7 +99,7 @@ export function AppHeader({
                 {headerStateLabel}
               </span>
             </Button>
-          </Tooltip>
+          </Tooltip></>}
         </div>
         <Tooltip title={t("topbar.settings")} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
           <Button

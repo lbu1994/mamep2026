@@ -111,6 +111,13 @@ export abstract class HostContributions extends RegistryState {
 
   /** 聚合某贡献点的有效贡献（禁用/激活失败的插件贡献被过滤）。 */
   getContributions<TSchema>(pointId: ContributionPointId): Contribution<TSchema>[] {
+    if (
+      this.simulationOnly &&
+      !["simulationGenerators", "addressTransforms", "dataTypes"].includes(
+        pointId,
+      )
+    )
+      return [];
     const contributions = this.contributionRegistry?.getContributions<TSchema>(pointId) ?? [];
     if (
       !this.requireHostContributions ||

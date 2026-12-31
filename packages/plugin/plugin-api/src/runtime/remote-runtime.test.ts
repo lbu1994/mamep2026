@@ -77,6 +77,41 @@ function fixture(
   };
 }
 
+describe("simulation generator replies", () => {
+  const request = {
+    slaveAddress: 1,
+    tableType: "input-register" as const,
+    startAddress: 0,
+    quantity: 1,
+    simulationTimeMs: 10,
+  };
+  it("matches generator replies and rejects late data after disposal", async () => {
+    const f = fixture();
+    await f.runtime.load();
+    await f.activate();
+    const first = f.runtime.generate("speed", request);
+    f.emit({ type: "generated", id: 1, values: [42] });
+    expect(await first).toEqual([42]);
+    const second = expect(f.runtime.generate("speed", request)).rejects.toThrow(
+      "revoked",
+    );
+    await f.runtime.deactivate();
+    f.emit({ type: "generated", id: 2, values: [84] });
+    await second;
+    expect(f.terminate).toHaveBeenCalledOnce();
+  });
+  it("terminates a generator that exceeds its deadline", async () => {
+    const f = fixture();
+    await f.runtime.load();
+    await f.activate();
+    const result = expect(f.runtime.generate("speed", request)).rejects.toThrow(
+      "timed out",
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    await result;
+    expect(f.terminate).toHaveBeenCalledOnce();
+  });
+});
 describe("bounded plugin generation", () => {
   it("loads, activates, exchanges requests and heartbeats, then releases once", async () => {
     const f = fixture();

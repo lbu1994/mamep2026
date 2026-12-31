@@ -6,8 +6,11 @@
 
 > **持久化兼容门槛** 主程序正式发布 `1.0.0` 前，工作区、插件存储和插件安装包的 `schemaVersion` 均固定为数字 `0`，包内 `manifest.apiVersion` 固定为字符串 `"0.0"`。插件自身发布版本、宿主消息协议和恢复原文归档格式独立编号。 低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。 见[兼容性设计 §1.3](docs/architecture/quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)。
 
+- [ ] [test] **仿真模式跨宿主回归（P0）**　在 Electron、VSCode 和 WinForm 最新生产构建上复测独立窗口、存储隔离、重启恢复及原页面通信。参照 [Web 仿真用例](tests/e2e-web/tests/startup/simulation.spec.ts)补齐 7 条默认规则、保持寄存器 0–4 只读动态信号与输入寄存器同步、5–9 独立读写、Trace 五个独立绘图区、兼容插件自动加载与停用的检查。
 - [ ] 重新设计图标
 - [ ] [refactor] **设计可组合的表格列实现**：剩余为统一列元数据和消费路径；[tableType 贡献 Schema](packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts) 的 columns 字符串列表尚不能描述渲染、校验与类型约束。建议先写设计及迁移步骤，定义 ColumnDefinition/TableDefinition，包含顺序、可见/可编辑、允许类型、单位/scale、宽度和默认值；再让领域校验、核心 UI 和插件贡献消费同一模型。先迁移四种核心表，保持 BOOL 和范围宽度规则；插件列经受控渲染协议提供，不注入任意 DOM。
+- [ ] [plugin] **在仿真模式中支持插件页面、面板和设置页（P1）**　扩展[仿真宿主](apps/web/src/hosts/simulation/host.ts)与[插件贡献筛选](packages/plugin/plugin-api/src/registry/host-contributions.ts)，让已启用、已授权的兼容插件提供 `pages`、`panels` 和 `settingsPages`。按需加载界面，隔离仿真与正常工作区数据，验证切换、关闭、禁用和卸载后的状态与资源释放。插件安装和授权仍由正常页管理。
+- [ ] [plugin] **在仿真模式中支持插件自定义表和虚拟设备通信（P1）**　让兼容的插件表复用共享寄存器表格。插件读写、轮询和 Trace 通过统一调度器访问[虚拟设备](packages/application/simulation/src/device.ts)，禁止访问真实串口、TCP 或原页面会话。覆盖读写成功、只读拒写、超时及插件停用后丢弃迟到响应。
 - [ ] [feat] **支持字节序和字序配置**：待确认 P2 范围；[转换设计](docs/architecture/domain/data-conversion/转换设计.md) 仍规定固定大端。建议定义可组合的字节交换与 word 排列，表设默认、行可覆盖，所有解释先从原始 word 数组读取；切换只重新解释，不改原值。同步持久化迁移、撤销、导入导出、宽度校验和日志；用独立向量覆盖 32/64 位整数、float32 与多寄存器字符串，16 位维持默认行为。
 - [ ] [feat] **确认多标签页连接复用的产品规则**：剩余为绑定期望配置、切表差异提示、插件独立连接权限及多协议共享同一连接的策略。建议在多连接设计中持久化 profile 引用而非运行时 connectionId，切表只切上下文；插件默认不能私自打开连接。明确同一物理通道多协议是否允许以及繁忙/跳过展示，不兼容路由应提示并拒绝，不能隐式重连；以 [会话设计](docs/architecture/application/communication/会话与连接.md) 为变更起点。
 - [ ] [feat] **支持多活动连接**：待确认 P2 范围；[SessionHostCore](packages/application/application/src/session-host-core.ts) 仍只有单个活动 session，[当前调度设计](docs/architecture/application/communication/调度与轮询.md) 也以单连接为前提。建议新增应用层连接管理器，每个运行时 connectionId 独占会话、队列、取消域和事件流；先扩展 Host/IPC，再接共享 UI。运行时 ID 不写入公开项目文件；同一串口禁止重复占用。验收至少两个连接并行读写/轮询，断开或超时只影响对应连接。
@@ -27,5 +30,7 @@
 - [ ] [feat] **实现系统通知与通知中心**：未实现；[能力模型](packages/domain/domain/src/connection/capabilities.ts) 和共享 Host 尚无通知端口。建议先定义用户偏好、事件级别、去重键与频率上限，再提供浏览器授权、Electron/VSCode 宿主适配和 UI 中心；Android 维持不支持系统通知。按用户选择通知长任务、断线及关键错误，拒绝权限后不反复请求；消息不含报文、寄存器值或设备标识，点击只能定位受控 UI。
 - [ ] [feat] **增加 Android BLE UART 与经典蓝牙 SPP 传输**：未实现；[原生桥白名单](packages/platform/platform-android/src/bridge/bridge-contract.ts) 没有蓝牙方法。建议分别定义 BLE profile（设备、服务 UUID、特征、分片参数）和 SPP profile，明确权限、配对与重连边界并提供迁移；原生适配器只输出受控字节流，继续交给共享 Transport/会话。覆盖拒绝授权、断线、取消、重连及资源释放；没有对应能力时不暴露可用入口。
 - [ ] [test] **设备描述文件跨宿主验收**　在 Electron、VSCode、Android 和 WinForm 实际宿主上核对文件导出与取消、设备更新、工作区恢复及通信隔离。
+- [ ] [plugin] **评估并支持仿真模式下的厂商私有协议（P2）**　先确认目标协议及读写、异常应答和超时范围。通过[插件契约](docs/architecture/ports/plugin-api/插件契约.md)扩展虚拟设备应答能力，厂商帧格式、校验和地址规则由插件实现。验证正常应答、异常应答、取消及迟到响应，缺少插件时明确提示，不回退到真实设备。
 - [ ] [feat] **实现多设备并行监控**：未实现，依赖多活动连接、表绑定及分范围轮询。按 [PRD 探索范围](docs/ref/PRD.md) 先确认研发调试用途；建议只新增设备总览与操作编排，复用各连接队列，显示状态、最后成功时间、错误和数据年龄。启动/暂停/停止按设备作用，故障不阻塞其他连接；停止总览时取消其拥有的任务，不能连带停止用户单独开启的轮询。
 - [ ] [refactor] [verify] **Android 端完全禁用 ToolTip**：新增。Android 触屏交互不应挂载或触发任何 Tooltip，需在共享 UI 中引入平台感知的全局禁用机制，确保 Android 下不渲染 Tooltip 节点、不注册悬停/焦点触发，也不保留不可见的热区。原有通过 Tooltip 承载的校验错误、禁用原因和状态说明必须改为 Android 可见的内联提示或等价可访问反馈；覆盖 Android WebView 真机/E2E 路径与组件测试，避免仅靠 CSS 隐藏或跳过测试制造假禁用。
+- [ ] [verify] **Android 仿真模式构建与真机验收（P0，待构建环境和真机）**　按[构建脚本](scripts/build/build-android.mjs)配置兼容 JDK，执行 `pnpm build:android` 生成 APK。在 [Android 端到端测试](tests/e2e-android/tests)中补充仿真场景，使用已授权真机核对独立 Activity 的打开与返回、前后台切换、原页面连接状态、存储隔离及重启恢复，并验证虚拟读写、五路 Trace 和兼容插件加载。

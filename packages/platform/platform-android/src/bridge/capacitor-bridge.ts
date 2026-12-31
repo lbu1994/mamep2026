@@ -7,6 +7,7 @@
  * 说明：`registerPlugin` 只在工厂调用时执行（模块级无副作用）；插件未注册时调用会 reject，
  * 由传输层映射为结构化错误（`PLUGIN_UNAVAILABLE` → 能力错误）。
  */
+export { openAndroidSimulation } from "./simulation";
 import { registerPlugin } from "@capacitor/core";
 import type {
   BridgeKeepScreenOnParams,

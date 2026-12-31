@@ -84,9 +84,9 @@ export class PluginFileStore implements PluginStorePort {
     this.dir = dir;
   }
 
-  async load(): Promise<Result<PluginStoreData>> {
+  async load(readOnly = false): Promise<Result<PluginStoreData>> {
     try {
-      if (this.discardLegacy) {
+      if (!readOnly && this.discardLegacy) {
         for (const name of [
           "plugins.json.bak",
           "plugins.json",
@@ -112,7 +112,7 @@ export class PluginFileStore implements PluginStorePort {
       if (parsed.ok) return parsed;
       const split = splitRaw(primary.raw);
       if (split.retired.length) return parsePluginStoreData(split.active);
-      if (backup?.result.ok) {
+      if (!readOnly && backup?.result.ok) {
         await this.writeAtomic(backup.raw).catch(() => undefined);
         return backup.result;
       }

@@ -8,6 +8,9 @@
 
 ## 常用命令
 
+- `pnpm --filter @mamep2026/simulation --filter @mamep2026/example-simulation test` 运行虚拟设备与示例生成器单测。
+- `pnpm build:plugins` 后执行 `pnpm --filter @mamep2026/e2e-web exec playwright test --project=functional --workers=1 simulation.spec.ts`。系统 Edge 打开原页和仿真页，检查读写、只读信号、独立存储、Trace 分图、插件自动加载和停用。原页使用测试传输，不访问真实设备。
+
 - `pnpm dev` — 网页端 Vite dev server（http://localhost:5173，apps/web），**不启动 Electron**
 - `pnpm dev:electron` — Electron 开发模式（apps/web `vite --mode electron`，主进程/preload 打包到根 `dist-electron/`）；另需 `pnpm start:electron`（`electron .`）启动窗口
 - `pnpm build` / `pnpm build:electron` — 构建网页端 / Electron（产物 `apps/web/dist/`）

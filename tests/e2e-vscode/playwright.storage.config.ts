@@ -6,7 +6,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: path.join(__dirname, "real"),
   globalSetup: "./scripts/prepare-storage-vscode.mjs",
-  testMatch: "plugin-storage.spec.ts",
+  testMatch: ["plugin-storage.spec.ts", "simulation.spec.ts"],
   projects: [
     { name: "application" },
     ...discoverPluginProjects("vscode", __dirname),

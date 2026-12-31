@@ -66,6 +66,13 @@ export async function loadWebPluginEntry(
     // 结构化收窄：只保留已知的执行面（避免把任意导出带出加载边界）。
     return ok({
       manifest: module.manifest,
+      ...(typeof module.generate === "function"
+        ? {
+            generate: (
+              module.generate as NonNullable<PluginLocalEntry["generate"]>
+            ).bind(module),
+          }
+        : {}),
       activate: (activate as PluginLocalEntry["activate"]).bind(module),
       ...(typeof deactivate === "function"
         ? {

@@ -25,5 +25,10 @@ declare global {
 // 顶层：Webview 中执行时暴露 window.mamepHost（vscode-bridge.js 由扩展在 module script
 // 之前注入的经典脚本，同步执行，先于共享 UI 就绪）。
 if (typeof window !== "undefined" && typeof acquireVsCodeApi === "function") {
-  window.mamepHost = createVscodeBridge(acquireVsCodeApi(), window);
+  const api = acquireVsCodeApi();
+  Object.defineProperty(window, "mamepSimulation", {
+    value: { post: (raw: unknown) => api.postMessage(raw) },
+  });
+  if (document.documentElement.dataset.simulation !== "1")
+    window.mamepHost = createVscodeBridge(api, window);
 }

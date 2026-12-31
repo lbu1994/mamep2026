@@ -28,6 +28,24 @@ import {
 } from "../../../host/request-route";
 import type { ApplyManualResultOptions } from "./row-result";
 
+function writeRouteError(
+  host: HostIdentity & CommunicationHost & PluginHost,
+  sheet: RegisterSheet,
+  row: RegisterRow,
+) {
+  const routeError = sheetRouteError(host, sheet);
+  if (routeError || sheet.type !== "holding-register" || !row.addressValue) return routeError;
+  if (!host.simulation?.isReadOnly(
+    sheet.slaveAddress, row.addressValue.value, row.registerCount, sheet.addressTransform,
+  )) return null;
+  return createMamepError({
+    code: "SIMULATION_READ_ONLY",
+    category: "validation",
+    userMessageKey: "simulation.readOnly",
+    technicalMessage: "Write overlaps a read-only simulation signal",
+  });
+}
+
 export interface RowIoDeps {
   updateRow: (rowId: RowId, updater: (row: RegisterRow) => RegisterRow) => void;
   recordManualResult: (
@@ -151,7 +169,7 @@ export async function writeRowById(
     delayMs: null,
   };
   const typeError =
-    sheetRouteError(host, sheet) ??
+    writeRouteError(host, sheet, row) ??
     rowDataTypeError(sheet.type, row, state.dataTypeResolver, sheet.addressLayout);
   const writeDisabled = sheetWriteDisabled(host, sheet);
   if (

@@ -25,6 +25,7 @@ export type PluginLifecycleState =
 
 /** 内置/预装同进程插件运行时（最小执行面；第三方代码隔离见 PluginRemoteRuntime）。 */
 export interface PluginRuntime {
+  generate?: import("./simulation").SimulationGenerator;
   acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Process bounded, user-driven tool events without access to UI state. */
   activate(ctx: SyncContributionContext): void | Promise<void>;
@@ -49,6 +50,7 @@ export interface PluginRuntime {
  * activate 在隔离线程执行插件 activate；唯一外部通道为 PluginCommunicationApi 代理桥。
  */
 export interface PluginRemoteRuntime {
+  generate?: import("./simulation").SimulationGenerator;
   /** Dispatch one validated tool request to the active isolated runtime. */
   /** Notify the host before a crashed or disposed runtime can leave queued work behind. */
   setInvalidationHandler?(handler: (error?: Error) => void): void;
@@ -68,6 +70,7 @@ export interface PluginRemoteRuntime {
  * 加载器由平台侧提供（platform-web `loadWebPluginEntry` / platform-node `loadNodePluginEntry`）。
  */
 export interface PluginLocalEntry {
+  generate?: import("./simulation").SimulationGenerator;
   acceptsStoredSheet?(sheet: Readonly<RegisterSheet>): boolean;
   /** Optional tool controller; the host owns form rendering and file selection. */
   /** 插件清单（未校验；由 PluginRegistry.register 走 pluginManifestSchema）。 */
@@ -236,6 +239,7 @@ export const PLUGIN_HOOK_FAILED = "PLUGIN_HOOK_FAILED";
 export function runtimeFromLocalEntry(entry: PluginLocalEntry): PluginRuntime {
   return {
     activate: (ctx) => entry.activate(ctx),
+    ...(entry.generate ? { generate: entry.generate } : {}),
     ...(entry.acceptsStoredSheet
       ? { acceptsStoredSheet: entry.acceptsStoredSheet }
       : {}),

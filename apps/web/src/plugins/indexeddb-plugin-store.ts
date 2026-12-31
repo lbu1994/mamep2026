@@ -61,9 +61,9 @@ export class IndexedDBPluginStore implements PluginStorePort {
     this.store = store;
   }
 
-  async load(): Promise<Result<PluginStoreData>> {
+  async load(readOnly = false): Promise<Result<PluginStoreData>> {
     try {
-      if (this.discardLegacy) await this.store.delete("plugins");
+      if (!readOnly && this.discardLegacy) await this.store.delete("plugins");
       const raw = await this.store.get(PLUGINS_KEY);
       if (raw === undefined) return ok(createEmptyPluginStoreData());
       return parsePluginStoreData(separateRetired(raw).active);
@@ -103,6 +103,11 @@ export class IndexedDBPluginStore implements PluginStorePort {
         ...validated.data,
         plugins: [...validated.data.plugins, ...retired],
       });
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("mamep-simulation-v1");
+        channel.postMessage("changed.v1");
+        channel.close();
+      }
       return ok(undefined);
     } catch (cause) {
       return fail(

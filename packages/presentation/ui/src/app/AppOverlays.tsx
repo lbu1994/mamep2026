@@ -14,6 +14,7 @@ import { AppShortcutLayer } from "../shared/keyboard/AppShortcutLayer";
 import { BottomPanel } from "./AppWorkspace";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
+const SimulationSettings = lazy(() => import("../features/settings/SimulationSettings"));
 const ConnectionSettingsModal = lazy(() =>
   import("./DeferredConnectionSettingsModal"),
 );
@@ -122,7 +123,7 @@ export function AppOverlays({ model }: { model: ReturnType<typeof useWorkbench> 
     <>
       {connectionModalMounted && (
         <Suspense fallback={null}>
-          <ConnectionSettingsModal />
+          {host?.simulation ? <SimulationSettings controls={host.simulation} /> : <ConnectionSettingsModal />}
         </Suspense>
       )}
       {workspaceImportMounted && (

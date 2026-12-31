@@ -263,6 +263,13 @@ export const DATA_TYPES_SCHEMA = collection(
 );
 export const EXPERIMENTAL_CONTRIBUTION_POINTS = [] as const;
 export const contributionSchemas = {
+  simulationGenerators: collection(
+    z.strictObject({
+      id: z.string().regex(pluginNamePattern),
+      title: LOCALIZED_TITLE_SCHEMA,
+    }),
+    (item) => item.id,
+  ),
   deviceDescriptions: collection(
     z.strictObject({ source: resourcePath }),
     (item) => item.source,
@@ -295,6 +302,7 @@ export const BUILTIN_CONTRIBUTION_POINTS: readonly BuiltinContributionPoint[] =
     id,
     schema,
     perItem: [
+      "simulationGenerators",
       "protocols",
       "tableTypes",
       "dataTypes",

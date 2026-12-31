@@ -67,7 +67,11 @@ export interface CommProperties {
 }
 
 /** 与平台业务无关的 Host 身份和能力信息。 */
+type RuntimeMode = "normal" | "simulation";
 export interface HostIdentity {
+  readonly runtimeMode?: RuntimeMode;
+  readonly simulation?: import("@mamep2026/simulation").SimulationControls;
+  openSimulation?(preferences: Workspace["preferences"]): Promise<void>;
   readonly capabilities: PlatformCapabilities;
   readonly isMockMode: boolean;
   /** 应用版本号（根 package.json version，由平台侧 composition root 注入）。 */

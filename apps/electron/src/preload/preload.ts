@@ -318,4 +318,25 @@ const api: MamepHostApi = {
   },
 };
 
-contextBridge.exposeInMainWorld("mamepHost", api);
+contextBridge.exposeInMainWorld("mamepSimulation", {
+  request: (raw: unknown) => ipcRenderer.invoke("mamep:simulation", raw),
+  watch: (callback: () => void) => {
+    const receive = (_: unknown, raw: unknown) => {
+      if (
+        raw &&
+        typeof raw === "object" &&
+        "version" in raw &&
+        raw.version === 1 &&
+        "type" in raw &&
+        raw.type === "changed"
+      )
+        callback();
+    };
+    ipcRenderer.on("mamep:simulation:changed", receive);
+    return () => {
+      ipcRenderer.off("mamep:simulation:changed", receive);
+    };
+  },
+});
+if (!process.argv.includes("--mamep-simulation"))
+  contextBridge.exposeInMainWorld("mamepHost", api);

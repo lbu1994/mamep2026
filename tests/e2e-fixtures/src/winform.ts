@@ -112,16 +112,29 @@ class WinForm {
     if (!child?.pid) return;
     try {
       if (child.exitCode === null && child.signalCode === null) {
-        await promisify(execFile)(
-          "powershell.exe",
-          [
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            `if (!(Get-Process -Id ${child.pid}).CloseMainWindow()) { exit 1 }`,
-          ],
-          { windowsHide: true, timeout: 5000 },
-        );
+        // Windows may select the foreground simulation form as MainWindow.
+        const simulation = this.page
+          ?.context()
+          .pages()
+          .find((page) => page.url() === productionUrl + "?simulation=1");
+        const closeWindow = () =>
+          promisify(execFile)(
+            "powershell.exe",
+            [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              `$p = Get-Process -Id ${child.pid}\n$p.MainWindowTitle\nif (!$p.CloseMainWindow()) { exit 1 }`,
+            ],
+            { windowsHide: true, timeout: 5000 },
+          );
+        const { stdout } = await closeWindow();
+        if (simulation && stdout.trim().endsWith("Simulation")) {
+          await expect
+            .poll(() => simulation.isClosed(), { timeout: 5000 })
+            .toBe(true);
+          await closeWindow();
+        }
         await expect.poll(() => child.exitCode, { timeout: 5000 }).toBe(0);
       } else {
         throw new Error(

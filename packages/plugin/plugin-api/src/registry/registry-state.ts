@@ -24,7 +24,49 @@ import {
   type RegisteredPlugin,
 } from "./registry-types";
 
+import {
+  generationSchema,
+  generatedWords,
+  type SimulationGenerationRequest,
+} from "../runtime/simulation";
+import { withPluginDeadline } from "../runtime/runtime-limits";
+
 export abstract class RegistryState {
+  protected readonly simulationOnly: boolean;
+  async generateSimulationData(
+    pluginId: string,
+    id: string,
+    input: SimulationGenerationRequest,
+  ) {
+    const plugin = this.plugins.get(pluginId);
+    const runtime = plugin?.remoteRuntime ?? plugin?.runtime;
+    if (
+      !this.simulationOnly ||
+      !plugin?.enabled ||
+      plugin.lifecycleState !== "active" ||
+      !runtime?.generate ||
+      !this.contributionRegistry
+        ?.getContributions<{ id: string }>("simulationGenerators")
+        .some((c) => c.pluginId === pluginId && c.payload.id === id)
+    )
+      throw Error("Simulation generator unavailable");
+    const current = this.captureRegistration(pluginId);
+    const req = generationSchema.parse(input);
+    const generate = runtime.generate.bind(runtime);
+    const result = await withPluginDeadline(
+      () => generate(id, { ...req }),
+      1000,
+      "generator",
+    );
+    if (!current()) throw Error("Simulation generator revoked");
+    const values = generatedWords.parse(result);
+    if (
+      values.length !== req.quantity ||
+      (!req.tableType.endsWith("register") && values.some((v) => v > 1))
+    )
+      throw Error("Invalid simulation values");
+    return values;
+  }
   protected readonly plugins = new Map<string, RegisteredPlugin>();
 
   protected readonly loadErrors: PluginLoadError[] = [];
@@ -73,6 +115,7 @@ export abstract class RegistryState {
   protected readonly options: PluginRegistryOptions;
 
   constructor(options: PluginRegistryOptions = {}) {
+    this.simulationOnly = options.simulationOnly === true;
     this.options = options;
     this.contributionRegistry = options.contributionRegistry;
     this.communicationApi = options.communicationApi ?? createUnavailableCommunicationApi();

@@ -1,3 +1,74 @@
+.simulation-card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-fill-quaternary);
+  overflow-wrap: anywhere;
+}
+.simulation-card p {
+  margin: 6px 0 12px;
+  color: var(--ant-color-text-secondary);
+}
+.simulation-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.simulation-actions .ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}
+.simulation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.simulation-grid label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+.simulation-grid input,
+.simulation-grid select {
+  box-sizing: border-box;
+  padding: 6px 8px;
+  min-width: 0;
+  width: 100%;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.simulation-card :focus-visible,
+.simulation-grid :focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+.simulation-card + .simulation-card {
+  margin-top: 8px;
+}
+.simulation-card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.simulation-options {
+  max-height: 65vh;
+  overflow: auto;
+  padding: 6px;
+}
+.settings-field > span > [role="alert"] {
+  display: block;
+  color: var(--ant-color-error);
+}
+.simulation-options [role="alert"] {
+  color: var(--ant-color-error);
+}
 .settings-fields {
   display: grid;
   container: settings-fields / inline-size;

@@ -39,7 +39,10 @@ export function createStoreSinks(deps: StoreSinksDeps): HostAssemblySinks {
       store().setLoaded();
       reconcile();
     },
-    setConnectionModalOpen: (open) => store().setConnectionModalOpen(open),
+    setConnectionModalOpen: (open) => {
+      if (!open || !store().settingsModalOpen)
+        store().setConnectionModalOpen(open);
+    },
     setSaveStatus: (status) => store().setSaveStatus(status),
     setConnectionState: (state) => store().setConnectionState(state),
     setWorkspaceRecovery: (info) => store().setWorkspaceRecovery(info),

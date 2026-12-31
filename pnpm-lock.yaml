@@ -332,6 +332,9 @@ importers:
       '@mamep2026/register-table':
         specifier: workspace:*
         version: link:../../packages/application/register-table
+      '@mamep2026/simulation':
+        specifier: workspace:*
+        version: link:../../packages/application/simulation
       '@mamep2026/ui':
         specifier: workspace:*
         version: link:../../packages/presentation/ui
@@ -460,6 +463,28 @@ importers:
       '@mamep2026/typescript-config':
         specifier: workspace:*
         version: link:../../../tooling/typescript-config
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/application/simulation:
+    dependencies:
+      '@mamep2026/communication':
+        specifier: workspace:*
+        version: link:../communication
+      '@mamep2026/domain':
+        specifier: workspace:*
+        version: link:../../domain/domain
+      '@mamep2026/protocol-modbus':
+        specifier: workspace:*
+        version: link:../../domain/protocol-modbus
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -792,6 +817,9 @@ importers:
       '@mamep2026/register-table':
         specifier: workspace:*
         version: link:../../application/register-table
+      '@mamep2026/simulation':
+        specifier: workspace:*
+        version: link:../../application/simulation
       '@mamep2026/ui-theme':
         specifier: workspace:*
         version: link:../ui-theme
@@ -1060,6 +1088,19 @@ importers:
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.62.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@opentelemetry/api@1.10.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.1(@types/node@24.13.3)(esbuild@0.25.0)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/example-simulation:
+    dependencies:
+      '@mamep2026/plugin-api':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-api
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

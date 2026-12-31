@@ -1,5 +1,6 @@
 /** The synchronous cache supplies the first render until the workspace loads. */
 import { resolveTheme, type Workspace, type ResolvedTheme, type ThemePreference } from "@mamep2026/domain";
+import { isSimulationPage } from "../platform/simulation-mode";
 import type { AppLanguage } from "@mamep2026/ui/runtime";
 import {
   BOOT_PREFERENCES_KEY,
@@ -108,13 +109,21 @@ export function parseBootPreferences(
   return { theme, themePrimary, themePrimarySeed, language, textSize };
 }
 
+function cacheKey() {
+  return isSimulationPage()
+    ? BOOT_PREFERENCES_KEY + ":simulation"
+    : BOOT_PREFERENCES_KEY;
+}
 /** 读取缓存（缺失 / 损坏 / storage 抛错 → null）。 */
 export function readBootPreferences(
   storage: BootPreferencesStorage | null = resolveBootStorage(),
 ): BootPreferences | null {
   if (storage === null) return null;
   try {
-    return parseBootPreferences(storage.getItem(BOOT_PREFERENCES_KEY));
+    return parseBootPreferences(
+      storage.getItem(cacheKey()) ??
+        (isSimulationPage() ? storage.getItem(BOOT_PREFERENCES_KEY) : null),
+    );
   } catch {
     return null;
   }
@@ -128,7 +137,7 @@ export function writeBootPreferences(
   if (storage === null) return;
   try {
     storage.setItem(
-      BOOT_PREFERENCES_KEY,
+      cacheKey(),
       JSON.stringify({
         version: BOOT_PREFERENCES_VERSION,
         theme: preferences.theme,

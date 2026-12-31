@@ -16,9 +16,13 @@ internal sealed class MainForm : Form
     private readonly WebView2 _webView = new() { Dock = DockStyle.Fill };
     private WebViewBridge? _bridge;
 
-    public MainForm()
+    private readonly bool _simulation;
+    private MainForm? _simulationForm;
+
+    public MainForm(bool simulation = false)
     {
-        Text = "mamep2026";
+        _simulation = simulation;
+        Text = simulation ? "Mamep2026 · Simulation" : "mamep2026";
         Icon = LoadApplicationIcon();
         ClientSize = new Size(1280, 800);
         MinimumSize = new Size(800, 600);
@@ -100,7 +104,31 @@ internal sealed class MainForm : Form
     private void Navigate(Uri appUri)
     {
         if (IsDisposed || Disposing) return;
-        _bridge = new WebViewBridge(_webView, appUri);
+        var core = _webView.CoreWebView2;
+        if (_simulation)
+        {
+            appUri = new UriBuilder(appUri) { Query = "simulation=1" }.Uri;
+            core.NavigationStarting += (_, e) => e.Cancel = e.Uri != appUri.AbsoluteUri;
+            core.NewWindowRequested += (_, e) => e.Handled = true;
+        }
+        else
+        {
+            _bridge = new WebViewBridge(_webView, appUri);
+            core.WebMessageReceived += (_, e) =>
+            {
+                if (!WebViewBridge.IsTrustedSource(appUri, e.Source) ||
+                    e.WebMessageAsJson != "\"mamep.simulation.open.v1\"") return;
+                if (_simulationForm == null || _simulationForm.IsDisposed)
+                {
+                    _simulationForm = new MainForm(true);
+                    _simulationForm.Show();
+                }
+                if (_simulationForm.WindowState == FormWindowState.Minimized)
+                    _simulationForm.WindowState = FormWindowState.Normal;
+                _simulationForm.Activate();
+                core.PostWebMessageAsString("mamep.simulation.opened.v1");
+            };
+        }
         _webView.Source = appUri;
     }
 }

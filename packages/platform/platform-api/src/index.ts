@@ -1,3 +1,4 @@
+export * from "./simulation";
 export * from "./trace-disk";
 export * from "./host";
 export * from "./host-message";

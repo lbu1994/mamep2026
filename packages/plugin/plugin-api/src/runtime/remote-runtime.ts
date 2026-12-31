@@ -29,7 +29,7 @@ type Phase =
   | "active"
   | "stopping"
   | "disposed";
-type ReplyType = "ready" | "activated" | "deactivated";
+type ReplyType = "generated" | "ready" | "activated" | "deactivated";
 
 /** One instance owns one Worker generation. Disposed instances cannot restart or replay requests. */
 export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
@@ -135,7 +135,31 @@ export class BoundedPluginRemoteRuntime implements PluginRemoteRuntime {
     }
   }
 
+  private generationId = 0;
+  async generate(
+    generator: string,
+    request: import("./simulation").SimulationGenerationRequest,
+  ) {
+    if (this.phase !== "active" || this.waiter)
+      throw Error("Generator unavailable");
+    const id = ++this.generationId;
+    const event = await this.postAndWait(
+      { version: 0, type: "generate", generator, request, id },
+      "generated",
+      1000,
+    );
+    if (
+      event.type !== "generated" ||
+      event.id !== id ||
+      this.phase !== "active"
+    )
+      throw Error("Invalid generator response");
+    return event.values;
+  }
+
   deactivate(): Promise<void> {
+    if (this.waiter?.expected === "generated")
+      this.waiter.reject(Error("Generator revoked"));
     if (this.stopping !== null) return this.stopping;
     const canStop = this.phase === "active";
     this.binding = null;

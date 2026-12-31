@@ -24,6 +24,17 @@ afterEach(async () => {
   await fs.rm(storageRoot, { recursive: true, force: true });
 });
 
+it("reads simulation plugins without cleaning normal storage", async () => {
+  const { memento } = makeMemento(fileIndex(storeData()));
+  const old = join(storageRoot, "plugin-sources");
+  await fs.mkdir(old);
+  const marker = join(old, "old.mjs");
+  await fs.writeFile(marker, "preserve");
+  const store = new GlobalStatePluginStore(memento, storageRoot, undefined, undefined, "0.38.3");
+  expect(await store.load(true)).toEqual({ ok: true, value: storeData() });
+  expect(await fs.readFile(marker, "utf8")).toBe("preserve");
+});
+
 function fileIndex(data: PluginStoreData) {
   return { storageVersion: 0, ...data, obsoleteFiles: [] };
 }

@@ -25,6 +25,15 @@ function storeData(): PluginStoreData {
   return { schemaVersion: 0, plugins: [{ manifest, enabled: true }] };
 }
 
+it("reads simulation plugins without cleaning normal storage", async () => {
+  const { kv } = makeKv(storeData());
+  const deleted: string[] = [];
+  kv.delete = async (key) => { deleted.push(key); };
+  const store = new IndexedDBPluginStore(kv, "0.38.3");
+  expect(await store.load(true)).toEqual({ ok: true, value: storeData() });
+  expect(deleted).toEqual([]);
+});
+
 function makeKv(initial?: unknown): {
   kv: KeyValueStore;
   stored: { value: unknown };

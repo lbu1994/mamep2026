@@ -344,7 +344,7 @@ export abstract class BrowserPluginHost extends BrowserEnvironment {
       if (owner === pluginId) void this.releasePluginRuntime(runtime);
     }
   }
-  private async registerStoredPlugin(
+  protected async registerStoredPlugin(
     stored: StoredPlugin,
     isCurrent = () => true,
     replace = false,

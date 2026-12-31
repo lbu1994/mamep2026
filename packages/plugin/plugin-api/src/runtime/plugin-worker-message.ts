@@ -1,3 +1,4 @@
+import { generatedWords } from "./simulation";
 import { z } from "zod";
 
 const address = z.number().int().min(0).max(65535);
@@ -10,6 +11,12 @@ const write = z
 
 /** Validate untrusted runtime messages before dispatch. Unknown operations never write. */
 export const pluginWorkerEventSchema = z.union([
+  z.strictObject({
+    version: z.literal(0),
+    type: z.literal("generated"),
+    id: z.int().positive(),
+    values: generatedWords,
+  }),
   z
     .object({
       version: z.literal(0),

@@ -29,6 +29,7 @@ export function useDataColumns(
     communicationReasonId,
   } = tableContributionsModel;
   const { registerRadix } = tableSettingsModel;
+  const simulation = sheetType === "holding-register" ? tableContributionsModel.host?.simulation : undefined;
   const { cellValidationErrors, addressLayout } = tableSearchModel;
   const dataColumns = useMemo<ColumnType<RegisterRow>[]>(
     () =>
@@ -84,7 +85,9 @@ export function useDataColumns(
                   isVirtualRow(row) ? null : (
                     <WriteCell
                       sheetId={sheetId}
-                      writable={sheetWritable}
+                      simulation={simulation}
+                      address={row.addressValue?.value}
+                      registerCount={row.registerCount}
                       rowId={row.rowId}
                       rowNumber={row.order}
                       addressDraft={row.addressDraft}
@@ -138,6 +141,7 @@ export function useDataColumns(
       addressLayout,
       registerRadix,
       cellValidationErrors,
+      simulation,
       sheetId,
       sheetWritable,
       sheetType,

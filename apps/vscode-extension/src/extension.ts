@@ -43,6 +43,8 @@ import { fileDialogs } from "./file-dialogs";
 /** 当前主面板（单实例：重复命令 reveal）。 */
 declare const __APP_VERSION__: string;
 
+import { simulationHandler } from "./simulation";
+let simulationMessage: ReturnType<typeof simulationHandler> | undefined;
 let panel: vscode.WebviewPanel | undefined;
 
 /** 面板级订阅：dispose 时统一释放。 */
@@ -208,6 +210,7 @@ function setupPanel(p: vscode.WebviewPanel, deps: IpcDeps): void {
   for (const disposable of panelDisposables) disposable.dispose();
   panelDisposables = [
     p.webview.onDidReceiveMessage((raw) => {
+      if (simulationMessage?.(p, raw)) return;
       void handleVscodeInvoke(raw, deps).then((reply) => {
         // 面板可能已 dispose：postMessage 前校验（onDidDispose 会把 panel 置 undefined）。
         if (panel !== p) return;
@@ -291,7 +294,10 @@ function createDeps(
     pluginStore,
     // 保存成功即同步宿主侧插件执行面：插件安装/卸载/启停后，
     // 宿主会话内的插件同步能力（codec / addressTransform）随之更新。
-    onPluginStoreSaved: () => hostPlugins.sync(),
+    onPluginStoreSaved: () => {
+      simulationMessage?.changed();
+      return hostPlugins.sync();
+    },
     hostPluginState: async (check) => {
       await hostPlugins.sync();
       const snapshot = hostPlugins.getSnapshot();
@@ -379,6 +385,12 @@ export function activate(context: vscode.ExtensionContext): void {
     });
   }
 
+  simulationMessage = simulationHandler(
+    context,
+    devUrl,
+    activeDeps.colorTheme,
+    () => pluginStore.load(true),
+  );
   registerCommands(context, workspace, activeDeps, isDev, devUrl);
 }
 
