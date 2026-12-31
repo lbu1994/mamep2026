@@ -13,6 +13,7 @@
 import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
 import { expect, test, type Page } from "../helpers/test";
 import { waitForAutosave } from "../helpers/autosave";
+import { waitForPluginInstallDialog as confirmModal } from "../helpers/manual-plugins";
 
 const BASE_URL =
   "http://localhost:" +
@@ -72,15 +73,6 @@ async function pickManifestFile(
     mimeType: "application/json",
     buffer: Buffer.from(content, "utf8"),
   });
-}
-
-/** 等待 §6.10.4 安全确认弹窗出现并返回定位器。 */
-async function confirmModal(page: Page) {
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
-  return confirm;
 }
 
 test("安装成功：文件选择 → 安全确认 → 确认后注册并显示 Installed 标签", async ({

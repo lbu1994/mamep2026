@@ -48,6 +48,15 @@ export async function closeSettings(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
+/** 等外层弹窗缩放结束后再点击内部按钮，避免鼠标落在移动中的遮罩上。 */
+export async function waitForPluginInstallDialog(page: Page) {
+  const modal = page.locator(".ant-modal").filter({ hasText: "Install this plugin?" });
+  await waitForModalSettled(modal);
+  const dialog = modal.locator(".ant-modal-container");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 /**
  * 安装插件文件（.json 清单 / .mjs 可执行 entry）。
  * `executionMode` 仅对 `.mjs` 生效：same-process = 断言确认框要求授权同进程执行。
@@ -66,10 +75,7 @@ export async function installPluginFile(
   await expect(input).toBeAttached();
   await input.setInputFiles(options.filePath);
 
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
+  const confirm = await waitForPluginInstallDialog(page);
   if (options.executionMode === "same-process") {
     await expect(
       confirm.getByRole("button", {

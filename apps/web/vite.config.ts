@@ -265,12 +265,12 @@ function codeSplittingGroups(buildTarget: BuildTarget) {
     // 浏览器首屏一起使用这三个插件贡献模块，共用一次请求。
     ...(buildTarget === "browser" ? [{
       name: "plugin-contributions",
-      test: /[\\/]ui[\\/]src[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
+      test: /[\\/]ui[\\/]src[\\/]features[\\/]plugin[\\/](theme-contributions|use-contributions|plugin-title)\.ts$/,
       includeDependenciesRecursively: false,
     }, {
       // 首屏通用图标一次下载，合并小请求与重复的压缩开销。
       name: "workbench-icons",
-      test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|Close|CloseCircle|Copy|Delete|Download|Down|Ellipsis|Left|Message|Minus|Right|More|Plus|Reload|Search|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
+      test: /[\\/]@ant-design[\\/](?:icons[\\/]es[\\/]icons|icons-svg[\\/]lib[\\/]asn)[\\/](?:(?:Api|Check|CheckCircle|Close|CloseCircle|ColumnWidth|Copy|Database|Delete|Download|Down|Ellipsis|Export|FolderOpen|Left|LineChart|Message|Minus|More|Plus|Reload|Right|Search|Stop|Table|Undo|Up)Outlined|(?:Check|Close|Exclamation|Info)CircleFilled)\.js$/,
       includeDependenciesRecursively: false,
     }] : []),
     // 首屏与懒加载块共用的细小依赖会被自动拆成十几个 1–6 KiB 的请求；

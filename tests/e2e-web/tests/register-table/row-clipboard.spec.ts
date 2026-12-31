@@ -1,5 +1,5 @@
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
 
 // Each case edits five rows and verifies two complete paste/undo/redo cycles.
@@ -21,6 +21,17 @@ async function resetRows(page: Page, count: number) {
     await page.keyboard.press("Control+i");
   }
   await expect(rows(page)).toHaveCount(count);
+}
+
+async function clickRowCommand(page: Page, row: Locator, name: RegExp) {
+  await row.getByRole("checkbox", { name: /drag to reorder/i }).click({ button: "right" });
+  const command = page.getByRole("menuitem", { name });
+  const dropdown = page.locator(".ant-dropdown").filter({ has: command });
+  // 菜单项可见时弹层可能仍在缩放，按下和松开鼠标会落在不同位置。
+  await expect(dropdown).toBeVisible();
+  await expect(dropdown).not.toHaveClass(/ant-slide-\w+-(appear|enter)/);
+  await command.click();
+  await expect(command).toBeHidden();
 }
 
 for (const entry of ["keyboard", "menu"] as const) {
@@ -83,11 +94,7 @@ for (const entry of ["keyboard", "menu"] as const) {
     if (entry === "keyboard") {
       await page.keyboard.press("Control+c");
     } else {
-      await sourceRows
-        .nth(2)
-        .getByRole("checkbox", { name: /drag to reorder/i })
-        .click({ button: "right" });
-      await page.getByRole("menuitem", { name: /Copy/ }).click();
+      await clickRowCommand(page, sourceRows.nth(2), /Copy Row/);
     }
     await expect(
       sourceRows.locator(".ant-table-selection-column input:checked"),
@@ -112,11 +119,7 @@ for (const entry of ["keyboard", "menu"] as const) {
           .check();
         await page.keyboard.press("Control+v");
       } else {
-        await rows(page)
-          .last()
-          .getByRole("checkbox", { name: /drag to reorder/i })
-          .click({ button: "right" });
-        await page.getByRole("menuitem", { name: /Paste/ }).click();
+        await clickRowCommand(page, rows(page).last(), /Paste Row/);
       }
       await expect(rows(page)).toHaveCount(1 + 3 * repetition);
       const indexes = [0, 1, 2];

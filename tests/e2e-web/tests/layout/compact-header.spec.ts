@@ -59,6 +59,22 @@ test("折叠侧栏后可用键盘打开连接设置，关闭后焦点返回且�
   await expect(header.getByRole("button", { name: "Online · Disconnect" })).toBeVisible();
 });
 
+test("连接设置恢复焦点后，提示框不拦截下方表格菜单的鼠标操作", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const target = page.getByRole("button", { name: "Connection Settings", exact: true });
+  await target.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Connection Settings" });
+  await waitForModalSettled(dialog);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(target).toBeFocused();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toBeVisible();
+  const table = page.getByRole("button", { name: "Table", exact: true });
+  await table.hover({ timeout: 5000 });
+  await expect(page.getByRole("menu", { name: "Table", exact: true })).toBeVisible();
+});
+
 test("极窄窗口使用深色和大字号时仍能识别活动表并操作连接", async ({ page }) => {
   await addHoldingTable(page);
   const header = page.locator(".mamep-header");

@@ -5,7 +5,7 @@
  * 坏记录删除、合法插件自动恢复、按钮禁用 → 再次 reload 保持干净。
  */
 import { expect, test } from "../helpers/test";
-import { openPluginsSection } from "../helpers/manual-plugins";
+import { openPluginsSection, waitForPluginInstallDialog } from "../helpers/manual-plugins";
 import {
   corruptStoredPlugin,
   waitForStoredPlugin,
@@ -53,10 +53,7 @@ test("清理不受支持的插件后自动恢复合法插件", async ({ page }) 
       "utf8",
     ),
   });
-  const installConfirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(installConfirm).toBeVisible();
+  const installConfirm = await waitForPluginInstallDialog(page);
   await installConfirm
     .getByRole("button", { name: "Install", exact: true })
     .click();

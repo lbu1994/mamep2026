@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Worker } from "@playwright/test";
 
 import { waitForModalSettled } from "@mamep2026/e2e-fixtures/modal";
+import { waitForPluginInstallDialog } from "../helpers/manual-plugins";
 import { executableFixture, probeManifest, probeSource } from "@mamep2026/e2e-fixtures/storage-probe";
 import {
   applicationStorageContent,
@@ -34,9 +35,6 @@ for (const mode of ["isolated", "same-process"] as const) {
         mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify(data)),
       });
-    const dialog = page
-      .locator(".ant-modal-container")
-      .filter({ hasText: "Install this plugin?" });
     await upload({
       ...pack,
       resources: executableFixture(manifest, entrySource + " ").resources,
@@ -52,15 +50,16 @@ for (const mode of ["isolated", "same-process"] as const) {
       .locator(".ant-modal-confirm-error .ant-modal-confirm-btns .ant-btn-primary")
       .click();
     await expect(page.locator(".ant-modal-confirm-error")).toHaveCount(0);
-    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".ant-modal-container").filter({ hasText: "Install this plugin?" })).toHaveCount(0);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
     await upload(pack);
-    await expect(dialog).toBeVisible();
+    const dialog = await waitForPluginInstallDialog(page);
     await expect(page.locator('iframe[title="Plugin runtime"]')).toHaveCount(0);
     await expect(page.locator("html")).not.toHaveAttribute("data-json-plugin");
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
     await upload(pack);
+    await waitForPluginInstallDialog(page);
     await dialog
       .getByRole("button", {
         name:
@@ -171,7 +170,7 @@ async function previewJson(page: Page, manifest: { name: string }, entrySource: 
   await page.getByTestId("plugin-manifest-file-input").setInputFiles({
     name: "fixture.json", mimeType: "application/json", buffer: Buffer.from(text),
   });
-  const dialog = page.locator(".ant-modal-container").filter({ hasText: "Install this plugin?" });
+  const dialog = await waitForPluginInstallDialog(page);
   await expect(dialog).toContainText(manifest.name);
   return dialog;
 }

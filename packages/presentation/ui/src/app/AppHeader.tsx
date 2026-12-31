@@ -5,6 +5,9 @@ import { SidebarGlyph } from "../assets/SidebarGlyph";
 import { SettingOutlined } from "@ant-design/icons";
 import type { useWorkbench } from "./hooks/useWorkbench";
 
+// 弹窗关闭后焦点会回到顶栏，纯文字提示不能挡住下方工具栏的鼠标操作。
+const headerTooltipStyles = { root: { pointerEvents: "none" } } as const;
+
 export function AppHeader({
   model,
   setTabSlot,
@@ -59,7 +62,7 @@ export function AppHeader({
       </div>
       <div className="mamep-header__group">
         <div className="mamep-header__connection">
-          <Tooltip title={`${settingsLabel} · ${summary}`} trigger={["hover", "focus"]}>
+          <Tooltip title={`${settingsLabel} · ${summary}`} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
             <button
               type="button"
               className="connection-target"
@@ -74,7 +77,7 @@ export function AppHeader({
               <SidebarGlyph name="right" className="connection-target__arrow" />
             </button>
           </Tooltip>
-          <Tooltip title={connectionActionLabel} trigger={["hover", "focus"]}>
+          <Tooltip title={connectionActionLabel} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
             <Button
               size="small"
               className="connection-cluster__button"
@@ -95,7 +98,7 @@ export function AppHeader({
             </Button>
           </Tooltip>
         </div>
-        <Tooltip title={t("topbar.settings")} trigger={["hover", "focus"]}>
+        <Tooltip title={t("topbar.settings")} trigger={["hover", "focus"]} styles={headerTooltipStyles}>
           <Button
             type="text"
             className="app-settings-button"

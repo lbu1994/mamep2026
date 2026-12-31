@@ -11,6 +11,7 @@ import { executableFixture } from "@mamep2026/e2e-fixtures/storage-probe";
  */
 import { expect, test, type Page } from "../helpers/test";
 import { waitForAutosave } from "../helpers/autosave";
+import { waitForPluginInstallDialog } from "../helpers/manual-plugins";
 
 const BASE_URL = "http://localhost:5173/?mockTransport=1";
 
@@ -114,10 +115,7 @@ test("安装可执行 JSON 插件包：读取清单与校验摘要 → 确认（
   await pickPluginSource(page, "plugin.json", ENTRY_OK);
 
   // 安全确认展示执行模式选择（默认隔离线程）。
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
+  const confirm = await waitForPluginInstallDialog(page);
   await expect(confirm).toContainText("E2E Exec");
   await expect(confirm).toContainText("Isolated worker");
   await expect(confirm.getByRole("radio")).toHaveCount(0);
@@ -144,10 +142,7 @@ test("重启持久化：entrySource 落盘，reload 后恢复并重新激活", a
   let modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
   await pickPluginSource(page, "plugin.json", ENTRY_OK);
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
+  const confirm = await waitForPluginInstallDialog(page);
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(modal).toContainText("E2E Exec");
@@ -179,10 +174,7 @@ test("卸载可执行插件：确认后移除，reload 不再出现", async ({ p
   let modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
   await pickPluginSource(page, "plugin.json", ENTRY_OK);
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
+  const confirm = await waitForPluginInstallDialog(page);
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(modal).toContainText("E2E Exec");
@@ -224,10 +216,7 @@ test("激活失败隔离：entry activate 抛错 → 插件可见但不崩溃（
   const modal = await openPluginManager(page);
   await modal.getByRole("button", { name: "Install Plugin" }).click();
   await pickPluginSource(page, "throw.json", ENTRY_THROW);
-  const confirm = page
-    .locator(".ant-modal-container")
-    .filter({ hasText: "Install this plugin?" });
-  await expect(confirm).toBeVisible();
+  const confirm = await waitForPluginInstallDialog(page);
   await confirm.getByRole("button", { name: "Install", exact: true }).click();
   await expect(confirm).toBeHidden();
 
