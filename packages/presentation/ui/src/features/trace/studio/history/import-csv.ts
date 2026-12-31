@@ -130,7 +130,7 @@ type Groups = Awaited<ReturnType<typeof inspectCsv>>;
 function mapped(meta: Meta | undefined, headers: string[], map: Mapping, profile: TraceProfile) {
   if (meta) {
     const channels = meta.channels.map(({ columns: _, ...c }) => c);
-    const checked = traceProfiles.parse([{ ...profile, channels }])[0];
+    const checked = traceProfiles.parse([{ ...profile, channels, plots: undefined, scales: [] }])[0];
     if (!checked) throw Error();
     return checked.channels;
   }
@@ -247,6 +247,8 @@ export async function importCsv(
     channels: [...channels.values()],
     mode: "split",
     format: "value",
+    plots: undefined,
+    heights: undefined,
     scales: [],
     columns: [],
     axis: clock === "no" ? "no" : "elapsed",

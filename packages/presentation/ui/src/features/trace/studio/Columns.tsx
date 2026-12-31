@@ -1,3 +1,4 @@
+import { plotted } from "./plot-layout";
 import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { useState } from "react";
@@ -14,16 +15,15 @@ export function Columns({ view, close }: { view: View; close: () => void }) {
   useOverlayClose(true, close);
   const { t } = useTranslation();
   const [columns, select] = useState(view.profile.columns);
+  const channels = view.plots.flatMap((p) => plotted(view.profile, p));
   const [scales, set] = useState(() => [
-    ...new Map(
-      view.profile.channels.map((c) => [c.group + "-" + (c.axisId ?? 1), axisFor(view, c)]),
-    ).values(),
+    ...new Map(channels.map((c) => [c.group + "-" + (c.axisId ?? 1), axisFor(view, c)])).values(),
   ]);
   function update(target: TraceScale, patch: Partial<TraceScale>) {
     set(scales.map((s) => (s === target ? { ...s, ...patch } : s)));
   }
   function fit(s: TraceScale) {
-    const members = view.profile.channels.filter((c) => c.group === s.group && (c.axisId ?? 1) === s.id);
+    const members = channels.filter((c) => c.group === s.group && (c.axisId ?? 1) === s.id);
     let min = Infinity,
       max = -Infinity;
     for (const row of subset(view, "visible"))
@@ -75,15 +75,8 @@ export function Columns({ view, close }: { view: View; close: () => void }) {
         {scales.map((s) => (
           <section key={s.group + "-" + s.id}>
             <header>
-              {t("trace.group")} {s.group} · Y{s.id}
-              <select
-                aria-label={t("trace.axisSide")}
-                value={s.side}
-                onChange={(e) => update(s, { side: e.target.value === "left" ? "left" : "right" })}
-              >
-                <option value="left">{t("trace.left")}</option>
-                <option value="right">{t("trace.right")}</option>
-              </select>
+              {view.plots.find((p) => p.id === s.group)?.name || t("trace.group") + " " + s.group} ·{" "}
+              {t("trace." + s.side)}
               <button onClick={() => fit(s)}>{t("trace.fit")}</button>
             </header>
             <label>

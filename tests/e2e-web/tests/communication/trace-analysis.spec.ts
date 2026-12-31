@@ -3,7 +3,7 @@ import type { Download } from "@playwright/test";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { waitForAutosave } from "../helpers/autosave";
-import { shot, start as begin } from "./trace-fixture";
+import { fileAction, shot, start as begin } from "./trace-fixture";
 test.use({ locale: "zh-CN" });
 async function start(page: Page) {
   const { studio, button } = await begin(page);
@@ -41,7 +41,7 @@ test("Crossed cursors, inclusive statistics, frozen CSV and close protection", a
   await expect(studio.locator("tr[aria-selected=true]")).toHaveAttribute("data-round", String(b));
   await shot(page, "analysis-dark");
   await page.emulateMedia({ colorScheme: "light" });
-  await button("导出 CSV").click();
+  await fileAction(studio, "导出 CSV");
   const dialog = page.locator(".ts-export");
   await dialog.locator("select").first().selectOption("cursors");
   await dialog.locator("select").last().selectOption("both");
@@ -86,14 +86,19 @@ test("Plot groups align both markers, share one timeline and keep axis visibilit
 }) => {
   const { studio, button } = await start(page);
   await button("最大化").click();
-  async function assign(channel: string, name: string) {
-    await studio.locator(".ts-channel").filter({ hasText: channel }).locator(".ts-value").click();
-    await page.locator(".ts-dialog").getByRole("spinbutton", { name, exact: true }).fill("2");
+  const pool = page.locator(".ts-pool");
+  const apply = async () => {
     await page.locator(".ant-modal-footer .ant-btn-primary").click();
-    await expect(page.locator(".ts-dialog")).toHaveCount(0);
-  }
-  await assign("B 相电压", "纵轴编号");
-  await assign("C 相电压", "绘图区");
+    await expect(pool).toHaveCount(0);
+  };
+  await button("选择通道").click();
+  await pool.locator("select").nth(1).selectOption("right");
+  await pool.getByRole("checkbox", { name: /C 相电压/ }).uncheck();
+  await apply();
+  await button("新建绘图区").click();
+  await pool.getByRole("checkbox", { name: /C 相电压/ }).check();
+  await apply();
+  await expect(studio.locator(".ts-divisions").first().locator("span")).toHaveCount(2);
   await expect(studio.locator(".ts-plot")).toHaveCount(2);
   await expect(studio.locator(".ts-timeline")).toHaveCount(1);
   const labels = studio.locator(".ts-plot text").filter({ hasText: /^B #/ });
@@ -111,7 +116,7 @@ test("Plot groups align both markers, share one timeline and keep axis visibilit
   await expect(studio.locator(".ts-stack .ts-grip")).toHaveAttribute("aria-valuenow", "55");
   await studio.focus();
   await shot(page, "groups");
-  await studio.locator(".ts-tree-axis input").nth(1).uncheck();
+  await studio.locator(".ts-eye").nth(1).click();
   await expect(studio.locator(".ts-measurements article")).toHaveCount(2);
   await expect(studio.locator("[data-signal]")).toHaveCount(2);
 });
@@ -185,4 +190,65 @@ test("Restores layout and channels without collecting or restoring readings", as
     .getByRole("button", { name: /^数据追踪 1 · .* · 已关闭$/ }).click();
   await expect(studio.locator(".ts-state")).toHaveText("已停止");
   await expect(studio.locator(".ts-channel")).toHaveCount(3);
+});
+
+test("Reuse a channel across plots and reject a third axis without changing the source", async ({ page }) => {
+  const { studio, button } = await begin(page);
+  await button("暂停").click();
+  const apply = async () => {
+    await page.locator(".ant-modal-footer .ant-btn-primary").click();
+    await expect(page.locator(".ts-dialog")).toHaveCount(0);
+  };
+  const edit = async (index: number, unit: string) => {
+    await studio.locator(".ts-info").nth(index).click();
+    await page.locator(".ts-dialog").getByLabel("单位", { exact: true }).fill(unit);
+  };
+  await edit(0, "V");
+  await apply();
+  await edit(1, "A");
+  await expect(page.locator(".ts-dialog [role=alert]")).toContainText("新建绘图区");
+  await expect(page.locator(".ant-modal-footer .ant-btn-primary")).toBeDisabled();
+  await page.locator(".ant-modal-close").click();
+  await button("选择通道").click();
+  await page.locator(".ts-pool input").nth(2).uncheck();
+  await apply();
+  await edit(1, "A");
+  const dialog = page.locator(".ts-dialog");
+  await dialog.locator("input[maxlength='80']").fill("A 相电流");
+  await dialog.getByRole("spinbutton", { name: "比例系数" }).fill("0.1");
+  await apply();
+  await edit(2, "rpm");
+  await dialog.locator("input[maxlength='80']").fill("电机转速");
+  await dialog.getByRole("spinbutton", { name: "比例系数" }).fill("5");
+  await dialog.getByRole("spinbutton", { name: "偏移量" }).fill("300");
+  await apply();
+  await expect(studio.locator(".ts-coeff").last()).toContainText("×5");
+  await expect(studio.locator(".ts-coeff").last()).toContainText("+300 rpm");
+  await button("新建绘图区").click();
+  await page.locator(".ts-plot-editor input[maxlength]").fill("电压与转速");
+  const choices = page.locator(".ts-pool input");
+  await choices.nth(0).check();
+  await choices.nth(1).check();
+  await expect(choices.nth(2)).toBeDisabled();
+  await expect(page.locator(".ts-limit")).toContainText("新建绘图区");
+  await shot(page, "axis-limit");
+  await choices.nth(1).uncheck();
+  await choices.nth(2).check();
+  await apply();
+  await expect(studio.locator(".ts-divisions").last()).toContainText("rpm/格");
+  await expect(studio.locator(".ts-channel")).toHaveCount(3);
+  await expect(studio.locator('[data-signal="A 相电压"]')).toHaveCount(2);
+  await expect(studio.locator(".ts-divisions span")).toHaveCount(4);
+  for (const chart of await studio.locator(".ts-divisions").all()) {
+    const left = await chart.locator('[data-side="left"]').boundingBox();
+    const right = await chart.locator('[data-side="right"]').boundingBox();
+    if (!left || !right) throw Error("Missing axis readout");
+    expect(left.x + left.width).toBeLessThan(right.x);
+  }
+  await shot(page, "shared-plots");
+  await studio.locator(".ts-trackbar .anticon-more").last().click();
+  await page.getByRole("menuitem", { name: "移除绘图区" }).click();
+  await page.locator(".ant-modal-footer .ant-btn-dangerous").click();
+  await expect(studio.locator(".ts-channel")).toHaveCount(3);
+  await expect(studio.locator('[data-signal="A 相电压"]')).toHaveCount(1);
 });

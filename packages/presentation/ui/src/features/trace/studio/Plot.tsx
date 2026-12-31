@@ -102,6 +102,7 @@ function Graph({
             />
           )}
         </svg>
+        <LineTags layout={layout} view={view} />
         {difference !== null && width > 180 && (
           <text x={width / 2} y={-6} textAnchor="middle" style={{ fill: "var(--action)", fontWeight: 600 }}>
             {axis === "no" ? "\u0394N " : "\u0394t "}
@@ -309,6 +310,15 @@ export function Plot({ view, channels, group }: { view: View; channels: Channel[
           view.setRange({ start: at(Math.min(x, d.x)), end: at(Math.max(x, d.x)) }, true);
       }}
     >
+      <div className="ts-divisions">
+        {groups.map((g) => (
+          <span key={g.axis.id} data-side={g.axis.side}>
+            {t("trace." + g.axis.side)} {Number(g.step.toPrecision(5))} {g.lines[0]?.c.unit}
+            {t("trace.perDivision")}
+            {g.axis.lower !== null ? " •" : ""}
+          </span>
+        ))}
+      </div>
       <Graph {...{ layout, view, data, box }} />
       {!rows.length && <div className="ts-message">{t("trace.wait")}</div>}
     </div>
@@ -364,12 +374,6 @@ function Grid({
               </g>
             );
           })}
-          {(groups.length > 1 || axis.lower !== null) && (
-            <text x={pos + (axis.side === "left" ? -36 : 28)} textAnchor="middle" y={-9}>
-              Y{axis.id}
-              {axis.lower !== null ? " •" : ""}
-            </text>
-          )}
         </g>
       ))}
       {Array.from({ length: count + 1 }, (_, i) => {
@@ -381,4 +385,30 @@ function Grid({
       })}
     </>
   );
+}
+
+function LineTags({ layout, view }: { layout: Layout; view: View }) {
+  const ends = layout.groups
+    .flatMap((g) =>
+      g.lines.flatMap(({ c, series }) => {
+        const last = series.paths.at(-1)?.at(-1);
+        if (!last || last.x < layout.width - 16) return [];
+        const y = g.scale(last.y);
+        return y >= 0 && y <= layout.height ? [{ c, y }] : [];
+      }),
+    )
+    .sort((a, b) => a.y - b.y);
+  const tags = [];
+  let previous = -15;
+  for (const [index, { c, y }] of ends.entries()) {
+    const target = Math.max(previous + 15, Math.min(y, layout.height - (ends.length - 1 - index) * 15));
+    if (target > layout.height) break;
+    previous = target;
+    tags.push(
+      <text key={c.id} x={layout.width + 4} y={target + 4} style={{ fill: color(c), fontWeight: 600 }}>
+        {String(view.profile.channels.findIndex((v) => v.id === c.id) + 1).padStart(2, "0")}
+      </text>,
+    );
+  }
+  return <g>{tags}</g>;
 }

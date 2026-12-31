@@ -1,3 +1,4 @@
+import { channelLayout } from "./plot-layout";
 import { TraceNumber } from "./controls/TraceNumber";
 import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { alreadyAdded, CHANNEL_LIMIT, traceUnavailableReason } from "../trace-availability";
@@ -8,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { traceCapacity, traceReservation } from "@mamep2026/application";
 import { useAppStore } from "../../../state/app-store";
 import type { Capture } from "./capture";
-import { available, type Channel } from "./channels";
+import { available, display, type Channel } from "./channels";
 
 interface DialogProps {
   capture: Capture;
@@ -224,6 +225,10 @@ export function Editor({ capture, channel, close }: DialogProps & { channel: Cha
   useOverlayClose(true, close);
   const { t } = useTranslation();
   const [next, set] = useState(channel);
+  const row = capture.history.view.at(-1);
+  const cell = row?.cells.get(channel.id);
+  const updated = capture.channels.map((c) => (c.id === channel.id ? next : c));
+  const conflict = !!capture.profile && !channelLayout(capture.profile, updated);
   return (
     <Modal
       cancelText={t("connection.cancel")}
@@ -233,18 +238,10 @@ export function Editor({ capture, channel, close }: DialogProps & { channel: Cha
       onCancel={close}
       okText={t("trace.apply")}
       okButtonProps={{
-        disabled:
-          !next.name.trim() ||
-          ![next.offset, next.scale].every(Number.isFinite) ||
-          !Number.isInteger(next.axisId ?? 1) ||
-          (next.axisId ?? 1) < 1 ||
-          (next.axisId ?? 1) > 32 ||
-          !Number.isInteger(next.group) ||
-          next.group < 1 ||
-          next.group > 32,
+        disabled: !next.name.trim() || ![next.offset, next.scale].every(Number.isFinite) || conflict,
       }}
       onOk={() => {
-        capture.update(capture.channels.map((c) => (c === channel ? next : c)));
+        capture.update(updated);
         close();
       }}
     >
@@ -257,22 +254,25 @@ export function Editor({ capture, channel, close }: DialogProps & { channel: Cha
           {t("trace.unit")}
           <input maxLength={20} value={next.unit} onChange={(e) => set({ ...next, unit: e.target.value })} />
         </label>
-        {(["scale", "offset", "group"] as const).map((key) => (
+        <div>
+          {t("trace.type")} · {channel.type}
+        </div>
+        {(["scale", "offset"] as const).map((key) => (
           <TraceNumber
             key={key}
             label={t("trace." + key)}
-            {...(key === "group" ? { min: 1, max: 32 } : { step: "any" })}
+            step="any"
             value={Number.isFinite(next[key]) ? next[key] : ""}
             onChange={(input) => set({ ...next, [key]: input.valueAsNumber })}
           />
         ))}
-        <TraceNumber
-          label={t("trace.axisId")}
-          min={1}
-          max={32}
-          value={next.axisId ?? 1}
-          onChange={(input) => set({ ...next, axisId: Number(input.value) })}
-        />
+        {cell?.numeric != null && [next.scale, next.offset].every(Number.isFinite) && (
+          <div className="ts-formula">
+            #{row?.no} · {cell.numeric} × {next.scale} {next.offset < 0 ? "−" : "+"} {Math.abs(next.offset)} ={" "}
+            {display(next, cell)} {next.unit}
+          </div>
+        )}
+        {conflict && <p role="alert">{t("trace.axisLimit")}</p>}
         <label>
           {t("trace.traceWidth")}
           <select value={next.stroke ?? 2} onChange={(e) => set({ ...next, stroke: Number(e.target.value) })}>

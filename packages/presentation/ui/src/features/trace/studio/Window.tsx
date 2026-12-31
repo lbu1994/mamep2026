@@ -61,10 +61,11 @@ interface Props {
   number: number;
   keyboard: (event: React.KeyboardEvent) => void;
   close: () => void;
+  files: ReactNode;
   children: ReactNode;
   compact: (value: boolean) => void;
 }
-export function Window({ capture, layer, number, keyboard, close, children, compact }: Props) {
+export function Window({ capture, layer, number, keyboard, close, files, children, compact }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [initial] = useState(() => capture.profile?.box);
@@ -156,10 +157,16 @@ export function Window({ capture, layer, number, keyboard, close, children, comp
       <header
         className="ts-title"
         onDoubleClick={(e) => {
-          if (!(e.target instanceof Element && e.target.closest("button"))) setMax(!max);
+          if (!(e.target instanceof Element && e.target.closest("button,.ant-modal,.ant-dropdown")))
+            setMax(!max);
         }}
         onPointerDown={(e) => {
-          if (max || e.button !== 0 || (e.target instanceof Element && e.target.closest("button"))) return;
+          if (
+            max ||
+            e.button !== 0 ||
+            (e.target instanceof Element && e.target.closest("button,.ant-modal,.ant-dropdown"))
+          )
+            return;
           drag.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -192,13 +199,7 @@ export function Window({ capture, layer, number, keyboard, close, children, comp
             capture.sheet?.name ??
             (capture.archive ? "CSV" : t("trace.missing"))}
         </span>
-        <span className="ts-state" data-active={capture.active}>
-          <b />
-          {t("trace." + (capture.archive ? "historical" : capture.status))}
-        </span>
-        {!capture.archive && capture.history.isFrozen && (
-          <span className="ts-frozen">{t("trace.frozen")}</span>
-        )}
+        {files}
         <button
           aria-label={t(max ? "trace.restore" : "trace.maximize")}
           title={t(max ? "trace.restore" : "trace.maximize")}

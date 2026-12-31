@@ -1,12 +1,19 @@
 import { CHANNEL_LIMIT } from "../trace-availability";
 import { useTranslation } from "react-i18next";
 import { useState, type CSSProperties } from "react";
-import { MoreOutlined, PlusOutlined, PauseOutlined, WarningOutlined } from "@ant-design/icons";
+import {
+  MoreOutlined,
+  PlusOutlined,
+  EyeOutlined,
+  EyeInvisibleOutlined,
+  MenuFoldOutlined,
+} from "@ant-design/icons";
 import Dropdown from "antd/es/dropdown";
 import Modal from "antd/es/modal";
 import type { TraceFrame } from "@mamep2026/application";
 import type { Capture } from "./capture";
 import { color, display, matches, time, type Channel } from "./channels";
+import type { View } from "./useView";
 import { Editor, Picker } from "./Dialogs";
 
 function ChannelRow({
@@ -16,6 +23,7 @@ function ChannelRow({
   remove,
   rebind,
   capture,
+  assigned,
   toggle,
 }: {
   c: Channel;
@@ -24,6 +32,7 @@ function ChannelRow({
   remove: (c: Channel) => void;
   rebind: (c: Channel) => void;
   capture: Capture;
+  assigned: boolean;
   toggle: (group: Channel[], visible: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -35,7 +44,9 @@ function ChannelRow({
       c,
       sheet?.rows.find((r) => r.rowId === c.rowId),
     );
-  const desc = broken ? t("trace.changed") : !c.enabled ? t("trace.paused") : cell?.error;
+  const desc = broken ? t("trace.changed") : !c.enabled ? t("trace.disabledChannel") : cell?.error;
+  const unavailable = !!(broken || !c.enabled || cell?.error);
+  const value = unavailable ? "—" : display(c, cell);
   const items = [
     { key: "rebind", label: t("trace.rebind"), disabled: channels.length >= CHANNEL_LIMIT, onClick: () => rebind(c) },
     { key: "edit", label: t("trace.edit"), onClick: () => edit(c) },
@@ -73,21 +84,42 @@ function ChannelRow({
         data-visible={c.visible}
         style={{ "--signal": color(c) } as CSSProperties}
       >
-        <label>
-          <input type="checkbox" checked={c.visible} onChange={() => toggle([c], !c.visible)} />
-          <strong>{c.name}</strong>
-        </label>
-        <small className="ts-source">
-          R{c.address} · {c.type}
-        </small>
         <button
-          className="ts-value"
-          onClick={() => edit(c)}
-          title={t("trace.edit") + " · " + display(c, cell) + " " + c.unit}
+          className="ts-eye"
+          aria-label={c.name + " " + t("trace.visibility")}
+          aria-pressed={c.visible}
+          title={t("trace.visibility")}
+          onClick={() => toggle([c], !c.visible)}
         >
-          {broken ? <WarningOutlined /> : !c.enabled ? <PauseOutlined /> : null}
-          <span>{display(c, cell)}</span>
-          {c.unit && <small>{c.unit}</small>}
+          <span className="ts-tag">{String(channels.indexOf(c) + 1).padStart(2, "0")}</span>
+          {c.visible ? <EyeOutlined /> : <EyeInvisibleOutlined />}
+        </button>
+        <button
+          className="ts-info"
+          onClick={() => edit(c)}
+          disabled={capture.trigger.locked}
+          title={t("trace.edit") + " · " + c.name + " · " + value + " " + c.unit}
+        >
+          <strong>{c.name}</strong>
+          <div className="ts-value">
+            <span>{value}</span> <small>{c.unit}</small>
+          </div>
+          <small className="ts-source">
+            R{c.address}{" "}
+            <em>{desc || (!c.visible ? t("trace.notVisible") : !assigned ? t("trace.unassigned") : "")}</em>
+          </small>
+          <div className="ts-coeff">
+            <span>
+              {t("trace.ratio")} <b>×{c.scale}</b>
+            </span>
+            <span>
+              {t("trace.bias")}{" "}
+              <b>
+                {c.offset > 0 ? "+" : ""}
+                {c.offset} {c.unit}
+              </b>
+            </span>
+          </div>
         </button>
         <Dropdown trigger={["click"]} menu={{ items }}>
           <button aria-label={t("trace.edit") + " " + c.name}>
@@ -103,7 +135,11 @@ export function Sidebar({
   capture,
   row,
   add,
+  view,
+  hide,
 }: {
+  view: View;
+  hide: () => void;
   capture: Capture;
   row: TraceFrame | undefined;
   add: () => void;
@@ -113,18 +149,27 @@ export function Sidebar({
   const [editing, edit] = useState<Channel | null>(null);
   const [removing, remove] = useState<Channel | null>(null);
   const { channels, sheet } = capture;
-  const groups = [...new Set(channels.map((c) => c.group))].sort((a, b) => a - b);
   function toggle(group: Channel[], visible: boolean) {
     capture.update(channels.map((c) => (group.includes(c) ? { ...c, visible } : c)));
   }
   const item = (c: Channel) => (
-    <ChannelRow key={c.id} {...{ c, row, edit, remove, rebind, capture, toggle }} />
+    <ChannelRow
+      assigned={view.plots.some((p) => p.left.includes(c.id) || p.right.includes(c.id))}
+      key={c.id}
+      {...{ c, row, edit, remove, rebind, capture, toggle }}
+    />
   );
   return (
     <aside className="ts-side">
       <header>
+        <button aria-label={t("trace.channels")} onClick={hide}>
+          <MenuFoldOutlined />
+        </button>
         <strong>
-          {t("trace.channels")} <small>{channels.length}/{CHANNEL_LIMIT}</small>
+          {t("trace.channels")}{" "}
+          <small>
+            {channels.length}/{CHANNEL_LIMIT}
+          </small>
         </strong>
         <button
           onClick={add}
@@ -133,68 +178,25 @@ export function Sidebar({
           disabled={capture.trigger.locked || channels.length >= CHANNEL_LIMIT || !sheet}
         >
           <PlusOutlined />
+          {t("trace.addShort")}
         </button>
       </header>
       {row && (
         <div className="ts-stamp">
-          <span>#{row.no}</span>
+          <span>
+            {view.preview !== null
+              ? t("trace.previewPoint")
+              : view.selected !== null
+                ? t("trace.cursor") + " " + view.active.toUpperCase()
+                : view.frozen
+                  ? t("trace.frozen")
+                  : t("trace.latestPoint")}{" "}
+            #{row.no}
+          </span>
           {capture.archive && capture.archive.clock !== "wall" ? "#" + row.no : time(row.timestamp)}
         </div>
       )}
-      {groups.map((n) => {
-        const group = channels.filter((c) => c.group === n);
-        const all = group.every((c) => c.visible);
-        const axes = [...new Set(group.map((c) => c.axisId ?? 1))];
-        const members =
-          axes.length === 1
-            ? group.map(item)
-            : axes.map((id) => {
-                const list = group.filter((c) => (c.axisId ?? 1) === id);
-                const checked = list.every((c) => c.visible);
-                return (
-                  <div key={id}>
-                    <label className="ts-tree-axis">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        ref={(el) => {
-                          if (el) el.indeterminate = !checked && list.some((c) => c.visible);
-                        }}
-                        onChange={() => toggle(list, !checked)}
-                      />
-                      {t("trace.axisId")} {id}
-                    </label>
-                    {list.map(item)}
-                  </div>
-                );
-              });
-        return groups.length === 1 ? (
-          members
-        ) : (
-          <details key={n} open>
-            <summary
-              onClick={(e) =>
-                e.currentTarget
-                  .closest(".ts-window")
-                  ?.querySelector('.ts-track[data-group="' + n + '"]')
-                  ?.scrollIntoView({ block: "nearest" })
-              }
-            >
-              <input
-                type="checkbox"
-                aria-label={t("trace.group") + " " + n}
-                checked={all}
-                ref={(el) => {
-                  if (el) el.indeterminate = !all && group.some((c) => c.visible);
-                }}
-                onChange={() => toggle(group, !all)}
-              />
-              {t("trace.group")} {n}
-            </summary>
-            {members}
-          </details>
-        );
-      })}
+      <div className="ts-list">{channels.map(item)}</div>
       {binding && <Picker capture={capture} replace={binding} close={() => rebind(null)} />}
       {editing && <Editor capture={capture} channel={editing} close={() => edit(null)} />}
       {removing && (

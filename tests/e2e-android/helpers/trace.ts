@@ -28,9 +28,13 @@ export async function newTrace(page: Page) {
   return studio;
 }
 
+export async function fileAction(studio: Locator, name: string) {
+  await action(studio, "File").click();
+  await studio.page().getByRole("menuitem").filter({ hasText: name }).click();
+}
+
 export async function openTraceMenu(studio: Locator, name: string) {
-  await action(studio, "More").click();
-  await studio.page().getByRole("menuitem", { name, exact: true }).click();
+  await action(studio, name).click();
   return studio.page().locator(".ts-modal .ant-modal:visible");
 }
 
@@ -90,7 +94,7 @@ export async function openHistory(studio: Locator, files: { name: string; buffer
   const page = studio.page();
   const windows = page.locator(".ts-window");
   const count = await windows.count();
-  await action(studio, "Open history").click();
+  await fileAction(studio, "Open history");
   const dialog = page.locator(".ts-modal .ant-modal:visible");
   await dialog.locator("input[type=file]").setInputFiles(
     files.map((file) => ({ ...file, mimeType: file.name.endsWith(".csv") ? "text/csv" : "application/octet-stream" })),

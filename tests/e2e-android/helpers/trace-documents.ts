@@ -1,6 +1,6 @@
 import { expect, type Locator } from "@playwright/test";
 import { adb, readDeviceFile } from "./adb";
-import { action } from "./trace";
+import { action, fileAction } from "./trace";
 
 const picker = () => /mCurrentFocus=.*com\.(android|google)\.documentsui\//.test(
   adb(["shell", "dumpsys", "window"]),
@@ -44,7 +44,7 @@ async function readExport({ path, name }: { path: string; name: string }, marker
 }
 
 export async function exportTrace(studio: Locator, extension: "mtrace" | "mview") {
-  await action(studio, extension === "mtrace" ? "Save trace as" : "Save analysis view").click();
+  await fileAction(studio, extension === "mtrace" ? "Save trace as" : "Save analysis view");
   const dialog = studio.page().locator(".ts-modal .ant-modal:visible");
   await action(dialog, "Save").click();
   await expect.poll(picker, { timeout: 12_000 }).toBe(true);
@@ -54,7 +54,7 @@ export async function exportTrace(studio: Locator, extension: "mtrace" | "mview"
 }
 
 export async function exportCsv(studio: Locator) {
-  await action(studio, "Export CSV").click();
+  await fileAction(studio, "Export CSV");
   const dialog = studio.page().locator(".ts-modal .ant-modal:visible");
   await action(dialog, "Export CSV").click();
   const files = [];

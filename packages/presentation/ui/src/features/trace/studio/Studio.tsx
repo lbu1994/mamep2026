@@ -1,14 +1,6 @@
-import { TriggerPanel } from "./trigger/TriggerPanel";
-import { HistoryDialog } from "./history/HistoryDialog";
-import { Recording } from "./history/Recording";
 import { Find } from "./history/Find";
-import {
-  FileAddOutlined,
-  FolderOpenOutlined,
-  SearchOutlined,
-  SaveOutlined,
-  HddOutlined,
-} from "@ant-design/icons";
+import { TriggerPanel } from "./trigger/TriggerPanel";
+import { PlotEditor } from "./PlotEditor";
 import "./history/history.css";
 import { useProtection, saveProtectedTraces } from "./protection";
 import { Columns } from "./Columns";
@@ -21,20 +13,16 @@ import {
   DashboardOutlined,
   DotChartOutlined,
   DatabaseOutlined,
-  ColumnWidthOutlined,
-  BarChartOutlined,
-  ExportOutlined,
-  RollbackOutlined,
 } from "@ant-design/icons";
 import type { TraceProfile, SheetId } from "@mamep2026/domain";
 import { useAppStore } from "../../../state/app-store";
 import { closeWindow } from "./registry";
 import { Capture } from "./capture";
 import { Plots } from "./Plots";
-import { Readings, type ValueMode } from "./Readings";
+import { Readings } from "./Readings";
 import { Sidebar } from "./Sidebar";
 import { Picker, Preferences } from "./Dialogs";
-import { Toolbar, type Action, type Mode } from "./Toolbar";
+import { FileMenu, PlotTools, Toolbar, type Action, type Mode } from "./Toolbar";
 import { Window, Grip } from "./Window";
 import { useView, type View } from "./useView";
 import { Analysis } from "./Analysis";
@@ -43,13 +31,12 @@ import "./analysis.css";
 import "./studio.css";
 import "./panels.css";
 import "./controls/controls.css";
+import "./layout.css";
 
 type Prompt = { action: "clear" | "close" | "play"; resume: boolean };
-function Status({ capture, view, onExport }: { capture: Capture; view: View; onExport: () => void }) {
+function Status({ capture }: { capture: Capture }) {
   const { t } = useTranslation();
   const { history, config, actual } = capture;
-  const [dialog, open] = useState<"record" | "history" | "mtrace" | "mview" | null>(null);
-  const close = () => open(null);
   const rec = capture.recorder;
   const error = capture.archive
     ? capture.archive.incomplete
@@ -61,6 +48,12 @@ function Status({ capture, view, onExport }: { capture: Capture; view: View; onE
         (capture.active ? (capture.interval > config.interval ? "reduced" : "") : capture.blocked);
   return (
     <footer className="ts-status">
+      <span className="ts-state" data-active={capture.active}>
+        <i />
+        {t("trace." + (capture.archive ? "historical" : capture.status))}
+      </span>
+      {!capture.archive && capture.history.isFrozen && <span className="ts-frozen">{t("trace.frozen")}</span>}
+
       {!capture.archive && (
         <span className="th-speed">
           <DashboardOutlined /> {t("trace.actual")} <b>{actual == null ? "--" : Math.round(actual)} ms</b>
@@ -80,88 +73,6 @@ function Status({ capture, view, onExport }: { capture: Capture; view: View; onE
           {rec.running && " · #" + rec.committed + " · " + (rec.bytes / 1048576).toFixed(1) + " MB"}
         </strong>
       )}
-      <div className="ts-actions">
-        <button
-          aria-pressed={view.panel === "search" || view.panel === "jump" || capture.search.live}
-          aria-label={t("trace.searchTitle")}
-          title={t("trace.searchTitle") + " (Ctrl+F)"}
-          onClick={() => view.showPanel(view.panel && view.panel !== "records" ? null : "search")}
-        >
-          <SearchOutlined />
-          <span>
-            {t("trace.searchNow")}
-            {capture.search.live ? " " + capture.search.total : ""}
-          </span>
-        </button>
-        <button
-          aria-label={t("trace.archiveOpen")}
-          title={t("trace.archiveOpen")}
-          onClick={() => open("history")}
-        >
-          <FolderOpenOutlined />
-          <span>{t("trace.archiveOpen")}</span>
-        </button>
-        {!capture.archive && (
-          <button
-            aria-pressed={rec.running}
-            aria-label={t("trace.recordTitle")}
-            title={t("trace.recordTitle")}
-            onClick={() => open("record")}
-          >
-            <HddOutlined />
-            <span>{t("trace.recordTitle")}</span>
-          </button>
-        )}
-        <button
-          aria-label={t("trace.archiveSave")}
-          title={t("trace.archiveSave")}
-          disabled={!history.length}
-          onClick={() => open("mtrace")}
-        >
-          <SaveOutlined />
-        </button>
-        {capture.archive?.refs.length && capture.archive.files.some((f) => /\.mtrace$/i.test(f.name)) ? (
-          <button aria-label={t("trace.viewSave")} title={t("trace.viewSave")} onClick={() => open("mview")}>
-            <FileAddOutlined />
-            <span>.mview</span>
-          </button>
-        ) : null}
-        {dialog === "history" && <HistoryDialog {...{ capture, close }} />}
-        {dialog === "record" && <Recording {...{ view, capture, close }} />}
-        {(dialog === "mtrace" || dialog === "mview") && (
-          <ExportDialog {...{ view, capture, close }} protect={false} kind={dialog} />
-        )}
-
-        {view.back && (
-          <button aria-label={t("trace.back")} onClick={view.back}>
-            <RollbackOutlined />
-          </button>
-        )}
-        {(["measure", "stats"] as const).map((key) => (
-          <button
-            key={key}
-            aria-label={t("trace." + key)}
-            title={t("trace." + key)}
-            aria-pressed={!view.panel && view.profile.analysis === key}
-            onClick={() => {
-              view.showPanel(null);
-              view.patch({ analysis: !view.panel && view.profile.analysis === key ? null : key });
-            }}
-          >
-            {key === "measure" ? <ColumnWidthOutlined /> : <BarChartOutlined />}
-            <span>{t("trace." + key)}</span>
-          </button>
-        ))}
-        <button
-          aria-label={t("trace.export")}
-          title={t("trace.export")}
-          disabled={!history.length}
-          onClick={onExport}
-        >
-          <ExportOutlined />
-          <span>CSV</span>
-        </button>
-      </div>
       <span className="ts-memory">
         <DatabaseOutlined /> {t("trace.reserved")} <b>{(capture.bytes / 1048576).toFixed(1)} MB</b>
       </span>
@@ -229,7 +140,7 @@ export default function Studio({
   sheetId: SheetId;
   layer: number;
 }) {
-  const { id, number, mode, format, side } = profile;
+  const { id, number, mode, side } = profile;
   const [capture] = useState(() => new Capture(id, sheetId, profile));
   useSyncExternalStore(capture.subscribe, capture.snapshot);
   useAppStore((s) => s.connectionState);
@@ -239,14 +150,13 @@ export default function Studio({
   const [exporting, exportNow] = useState<boolean | "mtrace">(false);
   const view = useView(capture, profile);
   useRecordingView(capture, view);
-  const { reset, setAxis } = view;
+  const { reset } = view;
   const show = (side: boolean) => view.patch({ side });
-  const toggle = (mode: Mode) => view.patch({ mode });
-  const setFormat = (format: ValueMode) => view.patch({ format });
   const [dialog, open] = useState<"settings" | "add" | "columns" | null>(null);
   const [prompt, confirm] = useState<Prompt | null>(null);
 
-  const showSide = side ?? !compact;
+  const showSide = !!capture.channels.length && (side ?? !compact);
+  const tools = { view, capture, action, side: showSide };
   useEffect(() => capture.mount(), [capture]);
   useUnloadGuard(capture);
   function execute(key: Prompt["action"]) {
@@ -310,20 +220,15 @@ export default function Studio({
       close={() => action("close")}
       compact={resize}
       keyboard={view.keyboard}
+      files={<FileMenu {...tools} onExport={() => exportNow(true)} />}
     >
-      <Toolbar
-        view={view}
-        capture={capture}
-        mode={mode}
-        toggle={toggle}
-        action={action}
-        side={showSide}
-        axis={view.axis}
-        setAxis={setAxis}
-        format={format}
-        setFormat={setFormat}
+      <Toolbar {...tools} />
+      <Body
+        {...{ capture, showSide, show, view, mode, compact }}
+        add={() => open("add")}
+        tools={<PlotTools {...tools} />}
       />
-      <Body {...{ capture, showSide, show, view, mode, compact }} add={() => open("add")} />
+      {view.editingPlot !== null && <PlotEditor view={view} />}
       {view.panel === "records" ? (
         <TriggerPanel {...{ capture, view }} />
       ) : view.panel ? (
@@ -331,7 +236,7 @@ export default function Studio({
       ) : (
         <Analysis view={view} />
       )}
-      <Status capture={capture} view={view} onExport={() => exportNow(true)} />
+      <Status capture={capture} />
       {(protecting || exporting) && (
         <ExportDialog
           {...{ view, capture }}
@@ -377,7 +282,9 @@ function Body({
   mode,
   compact,
   add,
+  tools,
 }: {
+  tools: React.ReactNode;
   capture: Capture;
   showSide: boolean;
   show: (v: boolean) => void;
@@ -406,40 +313,43 @@ function Body({
             data-compact={compact}
             style={{ width: compact ? "min(310px,85%)" : width + "%" }}
           >
-            <Sidebar capture={capture} row={current} add={add} />
+            <Sidebar view={view} hide={() => show(false)} capture={capture} row={current} add={add} />
           </div>
           {!compact && <Grip value={width} change={(n) => widen(Math.min(n, 46))} vertical />}
         </>
       )}
       <div className="ts-main">
-        {!channels.length ? (
-          <div className="ts-empty">
-            <LineChartOutlined />
-            <strong>{t("trace.empty")}</strong>
-            <span>{t("trace.emptyHint")}</span>
-            <button className="ts-primary" onClick={add}>
-              <PlusOutlined />
-              {t("trace.add")}
-            </button>
-          </div>
-        ) : !view.channels.length ? (
-          <div className="ts-empty">
-            {t("trace.hidden")}
-            <button onClick={() => capture.update(channels.map((c) => ({ ...c, visible: true })))}>
-              {t("trace.all")}
-            </button>
-          </div>
-        ) : (
-          <>
-            {mode !== "data" && (
-              <div className="ts-chart" style={{ flex: mode === "wave" ? 1 : "0 0 " + split + "%" }}>
-                <Plots view={view} />
-              </div>
-            )}
-            {mode === "split" && <Grip value={split} change={divide} />}
-            {mode !== "wave" && <Readings view={view} />}
-          </>
-        )}
+        {!!channels.length && tools}
+        <div className="ts-content">
+          {!channels.length ? (
+            <div className="ts-empty">
+              <LineChartOutlined />
+              <strong>{t("trace.empty")}</strong>
+              <span>{t("trace.emptyHint")}</span>
+              <button className="ts-primary" aria-label={t("trace.add")} onClick={add}>
+                <PlusOutlined />
+                {t("trace.add")}
+              </button>
+            </div>
+          ) : !view.channels.length ? (
+            <div className="ts-empty">
+              {t("trace.hidden")}
+              <button onClick={() => capture.update(channels.map((c) => ({ ...c, visible: true })))}>
+                {t("trace.all")}
+              </button>
+            </div>
+          ) : (
+            <>
+              {mode !== "data" && (
+                <div className="ts-chart" style={{ flex: mode === "wave" ? 1 : "0 0 " + split + "%" }}>
+                  <Plots view={view} />
+                </div>
+              )}
+              {mode === "split" && <Grip value={split} change={divide} />}
+              {mode !== "wave" && <Readings view={view} />}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

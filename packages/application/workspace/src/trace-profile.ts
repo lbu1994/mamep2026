@@ -53,19 +53,32 @@ const channel = z
     offset: z.number(),
     digits: z.number().int().min(-1).max(15),
     stroke: z.number().min(1).max(5).optional(),
-    axisId: group.optional(),
+    axisId: z.number().int().min(1).max(2).optional(),
+  })
+  .strict();
+const plot = z
+  .object({
+    id: group,
+    name: z.string().trim().max(80),
+    left: z.array(id).max(32),
+    right: z.array(id).max(32),
+    collapsed: z.boolean(),
   })
   .strict();
 const scale = z
   .object({
     group,
-    id: group,
+    id: z.number().int().min(1).max(2),
     side: z.enum(["left", "right"]),
     lower: z.number().nullable(),
     upper: z.number().nullable(),
   })
   .strict()
-  .refine((s) => (s.lower === null ? s.upper === null : s.upper !== null && s.upper > s.lower));
+  .refine(
+    (s) =>
+      (s.id === 1) === (s.side === "left") &&
+      (s.lower === null ? s.upper === null : s.upper !== null && s.upper > s.lower),
+  );
 const unique = (items: { id: string }[]) => new Set(items.map((item) => item.id)).size === items.length;
 export const traceProfiles = z
   .array(
@@ -94,7 +107,8 @@ export const traceProfiles = z
           .object({ x: size, y: size, width: size.positive(), height: size.positive(), max: z.boolean() })
           .strict()
           .optional(),
-        scales: z.array(scale).max(32),
+        plots: z.array(plot).max(32).optional(),
+        scales: z.array(scale).max(64),
         heights: z
           .record(z.string().regex(/^(?:[1-9]|[12][0-9]|3[0-2])$/), z.number().min(0.01).max(32))
           .optional(),
@@ -122,7 +136,21 @@ export const traceProfiles = z
         waitSeconds: z.number().int().min(0).max(86400),
         log: z.enum(["all", "errors", "off"]),
       })
-      .strict(),
+      .strict()
+      .refine(({ channels, plots, scales }) => {
+        const units = new Map(channels.map((c) => [c.id, c.unit.trim()]));
+        const defined = new Set(plots?.map((p) => p.id));
+        if (plots && defined.size !== plots.length) return false;
+        for (const p of plots ?? []) {
+          const ids = [...p.left, ...p.right];
+          if (new Set(ids).size !== ids.length || ids.some((key) => !units.has(key))) return false;
+          if ([p.left, p.right].some((list) => new Set(list.map((key) => units.get(key))).size > 1))
+            return false;
+        }
+        const uniqueAxis = (key: "side" | "id") =>
+          new Set(scales.map((a) => a.group + "-" + a[key])).size === scales.length;
+        return uniqueAxis("side") && uniqueAxis("id") && scales.every((a) => !plots || defined.has(a.group));
+      }),
   )
   .max(128)
   .refine(unique);

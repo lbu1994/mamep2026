@@ -43,8 +43,11 @@ export async function start(page: Page) {
   await input.fill("40");
   await input.press("Enter");
   await page.evaluate(() => {
-    const mock = (window as unknown as { __mamepMock: { setRegister: (n: number, value: number) => void } })
-      .__mamepMock;
+    const mock = (
+      window as unknown as {
+        __mamepMock: { setRegister: (n: number, value: number) => void };
+      }
+    ).__mamepMock;
     const origin = performance.now();
     function change() {
       const t = (performance.now() - origin) / 1000;
@@ -59,4 +62,9 @@ export async function start(page: Page) {
     .poll(async () => Number(await studio.locator(".ts-status b").nth(1).innerText()), { timeout: 18000 })
     .toBeGreaterThan(95);
   return { studio, button };
+}
+
+export async function fileAction(studio: import("@playwright/test").Locator, name: string) {
+  await studio.locator(".ts-file").click();
+  await studio.page().getByRole("menuitem").filter({ hasText: name }).click();
 }

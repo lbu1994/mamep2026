@@ -1,3 +1,4 @@
+import { channelLayout, plotPatch } from "../plot-layout";
 import { z } from "zod";
 import { traceProfiles } from "@mamep2026/workspace";
 import type { TraceFrame } from "@mamep2026/application";
@@ -126,7 +127,15 @@ export class Segment {
   encode(source: ExportSource, view: Marks) {
     const { rows, channels, profile, taskId } = source;
     const ids = new Set(channels.map((c) => c.id));
-    const config = JSON.stringify({ ...view, profile: { ...profile, channels } });
+    const selected =
+      channels === profile.channels
+        ? profile
+        : {
+            ...profile,
+            channels,
+            ...plotPatch(profile, channelLayout(profile, channels) ?? []),
+          };
+    const config = JSON.stringify({ ...view, profile: selected });
     const first = rows[0]?.no ?? 0,
       last = rows.at(-1)?.no ?? 0;
     let text = "";
@@ -138,7 +147,7 @@ export class Segment {
         fileId: this.fileId,
         segment: this.segment,
         ...view,
-        profile: { ...profile, channels },
+        profile: selected,
       });
       this.last = config;
     }

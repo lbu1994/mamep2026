@@ -2,8 +2,6 @@
 .ts-modal {
   --action: color-mix(in srgb, var(--ant-color-primary) 38%, var(--mamep-text-primary));
   --ts-selection: color-mix(in srgb, var(--ant-color-primary) 11%, var(--mamep-bg-elevated));
-}
-.ts-window {
   --signal-0: #0066c6;
   --signal-1: #b94a0a;
   --signal-2: #00816c;
@@ -12,6 +10,8 @@
   --signal-5: #67751b;
   --signal-6: #007e9f;
   --signal-7: #565ca8;
+}
+.ts-window {
   --line: var(--mamep-border-region);
   --accent: color-mix(in srgb, var(--ant-color-primary) 81%, black);
   --quiet: var(--mamep-text-secondary);
@@ -46,7 +46,7 @@
   outline: none;
   font: var(--ant-font-size, 14px)/1.4 var(--mamep-font-ui);
 }
-[data-mamep-theme="dark"] .ts-window {
+[data-mamep-theme="dark"] :is(.ts-window, .ts-modal) {
   --signal-0: #69b5ff;
   --signal-1: #ffab65;
   --signal-2: #43d6b2;
@@ -175,7 +175,7 @@
   border-radius: 999px;
   font-weight: 550;
 }
-.ts-state b {
+.ts-state i {
   width: 7px;
   height: 7px;
   border-radius: 50%;

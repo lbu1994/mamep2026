@@ -1,3 +1,4 @@
+import { assign, channelLayout, emptyPlot, layout, plotPatch, plotted } from "../plot-layout";
 import { it, expect, vi } from "vitest";
 import type { TraceFrame } from "@mamep2026/application";
 import type { TraceProfile } from "@mamep2026/domain";
@@ -222,4 +223,65 @@ it("stops a failed disk task and leaves sampling active by default", async () =>
   expect(c.recorder.state).toBe("space");
   expect(c.active).toBe(true);
   expect(c.recorder.committed).toBe(0);
+});
+
+it("shares samples across plots and excludes a third unit even when its peers are hidden", () => {
+  const amps = { ...channel, id: "I", unit: "A", visible: false };
+  const speed = { ...channel, id: "N", unit: "rpm" };
+  const channels = [channel, amps, speed];
+  const first = { ...emptyPlot([]), left: ["X"], right: ["I"] };
+  expect(assign(first, speed, channels)).toBeUndefined();
+  expect(assign(first, amps, channels, "left")).toBeUndefined();
+  const plots = layout({ ...profile, channels });
+  expect(plots).toMatchObject([{ left: ["X"], right: ["I"] }, { left: ["N"] }]);
+  const second = { ...emptyPlot([first]), left: ["X"], right: ["N"] };
+  const config = { ...profile, channels, plots: [first, second] };
+  expect(plotted(config, second).map((c) => c.id)).toEqual(["X", "N"]);
+  expect(channelLayout(config, [amps, speed])).toMatchObject([
+    { left: [], right: ["I"] },
+    { left: [], right: ["N"] },
+  ]);
+  expect(plotPatch(config, [first]).plots).toEqual([first]);
+  expect(config.channels).toEqual(channels);
+});
+
+it("reuses overflow axes without taking a different source group's number", () => {
+  const speed = { ...channel, id: "N", unit: "rpm" };
+  const extra = { ...speed, id: "M" };
+  const channels = [
+    channel,
+    { ...channel, id: "I", unit: "A" },
+    speed,
+    extra,
+    { ...channel, id: "T", unit: "K", group: 2 },
+  ];
+  expect(layout({ ...profile, channels })).toMatchObject([
+    { id: 1, left: ["X"], right: ["I"] },
+    { id: 3, left: ["N", "M"], right: [] },
+    { id: 2, left: ["T"], right: [] },
+  ]);
+  const plots = [
+    { ...emptyPlot([]), left: ["X"] },
+    { ...emptyPlot([]), id: 2, left: ["N"] },
+  ];
+  expect(
+    channelLayout({ ...profile, channels: [channel, speed], plots }, [channel, speed, extra]),
+  ).toMatchObject([{ left: ["X"], right: [] }, { left: ["N", "M"] }]);
+});
+
+it("keeps the two plot references when exporting one channel and omits excluded channels", async () => {
+  const other = { ...channel, id: "Y", unit: "A" };
+  const plots = [
+    { ...emptyPlot([]), left: ["X"], right: ["Y"] },
+    { id: 2, name: "Detail", left: ["X"], right: [], collapsed: true },
+  ];
+  const input = {
+    ...source(1, 5),
+    profile: { ...profile, channels: [channel, other], plots },
+  };
+  const writer = new Segment("plots", 1);
+  const result = await openTrace([file("plots.mtrace", writer.encode(input, view) + writer.end())], signal);
+  expect(result.profile.plots).toEqual([{ ...plots[0], right: [] }, plots[1]]);
+  expect(result.profile.channels).toHaveLength(1);
+  expect(result.rows).toHaveLength(5);
 });

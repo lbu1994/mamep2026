@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { layout } from "./plot-layout";
+import { useMemo, useState } from "react";
 import type { TraceProfile } from "@mamep2026/domain";
 import type { TraceFrame } from "@mamep2026/application";
 import type { Capture } from "./capture";
@@ -24,6 +25,8 @@ export function useView(capture: Capture, profile: TraceProfile) {
   const [active, arm] = useState<Marker>("a");
   const [preview, hover] = useState<number | null>(null);
   const [previous, save] = useState<Range | null>(null);
+  const plots = useMemo(() => layout(profile), [profile]);
+  const [editingPlot, editPlot] = useState<number | null>(null);
   const [expanded, expand] = useState<number | null>(null);
   const rows = capture.history.view;
   const frozen = capture.history.isFrozen;
@@ -132,6 +135,9 @@ export function useView(capture: Capture, profile: TraceProfile) {
     arm,
     keyboard,
     reset,
+    plots,
+    editingPlot,
+    editPlot,
     expanded,
     toggleGroup,
     back: previous

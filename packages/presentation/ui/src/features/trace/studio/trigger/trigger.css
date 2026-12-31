@@ -261,11 +261,7 @@
     font-size: 12px;
   }
 }
-@container (max-width:465px) {
-  .ts-window .ts-toolbar .tt-tools {
-    display: none;
-  }
-}
+
 @media (max-width: 560px) {
   .tt-cards section {
     padding: 12px;

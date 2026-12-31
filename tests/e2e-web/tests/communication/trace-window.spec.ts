@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import { createTraceForCurrentTable, traceUrl } from "./trace-fixture";
+import { fileAction, createTraceForCurrentTable, traceUrl } from "./trace-fixture";
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(traceUrl);
@@ -140,7 +140,7 @@ test("Sidebar opens Trace and Play keeps the page responsive", async ({ page }) 
   await button("Statistics").click();
   const mean = trace.locator('[data-metric="mean"]');
   await expect(mean).toHaveText("16");
-  await button("Clear").click();
+  await fileAction(trace, "Clear");
   await page.getByText("Discard samples", { exact: true }).click();
   await expect(rows).toHaveCount(0);
   await expect(mean).toHaveText("--");

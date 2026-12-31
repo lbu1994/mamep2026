@@ -3,7 +3,7 @@ import { test, expect, waitForModalSettled, type Page } from "../helpers/test";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
-import { createTraceForCurrentTable, shot, start, traceUrl } from "./trace-fixture";
+import { fileAction, createTraceForCurrentTable, shot, start, traceUrl } from "./trace-fixture";
 test.use({ locale: "zh-CN" });
 async function historyAction(page: Page, name: "读取预览" | "打开分析窗口") {
   const dialog = page.getByRole("dialog", { name: "打开历史", exact: true });
@@ -44,9 +44,9 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
   await expect(studio.locator(".ts-frozen")).toBeVisible();
   await button("下一项").click();
   await shot(page, "matches");
-  await button("另存为历史").click();
+  await fileAction(studio, "另存为历史");
   const source = await download(page, "mtrace");
-  await button("打开历史").click();
+  await fileAction(studio, "打开历史");
   const input = page.locator(".ant-modal input[type=file]");
   await input.setInputFiles(source);
   await historyAction(page, "读取预览");
@@ -60,10 +60,10 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
   await action("游标测量").click();
   await expect(offline.locator(".ts-readings tr[data-round]").first()).toBeVisible();
   await shot(page, "offline-dark");
-  await action("保存分析视图").click();
+  await fileAction(offline, "保存分析视图");
   const view = await download(page, "mview");
   expect(JSON.parse(view.buffer.toString())).not.toHaveProperty("rows");
-  await action("打开历史").click();
+  await fileAction(offline, "打开历史");
   await input.setInputFiles([
     view,
     { ...source, name: "relocated.mtrace", buffer: source.buffer.subarray(0, source.buffer.length - 15) },
@@ -87,7 +87,7 @@ test("Preview third-party CSV time errors and map channels after column 32", asy
   await page.goto(traceUrl);
   await createTraceForCurrentTable(page);
   const trace = page.locator(".ts-window").first();
-  await trace.getByRole("button", { name: "打开历史" }).click();
+  await fileAction(trace, "打开历史");
   const csv = [
     "Time," + Array.from({ length: 34 }, (_, i) => "CH" + (i + 1)).join(","),
     ...[20, 10, 10, 40, 50].map(
@@ -108,7 +108,7 @@ test("Preview third-party CSV time errors and map channels after column 32", asy
   await expect(dialog).toContainText("异常数据");
   await historyAction(page, "打开分析窗口");
   await expect(page.locator(".ts-window").last()).toContainText("CH34");
-  await page.locator(".ts-window").last().getByRole("button", { name: "打开历史" }).click();
+  await fileAction(page.locator(".ts-window").last(), "打开历史");
   await expect(dialog.locator(".th-columns label").last().locator("input")).toBeChecked();
   await dialog.locator("select").nth(1).selectOption("-1");
   await dialog.locator(".th-columns label").last().click();

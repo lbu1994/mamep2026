@@ -40,6 +40,32 @@ it("round-trips layout only and rejects runtime state, invalid scales, duplicate
     },
     channels: [],
   };
+  const source = {
+    id: "volts",
+    rowId: "row1",
+    name: "Voltage",
+    address: 1,
+    quantity: 1,
+    unit: "V",
+    type: "unsigned",
+    scalar: false,
+    color: 1,
+    enabled: true,
+    visible: true,
+    group: 1,
+    scale: 1,
+    offset: 0,
+    digits: 1,
+  };
+  profile.channels = [source, { ...source, id: "amps", rowId: "row2", unit: "A" }];
+  const plot = {
+    id: 1,
+    name: "Overview",
+    left: ["volts"],
+    right: ["amps"],
+    collapsed: false,
+  };
+  profile.plots = [plot, { ...plot, id: 2, name: "Detail", right: [], collapsed: true }];
   sheet.traceProfiles = [profile];
   const result = serializeWorkspaceSnapshot(workspace);
   if (!result.ok) throw Error(result.error.technicalMessage);
@@ -50,6 +76,12 @@ it("round-trips layout only and rejects runtime state, invalid scales, duplicate
   for (const profiles of [
     [{ ...profile, history: [1] }],
     [{ ...profile, running: true }],
+    [{ ...profile, plots: [plot, plot] }],
+    [{ ...profile, plots: [{ ...plot, left: ["missing"] }] }],
+    [{ ...profile, plots: [{ ...plot, right: ["volts"] }] }],
+    [{ ...profile, plots: [{ ...plot, left: ["volts", "amps"], right: [] }] }],
+    [{ ...profile, scales: [{ ...profile.scales[0], id: 3 }] }],
+    [{ ...profile, scales: [profile.scales[0], profile.scales[0]] }],
     [{ ...profile, trigger: { ...profile.trigger, armed: true } }],
     [{ ...profile, trigger: { ...profile.trigger, rules: [] } }],
     [{ ...profile, trigger: { ...profile.trigger, after: 90 } }],

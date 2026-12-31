@@ -1,3 +1,4 @@
+import { channelLayout, plotPatch } from "./plot-layout";
 import type { Archive } from "./history/archive";
 import { newRowId } from "@mamep2026/domain";
 import { create } from "zustand";
@@ -81,6 +82,11 @@ function changeProfiles(sheetId: SheetId, update: (profiles: TraceProfile[]) => 
     },
   });
 }
+function mergeProfile(profile: TraceProfile, patch: Partial<TraceProfile>) {
+  if (!patch.channels) return { ...profile, ...patch };
+  const plots = channelLayout(profile, patch.channels);
+  return plots ? { ...profile, ...patch, ...plotPatch(profile, plots) } : profile;
+}
 export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
   if (archived(id)) {
     useDesk.setState((s) => ({
@@ -89,7 +95,7 @@ export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
           ? [o]
           : !patch || patch.open === false
             ? []
-            : [{ ...o, profile: { ...o.profile, ...patch } }],
+            : [{ ...o, profile: mergeProfile(o.profile, patch) }],
       ),
     }));
     return;
@@ -99,7 +105,7 @@ export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
   changeProfiles(sheet.sheetId, (profiles) =>
     patch === null
       ? profiles.filter((p) => p.id !== id)
-      : profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      : profiles.map((p) => (p.id === id ? mergeProfile(p, patch) : p)),
   );
 }
 export function createProfile(sheetId: SheetId, title: string): TraceProfile | undefined {
@@ -126,7 +132,7 @@ export function createProfile(sheetId: SheetId, title: string): TraceProfile | u
     axis: "elapsed",
     side: null,
     split: 60,
-    width: 23,
+    width: 29,
     scales: [],
     columns: [],
     columnWidths: {},

@@ -20,6 +20,14 @@ export interface TraceChannelProfile {
   stroke?: number | undefined;
   axisId?: number | undefined;
 }
+export interface TracePlot {
+  id: number;
+  name: string;
+  left: string[];
+  right: string[];
+  collapsed: boolean;
+}
+
 export interface TraceScale {
   group: number;
   id: number;
@@ -78,6 +86,7 @@ export interface TraceProfile {
   split: number;
   width: number;
   box?: { x: number; y: number; width: number; height: number; max: boolean } | undefined;
+  plots?: TracePlot[] | undefined;
   scales: TraceScale[];
   heights?: Record<string, number> | undefined;
   columns: ("elapsed" | "timestamp" | "interval" | "duration" | "status")[];
