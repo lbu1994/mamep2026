@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addHoldingTable } from "@mamep2026/e2e-fixtures/register-menus";
-import { traceUrl } from "./trace-fixture";
+import { createTraceForCurrentTable, traceUrl } from "./trace-fixture";
 
 async function openApp(page: Page): Promise<void> {
   await page.goto(traceUrl);
@@ -15,15 +15,44 @@ function firstRow(page: Page) {
     .first();
 }
 
+test("Trace uses the chosen source without switching the active table", async ({ page }) => {
+  await openApp(page);
+  const name = firstRow(page).locator('[data-register-cell="name"]');
+  await name.click();
+  await name.fill("Source voltage");
+  await name.press("Enter");
+  await addHoldingTable(page);
+  const create = page.getByTestId("new-trace");
+  const picker = page.getByRole("dialog", { name: "New Trace", exact: true });
+  await create.press("Enter");
+  const current = picker.getByRole("button", { name: /HOLDING REGISTERS 2.*Current table/ });
+  await expect(current).toBeVisible();
+  await current.focus();
+  await expect(current).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await expect(page.locator(".trace-item, .ts-window")).toHaveCount(0);
+  await create.click();
+  await picker.getByRole("button", { name: /HOLDING REGISTERS 1/ }).press("Enter");
+  await expect(page.locator(".sheet-item--active")).toHaveText("HOLDING REGISTERS 2");
+  await expect(page.locator(".trace-item small")).toHaveText("HOLDING REGISTERS 1");
+  const trace = page.getByRole("dialog", { name: "Trace 1", exact: true });
+  await expect(trace.locator(".ts-sheet")).toHaveText("HOLDING REGISTERS 1");
+  await trace.getByRole("button", { name: "Add channels", exact: true }).click();
+  await expect(page.locator(".ts-choices")).toContainText("Source voltage");
+});
+
 test("Trace lists configurations across tables and manages them in the drawer", async ({ page }) => {
   await openApp(page);
   const group = page.getByRole("region", { name: "Trace", exact: true });
   const create = group.getByRole("button", { name: "New Trace" });
   const close = page.locator(".ts-window").getByRole("button", { name: "Close", exact: true });
   await create.click();
+  await page.getByRole("button", { name: /HOLDING REGISTERS 1.*Current table/ }).click();
   await close.click();
   await addHoldingTable(page);
   await create.click();
+  await page.getByRole("button", { name: /HOLDING REGISTERS 2.*Current table/ }).click();
   await expect(group.getByRole("button", { name: "Trace 2 · HOLDING REGISTERS 2 · Open" })).toBeVisible();
   await group.getByRole("button", { name: "Manage configuration Trace 2" }).click();
   const remove = page.getByRole("menuitem", { name: "Delete configuration" });
@@ -51,8 +80,11 @@ test("Trace lists configurations across tables and manages them in the drawer", 
   await expect(group.getByText("Voltage")).toHaveCount(0);
   await expect(group.getByText("Trace 2")).toBeVisible();
   await create.click();
+  await page.getByRole("dialog", { name: "New Trace" }).getByRole("button", { name: /HOLDING REGISTERS 1/ }).click();
   await expect(group).toBeHidden();
   await expect(page.locator(".ts-window")).toBeVisible();
+  await expect(page.locator(".ts-sheet")).toBeVisible();
+  await expect(page.locator(".ts-sheet")).toHaveText("HOLDING REGISTERS 1");
 });
 
 test("Sidebar opens Trace and Play keeps the page responsive", async ({ page }) => {
@@ -87,7 +119,7 @@ test("Sidebar opens Trace and Play keeps the page responsive", async ({ page }) 
   await expect(page.getByRole("menuitem", { name: "Open Trace", exact: true })).toHaveCount(0);
   await page.mouse.click(15, 15);
   await expect(page.locator(".table-toolbar").getByTestId("new-trace")).toHaveCount(0);
-  await page.getByRole("region", { name: "Trace" }).getByTestId("new-trace").click();
+  await createTraceForCurrentTable(page);
   const trace = page.locator(".ts-window");
   const button = (name: string) => trace.getByRole("button", { name, exact: true }).first();
   await button("Add channels").click();
@@ -139,7 +171,7 @@ test("existing Trace moves forward without remounting or resetting its position"
   page,
 }) => {
   await openApp(page);
-  const open = () => page.getByTestId("new-trace").first().click();
+  const open = () => createTraceForCurrentTable(page);
   await open();
   const firstWindow = page.getByRole("dialog", { name: "Trace 1", exact: true });
   await expect(firstWindow).toBeFocused();

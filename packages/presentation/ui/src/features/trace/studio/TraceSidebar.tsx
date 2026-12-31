@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import Button from "antd/es/button";
@@ -11,6 +11,8 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import type { SheetId, TraceProfile } from "@mamep2026/domain";
+import { SheetGlyph } from "../../../assets/SidebarGlyph";
+import { useOverlayClose } from "../../../shared/overlay/overlay-close";
 import { useAppStore } from "../../../state/app-store";
 import {
   editProfile,
@@ -41,14 +43,13 @@ export function TraceSidebar({ sheets, currentSheet, onOpen }: TraceSidebarProps
     ),
   );
   const full = useTraceWindowsFull();
-  const count = currentSheet
-    ? (profiles.get(currentSheet.sheetId)?.length ?? 0)
-    : 0;
-  const reason = !currentSheet
+  const [choosing, setChoosing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const reason = !sheets.length
     ? t("trace.selectSheet")
     : full
       ? t("trace.windowLimit")
-      : count >= MAX_TRACE_PROFILES
+      : sheets.every((sheet) => (profiles.get(sheet.sheetId)?.length ?? 0) >= MAX_TRACE_PROFILES)
         ? t("trace.profileLimit")
         : null;
   const [dialog, setDialog] = useState<{ id: string; remove: boolean } | null>(
@@ -74,21 +75,35 @@ export function TraceSidebar({ sheets, currentSheet, onOpen }: TraceSidebarProps
           {t("sidebar.trace")}
         </span>
         <Button
+          ref={trigger}
           type="text"
           size="small"
           className="sheet-sidebar__options"
-          title={reason ?? t("trace.newWindow") + " · " + currentSheet?.name}
+          title={reason ?? t("trace.chooseSource")}
           aria-label={t("trace.newWindow")}
+          aria-haspopup="dialog"
           disabled={reason !== null}
           data-testid="new-trace"
           icon={<PlusOutlined />}
-          onClick={() => {
-            if (!currentSheet) return;
-            newWindow(currentSheet.sheetId, t("sidebar.trace"));
+          onClick={() => setChoosing(true)}
+        />
+      </div>
+      {choosing && (
+        <TraceSourceDialog
+          sheets={sheets}
+          currentSheet={currentSheet}
+          reason={reason}
+          onCancel={() => {
+            setChoosing(false);
+            // Return focus after the modal releases its focus trap.
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+          onOpen={() => {
+            setChoosing(false);
             onOpen();
           }}
         />
-      </div>
+      )}
       {sheets.map((sheet) =>
         profiles
           .get(sheet.sheetId)
@@ -137,6 +152,84 @@ export function TraceSidebar({ sheets, currentSheet, onOpen }: TraceSidebarProps
         </Modal>
       )}
     </section>
+  );
+}
+
+function TraceSourceDialog({
+  sheets,
+  currentSheet,
+  onOpen,
+  reason,
+  onCancel,
+}: TraceSidebarProps & { reason: string | null; onCancel: () => void }) {
+  const { t } = useTranslation();
+  useOverlayClose(true, onCancel);
+  const tables = useAppStore((s) => s.workspace.sheets);
+  const tcp = useAppStore(
+    (s) => s.connectionState === "connected" && s.host?.getCommProperties().protocol === "tcp",
+  );
+  const byId = new Map(tables.map((sheet) => [sheet.sheetId, sheet]));
+  const sources = sheets.map(({ sheetId }, index) => ({
+    sheet: byId.get(sheetId),
+    current: sheetId === currentSheet?.sheetId,
+    position: index + 1,
+  }));
+  sources.sort((a, b) => Number(b.current) - Number(a.current));
+  const names = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { name } of sheets) {
+    if (names.has(name)) duplicates.add(name);
+    names.add(name);
+  }
+  return (
+    <Modal
+      open
+      centered
+      width={460}
+      className="trace-source-dialog"
+      title={t("trace.newWindow")}
+      onCancel={onCancel}
+      footer={
+        <Button shape="round" onClick={onCancel}>
+          {t("connection.cancel")}
+        </Button>
+      }
+    >
+      <p className="trace-source-hint">{reason ?? t("trace.sourceHint")}</p>
+      <div className="trace-sources">
+        {sources.map(({ sheet, current, position }) => {
+          if (!sheet) return null;
+          const limited = (sheet.traceProfiles?.length ?? 0) >= MAX_TRACE_PROFILES;
+          return (
+            <button
+              type="button"
+              key={sheet.sheetId}
+              className="trace-source"
+              disabled={reason !== null || limited}
+              onClick={() => {
+                if (newWindow(sheet.sheetId, t("sidebar.trace"))) onOpen();
+              }}
+            >
+              <SheetGlyph type={sheet.type} />
+              <span className="trace-source__details">
+                <strong>
+                  {sheet.name.trim() || t("table.sheet")}
+                  {(!sheet.name.trim() || duplicates.has(sheet.name)) && ` #${position}`}
+                </strong>{" "}
+                <span>
+                  {t(tcp ? "table.unitIdLabel" : "table.slaveAddressLabel")} {sheet.slaveAddress}
+                  {" · "}
+                  {t("table.rowCount", { count: sheet.rows.length })}
+                </span>{" "}
+                {limited && <span>{t("trace.profileLimit")}</span>}
+              </span>{" "}
+              {current && <b>{t("trace.currentTable")}</b>}
+              {!limited && <PlusOutlined aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
   );
 }
 

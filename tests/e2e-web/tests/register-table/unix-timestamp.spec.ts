@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "../helpers/test";
+import { createTraceForCurrentTable } from "../communication/trace-fixture";
 
 interface MockDevice {
   setRegister(address: number, value: number): void;
@@ -34,7 +35,7 @@ async function setWords(page: Page, words: number[]) {
 
 async function checkExactIntegerTrace(page: Page) {
   await setWords(page, [0x20, 0, 0, 1]);
-  await page.getByTestId("new-trace").first().click();
+  await createTraceForCurrentTable(page);
   const trace = page.locator(".ts-window");
   const button = (name: string) => trace.getByRole("button", { name, exact: true }).first();
   await button("Add channels").click();

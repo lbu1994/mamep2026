@@ -103,9 +103,11 @@ export function editProfile(id: string, patch: Partial<TraceProfile> | null) {
   );
 }
 export function createProfile(sheetId: SheetId, title: string): TraceProfile | undefined {
+  const sheet = sheets().find((s) => s.sheetId === sheetId);
   if (
+    !sheet ||
     fullDesk(useAppStore.getState()) ||
-    (sheets().find((s) => s.sheetId === sheetId)?.traceProfiles?.length ?? 0) >= MAX_TRACE_PROFILES
+    (sheet.traceProfiles?.length ?? 0) >= MAX_TRACE_PROFILES
   )
     return;
   const profiles = all();
@@ -142,7 +144,9 @@ export function insertProfile(sheetId: SheetId, profile: TraceProfile) {
 
 export function newWindow(sheetId: SheetId, title = "Trace") {
   const profile = createProfile(sheetId, title);
-  if (profile) insertProfile(sheetId, profile);
+  if (!profile) return false;
+  insertProfile(sheetId, profile);
+  return true;
 }
 export function openProfile(p: TraceProfile) {
   if (!p.open) {

@@ -34,7 +34,7 @@ test("an empty workspace supports undo, reload and creation without reusing numb
   await expect(header).toHaveCount(0);
   await expect(page.locator(".mamep-header__tabs")).toHaveText("Register tables");
   await expect(newTrace).toBeDisabled();
-  await expect(newTrace).toHaveAttribute("title", "Open a register table first");
+  await expect(newTrace).toHaveAttribute("title", "No register tables available");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(items).toHaveText(["HOLDING REGISTERS 1"]);
   await expect(newTrace).toBeEnabled();
@@ -48,6 +48,7 @@ test("an empty workspace supports undo, reload and creation without reusing numb
   await expect(header).toHaveText("HOLDING REGISTERS 2");
   await expect(page.locator(activeRows)).toHaveCount(5);
   await newTrace.click();
+  await page.getByRole("button", { name: /HOLDING REGISTERS 2.*Current table/ }).click();
   await expect(page.getByRole("dialog", { name: "Trace 1", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Trace 1 · HOLDING REGISTERS 2 · Open" })).toBeVisible();
 });

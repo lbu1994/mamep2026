@@ -3,7 +3,7 @@ import { test, expect, waitForModalSettled, type Page } from "../helpers/test";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
-import { shot, start, traceUrl } from "./trace-fixture";
+import { createTraceForCurrentTable, shot, start, traceUrl } from "./trace-fixture";
 test.use({ locale: "zh-CN" });
 async function historyAction(page: Page, name: "读取预览" | "打开分析窗口") {
   const dialog = page.getByRole("dialog", { name: "打开历史", exact: true });
@@ -85,7 +85,7 @@ test("New samples, frozen matches, archive, relink, and interrupted tail", async
 });
 test("Preview third-party CSV time errors and map channels after column 32", async ({ page }) => {
   await page.goto(traceUrl);
-  await page.getByTestId("new-trace").first().click();
+  await createTraceForCurrentTable(page);
   const trace = page.locator(".ts-window").first();
   await trace.getByRole("button", { name: "打开历史" }).click();
   const csv = [

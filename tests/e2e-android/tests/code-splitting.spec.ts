@@ -207,6 +207,7 @@ test("② 懒加载覆盖层按需加载（Help / Settings / Trace Window；Impo
   const drawer = page.getByRole("button", { name: "Open table list" });
   if (await drawer.isVisible()) await drawer.click();
   await page.getByRole("region", { name: "Trace" }).getByTestId("new-trace").click();
+  await page.getByRole("dialog", { name: "New Trace" }).getByRole("button", { name: /Current table/ }).click();
   await waitForChunk(page, "Studio-");
   await expect(page.locator(".ts-window")).toBeVisible();
   await page

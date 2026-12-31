@@ -375,12 +375,23 @@
 }
 @container (max-width:560px) {
   .ts-window .ts-period,
-  .ts-title .ts-mark,
-  .ts-title .ts-sheet {
+  .ts-title .ts-mark {
     display: none;
+  }
+  .ts-title {
+    flex-wrap: wrap;
+  }
+  .ts-title .ts-sheet {
+    order: 1;
+    flex-basis: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
   }
   .ts-title strong {
     margin-right: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ts-toolbar,
   .ts-title {

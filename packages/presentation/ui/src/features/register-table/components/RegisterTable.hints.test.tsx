@@ -1,9 +1,9 @@
 import { Capture } from "../../trace/studio/capture";
 import { Picker } from "../../trace/studio/Dialogs";
-import { newWindow, closeWindow } from "../../trace/studio/registry";
+import { createProfile, newWindow, closeWindow, MAX_TRACE_PROFILES } from "../../trace/studio/registry";
 import { TraceSidebar } from "../../trace/studio/TraceSidebar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RegisterAddress, createEmptyWorkspace } from "@mamep2026/domain";
 import { useAppStore } from "../../../state/app-store";
@@ -33,6 +33,9 @@ it("opens Trace from the sidebar without starting or duplicating the profile", (
   const onOpen = vi.fn();
   const view = render(<TraceSidebar sheets={[sheet]} currentSheet={sheet} onOpen={onOpen} />);
   fireEvent.click(screen.getByTestId("new-trace"));
+  expect(firstSheet().traceProfiles ?? []).toHaveLength(0);
+  expect(onOpen).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Current table/ }));
   const profile = firstSheet().traceProfiles?.[0];
   if (!profile) throw Error("Missing Trace profile");
   expect(new Capture(profile.id, sheet.sheetId, profile).active).toBe(false);
@@ -42,10 +45,43 @@ it("opens Trace from the sidebar without starting or duplicating the profile", (
   act(() => closeWindow(profile.id));
   expect(firstSheet().traceProfiles?.[0]?.open).toBe(false);
   view.rerender(<TraceSidebar sheets={[sheet]} currentSheet={undefined} onOpen={onOpen} />);
-  expect(screen.getByTestId("new-trace").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByTestId("new-trace"));
+  expect(screen.queryByText("Current table")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(firstSheet().traceProfiles).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: /^Trace 1 · .* · Closed$/ }));
   expect(firstSheet().traceProfiles).toEqual([profile]);
   expect(onOpen).toHaveBeenCalledTimes(3);
+  view.rerender(<TraceSidebar sheets={[]} currentSheet={undefined} onOpen={onOpen} />);
+  expect(screen.getByTestId("new-trace").hasAttribute("disabled")).toBe(true);
+});
+
+it("can choose a closed table when the current table has no free Trace slots", () => {
+  initI18n();
+  useAppStore.setState({ workspace: createEmptyWorkspace(), host: null });
+  useAppStore.getState().addSheet("holding-register", "Source");
+  const { workspace } = useAppStore.getState();
+  const current = firstSheet();
+  const other = workspace.sheets[1];
+  const profile = createProfile(current.sheetId, "Trace");
+  if (!other || !profile) throw Error("Missing Trace fixtures");
+  other.open = false;
+  other.name = current.name;
+  current.traceProfiles = Array.from({ length: MAX_TRACE_PROFILES }, (_, index) => ({
+    ...profile, id: "saved-" + index, number: index + 1, open: false,
+  }));
+  const onOpen = vi.fn();
+  render(<TraceSidebar sheets={workspace.sheets} currentSheet={current} onOpen={onOpen} />);
+  fireEvent.click(screen.getByTestId("new-trace"));
+  const picker = within(screen.getByRole("dialog", { name: "New Trace" }));
+  const full = picker.getByRole("button", { name: /#1.*128 Trace configurations.*Current table/ });
+  expect(full.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(picker.getByRole("button", { name: /#2 .*Slave Address/ }));
+  expect(onOpen).toHaveBeenCalledOnce();
+  expect(firstSheet().traceProfiles).toHaveLength(MAX_TRACE_PROFILES);
+  const updated = useAppStore.getState().workspace.sheets[1];
+  expect(updated?.traceProfiles).toHaveLength(1);
+  expect(updated?.open).toBe(false);
 });
 
 describe("register cell hints", () => {

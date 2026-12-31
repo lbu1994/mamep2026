@@ -3,6 +3,12 @@ import { join } from "node:path";
 
 export const traceUrl = `http://localhost:${process.env.MAMEP_E2E_PORT ?? 5173}/?mockTransport=1`;
 
+export async function createTraceForCurrentTable(page: Page) {
+  await page.getByTestId("new-trace").click();
+  const picker = page.getByRole("dialog", { name: /^(New Trace|新建数据追踪)$/ });
+  await picker.getByRole("button", { name: /Current table|当前表/ }).click();
+}
+
 export async function shot(page: Page, key: string) {
   if (process.env.TRACE_SCREENSHOTS)
     await page.screenshot({
@@ -27,7 +33,7 @@ export async function start(page: Page) {
     await editor.fill(name);
     await editor.press("Enter");
   }
-  await page.getByTestId("new-trace").first().click();
+  await createTraceForCurrentTable(page);
   const studio = page.locator(".ts-window");
   const button = (name: string) => studio.getByRole("button", { name, exact: true }).first();
   await button("添加通道").click();

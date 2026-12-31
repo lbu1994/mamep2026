@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { traceUrl } from "./trace-fixture";
+import { createTraceForCurrentTable, traceUrl } from "./trace-fixture";
 
 async function open(page: Page, names = ["Phase A", "Phase B", "Phase C"]) {
   await page.goto(traceUrl);
@@ -17,7 +17,7 @@ async function open(page: Page, names = ["Phase A", "Phase B", "Phase C"]) {
     await editor.fill(name);
     await editor.press("Enter");
   }
-  await page.getByTestId("new-trace").first().click();
+  await createTraceForCurrentTable(page);
   const studio = page.locator(".ts-window").last();
   await expect(studio).toBeVisible();
   return studio;
@@ -263,7 +263,7 @@ test("Two windows on the same row can pause independently", async ({ page }) => 
   await page.mouse.move(450, 300, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await title.boundingBox())?.y).toBeGreaterThan(240);
-  await page.getByTestId("new-trace").first().click();
+  await createTraceForCurrentTable(page);
   await start(second);
   await second.getByRole("button", { name: "Pause" }).click();
   const count = (studio: typeof first) => studio.locator(".ts-status b").nth(1).innerText().then(Number);

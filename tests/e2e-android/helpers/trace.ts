@@ -22,6 +22,7 @@ export const action = (studio: Locator, name: string) =>
 export async function newTrace(page: Page) {
   await page.getByRole("button", { name: "Open table list" }).click();
   await page.getByRole("region", { name: "Trace" }).getByTestId("new-trace").click();
+  await page.getByRole("dialog", { name: "New Trace" }).getByRole("button", { name: /Current table/ }).click();
   const studio = page.locator(".ts-window").first();
   await expect(studio).toBeVisible();
   return studio;

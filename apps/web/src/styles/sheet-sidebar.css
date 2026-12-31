@@ -61,6 +61,62 @@
 }
 .sheet-sidebar__groups > .sheet-sidebar__panel + .sheet-sidebar__panel { margin-top: 12px; }
 
+.trace-source-dialog {
+  /* The modal portal sits outside the sidebar's theme scope. */
+  --mamep-focus-ink: color-mix(in srgb, var(--ant-color-primary) 45%, var(--ant-color-text));
+}
+.trace-source-hint {
+  margin: 0 0 12px;
+  color: var(--ant-color-text);
+}
+.trace-sources {
+  display: grid;
+  gap: 8px;
+  padding: 3px;
+  max-height: 52dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.trace-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 14px;
+  background: var(--mamep-bg-panel);
+  color: var(--ant-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.trace-source__details {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trace-source__details > span {
+  color: var(--ant-color-text-secondary);
+  font-size: 0.94em;
+}
+.trace-source b {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ant-color-primary) 12%, var(--ant-color-bg-elevated));
+  color: var(--mamep-focus-ink);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.trace-source .anticon { color: var(--mamep-focus-ink); }
+.trace-source:disabled { cursor: not-allowed; color: var(--ant-color-text-secondary); }
+.trace-source:enabled:hover { border-color: var(--ant-color-primary); }
+.trace-source:enabled:active { background: var(--ant-color-primary-bg); }
+@media (max-width: 480px) {
+  .trace-source { gap: 6px; padding: 10px; }
+  .trace-source .sheet-item__glyph { display: none; }
+}
+
 .trace-item {
   display: flex;
   align-items: center;
