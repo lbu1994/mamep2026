@@ -30,8 +30,11 @@
   color: var(--action);
   font-weight: 600;
 }
-.ts-window .ts-period .ts-settings {
-  width: 30px;
+.ts-fold-presets::after {
+  content: "";
+  width: 1px;
+  height: 18px;
+  background: var(--line);
 }
 .ts-file .anticon:last-child,
 .ts-tools .anticon:last-child:not(:only-child),

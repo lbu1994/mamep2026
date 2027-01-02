@@ -13,8 +13,8 @@
 .ts-title > strong,
 .ts-sheet,
 .ts-title .ts-pill,
-.ts-toggle strong,
-.ts-fold-info .ts-toggle > span,
+.ts-indicators strong,
+.ts-frozen,
 .ts-state > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -68,6 +68,10 @@
   gap: 3px;
   color: var(--mamep-text-primary);
 }
+/* 当前选项由子菜单中的勾号标识，父级标题沿用菜单正文色。 */
+:root .ts-display-menu .ant-dropdown-menu .ant-dropdown-menu-submenu-selected .ant-dropdown-menu-submenu-title {
+  color: var(--menu-text);
+}
 .ts-divider,
 .ts-tools > button:first-child::after {
   content: "";
@@ -96,35 +100,36 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 8px;
   container: summary / inline-size;
 }
+.ts-indicators {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+.ts-window .ts-fold-presets .ts-toggle,
 .ts-window .ts-fold-info .ts-toggle {
   display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0;
-}
-.ts-fold-info .ts-toggle::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  margin: 0 6px 3px 0;
-  border: solid currentColor;
-  border-width: 1px 1px 0 0;
-  transform: rotate(-45deg);
   flex: none;
+  padding-inline: 6px;
 }
-.ts-toggle .ts-state,
-.ts-toggle .ts-frozen {
+.ts-window .ts-fold-info .ts-toggle {
+  order: 1;
+  color: var(--action);
+  background: var(--ts-selection);
+}
+.ts-indicators .ts-state,
+.ts-indicators .ts-frozen {
   font-size: inherit;
   padding: 3px 6px;
   min-width: 0;
 }
-.ts-toggle .ts-frozen {
+.ts-indicators .ts-frozen {
   display: block;
 }
-.ts-toggle .ts-state i {
+.ts-state :is(i, .anticon) {
   flex: none;
 }
 .ts-fold-info .ts-items > span:not(.ts-message-detail) {
@@ -135,9 +140,10 @@
 .ts-fold-info .ts-items > span {
   flex: none;
 }
-.ts-toggle strong {
+.ts-indicators strong {
   color: var(--mamep-text-primary);
 }
+.ts-fold-presets[data-open="true"] .ts-items,
 .ts-fold-info[data-open="true"] .ts-items,
 .ts-fold-more[data-open="true"] .ts-extra,
 .ts-fold-analysis[data-open="true"] .ts-items,
@@ -173,8 +179,53 @@
 .ts-fold-info[data-open="true"] .ts-message-detail {
   display: block;
 }
+.ts-message-detail span {
+  display: block;
+  margin-top: 4px;
+  color: var(--quiet);
+}
+.ts-period {
+  position: relative;
+}
+.ts-fold-presets[data-open="true"] .ts-items {
+  inset: calc(100% + 6px) auto auto 0;
+  max-width: calc(100cqw - 16px);
+  max-height: min(100dvh - 68px, 360px);
+}
+.ts-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(4.5em, 1fr));
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ts-presets strong {
+  display: flex;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  padding: 2px 8px 6px;
+}
+.ts-presets strong span {
+  color: var(--quiet);
+  font-weight: 500;
+}
+.ts-window .ts-presets button {
+  min-height: 36px;
+  background: var(--surface);
+}
+.ts-window .ts-presets button[aria-pressed="true"] {
+  background: var(--ts-selection);
+  color: var(--action);
+  box-shadow: inset 0 0 0 1px var(--action);
+  font-weight: 600;
+}
+.ts-window .ts-presets button:focus-visible {
+  outline-offset: 1px;
+}
+.ts-fold-presets[data-open="true"] .anticon-down {
+  transform: rotate(180deg);
+}
 @container summary (width < 40em) {
-  .ts-fold-info[data-open="false"]:has([role="status"]) .ts-items {
+  .ts-indicators:has(strong) + .ts-fold-info[data-open="false"] .ts-items {
     display: none;
   }
 }
@@ -190,12 +241,13 @@
 }
 @container summary (width < 27em) {
   .ts-window .ts-fold-info[data-open="false"] .th-speed,
-  .ts-fold-info[data-open="false"]:has(.ts-frozen) .ts-items {
+  .ts-indicators:has(.ts-frozen) + .ts-fold-info[data-open="false"] .ts-items {
     display: none;
   }
 }
 @container summary (width < 19em) {
-  .ts-fold-info[data-open="false"] .ts-items {
+  .ts-fold-info[data-open="false"] .ts-items,
+  .ts-fold-info .ts-toggle > span:not(.anticon) {
     display: none;
   }
 }
@@ -256,6 +308,14 @@
   }
 }
 @container (width < 49em) {
+  .ts-period {
+    position: static;
+  }
+  .ts-fold-presets[data-open="true"] .ts-items {
+    inset: 52px auto auto 50%;
+    transform: translateX(-50%);
+    max-height: calc(100% - 60px);
+  }
   .ts-title,
   .ts-status {
     padding-inline: 8px;
@@ -358,9 +418,24 @@
   .ts-toolbar {
     justify-content: space-between;
   }
-
+}
+@container (width < 350px) {
+  .ts-window .ts-title > button,
+  .ts-window .ts-title .ts-toggle,
+  .ts-window .ts-period .ts-settings,
+  .ts-window .ts-controls button:not(.ts-primary) {
+    min-width: 28px;
+  }
+  .ts-interval input {
+    width: 5.5ch;
+    padding-inline: 0;
+  }
 }
 @media (pointer: coarse) {
+  .ts-window .ts-presets button,
+  .ts-window .ts-period button {
+    min-height: 44px;
+  }
   .ts-window .ts-title .ts-primary {
     min-height: 44px;
   }

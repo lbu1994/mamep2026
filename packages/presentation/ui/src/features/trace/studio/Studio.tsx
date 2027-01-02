@@ -14,6 +14,8 @@ import {
   DashboardOutlined,
   DotChartOutlined,
   DatabaseOutlined,
+  InfoCircleOutlined,
+  PauseOutlined,
 } from "@ant-design/icons";
 import type { TraceProfile, SheetId } from "@mamep2026/domain";
 import { useAppStore } from "../../../state/app-store";
@@ -55,21 +57,30 @@ function Status({ capture, children }: { capture: Capture; children: React.React
     <footer className="ts-status">
       {children}
       <div className="ts-summary">
+        <div className="ts-indicators" role="status">
+          <span className="ts-state" data-active={capture.active}>
+            {capture.status === "paused" && !capture.archive ? <PauseOutlined /> : <i />}
+            <span>{state}</span>
+          </span>
+          {frozen && <span className="ts-frozen">{t("trace.frozen")}</span>}
+          {message && <strong title={message}>{message}</strong>}
+        </div>
         <Disclosure
           kind="info"
-          label={t("trace.status")}
+          label={t("trace.statusDetails")}
           trigger={
             <>
-              <span className="ts-state" data-active={capture.active}>
-                <i />
-                <span>{state}</span>
-              </span>
-              {frozen && <span className="ts-frozen">{t("trace.frozen")}</span>}
-              {message && <strong role="status">{message}</strong>}
+              <InfoCircleOutlined />
+              <span>{t("trace.details")}</span>
             </>
           }
         >
-          <span className="ts-message-detail">{[state, frozen && t("trace.frozen"), message].filter(Boolean).join(" · ")}</span>
+          <span className="ts-message-detail">
+            {[state, frozen && t("trace.frozen"), message].filter(Boolean).join(" · ")}
+            {!capture.archive && capture.status === "paused" && !capture.blocked && (
+              <span>{t("trace.pausedHint")}</span>
+            )}
+          </span>
           {!capture.archive && (
             <span className="th-speed">
               <DashboardOutlined /> {t("trace.actual")} <b>{actual == null ? "--" : Math.round(actual)} ms</b>

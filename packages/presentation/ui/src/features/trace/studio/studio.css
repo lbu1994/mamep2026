@@ -218,13 +218,12 @@
   color: var(--quiet);
   gap: 4px;
   font-size: 0.95em;
-  padding: 0 10px;
-  border-right: 1px solid var(--line);
+  padding-inline-start: 8px;
 }
 .ts-interval input {
   border: none;
   background: none;
-  width: calc(5.5ch + 22px);
+  width: calc(5.5ch + 5px);
   font: inherit;
   color: var(--mamep-text-primary);
   font-variant-numeric: tabular-nums;

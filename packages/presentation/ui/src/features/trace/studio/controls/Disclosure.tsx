@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useOverlayClose } from "../../../../shared/overlay/overlay-close";
 
 interface Props {
-  kind: "more" | "analysis" | "info";
+  kind: "more" | "analysis" | "info" | "presets";
+  disabled?: boolean;
   label: string;
   trigger: ReactNode;
   children: ReactNode;
 }
 
 // 同一组控件随容器宽度在栏内和弹层间切换，保留输入、弹窗和正在运行的任务。
-export function Disclosure({ kind, label, trigger, children }: Props) {
+export function Disclosure({ kind, label, trigger, children, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -54,7 +55,8 @@ export function Disclosure({ kind, label, trigger, children }: Props) {
       <button
         ref={toggle}
         className="ts-toggle"
-        aria-label={kind === "info" ? undefined : label}
+        aria-label={label}
+        disabled={disabled}
         title={label}
         aria-controls={id}
         aria-expanded={open}
@@ -71,7 +73,7 @@ export function Disclosure({ kind, label, trigger, children }: Props) {
           if (control && !control.matches(".ts-file")) dismiss();
         }}
       >
-        {children}
+        {(open || kind !== "presets") && children}
       </div>
     </div>
   );

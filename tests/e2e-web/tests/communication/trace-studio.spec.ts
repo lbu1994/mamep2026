@@ -285,6 +285,69 @@ test("Two windows on the same row can pause independently", async ({ page }) => 
 
 test.describe("Chinese Trace controls", () => {
   test.use({ locale: "zh-CN", colorScheme: "light" });
+  test("Display menu titles use the regular menu text in both themes", async ({ page }) => {
+    const studio = await open(page, []);
+    await studio.getByRole("button", { name: "添加通道" }).first().click();
+    await page.locator(".ts-choices input").first().check();
+    await page.locator(".ant-modal-footer .ant-btn-primary").click();
+    const display = studio.getByRole("button", { name: "显示", exact: true });
+    const menu = page.locator(".ts-display-menu");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", colorScheme);
+      await display.click();
+      await expect(menu).toBeVisible();
+      const regular = await menu.getByText("坐标轴与列表").evaluate((el) => getComputedStyle(el).color);
+      for (const label of ["时间轴", "数值显示"]) {
+        await expect(menu.getByText(label)).toHaveCSS("color", regular);
+      }
+      await screenshot(page, "display-" + colorScheme);
+      await menu.getByText("时间轴").hover();
+      await expect(page.locator(".ant-dropdown-menu-item-selected:visible")).toHaveCount(1);
+      await display.click();
+      await expect(menu).toBeHidden();
+    }
+  });
+  test("All interval presets stay available after editing and share sampling settings", async ({ page }) => {
+    const studio = await open(page, []);
+    const interval = studio.getByRole("spinbutton", { name: "采样周期" });
+    const presets = studio.getByRole("button", { name: "选择预设周期" });
+    const grid = studio.locator(".ts-presets");
+    await interval.fill("20");
+    await presets.click();
+    await expect(grid.getByRole("button")).toHaveCount(12);
+    await expect(grid.getByRole("button", { pressed: true })).toHaveText("20 ms");
+    await expect(grid.getByRole("button", { pressed: true })).toBeFocused();
+    await screenshot(page, "intervals");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(interval).toHaveValue("200");
+    await expect(presets).toBeFocused();
+    await interval.fill("60001");
+    await interval.press("Enter");
+    await expect(interval).toHaveValue("200");
+    await interval.fill("37");
+    await interval.press("Enter");
+    await presets.press("Enter");
+    await expect(grid.getByRole("button", { pressed: true })).toHaveCount(0);
+    await expect(grid.locator("strong")).toContainText("37 ms");
+    await page.keyboard.press("Escape");
+    await expect(grid).toBeHidden();
+    await expect(interval).toHaveValue("37");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await studio.evaluate((el) => {
+      el.style.fontSize = "20px";
+    });
+    await presets.click();
+    const minute = grid.getByRole("button", { name: "60 s", exact: true });
+    await expect(minute).toBeInViewport({ ratio: 1 });
+    await screenshot(page, "intervals-compact");
+    await minute.click();
+    await expect(interval).toHaveValue("60000");
+    await studio.getByRole("button", { name: "采样设置" }).click();
+    const setting = page.locator(".ts-modal").getByRole("spinbutton", { name: "采样周期 (ms)" });
+    await expect(setting).toHaveValue("60000");
+  });
   test("Adds channels during sampling and keeps prior rows empty for the new channel", async ({ page }) => {
     const studio = await open(page, ["A 相电压", "B 相电压", "C 相电压"]);
     const button = (name: string) => studio.getByRole("button", { name, exact: true }).first();
@@ -365,12 +428,21 @@ test("Compact Trace keeps sampling, analysis, status and file operations reachab
   await bottom("Statistics").click();
   await expect(studio.locator(".ts-analysis")).toBeVisible();
   await expect(bottom("Analysis")).toHaveAttribute("aria-expanded", "false");
-  await footer.locator(".ts-state").click();
+  const details = bottom("Status details");
+  await expect(footer.locator("button .ts-state")).toHaveCount(0);
+  await details.click();
   await expect(footer.locator(".ts-memory")).toBeInViewport({ ratio: 1 });
   await expect(footer.locator(".ts-points")).toBeVisible();
   await page.keyboard.press("Escape");
   await bottom("Live").click();
   await top("Pause").click();
+  await expect(footer.locator(".ts-state")).toHaveText("Paused");
+  await details.press("Enter");
+  await expect(footer.locator(".ts-message-detail")).toContainText("Resume");
+  await expect(top("Resume")).toBeEnabled();
+  await screenshot(page, "paused-details");
+  await page.keyboard.press("Escape");
+  await expect(details).toBeFocused();
   await expect(footer.locator(".ts-state")).toHaveText("Paused");
   await top("More").click();
   await top("Trigger capture").click();

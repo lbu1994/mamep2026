@@ -66,6 +66,7 @@ test("Writes independent overlapping events during display freeze and recovers a
   await expect(form.getByRole("checkbox")).toBeChecked();
   await page.getByRole("button", { name: "启用触发", exact: true }).click();
   await expect(studio.getByLabel("采样周期")).toBeDisabled();
+  await expect(button("选择预设周期")).toBeDisabled();
   await button("强制触发").click({ timeout: 8000 });
   await button("强制触发").click({ timeout: 8000 });
   const records = studio.locator(".tt-panel article");

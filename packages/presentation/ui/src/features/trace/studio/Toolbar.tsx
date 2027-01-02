@@ -1,4 +1,5 @@
 import { Disclosure } from "./controls/Disclosure";
+import { SamplingPeriod } from "./controls/SamplingPeriod";
 import { PLOT_LIMIT } from "./plot-layout";
 import { useState } from "react";
 import { HistoryDialog } from "./history/HistoryDialog";
@@ -12,7 +13,6 @@ import {
   CaretRightOutlined,
   StopOutlined,
   ClearOutlined,
-  ClockCircleOutlined,
   LineChartOutlined,
   TableOutlined,
   LayoutOutlined,
@@ -84,7 +84,7 @@ type ToolbarProps = Props & { onExport: () => void };
 export function Toolbar(props: ToolbarProps) {
   const { view, capture, action } = props;
   const { t } = useTranslation();
-  const { status, config, history } = capture;
+  const { status, history } = capture;
   const running = status === "running" || status === "waiting";
   const primary = running ? "pause" : status === "paused" ? "resume" : "start";
   const [recording, setRecording] = useState(false);
@@ -125,52 +125,7 @@ export function Toolbar(props: ToolbarProps) {
                 <span className="ts-label">{t("trace.stop")}</span>
               </button>
             </div>
-            <div className="ts-period">
-              <label className="ts-interval" title={t("trace.interval")}>
-                <ClockCircleOutlined />
-                <input
-                  key={config.interval}
-                  aria-label={t("trace.interval")}
-                  type="number"
-                  min={1}
-                  max={60000}
-                  list={capture.id}
-                  disabled={capture.trigger.locked || (!!history.length && config.unit === "seconds")}
-                  defaultValue={config.interval}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                    if (e.key === "Escape") {
-                      e.currentTarget.value = String(config.interval);
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={(e) => {
-                    if (
-                      !capture.configure({
-                        ...config,
-                        interval: e.currentTarget.valueAsNumber,
-                      })
-                    )
-                      e.currentTarget.value = String(config.interval);
-                  }}
-                />
-                ms
-                <datalist id={capture.id}>
-                  {[1, 10, 20, 50, 100, 200, 500, 1000, 5000, 10000, 30000, 60000].map((n) => (
-                    <option key={n} value={n} />
-                  ))}
-                </datalist>
-              </label>
-              <button
-                className="ts-settings"
-                disabled={capture.trigger.locked}
-                title={t("trace.settings")}
-                aria-label={t("trace.settings")}
-                onClick={() => action("settings")}
-              >
-                <DownOutlined />
-              </button>
-            </div>
+            <SamplingPeriod capture={capture} settings={() => action("settings")} />
           </>
         )}
         <Disclosure kind="more" label={t("trace.more")} trigger={<EllipsisOutlined />}>
@@ -382,7 +337,11 @@ export function PlotTools(props: Props) {
           <span className="ts-option">{t("trace.reset")}</span>
         </button>
       </Disclosure>
-      <Dropdown trigger={["click"]} menu={{ items, selectedKeys: [view.axis, format], selectable: true }}>
+      <Dropdown
+        classNames={{ root: "ts-display-menu" }}
+        trigger={["click"]}
+        menu={{ items, selectedKeys: [view.axis, format], selectable: true }}
+      >
         <button title={t("trace.displayMenu")} aria-label={t("trace.displayMenu")}>
           <ControlOutlined />
           <span className="ts-caption">{t("trace.displayMenu")}</span>
