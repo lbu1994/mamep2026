@@ -19,9 +19,6 @@
   align-items: center;
   gap: 6px;
 }
-.ts-window .ts-toolbar {
-  flex-wrap: wrap;
-}
 .ts-window .ts-record {
   padding-inline: 8px;
 }
@@ -62,7 +59,6 @@
   border-radius: var(--radius);
   box-shadow: none;
 }
-.ts-tools,
 .ts-side header {
   min-height: 46px;
   padding: 4px 10px;
@@ -70,35 +66,9 @@
   border-bottom: 1px solid var(--edge);
   flex: none;
 }
-.ts-tools {
-  flex-wrap: wrap;
-  gap: 3px;
-}
-.ts-spacer {
-  flex: 1;
-}
-.ts-tools .ts-pin {
-  margin-right: 5px;
-}
 .ts-window .ts-new-plot,
 .ts-side header button:last-child {
   padding-inline: 12px;
-}
-.ts-window .ts-status {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-.ts-window .ts-status > strong {
-  margin-left: auto;
-  max-width: 100%;
-}
-.ts-window .ts-status > span {
-  box-shadow: none;
-  background: none;
-  padding: 3px 6px;
-}
-.ts-window .ts-status .ts-frozen {
-  background: var(--ts-selection);
 }
 .ts-side {
   height: 100%;
@@ -342,57 +312,16 @@
   border-radius: 10px;
   padding: 9px;
 }
-@container (max-width:980px) {
-  .ts-window .ts-record > span:not(.anticon) {
-    display: none;
-  }
-}
-@container (max-width:880px) {
-  .ts-tools .ts-caption {
-    display: none;
-  }
-  .ts-window .ts-tools button {
-    padding-inline: 6px;
-  }
-}
 @container (max-width:760px) {
-  .ts-window .ts-toolbar {
-    gap: 4px;
-  }
-  .ts-tools,
   .ts-trackbar {
     padding-inline: 4px;
     gap: 2px;
   }
-  .ts-window .ts-tools button {
-    padding-inline: 4px;
-    min-width: 30px;
-  }
   .ts-tags {
     gap: 2px;
   }
-  .ts-window .ts-status .th-speed {
-    display: flex;
-  }
 }
 @container (max-width:560px) {
-  .ts-toolbar .tt-tools button,
-  .ts-toolbar .ts-segments button,
-  .ts-window .ts-record {
-    padding-inline: 4px;
-    min-width: 30px;
-  }
-  .ts-toolbar .ts-period {
-    display: flex;
-  }
-  .ts-toolbar .ts-interval {
-    padding-inline: 4px;
-  }
-  .ts-window .ts-tools button {
-    min-width: 28px;
-  }
-  .ts-tools .anticon-down,
-  .ts-file > span:not(.anticon),
   .ts-tags {
     display: none;
   }
@@ -419,9 +348,6 @@
   overflow-wrap: anywhere;
 }
 
-.ts-window .ts-status .ts-state {
-  display: flex;
-}
 .ts-source em:not(:empty) {
   border-radius: 6px;
   padding: 1px 5px;

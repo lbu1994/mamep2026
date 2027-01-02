@@ -15,6 +15,7 @@ export const enPanel = {
     plotHint: "Plots share each channel’s samples. Sidebar visibility applies to all plots.",
     perDivision: "/div",
     files: "File",
+    analysisTools: "Analysis",
     displayMenu: "Display",
     shortStats: "Stats",
     visibility: "Show or hide in all plots",

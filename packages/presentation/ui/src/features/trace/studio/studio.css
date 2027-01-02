@@ -121,16 +121,13 @@
   flex: none;
 }
 .ts-title,
-.ts-toolbar,
 .ts-status {
   gap: 9px;
   padding-inline: var(--gutter);
   user-select: none;
 }
 .ts-title {
-  padding-block: 11px 10px;
   cursor: move;
-  touch-action: none;
 }
 .ts-mark {
   display: grid;
@@ -189,17 +186,6 @@
   background: var(--ts-selection);
   color: var(--action);
 }
-.ts-title button {
-  color: var(--quiet);
-}
-.ts-title button + button {
-  margin-left: -6px;
-}
-.ts-toolbar {
-  padding-bottom: 13px;
-  gap: 10px;
-}
-.ts-toolbar > button,
 .ts-period,
 .ts-controls,
 .ts-segments {
@@ -212,13 +198,6 @@
 .ts-segments {
   gap: 2px;
   padding: 3px;
-}
-.ts-toolbar > button {
-  width: 38px;
-  height: 38px;
-}
-.ts-toolbar > button[aria-pressed="true"] {
-  color: var(--action);
 }
 .ts-window button.ts-primary {
   background: var(--accent);
@@ -245,7 +224,7 @@
 .ts-interval input {
   border: none;
   background: none;
-  width: 6ch;
+  width: calc(5.5ch + 22px);
   font: inherit;
   color: var(--mamep-text-primary);
   font-variant-numeric: tabular-nums;
@@ -270,32 +249,12 @@
   font-weight: 650;
   box-shadow: 0 1px 4px #0e213624;
 }
-.ts-status {
-  gap: 9px;
-  color: var(--quiet);
-  font-size: 0.92em;
-  white-space: nowrap;
-  overflow: auto;
-  padding-block: 10px;
-}
-.ts-status > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  background: var(--paper);
-  padding: 4px 11px;
-}
 .ts-status b {
   font: 600 1em var(--mamep-font-mono);
   color: var(--mamep-text-primary);
 }
 .ts-status .anticon {
   font-size: 14px;
-}
-.ts-memory {
-  margin-left: auto;
-  margin-right: 5px;
 }
 .ts-modal .ant-modal-container,
 .ts-modal .ant-modal-content {

@@ -7,7 +7,6 @@
 > **持久化兼容门槛** 主程序正式发布 `1.0.0` 前，工作区、插件存储和插件安装包的 `schemaVersion` 均固定为数字 `0`，包内 `manifest.apiVersion` 固定为字符串 `"0.0"`。插件自身发布版本、宿主消息协议和恢复原文归档格式独立编号。 低于 `1.0.0` 时清除应用自存的历史工作区（v1–v11）及插件资产（v1–v7）；自 `1.0.0` 起保留其原文。外部导入文件和已有原文归档始终保留。 见[兼容性设计 §1.3](docs/architecture/quality/compatibility/兼容性.md#13-持久化兼容与迁移门槛)。
 
 - [ ] [test] **仿真模式跨宿主回归（P0）**　在 Electron、VSCode 和 WinForm 最新生产构建上复测独立窗口、存储隔离、重启恢复及原页面通信。参照 [Web 仿真用例](tests/e2e-web/tests/startup/simulation.spec.ts)补齐 7 条默认规则、保持寄存器 0–4 只读动态信号与输入寄存器同步、5–9 独立读写、Trace 五个独立绘图区、兼容插件自动加载与停用的检查。
-- [ ] 重新设计图标
 - [ ] [refactor] **设计可组合的表格列实现**：剩余为统一列元数据和消费路径；[tableType 贡献 Schema](packages/plugin/plugin-api/src/contributions/builtin-contribution-points.ts) 的 columns 字符串列表尚不能描述渲染、校验与类型约束。建议先写设计及迁移步骤，定义 ColumnDefinition/TableDefinition，包含顺序、可见/可编辑、允许类型、单位/scale、宽度和默认值；再让领域校验、核心 UI 和插件贡献消费同一模型。先迁移四种核心表，保持 BOOL 和范围宽度规则；插件列经受控渲染协议提供，不注入任意 DOM。
 - [ ] [plugin] **在仿真模式中支持插件页面、面板和设置页（P1）**　扩展[仿真宿主](apps/web/src/hosts/simulation/host.ts)与[插件贡献筛选](packages/plugin/plugin-api/src/registry/host-contributions.ts)，让已启用、已授权的兼容插件提供 `pages`、`panels` 和 `settingsPages`。按需加载界面，隔离仿真与正常工作区数据，验证切换、关闭、禁用和卸载后的状态与资源释放。插件安装和授权仍由正常页管理。
 - [ ] [plugin] **在仿真模式中支持插件自定义表和虚拟设备通信（P1）**　让兼容的插件表复用共享寄存器表格。插件读写、轮询和 Trace 通过统一调度器访问[虚拟设备](packages/application/simulation/src/device.ts)，禁止访问真实串口、TCP 或原页面会话。覆盖读写成功、只读拒写、超时及插件停用后丢弃迟到响应。

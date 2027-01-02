@@ -83,8 +83,13 @@ test("Trace lists configurations across tables and manages them in the drawer", 
   await page.getByRole("dialog", { name: "New Trace" }).getByRole("button", { name: /HOLDING REGISTERS 1/ }).click();
   await expect(group).toBeHidden();
   await expect(page.locator(".ts-window")).toBeVisible();
-  await expect(page.locator(".ts-sheet")).toBeVisible();
-  await expect(page.locator(".ts-sheet")).toHaveText("HOLDING REGISTERS 1");
+  const more = page.locator(".ts-title").getByRole("button", { name: "More", exact: true });
+  await more.press("Enter");
+  await expect(page.locator(".ts-source-name")).toBeVisible();
+  await expect(page.locator(".ts-source-name")).toContainText("HOLDING REGISTERS 1");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(page.locator(".ts-source-name")).toBeHidden();
 });
 
 test("Sidebar opens Trace and Play keeps the page responsive", async ({ page }) => {

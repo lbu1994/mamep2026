@@ -1,7 +1,7 @@
 import { expect, type Locator } from "@playwright/test";
 import { dismissConnectionSettings } from "../helpers/app";
 import {
-  action, newTrace, openHistory, openTraceMenu, sampleRows, startWaves, test, total,
+  action, newTrace, openHistory, openTraceMenu, sampleRows, startWaves, test, toolbarAction, total,
 } from "../helpers/trace";
 
 async function zoomAndPan(studio: Locator) {
@@ -40,7 +40,7 @@ test("Trace 离线 CSV 预览、波形缩放、触摸平移和游标联动", asy
   await expect(offline.locator(".ts-status b").first()).toHaveText("100");
   await expect(offline.locator("[data-signal] path")).toHaveCount(2);
   await zoomAndPan(offline);
-  await action(offline, "Split").click();
+  await toolbarAction(offline, "Split");
   const row = sampleRows(offline).nth(2);
   await row.click();
   await expect(offline.locator('tr[aria-selected="true"]')).toHaveCount(1);
@@ -52,7 +52,7 @@ test.describe("ESP32 Trace", () => {
 
   test("四路实时波形、冻结、暂停、恢复和停止", async ({ phone }) => {
     const studio = await startWaves(phone);
-    await action(studio, "Recording").click();
+    await toolbarAction(studio, "Recording");
     const modal = phone.locator(".ts-modal .ant-modal:visible");
     await expect(modal).toContainText("This host cannot check free space");
     await expect(action(modal, "Start recording")).toHaveCount(0);
@@ -69,7 +69,7 @@ test.describe("ESP32 Trace", () => {
     await action(studio, "Pause").click();
     await expect(studio.locator(".ts-state")).toHaveText("Paused");
     const paused = await total(studio);
-    await action(studio, "Waveform").click();
+    await toolbarAction(studio, "Waveform");
     await zoomAndPan(studio);
     expect(await total(studio)).toBe(paused);
     await action(studio, "Resume").click();
@@ -96,7 +96,7 @@ test.describe("ESP32 Trace", () => {
     const offline = phone.locator(".ts-window").nth(1);
     await expect(offline.locator(".ts-state")).toHaveText("Offline analysis");
     await expect(offline.locator(".ts-status b").first()).toHaveText("17");
-    await action(offline, "Data").click();
+    await toolbarAction(offline, "Data");
     const square = (n: number) => offline.locator(`tr[data-round="${n}"] td`).nth(3);
     await expect(square(point - 1)).toHaveText("-32768");
     await expect(square(point)).toHaveText("32767");

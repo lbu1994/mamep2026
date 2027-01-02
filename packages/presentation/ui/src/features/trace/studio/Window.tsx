@@ -55,17 +55,24 @@ function keepPickerEscapeLocal(event: React.KeyboardEvent) {
   }
 }
 
+function isTitleControl(target: EventTarget) {
+  return (
+    target instanceof Element &&
+    target.closest("button,input,label,select,.ts-period,.ts-items,.ant-modal,.ant-dropdown")
+  );
+}
+
 interface Props {
   capture: Capture;
   layer: number;
   number: number;
   keyboard: (event: React.KeyboardEvent) => void;
   close: () => void;
-  files: ReactNode;
+  toolbar: ReactNode;
   children: ReactNode;
   compact: (value: boolean) => void;
 }
-export function Window({ capture, layer, number, keyboard, close, files, children, compact }: Props) {
+export function Window({ capture, layer, number, keyboard, close, toolbar, children, compact }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [initial] = useState(() => capture.profile?.box);
@@ -157,16 +164,10 @@ export function Window({ capture, layer, number, keyboard, close, files, childre
       <header
         className="ts-title"
         onDoubleClick={(e) => {
-          if (!(e.target instanceof Element && e.target.closest("button,.ant-modal,.ant-dropdown")))
-            setMax(!max);
+          if (!isTitleControl(e.target)) setMax(!max);
         }}
         onPointerDown={(e) => {
-          if (
-            max ||
-            e.button !== 0 ||
-            (e.target instanceof Element && e.target.closest("button,.ant-modal,.ant-dropdown"))
-          )
-            return;
+          if (max || e.button !== 0 || isTitleControl(e.target)) return;
           drag.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -193,13 +194,8 @@ export function Window({ capture, layer, number, keyboard, close, files, childre
             />
           </svg>
         </span>
-        <strong>{title}</strong>
-        <span className="ts-sheet">
-          {capture.archive?.refs[0]?.name ??
-            capture.sheet?.name ??
-            (capture.archive ? "CSV" : t("trace.missing"))}
-        </span>
-        {files}
+        <strong title={title}>{title}</strong>
+        {toolbar}
         <button
           aria-label={t(max ? "trace.restore" : "trace.maximize")}
           title={t(max ? "trace.restore" : "trace.maximize")}

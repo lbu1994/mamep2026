@@ -28,13 +28,20 @@ export async function newTrace(page: Page) {
   return studio;
 }
 
+export async function toolbarAction(studio: Locator, name: string) {
+  const title = studio.locator(".ts-title");
+  const button = action(title, name);
+  if (!(await button.isVisible())) await action(title, "More").click();
+  await button.click();
+}
+
 export async function fileAction(studio: Locator, name: string) {
-  await action(studio, "File").click();
+  await toolbarAction(studio, "File");
   await studio.page().getByRole("menuitem").filter({ hasText: name }).click();
 }
 
 export async function openTraceMenu(studio: Locator, name: string) {
-  await action(studio, name).click();
+  await toolbarAction(studio, name);
   return studio.page().locator(".ts-modal .ant-modal:visible");
 }
 
@@ -82,7 +89,7 @@ export async function startWaves(page: Page) {
   await action(settings, "Apply").click();
   await expect(settings).toBeHidden();
   await action(studio, "Start").click();
-  await action(studio, "Split").click();
+  await toolbarAction(studio, "Split");
   await expect(studio.locator(".ts-state")).toHaveText("Sampling");
   await expect.poll(() => total(studio), { timeout: 15_000 }).toBeGreaterThan(32);
   await expect(studio.locator("[data-signal] path")).toHaveCount(signals.length);

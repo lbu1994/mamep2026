@@ -183,6 +183,11 @@ test("Multi-channel sampling shares live, frozen and split data", async ({ page 
   await button("Maximize").click();
   await expect(studio).toHaveAttribute("data-max", "true");
   await expect(page.locator("html")).toHaveAttribute("data-mamep-theme", "dark");
+  await expect(studio.locator(".ts-title")).toHaveCSS("height", "52px");
+  await expect(studio.locator(".ts-status")).toHaveCSS("height", "40px");
+  await expect(studio.locator(".ts-title .ts-toolbar")).toBeVisible();
+  await expect(studio.locator(".ts-status .ts-tools")).toBeVisible();
+  await expect(studio.locator(".ts-main .ts-tools")).toHaveCount(0);
   await screenshot(page, "maximized");
   await button("Restore").click();
   await page.setViewportSize({ width: 430, height: 760 });
@@ -192,11 +197,15 @@ test("Multi-channel sampling shares live, frozen and split data", async ({ page 
   expect(
     await studio.locator(".ts-toolbar").evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
-  for (const width of [320, 390, 580, 780, 960]) {
+  for (const width of [320, 366, 390, 580, 680, 690, 780, 920, 960, 1040]) {
     await page.setViewportSize({ width, height: 760 });
     await expect
-      .poll(() => studio.locator(".ts-toolbar").evaluate((el) => el.scrollWidth - el.clientWidth))
-      .toBeLessThanOrEqual(1);
+      .poll(() => studio.locator(".ts-title, .ts-toolbar, .ts-status, .ts-summary").evaluateAll(
+        (bars) => bars.map((el) => el.scrollWidth - el.clientWidth),
+      ))
+      .toEqual([0, 0, 0, 0]);
+    await expect(studio.locator(".ts-title")).toHaveCSS("height", "52px");
+    await expect(studio.locator(".ts-status")).toHaveCSS("height", "40px");
     await expect(button("Freeze")).toBeVisible();
   }
   await button("Stop").click();
@@ -295,7 +304,7 @@ test.describe("Chinese Trace controls", () => {
     await button("冻结").click();
     await add(["C 相电压"]);
     await expect(studio.locator("tr[data-round='5'] td").last()).toHaveText("--");
-    await button("实时").click();
+    await button("返回实时").click();
     await expect(studio.locator("tr[data-round] td").last()).toHaveText(/^\d+$/);
     await expect
       .poll(async () => Number(await studio.locator(".ts-status b").nth(1).innerText()), {
@@ -312,11 +321,94 @@ test.describe("Chinese Trace controls", () => {
     await page.mouse.down();
     await page.mouse.move(980, 400, { steps: 8 });
     await page.mouse.up();
-    await expect(button("实时")).toBeVisible();
+    await expect(button("返回实时")).toBeVisible();
     await plot.click();
     await button("分屏").click();
     await expect(studio.locator("tr[aria-selected=true]")).toHaveCount(1);
     await expect(studio.locator("tr[aria-selected=true]")).toBeInViewport();
     await screenshot(page, "zh-selection");
   });
+});
+
+test("Compact Trace keeps sampling, analysis, status and file operations reachable", async ({ page }) => {
+  const studio = await open(page, []);
+  const title = studio.locator(".ts-title");
+  const footer = studio.locator(".ts-status");
+  const top = (name: string) => title.getByRole("button", { name, exact: true });
+  const bottom = (name: string) => footer.getByRole("button", { name, exact: true });
+  const initial = await studio.boundingBox();
+  const interval = title.getByRole("spinbutton", { name: "Interval" });
+  await interval.dblclick();
+  await interval.fill("20");
+  await interval.press("Enter");
+  expect(await studio.boundingBox()).toEqual(initial);
+  await expect(studio).toHaveAttribute("data-max", "false");
+  await studio.getByRole("button", { name: "Add channels" }).first().click();
+  await page.locator(".ts-choices input").first().check();
+  await page.locator(".ant-modal-footer .ant-btn-primary").click();
+  await top("Start").click();
+  await expect(bottom("Freeze")).toBeEnabled();
+  await bottom("Channels").click();
+  await expect(studio.locator(".ts-aside")).toHaveCount(0);
+  await bottom("Channels").click();
+  await expect(studio.locator(".ts-aside")).toBeVisible();
+  await bottom("Channels").click();
+  await page.setViewportSize({ width: 390, height: 760 });
+  await top("More").click();
+  await top("Split").click();
+  await expect(top("More")).toHaveAttribute("aria-expanded", "false");
+  await expect(studio.locator(".ts-readings")).toBeVisible();
+  await bottom("Freeze").click();
+  await expect(footer.locator(".ts-state")).toHaveText("Sampling");
+  await expect(footer.locator(".ts-frozen")).toBeVisible();
+  await bottom("Analysis").click();
+  await bottom("Statistics").click();
+  await expect(studio.locator(".ts-analysis")).toBeVisible();
+  await expect(bottom("Analysis")).toHaveAttribute("aria-expanded", "false");
+  await footer.locator(".ts-state").click();
+  await expect(footer.locator(".ts-memory")).toBeInViewport({ ratio: 1 });
+  await expect(footer.locator(".ts-points")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await bottom("Live").click();
+  await top("Pause").click();
+  await expect(footer.locator(".ts-state")).toHaveText("Paused");
+  await top("More").click();
+  await top("Trigger capture").click();
+  await expect(page.locator(".tt-cards")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tt-cards")).toBeHidden();
+  await top("More").click();
+  await top("File").click();
+  await page.getByRole("menuitem", { name: "Open history" }).click();
+  await expect(page.locator(".ts-modal input[type=file]")).toHaveCount(1);
+});
+
+test("Large Trace text leaves the controls separate and keyboard accessible", async ({ page }) => {
+  const studio = await open(page, []);
+  await studio.evaluate((el) => {
+    el.style.fontSize = "20px";
+    const title = el.querySelector(".ts-title > strong");
+    if (title) title.textContent = "Sampling profile with a very long title";
+  });
+  const title = studio.locator(".ts-title");
+  for (const width of [1040, 780, 580, 430, 390, 366, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect.poll(() => title.evaluate((bar) => {
+      const bounds = bar.getBoundingClientRect();
+      let right = bounds.left;
+      for (const child of bar.querySelectorAll("strong,.ts-mark,.ts-sheet,button,.ts-interval")) {
+        const rect = child.getBoundingClientRect();
+        if (!rect.width) continue;
+        if (rect.left < right - 0.5 || rect.right > bounds.right || rect.bottom > bounds.bottom) return false;
+        right = rect.right;
+      }
+      return true;
+    }), { message: "No overlaps at width " + width }).toBe(true);
+  }
+  const more = title.getByRole("button", { name: "More", exact: true });
+  await more.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(title.getByRole("button", { name: "Trigger capture" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
 });

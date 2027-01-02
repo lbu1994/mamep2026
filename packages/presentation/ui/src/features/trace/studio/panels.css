@@ -197,70 +197,9 @@
 .ts-readings tr[aria-selected="true"] td {
   background: var(--ts-selection);
 }
-@container (max-width:950px) {
-  .ts-window .ts-long {
-    display: none;
-  }
-}
-@container (max-width:760px) {
-  .ts-window .ts-wide,
-  .ts-window .ts-label,
-  .ts-status .ts-memory {
-    display: none;
-  }
-  .ts-toolbar,
-  .ts-title {
-    gap: 6px;
-  }
-  .ts-segments button {
-    padding-inline: 6px;
-  }
-  .ts-interval {
-    border-right: none;
-  }
-  .ts-toolbar button.ts-primary,
-  .ts-window .ts-pill {
-    padding-inline: 8px;
-  }
-}
 @container (max-width:560px) {
-  .ts-title .ts-mark {
-    display: none;
-  }
-  .ts-title {
-    flex-wrap: wrap;
-  }
-  .ts-title .ts-sheet {
-    order: 1;
-    flex-basis: 100%;
-    padding: 0;
-    margin: 0;
-    border: 0;
-  }
-  .ts-title strong {
-    margin-right: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ts-toolbar,
-  .ts-title {
-    padding-inline: 8px;
-    gap: 5px;
-  }
   .ts-body {
     margin-inline: 8px;
-  }
-  .ts-status {
-    gap: 6px;
-    padding-inline: 8px;
-  }
-  .ts-status > span {
-    padding-inline: 8px;
-  }
-  .ts-state,
-  .ts-frozen {
-    font-size: 12px;
-    padding-inline: 7px;
   }
   .ts-readings {
     --no: 42px;
@@ -295,26 +234,6 @@
     .ts-window .ts-label {
       display: none;
     }
-  }
-}
-@container (max-width:410px) {
-  .ts-toolbar button {
-    min-width: 0;
-    width: min(10.3cqw, 40px);
-    padding-inline: 0;
-  }
-  .ts-title button {
-    min-width: 30px;
-  }
-  .ts-title .ts-state,
-  .ts-title .ts-frozen {
-    padding-inline: 5px;
-  }
-  .ts-title {
-    gap: 2px;
-  }
-  .ts-title > strong {
-    font-size: 1.06em;
   }
 }
 @media (prefers-contrast: more) {

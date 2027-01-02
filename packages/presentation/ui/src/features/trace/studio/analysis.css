@@ -218,9 +218,6 @@
   color: var(--mamep-text-primary);
   font-weight: 600;
 }
-.ts-window .ts-status {
-  padding-block: 7px;
-}
 .ts-readings {
   user-select: none;
 }
@@ -247,9 +244,6 @@
   overflow: hidden;
 }
 @container (max-width:850px) {
-  .ts-status .ts-memory {
-    display: none;
-  }
   .ts-actions button span:not(.anticon) {
     display: none;
   }
@@ -259,22 +253,12 @@
     margin: 8px 8px 0;
     padding: 8px;
   }
-  .ts-window .ts-status {
-    gap: 4px;
-  }
-  .ts-status > span .anticon {
-    display: none;
-  }
   .ts-window .ts-actions button {
     padding: 3px;
     min-width: 30px;
   }
   .ts-actions {
     gap: 1px;
-  }
-  .ts-window .ts-status > span {
-    font-size: 12px;
-    padding: 5px;
   }
   .ts-measures {
     margin-right: 30px;
@@ -283,12 +267,6 @@
     padding: 4px 8px;
   }
 }
-@container (max-width:390px) {
-  .ts-status > span:first-child {
-    display: none;
-  }
-}
-
 .ts-tree-axis {
   display: flex;
   align-items: center;

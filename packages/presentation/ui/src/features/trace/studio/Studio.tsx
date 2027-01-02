@@ -1,3 +1,4 @@
+import { Disclosure } from "./controls/Disclosure";
 import { Find } from "./history/Find";
 import { TriggerPanel } from "./trigger/TriggerPanel";
 import { PlotEditor } from "./PlotEditor";
@@ -22,7 +23,7 @@ import { Plots } from "./Plots";
 import { Readings } from "./Readings";
 import { Sidebar } from "./Sidebar";
 import { Picker, Preferences } from "./Dialogs";
-import { FileMenu, PlotTools, Toolbar, type Action, type Mode } from "./Toolbar";
+import { PlotTools, Toolbar, type Action, type Mode } from "./Toolbar";
 import { Window, Grip } from "./Window";
 import { useView, type View } from "./useView";
 import { Analysis } from "./Analysis";
@@ -32,9 +33,10 @@ import "./studio.css";
 import "./panels.css";
 import "./controls/controls.css";
 import "./layout.css";
+import "./controls/bars.css";
 
 type Prompt = { action: "clear" | "close" | "play"; resume: boolean };
-function Status({ capture }: { capture: Capture }) {
+function Status({ capture, children }: { capture: Capture; children: React.ReactNode }) {
   const { t } = useTranslation();
   const { history, config, actual } = capture;
   const rec = capture.recorder;
@@ -46,36 +48,51 @@ function Status({ capture }: { capture: Capture }) {
       ? "rec_" + rec.state
       : capture.error ||
         (capture.active ? (capture.interval > config.interval ? "reduced" : "") : capture.blocked);
+  const state = t("trace." + (capture.archive ? "historical" : capture.status));
+  const frozen = !capture.archive && history.isFrozen;
+  const message = error && t("trace." + error);
   return (
     <footer className="ts-status">
-      <span className="ts-state" data-active={capture.active}>
-        <i />
-        {t("trace." + (capture.archive ? "historical" : capture.status))}
-      </span>
-      {!capture.archive && capture.history.isFrozen && <span className="ts-frozen">{t("trace.frozen")}</span>}
-
-      {!capture.archive && (
-        <span className="th-speed">
-          <DashboardOutlined /> {t("trace.actual")} <b>{actual == null ? "--" : Math.round(actual)} ms</b>
-        </span>
-      )}
-      <span>
-        <DotChartOutlined /> {t("trace.points")} <b>{history.total.toLocaleString()}</b>
-      </span>
-      {history.total > history.length && (
-        <span>
-          {t("trace.retained")} {history.length}
-        </span>
-      )}
-      {error && (
-        <strong role="status">
-          {t("trace." + error)}{" "}
-          {rec.running && " · #" + rec.committed + " · " + (rec.bytes / 1048576).toFixed(1) + " MB"}
-        </strong>
-      )}
-      <span className="ts-memory">
-        <DatabaseOutlined /> {t("trace.reserved")} <b>{(capture.bytes / 1048576).toFixed(1)} MB</b>
-      </span>
+      {children}
+      <div className="ts-summary">
+        <Disclosure
+          kind="info"
+          label={t("trace.status")}
+          trigger={
+            <>
+              <span className="ts-state" data-active={capture.active}>
+                <i />
+                <span>{state}</span>
+              </span>
+              {frozen && <span className="ts-frozen">{t("trace.frozen")}</span>}
+              {message && <strong role="status">{message}</strong>}
+            </>
+          }
+        >
+          <span className="ts-message-detail">{[state, frozen && t("trace.frozen"), message].filter(Boolean).join(" · ")}</span>
+          {!capture.archive && (
+            <span className="th-speed">
+              <DashboardOutlined /> {t("trace.actual")} <b>{actual == null ? "--" : Math.round(actual)} ms</b>
+            </span>
+          )}
+          <span className="ts-points">
+            <DotChartOutlined /> {t("trace.points")} <b>{history.total.toLocaleString()}</b>
+          </span>
+          {history.total > history.length && (
+            <span>
+              {t("trace.retained")} {history.length}
+            </span>
+          )}
+          {rec.running && (
+            <span>
+              #{rec.committed} · {(rec.bytes / 1048576).toFixed(1)} MB
+            </span>
+          )}
+          <span className="ts-memory">
+            <DatabaseOutlined /> {t("trace.reserved")} <b>{(capture.bytes / 1048576).toFixed(1)} MB</b>
+          </span>
+        </Disclosure>
+      </div>
     </footer>
   );
 }
@@ -220,14 +237,9 @@ export default function Studio({
       close={() => action("close")}
       compact={resize}
       keyboard={view.keyboard}
-      files={<FileMenu {...tools} onExport={() => exportNow(true)} />}
+      toolbar={<Toolbar {...tools} onExport={() => exportNow(true)} />}
     >
-      <Toolbar {...tools} />
-      <Body
-        {...{ capture, showSide, show, view, mode, compact }}
-        add={() => open("add")}
-        tools={<PlotTools {...tools} />}
-      />
+      <Body {...{ capture, showSide, show, view, mode, compact }} add={() => open("add")} />
       {view.editingPlot !== null && <PlotEditor view={view} />}
       {view.panel === "records" ? (
         <TriggerPanel {...{ capture, view }} />
@@ -236,7 +248,7 @@ export default function Studio({
       ) : (
         <Analysis view={view} />
       )}
-      <Status capture={capture} />
+      <Status capture={capture}>{!!capture.channels.length && <PlotTools {...tools} />}</Status>
       {(protecting || exporting) && (
         <ExportDialog
           {...{ view, capture }}
@@ -282,9 +294,7 @@ function Body({
   mode,
   compact,
   add,
-  tools,
 }: {
-  tools: React.ReactNode;
   capture: Capture;
   showSide: boolean;
   show: (v: boolean) => void;
@@ -319,7 +329,6 @@ function Body({
         </>
       )}
       <div className="ts-main">
-        {!!channels.length && tools}
         <div className="ts-content">
           {!channels.length ? (
             <div className="ts-empty">

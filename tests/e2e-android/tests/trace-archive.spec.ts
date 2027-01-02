@@ -1,5 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
-import { action, openHistory, sampleRows, signals, startWaves, test, total } from "../helpers/trace";
+import { action, openHistory, sampleRows, signals, startWaves, test, toolbarAction, total } from "../helpers/trace";
 import { exportCsv, exportTrace } from "../helpers/trace-documents";
 
 test.skip(process.env.MAMEP_ANDROID_TRACE_RTU !== "1", "需要 USB 连接 ESP32 只读波形站 200");
@@ -57,7 +57,7 @@ function checkWaves(rows: number[][]) {
 }
 
 async function checkLastSample(offline: Locator, finalRound: number, rows: number[][]) {
-  await action(offline, "Data").click();
+  await toolbarAction(offline, "Data");
   // 离线窗口从历史起点展示虚拟列表。滚到末尾后再核对实际轮次和四路值。
   await offline.locator(".ts-readings").evaluate((el) => el.scrollTo(0, el.scrollHeight));
   const last = sampleRows(offline).last();
@@ -78,7 +78,7 @@ test("系统保存真实四路 MTRACE，校验同轮数据并重载 MVIEW", asyn
   const offline = await openHistory(studio, [file]);
   await expect(offline.locator(".ts-status b").first()).toHaveText("128");
   await expect(offline.locator("[data-signal] path")).toHaveCount(signals.length);
-  await action(offline, "Split").click();
+  await toolbarAction(offline, "Split");
   const view = await exportTrace(offline, "mview");
   const saved: unknown = JSON.parse(view.buffer.toString());
   expect(saved).toMatchObject({ kind: "MVIEW", length: 128, refs: [{ name: file.name }] });

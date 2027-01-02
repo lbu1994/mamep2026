@@ -242,16 +242,7 @@
   stroke: var(--paper);
   stroke-width: 3px;
 }
-@container (max-width:980px) {
-  .tt-caption {
-    display: none;
-  }
-}
 @container (max-width:700px) {
-  .ts-toolbar .tt-tools button {
-    padding: 4px 6px;
-    min-width: 30px;
-  }
   .tt-panel {
     padding: 8px 10px;
     margin: 6px 8px 0;
